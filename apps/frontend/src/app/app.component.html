@@ -17,9 +17,8 @@
         <div class="fx-row-start-center fx-gap-10 fx-wrap"
              [matTooltip]="e.message">
           <mat-icon class="error-icon" [color]="'warn'">error_outline</mat-icon>
-          <!-- A refusal of the gateway has a text of its own; any other key is the status -->
-          <span>{{(e.key === '' + e.status ? (e.status | httpErrorTextKey) : 'app-http-error.' + e.key) | translate}}</span>
-          @if (e.offersLogin) {
+          <span>{{(e.status | httpErrorTextKey) | translate}}</span>
+          @if (e.status | isInArray: [401, 410]) {
             <button mat-raised-button
                     [color]="'primary'"
                     studioLiteLoginAgain

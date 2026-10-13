@@ -121,19 +121,13 @@ export class AppService {
     return myReturn;
   }
 
-  /** The text the error box shows for the error: that of a refusal of the gateway, or of its status. */
-  private static errorTextKey(error: AppHttpError): string {
-    return error.key === `${error.status}` ? httpErrorTextKey(error.status) : `app-http-error.${error.key}`;
-  }
-
   addErrorMessage(error: AppHttpError) {
     if (this.noAnswerHintShownState() && isNoAnswerStatus(error.status)) return;
     if (!this.errorMessagesDisabled) {
       // Grouped by the text the box shows: statuses without a text of their own share one, and by
-      // status they stood there twice (#2337). A refusal of the gateway has a text of its own: a 403
-      // for automation is not a missing permission.
-      const textKey = AppService.errorTextKey(error);
-      const alikeErrors = this.errorMessages.filter(e => AppService.errorTextKey(e) === textKey);
+      // status they stood there twice (#2337).
+      const textKey = httpErrorTextKey(error.status);
+      const alikeErrors = this.errorMessages.filter(e => httpErrorTextKey(e.status) === textKey);
       if (alikeErrors.length > 0) {
         alikeErrors[0].message += `; ${error.message}`;
       } else {
