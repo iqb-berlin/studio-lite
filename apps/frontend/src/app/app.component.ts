@@ -15,7 +15,6 @@ import { AsyncPipe } from '@angular/common';
 import { AppService, standardLogo } from './services/app.service';
 import { BackendService } from './services/backend.service';
 import { AppConfig } from './classes/app-config.class';
-import { IsInArrayPipe } from './pipes/is-in-array.pipe';
 import { HttpErrorTextKeyPipe } from './pipes/http-error-text-key.pipe';
 import { DataLoadingAsTextPipe } from './pipes/data-loading-as-text.pipe';
 import { DataLoadingIsNumberPipe } from './pipes/data-loading-is-number.pipe';
@@ -42,7 +41,7 @@ import { LanguageService } from './services/language.service';
 
   imports: [
     MatProgressSpinner, MatButton, MatTooltip, MatIcon, RouterLink, RouterOutlet, TranslateModule,
-    DataLoadingIsNumberPipe, DataLoadingAsTextPipe, IsInArrayPipe, UserMenuComponent, WrappedIconComponent,
+    DataLoadingIsNumberPipe, DataLoadingAsTextPipe, UserMenuComponent, WrappedIconComponent,
     AsyncPipe, LoginAgainDirective, LanguageMenuComponent, HttpErrorTextKeyPipe
   ]
 })
