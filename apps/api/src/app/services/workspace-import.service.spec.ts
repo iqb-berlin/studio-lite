@@ -364,6 +364,62 @@ describe('WorkspaceImportService', () => {
       });
     });
 
+    // A file may name the date of a definition or scheme it does not bring. Set with the properties, it
+    // stood beside "no coding scheme" in the unit and went out with every export (#2261).
+    describe('the dates of definition and scheme (#2261)', () => {
+      const propertiesOf = (call: number) => (unitService.patchUnitProperties as jest.Mock).mock.calls[call][1];
+
+      beforeEach(() => {
+        (unitService.create as jest.Mock).mockResolvedValueOnce(10).mockResolvedValueOnce(11);
+        (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+        (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+      });
+
+      it('should take no date for a definition or scheme the file does not bring', async () => {
+        await service.uploadFiles(1, [
+          buildFile('unit01.xml', 'text/xml', '<Unit><Metadata><Id>UNIT01</Id><Label>L</Label></Metadata>' +
+            '<Definition player="p@1.0" lastChange="2024-01-22T11:50:50.210Z"/>' +
+            '<CodingSchemeRef schemer="s@2.8" lastChange="2024-01-22T11:50:50.210Z"/></Unit>'),
+          buildFile('unit02.json', 'application/json', jsonIndex('UNIT02', {
+            userInterface: { player: 'p@1.0', modifiedAt: '2024-01-22T11:50:50.210Z' },
+            codingScheme: { id: 'missing.vocs.json', modifiedAt: '2024-01-22T11:50:50.210Z' }
+          }))
+        ], user);
+
+        [0, 1].forEach(call => {
+          expect(propertiesOf(call)).not.toHaveProperty('lastChangedDefinition');
+          expect(propertiesOf(call)).not.toHaveProperty('lastChangedScheme');
+        });
+        expect(unitDefinitionService.patchDefinition).not.toHaveBeenCalled();
+        expect(unitDefinitionService.patchScheme).not.toHaveBeenCalled();
+      });
+
+      it('should store the dates of a definition and scheme the file brings with them', async () => {
+        const scheme = JSON.stringify({ variableCodings: [] });
+        await service.uploadFiles(1, [
+          buildFile('unit01.xml', 'text/xml', '<Unit><Metadata><Id>UNIT01</Id><Label>L</Label></Metadata>' +
+            '<DefinitionRef player="p@1.0" lastChange="2025-12-19T19:13:44.574Z">unit01.voud</DefinitionRef>' +
+            '<CodingSchemeRef schemer="s@2.8" lastChange="2024-01-22T11:50:05.750Z">unit01.vocs</CodingSchemeRef>' +
+            '</Unit>'),
+          buildFile('unit01.voud', 'application/octet-stream', '{"content":1}'),
+          buildFile('unit01.vocs', 'application/octet-stream', scheme)
+        ], user);
+
+        expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
+          10,
+          expect.objectContaining({ definition: '{"content":1}' }),
+          null,
+          new Date('2025-12-19T19:13:44.574Z')
+        );
+        expect(unitDefinitionService.patchScheme).toHaveBeenCalledWith(
+          10,
+          expect.objectContaining({ scheme }),
+          null,
+          new Date('2024-01-22T11:50:05.750Z')
+        );
+      });
+    });
+
     it('should still warn about an XML file that is neither a unit nor a Testcenter file', async () => {
       const result = await service.uploadFiles(1, [
         buildFile('other.xml', 'text/xml', '<Something><Metadata><Id>X</Id></Metadata></Something>')

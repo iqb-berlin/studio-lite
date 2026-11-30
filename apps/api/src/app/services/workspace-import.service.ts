@@ -231,13 +231,13 @@ export class WorkspaceImportService {
           unitImportData.definition =
             notXmlFiles[unitImportData.definitionFileName].buffer.toString();
           usedFiles.push(unitImportData.definitionFileName);
-          if (unitImportData.definition || unitImportData.lastChangedDefinition) {
+          if (unitImportData.definition) {
             await this.importDefinition(newUnitId, unitImportData);
           }
         } else {
           WorkspaceImportService.warnMissingFile(unitImportData.definitionFileName, functionReturn);
         }
-      } else if (unitImportData.definition || unitImportData.lastChangedDefinition) {
+      } else if (unitImportData.definition) {
         // An inline definition (`<Definition>` in the XML, `isDefinitionInline` in the JSON index) has
         // no file of its own, but is stored the same way, with its variables (#1839).
         await this.importDefinition(newUnitId, unitImportData);
@@ -431,12 +431,11 @@ export class WorkspaceImportService {
         schemer: unitImportData.schemer || workspace.settings?.defaultSchemer,
         description: unitImportData.description,
         transcript: unitImportData.transcript,
+        // When definition and scheme were last changed is stored with them, by importDefinition and
+        // importScheme. A file may name a date for a definition or scheme it does not bring, and set
+        // here, it stood beside "no coding scheme" in the unit and went out with every export (#2261).
         lastChangedMetadata: unitImportData.lastChangedMetadata,
-        lastChangedDefinition: unitImportData.lastChangedDefinition,
-        lastChangedScheme: unitImportData.lastChangedScheme,
-        lastChangedMetadataUser: unitImportData.lastChangedMetadataUser,
-        lastChangedDefinitionUser: unitImportData.lastChangedDefinitionUser,
-        lastChangedSchemeUser: unitImportData.lastChangedSchemeUser
+        lastChangedMetadataUser: unitImportData.lastChangedMetadataUser
       },
       null
     );

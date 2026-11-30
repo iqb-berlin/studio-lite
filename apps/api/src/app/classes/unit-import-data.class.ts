@@ -40,8 +40,6 @@ export class UnitImportData {
   lastChangedDefinition: Date;
   lastChangedScheme: Date;
   lastChangedMetadataUser: string;
-  lastChangedDefinitionUser: string;
-  lastChangedSchemeUser: string;
 
   constructor(fileIo: FileIo) {
     this.fileName = fileIo.originalname;

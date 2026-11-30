@@ -49,3 +49,22 @@ ALTER TABLE "public"."resource_package" ADD COLUMN "package_name" VARCHAR(100);
 UPDATE "public"."resource_package" SET "package_name" = COALESCE("name", '');
 ALTER TABLE "public"."resource_package" ALTER COLUMN "package_name" SET NOT NULL;
 -- rollback ALTER TABLE "public"."resource_package" DROP COLUMN "package_name";
+
+-- changeset jojohoch:5
+-- A date of the last change of a coding scheme or definition the unit does not have (#2261). Copies
+-- set it to the day of the copy until 2025, and imports took it from files that name a date without
+-- the file. Shown beside "no coding scheme", it described nothing, and every export carried it on. "No scheme" is an
+-- empty one, as for the export; "no definition" is no definition row with content. Only the date and
+-- its user are emptied, no content. The rollback cannot bring them back.
+UPDATE "public"."unit"
+  SET "last_changed_scheme" = NULL, "last_changed_scheme_user" = NULL
+  WHERE ("scheme" IS NULL OR "scheme" = '')
+    AND ("last_changed_scheme" IS NOT NULL OR "last_changed_scheme_user" IS NOT NULL);
+UPDATE "public"."unit" AS "u"
+  SET "last_changed_definition" = NULL, "last_changed_definition_user" = NULL
+  WHERE ("u"."last_changed_definition" IS NOT NULL OR "u"."last_changed_definition_user" IS NOT NULL)
+    AND NOT EXISTS (
+      SELECT 1 FROM "public"."unit_definition" AS "d"
+        WHERE "d"."unit_id" = "u"."id" AND octet_length("d"."data") > 0
+    );
+-- rollback SELECT 1;

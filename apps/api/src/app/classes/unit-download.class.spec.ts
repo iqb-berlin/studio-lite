@@ -524,6 +524,13 @@ describe('UnitDownloadClass', () => {
       expect(index).not.toHaveProperty('description');
       expect(index.userInterface).not.toHaveProperty('editor');
     });
+
+    it('should name no date of a change to a definition the unit does not have (#2261)', async () => {
+      const index = await exportIndex({ lastChangedDefinition: new Date('2024-01-22T11:50:50.210Z') });
+
+      expect(index.userInterface).not.toHaveProperty('definition');
+      expect(index.userInterface).not.toHaveProperty('modifiedAt');
+    });
   });
 
   describe('addPlayers', () => {

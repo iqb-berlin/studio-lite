@@ -10,7 +10,7 @@ import {
 import type AdmZip from 'adm-zip';
 import * as XmlBuilder from 'xmlbuilder2';
 import {
-  derivedVariableId, parseDerivedCodings, toUnitXmlFormat, toVariableInfoListV1
+  derivedVariableId, hasCodingScheme, parseDerivedCodings, toUnitXmlFormat, toVariableInfoListV1
 } from '@studio-lite/shared-code';
 // Type-only, like every deep import into a package: should the package add an `exports` map, a
 // runtime require of this path would kill the boot -- see the import in api-file.decorator.ts.
@@ -169,13 +169,12 @@ export class UnitXmlDownloadClass {
         Buffer.from(definitionData.definition)
       );
     } else {
+      // Without a definition there is no change of one to date: a stored date is left out, so that the
+      // next import does not take it for one (#2261).
       unitXml.root().ele({
         Definition: {
           '@player': unitMetadata.player || '',
-          '@editor': unitMetadata.editor || '',
-          ...(unitMetadata.lastChangedDefinition && {
-            '@lastChange': unitMetadata.lastChangedDefinition.toISOString()
-          })
+          '@editor': unitMetadata.editor || ''
         }
       });
     }
@@ -320,7 +319,8 @@ export class UnitXmlDownloadClass {
           ...(unitMetadata.schemeType && {
             '@schemeType': unitMetadata.schemeType
           }),
-          ...(unitMetadata.lastChangedScheme && {
+          // a reference without a scheme keeps its schemer, but has no change to date (#2261)
+          ...(hasCodingScheme(schemeData?.scheme) && unitMetadata.lastChangedScheme && {
             '@lastChange': unitMetadata.lastChangedScheme.toISOString()
           }),
           ...(schemeData?.scheme && { '#': `${unitMetadata.key}.vocs` })
