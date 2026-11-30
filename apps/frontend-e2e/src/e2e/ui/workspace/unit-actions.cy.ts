@@ -24,6 +24,15 @@ describe('Workspace Unit Actions', () => {
     clickIndexTabWorkspace('properties');
     cy.get('[data-cy="unit-actions"]').should('be.visible');
   };
+  // A greyed-out button keeps its tooltip (disabledInteractive) and so can be clicked; it then does nothing,
+  // and the dialog looked for afterwards never comes. Cypress refuses only the disabled attribute.
+  const clickAction = (action: 'submit' | 'return' | 'copy' | 'move' | 'delete'): void => {
+    // chained, so that a button drawn anew in between is checked again before it is clicked; as a callback,
+    // since `should('not.have.attr')` hands on no element to click
+    cy.get(`[data-cy="unit-actions-${action}"]`)
+      .should($button => expect($button).not.to.have.attr('aria-disabled'))
+      .click();
+  };
   const confirmDialog = (): void => {
     cy.get('mat-dialog-container mat-dialog-actions button[color="primary"]').click();
   };
@@ -54,10 +63,12 @@ describe('Workspace Unit Actions', () => {
     cy.intercept('PATCH', '/api/workspaces/*/units/drop-box-history').as('dropBoxHistory');
     openProperties(primaryWorkspace, units.submitted);
     cy.get('[data-cy="unit-actions-drop-box"]').should('contain.text', secondaryWorkspace);
+    // until the unit list is there every button is greyed out; submitting needs it, returning more than that
+    cy.get('[data-cy="unit-actions-submit"]').should('not.have.attr', 'aria-disabled');
     // greyed out, but there for its tooltip
     cy.get('[data-cy="unit-actions-return"]').should('have.attr', 'aria-disabled', 'true');
 
-    cy.get('[data-cy="unit-actions-submit"]').click();
+    clickAction('submit');
     cy.get('mat-dialog-container')
       .should('contain.text', units.submitted.shortname)
       .and('contain.text', secondaryWorkspace);
@@ -67,8 +78,7 @@ describe('Workspace Unit Actions', () => {
 
     openProperties(secondaryWorkspace, units.submitted);
     cy.get('[data-cy="unit-actions-source"]').should('contain.text', primaryWorkspace);
-    cy.get('[data-cy="unit-actions-return"]').should('not.have.attr', 'aria-disabled');
-    cy.get('[data-cy="unit-actions-return"]').click();
+    clickAction('return');
     cy.get('mat-dialog-container').should('contain.text', primaryWorkspace);
     confirmDialog();
     waitForSuccess('@dropBoxHistory');
@@ -79,7 +89,7 @@ describe('Workspace Unit Actions', () => {
     cy.intercept('POST', '/api/workspaces/*/units').as('copy');
     openProperties(primaryWorkspace, units.copied);
 
-    cy.get('[data-cy="unit-actions-copy"]').click();
+    clickAction('copy');
     cy.get('mat-dialog-container').should('contain.text', units.copied.shortname);
     cy.get('studio-lite-select-unit-list').should('not.exist');
     cy.get('[data-cy="select-target-workspace-confirm"]').should('be.disabled');
@@ -96,7 +106,7 @@ describe('Workspace Unit Actions', () => {
     cy.intercept('PATCH', '/api/workspaces/*/units/workspace-id').as('move');
     openProperties(primaryWorkspace, units.moved);
 
-    cy.get('[data-cy="unit-actions-move"]').click();
+    clickAction('move');
     chooseTarget();
     cy.get('[data-cy="select-target-workspace-confirm"]').click();
     waitForSuccess('@move');
@@ -109,7 +119,7 @@ describe('Workspace Unit Actions', () => {
     cy.intercept('DELETE', '/api/workspaces/*/units*').as('delete');
     openProperties(primaryWorkspace, units.deleted);
 
-    cy.get('[data-cy="unit-actions-delete"]').click();
+    clickAction('delete');
     cy.get('studio-lite-delete-dialog').should('contain.text', units.deleted.shortname);
     cy.get('studio-lite-delete-dialog button[color="primary"]').click();
     waitForSuccess('@delete');
