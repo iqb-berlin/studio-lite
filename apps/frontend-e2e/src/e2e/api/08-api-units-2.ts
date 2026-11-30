@@ -921,8 +921,11 @@ describe('Unit API tests part II', () => {
         const token = Cypress.expose(`token_${Cypress.expose('username')}`);
         const wsId = Cypress.expose(ws1.id);
         cy.getUnitsByWsAPI(wsId, token).then(resp => {
-          const idOf = (key: string) => String((resp.body as { id: number; key: string }[])
-            .find(unit => unit.key === key)?.id);
+          const idOf = (key: string) => {
+            const unit = (resp.body as { id: number; key: string }[]).find(u => u.key === key);
+            expect(unit, `unit ${key} in the workspace`).to.not.equal(undefined);
+            return String(unit?.id);
+          };
           // M6_AK0011 brings definition and scheme, M6_AK0013 a definition only, M6_AK0014 neither
           cy.getUnitPropertiesAPI(wsId, idOf('M6_AK0011'), token).then(unit => {
             expect(unit.body.lastChangedDefinition).to.be.a('string');

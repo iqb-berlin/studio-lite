@@ -472,7 +472,10 @@ describe('UnitDownloadClass', () => {
   });
 
   describe('the JSON index', () => {
-    const exportIndex = async (properties: Partial<UnitPropertiesDto>) => {
+    const exportIndex = async (
+      properties: Partial<UnitPropertiesDto>,
+      definitionData = { definition: '', variables: [] } as UnitDefinitionDto
+    ) => {
       const unitServiceMock = createMock<UnitService>();
       const unitDefinitionServiceMock = createMock<UnitDefinitionService>();
       const settingServiceMock = createMock<SettingService>();
@@ -482,8 +485,7 @@ describe('UnitDownloadClass', () => {
         key: 'U1', metadata: {}, player: 'iqb-player-aspect@3.0', ...properties
       } as UnitPropertiesDto);
       unitServiceMock.ensureUuid.mockResolvedValue('uuid-1');
-      unitDefinitionServiceMock.findOnesDefinition
-        .mockResolvedValue({ definition: '', variables: [] } as UnitDefinitionDto);
+      unitDefinitionServiceMock.findOnesDefinition.mockResolvedValue(definitionData);
       unitDefinitionServiceMock.findOnesScheme.mockResolvedValue({ scheme: '', schemeType: '' } as UnitSchemeDto);
       veronaModuleServiceMock.findAll.mockResolvedValue([]);
 
@@ -526,10 +528,15 @@ describe('UnitDownloadClass', () => {
     });
 
     it('should name no date of a change to a definition the unit does not have (#2261)', async () => {
-      const index = await exportIndex({ lastChangedDefinition: new Date('2024-01-22T11:50:50.210Z') });
+      const index = await exportIndex(
+        { lastChangedDefinition: new Date('2024-01-22T11:50:50.210Z') },
+        { definition: '', variables: [{ id: 'v1', type: 'string' }] } as UnitDefinitionDto
+      );
 
       expect(index.userInterface).not.toHaveProperty('definition');
       expect(index.userInterface).not.toHaveProperty('modifiedAt');
+      expect(index.variables.id).toBe('U1.vova.json');
+      expect(index.variables).not.toHaveProperty('modifiedAt');
     });
   });
 

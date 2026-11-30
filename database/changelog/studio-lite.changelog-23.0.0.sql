@@ -53,9 +53,9 @@ ALTER TABLE "public"."resource_package" ALTER COLUMN "package_name" SET NOT NULL
 -- changeset jojohoch:5
 -- A date of the last change of a coding scheme or definition the unit does not have (#2261). Copies
 -- set it to the day of the copy until 2025, and imports took it from files that name a date without
--- the file. Shown beside "no coding scheme", it described nothing, and every export carried it on. "No scheme" is an
--- empty one, as for the export; "no definition" is no definition row with content. Only the date and
--- its user are emptied, no content. The rollback cannot bring them back.
+-- the file. Shown beside "no coding scheme", it described nothing, and every export carried it on.
+-- "No scheme" is an empty one, as for the export; "no definition" is no definition row with content.
+-- Only the date and its user are emptied, no content. The rollback cannot bring them back.
 UPDATE "public"."unit"
   SET "last_changed_scheme" = NULL, "last_changed_scheme_user" = NULL
   WHERE ("scheme" IS NULL OR "scheme" = '')
