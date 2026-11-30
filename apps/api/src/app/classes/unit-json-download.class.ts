@@ -261,15 +261,17 @@ export class UnitJsonDownloadClass {
 
     const definitionData = await unitDefinitionService.findOnesDefinition(unitId);
     if (unitMetadata.editor) index.userInterface.editor = unitMetadata.editor;
-    if (definitionData?.definition?.length > 0) {
+    const hasDefinition = definitionData?.definition?.length > 0;
+    // Without a definition there is no change of one to date: a stored date is left out, here and at
+    // the variables, so that the next import does not take it for one (#2261).
+    const definitionChangedAt = hasDefinition ? unitMetadata.lastChangedDefinition?.toISOString() : undefined;
+    if (hasDefinition) {
       zip.addFile(`${key}.voud`, Buffer.from(definitionData.definition));
       index.userInterface.definition = `${key}.voud`;
       index.userInterface.isDefinitionInline = false;
       if (definitionData.definitionType) index.userInterface.type = definitionData.definitionType;
     }
-    if (unitMetadata.lastChangedDefinition) {
-      index.userInterface.modifiedAt = unitMetadata.lastChangedDefinition.toISOString();
-    }
+    if (definitionChangedAt) index.userInterface.modifiedAt = definitionChangedAt;
     // what the unit needs to be played and edited (#1602); a service has no place in unit-index
     const indexScope = new ExportReportScope(key, `${key}.json`, exportReport);
     const playerDependencies = toUnitIndexDependencies(definitionData?.dependenciesToPlay, indexScope);
@@ -320,7 +322,7 @@ export class UnitJsonDownloadClass {
       index.variables = {
         id: `${key}.vova.json`,
         type: 'unit-variables',
-        ...(unitMetadata.lastChangedDefinition && { modifiedAt: unitMetadata.lastChangedDefinition.toISOString() })
+        ...(definitionChangedAt && { modifiedAt: definitionChangedAt })
       };
     }
 

@@ -36,8 +36,6 @@ export class UnitImportJsonData {
   lastChangedDefinition: Date;
   lastChangedScheme: Date;
   lastChangedMetadataUser = '';
-  lastChangedDefinitionUser = '';
-  lastChangedSchemeUser = '';
 
   constructor(fileIo: FileIo) {
     this.fileName = fileIo.originalname;

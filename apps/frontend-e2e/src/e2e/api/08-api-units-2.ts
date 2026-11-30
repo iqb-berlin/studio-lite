@@ -914,6 +914,34 @@ describe('Unit API tests part II', () => {
       }
     );
 
+    // The archive names the date of a scheme for units that bring none, and of a definition for units
+    // without content. Taken along, it stood beside "no coding scheme" in the unit (#2261).
+    it('200 positive test: should keep the date of a change only for a definition or scheme a unit brings (#2261)',
+      () => {
+        const token = Cypress.expose(`token_${Cypress.expose('username')}`);
+        const wsId = Cypress.expose(ws1.id);
+        cy.getUnitsByWsAPI(wsId, token).then(resp => {
+          const idOf = (key: string) => {
+            const unit = (resp.body as { id: number; key: string }[]).find(u => u.key === key);
+            expect(unit, `unit ${key} in the workspace`).to.not.equal(undefined);
+            return String(unit?.id);
+          };
+          // M6_AK0011 brings definition and scheme, M6_AK0013 a definition only, M6_AK0014 neither
+          cy.getUnitPropertiesAPI(wsId, idOf('M6_AK0011'), token).then(unit => {
+            expect(unit.body.lastChangedDefinition).to.be.a('string');
+            expect(unit.body.lastChangedScheme).to.be.a('string');
+          });
+          cy.getUnitPropertiesAPI(wsId, idOf('M6_AK0013'), token).then(unit => {
+            expect(unit.body.lastChangedDefinition).to.be.a('string');
+            expect(unit.body.lastChangedScheme).to.equal(null);
+          });
+          cy.getUnitPropertiesAPI(wsId, idOf('M6_AK0014'), token).then(unit => {
+            expect(unit.body.lastChangedDefinition).to.equal(null);
+            expect(unit.body.lastChangedScheme).to.equal(null);
+          });
+        });
+      });
+
     it(
       '201 positive test: should allow unit package uploads for group admin, although' +
         ' they only have developer credentials on the workspace',
