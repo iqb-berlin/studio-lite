@@ -5,7 +5,7 @@ import {
   catchError, tap, of, forkJoin
 } from 'rxjs';
 import {
-  Router, RouterState, RouterLink, RouterOutlet, NavigationEnd
+  Router, RouterLink, RouterOutlet, NavigationEnd, PRIMARY_OUTLET
 } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -23,6 +23,9 @@ import { UserMenuComponent } from './components/user-menu/user-menu.component';
 import { WrappedIconComponent } from './components/wrapped-icon/wrapped-icon.component';
 import { HeartbeatService } from './services/heartbeat.service';
 import { isNoAnswer } from './utils/no-answer.utils';
+import { LoginAgainDirective } from './directives/login-again.directive';
+import { LanguageMenuComponent } from './components/language-menu/language-menu.component';
+import { LanguageService } from './services/language.service';
 
 /**
  * The shell around everything: the bar with the session's remaining time and the user menu, the
@@ -36,7 +39,11 @@ import { isNoAnswer } from './utils/no-answer.utils';
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
 
-  imports: [MatProgressSpinner, MatButton, MatTooltip, MatIcon, RouterLink, RouterOutlet, TranslateModule, DataLoadingIsNumberPipe, DataLoadingAsTextPipe, IsInArrayPipe, UserMenuComponent, WrappedIconComponent, AsyncPipe]
+  imports: [
+    MatProgressSpinner, MatButton, MatTooltip, MatIcon, RouterLink, RouterOutlet, TranslateModule,
+    DataLoadingIsNumberPipe, DataLoadingAsTextPipe, IsInArrayPipe, UserMenuComponent, WrappedIconComponent,
+    AsyncPipe, LoginAgainDirective, LanguageMenuComponent
+  ]
 })
 
 export class AppComponent implements OnInit {
@@ -47,6 +54,7 @@ export class AppComponent implements OnInit {
   private titleService = inject(Title);
   private router = inject(Router);
   private i18nService = inject(I18nService);
+  private languageService = inject(LanguageService);
 
   currentRoutePath = ''; // home, about, print, admin, a , wsg-admin, review
   activityStatus$ = this.heartbeatService.activityStatus$;
@@ -58,8 +66,9 @@ export class AppComponent implements OnInit {
   ngOnInit(): void {
     this.router.events.subscribe(event => {
       if (event instanceof NavigationEnd) {
-        const urlParts = event.urlAfterRedirects.split(/[/?]/);
-        this.currentRoutePath = (urlParts.length > 1) ? urlParts[1] : '';
+        // Parsed, not split: the url starts with the language prefix in any language but German (#2175).
+        const segments = this.router.parseUrl(event.urlAfterRedirects).root.children[PRIMARY_OUTLET]?.segments;
+        this.currentRoutePath = segments?.[0]?.path ?? '';
       }
     });
     setTimeout(() => {
@@ -68,7 +77,12 @@ export class AppComponent implements OnInit {
       const config$ = this.backendService.getConfig().pipe(
         tap(newConfig => {
           if (newConfig) {
-            this.appService.appConfig = new AppConfig(this.titleService, newConfig, this.sanitizer);
+            this.appService.appConfig = new AppConfig(
+              this.titleService,
+              newConfig,
+              this.sanitizer,
+              this.languageService.active.code
+            );
             this.titleService.setTitle(this.appService.appConfig.appTitle);
             this.appService.globalWarning = this.appService.appConfig.globalWarningText();
           }
@@ -121,14 +135,5 @@ export class AppComponent implements OnInit {
         this.appService.processMessagePost(event);
       }, false);
     });
-  }
-
-  logout_from_error() {
-    const state: RouterState = this.router.routerState;
-    const { snapshot } = state;
-    const snapshotUrl = (snapshot.url === '/') ? '' : snapshot.url;
-    this.backendService.logout();
-    this.appService.clearErrorMessages();
-    this.router.navigate(['/'], { queryParams: { redirectTo: snapshotUrl } });
   }
 }

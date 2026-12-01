@@ -29,11 +29,14 @@ import { ModuleSelectionChange } from '../../models/module-selection-change.inte
   templateUrl: './verona-modules.component.html',
   styleUrls: ['./verona-modules.component.scss'],
 
-  imports: [MatButton, MatTooltip, WrappedIconComponent, IqbFilesUploadInputForDirective, IqbFilesUploadQueueComponent, VeronaModulesTableComponent, TranslateModule]
+  imports: [
+    MatButton, MatTooltip, WrappedIconComponent, IqbFilesUploadInputForDirective, IqbFilesUploadQueueComponent,
+    VeronaModulesTableComponent, TranslateModule
+  ]
 })
 export class VeronaModulesComponent extends ModulesDirective {
   protected readonly pageTitleKey = 'modules.title';
-  protected readonly uploadPath = 'admin/verona-modules?type=EDITOR&type=PLAYER&type=SCHEMER';
+  protected readonly uploadPath = 'verona-modules?type=EDITOR&type=PLAYER&type=SCHEMER';
 
   constructor(@Inject('SERVER_URL') serverUrl: string,
                                     appService: AppService,

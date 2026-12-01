@@ -11,6 +11,10 @@ import { MetadataService } from './metadata.service';
 import { MetadataBackendService } from './metadata-backend.service';
 import { WorkspaceService } from '../../workspace/services/workspace.service';
 
+const topConcept = (id: string, label: string, narrower: TopConcept[] = []): TopConcept => ({
+  id, prefLabel: { de: label }, notation: [], narrower
+});
+
 describe('MetadataService', () => {
   let service: MetadataService;
   let httpMock: HttpTestingController;
@@ -62,13 +66,7 @@ describe('MetadataService', () => {
         {
           id: 'v1',
           hasTopConcept: [
-            {
-              id: 'c1',
-              prefLabel: { de: 'Label 1' },
-              narrower: [
-                { id: 'c1.1', prefLabel: { de: 'Label 1.1' } } as TopConcept
-              ]
-            } as TopConcept
+            topConcept('c1', 'Label 1', [topConcept('c1.1', 'Label 1.1')])
           ]
         } as MetadataVocabularyDto
       ];
@@ -110,7 +108,7 @@ describe('MetadataService', () => {
         {
           id: 'v2',
           hasTopConcept: [
-            { id: 'c2', prefLabel: { de: 'Label 2' } } as TopConcept
+            topConcept('c2', 'Label 2')
           ]
         } as MetadataVocabularyDto,
         null
@@ -150,7 +148,7 @@ describe('MetadataService', () => {
         {
           id: 'v1',
           hasTopConcept: [
-            { id: 'c1', prefLabel: { de: 'Label 1' } } as TopConcept
+            topConcept('c1', 'Label 1')
           ]
         } as MetadataVocabularyDto
       ];
@@ -204,25 +202,6 @@ describe('MetadataService', () => {
       await service.loadProfileVocabularies(profileUsing('p1', 'v1'));
 
       expect(service.vocabulariesIdDictionary).toHaveProperty(['c1.1.1', 'labels', 'de'], 'Label c1.1.1');
-    });
-  });
-
-  describe('downloadMetadataReport', () => {
-    it('should make GET request with correct params', () => {
-      const reportType = 'test-type';
-      const columns = ['col1', 'col2'];
-      const units = [1, 2];
-
-      service.downloadMetadataReport(reportType, columns, units).subscribe();
-
-      const req = httpMock.expectOne(request => request.url === `${serverUrl}workspaces/123/units/properties` &&
-        request.params.get('type') === reportType &&
-        request.params.getAll('column')?.length === 2 &&
-        request.params.getAll('id')?.length === 2);
-
-      expect(req.request.method).toBe('GET');
-      expect(req.request.responseType).toBe('blob');
-      req.flush(new Blob());
     });
   });
 

@@ -1,25 +1,30 @@
 import { baseGroup, primaryWorkspace, AccessLevel } from '../../../support/testData';
 
 import {
-  addFirstUser,
   clickIndexTabWsgAdmin,
-  createGroup,
+  FIRST_WORKSPACE_REQUEST_TIMEOUT,
   openWorkspaceSettingsDialog,
   saveWorkspaceSettings,
   setRouteVisibility
 } from '../../../support/helpers';
-import {
-  createWs,
-  grantRemovePrivilegeAtWs
-} from '../../../support/helpers/group-admin';
+import { createGroupAdminBaseAPI, GroupAdminBase } from '../../../support/helpers/test-base';
+
+/**
+ * The cell of the group admin's table that names the routes the workspace hides. The row is found by the
+ * name column: the drop box column holds names of workspaces as well (#2251).
+ */
+const hiddenRoutesOf = (workspace: string) => cy.contains('mat-cell.mat-column-name', workspace)
+  .parent()
+  .find('.mat-column-hiddenRoutes');
 
 // ===========================================================================
 describe('Workspace Settings – hiddenRoutes', () => {
+  let base: GroupAdminBase;
+
   before(() => {
-    addFirstUser();
-    createGroup(baseGroup);
-    createWs(primaryWorkspace, baseGroup);
-    grantRemovePrivilegeAtWs([Cypress.expose('username')], primaryWorkspace, [AccessLevel.Admin]);
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin }).then(created => {
+      base = created;
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -39,14 +44,14 @@ describe('Workspace Settings – hiddenRoutes', () => {
       cy.get('[data-cy="workspace-routes-comments"]').should('exist');
     });
 
-    it('shows a directions_off icon for the Editor column when the route is hidden', () => {
+    it('names the Editor in the column of hidden routes when the route is hidden', () => {
       cy.visit('/');
       cy.findAdminGroupSettings(baseGroup).click();
       clickIndexTabWsgAdmin('workspaces');
 
-      cy.contains('mat-row', primaryWorkspace)
-        .find('mat-icon:contains("directions_off")')
-        .should('exist');
+      cy.translate(Cypress.expose('locale')).then(json => {
+        hiddenRoutesOf(primaryWorkspace).should('contain', json.workspace.routes.editor);
+      });
     });
 
     it('restores the Editor tab when the route is removed from hiddenRoutes', () => {
@@ -58,13 +63,16 @@ describe('Workspace Settings – hiddenRoutes', () => {
       cy.get('[data-cy="workspace-routes-editor"]').should('exist');
     });
 
-    it('restores the directions icon once the route is made visible again', () => {
+    it('names only what a new workspace hides once the Editor is made visible again', () => {
       cy.visit('/');
       cy.findAdminGroupSettings(baseGroup).click();
       clickIndexTabWsgAdmin('workspaces');
 
-      cy.contains('mat-row', primaryWorkspace)
-        .get('mat-icon:contains("directions_off")').should('have.length', 1);
+      // a new workspace starts with the supplementary material hidden (WorkspaceService.create)
+      cy.translate(Cypress.expose('locale')).then(json => {
+        hiddenRoutesOf(primaryWorkspace)
+          .should($cell => expect($cell.text().trim()).to.equal(json.workspace.routes.notes));
+      });
     });
   });
 
@@ -97,6 +105,36 @@ describe('Workspace Settings – hiddenRoutes', () => {
   });
 
   // -------------------------------------------------------------------------
+  // a tab of its own since #2200
+  describe('Hiding the Metadata tab', () => {
+    it('hides the Metadata tab and shows it hidden in the overview of the workspaces', () => {
+      openWorkspaceSettingsDialog(baseGroup, primaryWorkspace);
+      setRouteVisibility('metadata', false);
+      saveWorkspaceSettings();
+
+      cy.visitWs(primaryWorkspace);
+      cy.get('[data-cy="workspace-routes-metadata"]').should('not.exist');
+      cy.get('[data-cy="workspace-routes-properties"]').should('exist');
+
+      cy.visit('/');
+      cy.findAdminGroupSettings(baseGroup).click();
+      clickIndexTabWsgAdmin('workspaces');
+      cy.translate(Cypress.expose('locale')).then(json => {
+        hiddenRoutesOf(primaryWorkspace).should('contain', json.workspace.routes.metadata);
+      });
+    });
+
+    it('restores the Metadata tab when the route is removed from hiddenRoutes', () => {
+      openWorkspaceSettingsDialog(baseGroup, primaryWorkspace);
+      setRouteVisibility('metadata', true);
+      saveWorkspaceSettings();
+
+      cy.visitWs(primaryWorkspace);
+      cy.get('[data-cy="workspace-routes-metadata"]').should('exist');
+    });
+  });
+
+  // -------------------------------------------------------------------------
   describe('Hiding multiple tabs at once', () => {
     it('hides both Schemer and Comments tabs simultaneously', () => {
       openWorkspaceSettingsDialog(baseGroup, primaryWorkspace);
@@ -123,6 +161,105 @@ describe('Workspace Settings – hiddenRoutes', () => {
       cy.visitWs(primaryWorkspace);
       cy.get('[data-cy="workspace-routes-schemer"]').should('exist');
       cy.get('[data-cy="workspace-routes-comments"]').should('exist');
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Opened with its address, by a reload or a bookmark, a hidden tab showed: the workspace had not
+  // loaded its settings when the router let the view through (#2223).
+  describe('Opening a hidden tab by its address', () => {
+    let unitId = '';
+
+    /** Loads the page anew at this address, as a bookmark does, not by the router of the page open. */
+    const openAnew = (address: string) => {
+      cy.window().then(win => win.history.replaceState(null, '', `#/a/${base.wsId}/${unitId}/${address}`));
+      cy.reload();
+    };
+
+    before(() => {
+      cy.createUnitAPI(base.wsId, { shortname: 'HIDDEN1', name: 'Ausgeblendet', group: '' }, base.token)
+        .then(created => {
+          expect(created.status, 'unit').to.equal(201);
+          unitId = String(created.body);
+        });
+      cy.updateWsSettingsAPI(base.wsId, { hiddenRoutes: ['notes', 'editor'] }, base.token)
+        .its('status').should('equal', 200);
+    });
+
+    it('leads to the properties instead of a hidden tab', () => {
+      openAnew('notes');
+
+      cy.url({ timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT })
+        .should('match', new RegExp(`/a/${base.wsId}/${unitId}/properties$`));
+      cy.get('[data-cy="workspace-routes-properties"]').should('exist');
+      cy.get('studio-lite-unit-rich-notes').should('not.exist');
+    });
+
+    it('unpins a hidden tab pinned beside another', () => {
+      openAnew('(properties//secondary:editor)');
+
+      cy.url({ timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT })
+        .should('match', new RegExp(`/a/${base.wsId}/${unitId}/properties$`));
+      cy.get('[data-cy="workspace-routes-properties"]').should('exist');
+      cy.get('studio-lite-unit-editor').should('not.exist');
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Another metadata profile leaves the open unit, and the workspace is built anew. It asked for its settings
+  // while they were being saved and got the ones before: a tab just hidden showed again, and the dialog,
+  // saved once more, wrote the old profile back (#2243).
+  describe('Saving another metadata profile from within the workspace', () => {
+    let unitId = '';
+
+    const openSettings = () => {
+      cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
+      cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+    };
+
+    before(() => {
+      cy.createUnitAPI(base.secondaryWsId, { shortname: 'PROFILE1', name: 'Profil', group: '' }, base.token)
+        .then(created => {
+          expect(created.status, 'unit').to.equal(201);
+          unitId = String(created.body);
+        });
+      cy.updateWsSettingsAPI(
+        base.secondaryWsId,
+        { unitMDProfile: 'https://example.org/unit-profile.json', hiddenRoutes: [] },
+        base.token
+      ).its('status').should('equal', 200);
+    });
+
+    it('shows the settings saved, in the tabs and in the dialog opened again', () => {
+      cy.visit(`/#/a/${base.secondaryWsId}/${unitId}/properties`);
+      cy.get('[data-cy="workspace-routes-notes"]', { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT }).should('exist');
+      // held back on its way to the server, so that a workspace asking for the settings meanwhile is answered first
+      cy.intercept('PATCH', `/api/workspaces/${base.secondaryWsId}/settings`, () => Cypress.Promise.delay(1000))
+        .as('saveSettings');
+      cy.intercept('GET', `/api/workspaces/${base.secondaryWsId}/users/*`).as('loadSettings');
+
+      openSettings();
+      cy.get('[data-cy="edit-workspace-settings-select-unit-profile"]').click();
+      // the empty option: no profile
+      cy.get('mat-option').first().click();
+      setRouteVisibility('notes', false);
+      cy.get('[data-cy="edit-workspace-settings-submit-button"]').click();
+      cy.wait('@saveSettings');
+      cy.wait('@loadSettings');
+
+      // Checked before a unit is chosen again: that builds the workspace once more, and it loads the settings
+      // anew, after the save.
+      cy.url().should('match', new RegExp(`/a/${base.secondaryWsId}$`));
+      cy.get('[data-cy="workspace-routes-properties"]').should('exist');
+      cy.get('[data-cy="workspace-routes-notes"]').should('not.exist');
+      openSettings();
+      cy.get('[data-cy="edit-workspace-settings-select-unit-profile"]').should('exist');
+      cy.get('[data-cy="edit-workspace-settings-unit-profile-not-in-group"]').should('not.exist');
+      cy.translate(Cypress.expose('locale')).then(json => {
+        cy.contains('studio-lite-edit-workspace-settings mat-checkbox', json.workspace.routes.notes)
+          .find('input[type="checkbox"]')
+          .should('not.be.checked');
+      });
     });
   });
 });

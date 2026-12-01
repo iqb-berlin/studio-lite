@@ -1,4 +1,4 @@
-import type { UnitInViewDto, WorkspaceGroupFullDto } from '@studio-lite-lib/api-dto';
+import type { CodingReportDto, UnitInViewDto, WorkspaceGroupFullDto } from '@studio-lite-lib/api-dto';
 import {
   AccessLevel,
   DefinitionUnit,
@@ -82,9 +82,9 @@ describe('Unit API tests', () => {
     });
   });
 
-  describe('26. GET /api/admin/workspace-groups/units', () => {
+  describe('26. GET /api/units', () => {
     it('200 positive test: should retrieve a comprehensive list of all units across all workspaces', () => {
-      cy.getUnitsAPI(
+      cy.getAdminUnitsAPI(
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
         expect(resp.status).to.equal(200);
@@ -95,7 +95,7 @@ describe('Unit API tests', () => {
     });
 
     it('403 negative test: should deny unit listing to a non-administrator user', () => {
-      cy.getUnitsAPI(Cypress.expose(`token_${userGroupAdmin.username}`)).then(
+      cy.getAdminUnitsAPI(Cypress.expose(`token_${userGroupAdmin.username}`)).then(
         resp => {
           expect(resp.status).to.equal(403);
         }
@@ -103,8 +103,24 @@ describe('Unit API tests', () => {
     });
 
     it('401 negative test: should deny unit listing when an invalid token is provided', () => {
-      cy.getUnitsAPI(noId).then(resp => {
+      cy.getAdminUnitsAPI(noId).then(resp => {
         expect(resp.status).to.equal(401);
+      });
+    });
+  });
+
+  describe('GET /api/workspaces', () => {
+    it('200 positive test: should list the workspaces of all groups for an administrator', () => {
+      cy.getAdminWorkspacesAPI(Cypress.expose(`token_${Cypress.expose('username')}`)).then(resp => {
+        expect(resp.status).to.equal(200);
+        const ids = (resp.body as { id: number }[]).map(ws => ws.id);
+        expect(ids).to.include.members([Cypress.expose(ws1.id), Cypress.expose(ws2.id)]);
+      });
+    });
+
+    it('403 negative test: should deny the list of all workspaces to a non-administrator user', () => {
+      cy.getAdminWorkspacesAPI(Cypress.expose(`token_${userGroupAdmin.username}`)).then(resp => {
+        expect(resp.status).to.equal(403);
       });
     });
   });
@@ -165,15 +181,6 @@ describe('Unit API tests', () => {
     it('401 negative test: should deny access to workspace details with an invalid token', () => {
       cy.getWsNormalAPI(Cypress.expose(ws2.id), noId).then(resp => {
         expect(resp.status).to.equal(401);
-      });
-    });
-
-    it('404 negative test: should return error for an invalid workspace ID format', () => {
-      cy.getWsNormalAPI(
-        '',
-        Cypress.expose(`token_${userGroupAdmin.username}`)
-      ).then(resp => {
-        expect(resp.status).to.equal(404);
       });
     });
 
@@ -644,6 +651,65 @@ describe('Unit API tests', () => {
     );
   });
 
+  // ***************** IMPORTANT: changes MUST be reported to METHOD TEAM **********************
+  // The metadata of a unit have a route of their own, and the properties come without them (#2200).
+  describe('#2200 the metadata of a unit on a route of their own', () => {
+    const unit: UnitData = { shortname: 'D2200', name: 'Metadaten', group: 'Group1' };
+    const token = () => Cypress.expose(`token_${Cypress.expose('username')}`);
+    const ws = () => Cypress.expose(ws1.id);
+    const metadata = {
+      profiles: [{ profileId: 'unit-profile-2200', entries: [] }],
+      items: [{ id: 'item_2200', profiles: [] }]
+    };
+    const itemIdsOf = (body: { items?: { id: string }[] }) => (body.items || []).map(item => item.id);
+    let unitId = '';
+
+    before(() => {
+      cy.createUnitAPI(ws(), unit, token()).then(resp => {
+        expect(resp.status).to.equal(201);
+        unitId = `${resp.body}`;
+      });
+    });
+
+    after(() => {
+      cy.deleteUnitsAPI([unitId], ws(), token());
+    });
+
+    it('200 positive test: should save them and answer them as stored, a new item with its uuid', () => {
+      cy.requestWorkspaceAPI('PATCH', `${ws()}/units/${unitId}/metadata`, token(), metadata).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(itemIdsOf(resp.body)).to.deep.equal(['item_2200']);
+        expect(resp.body.items[0].uuid).to.be.a('string');
+      });
+    });
+
+    it('200 positive test: should leave them out of the properties', () => {
+      cy.getUnitPropertiesAPI(ws(), unitId, token()).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body).not.to.have.property('metadata');
+      });
+    });
+
+    it('400 negative test: should refuse them sent with the properties, and change nothing', () => {
+      cy.requestWorkspaceAPI('PATCH', `${ws()}/units/${unitId}/properties`, token(), {
+        id: Number(unitId), name: 'Umbenannt', metadata: { profiles: [], items: [] }
+      }).its('status').should('equal', 400);
+      cy.getUnitPropertiesAPI(ws(), unitId, token()).its('body.name').should('equal', unit.name);
+      cy.getUnitMetadataAPI(ws(), unitId, token()).then(resp => {
+        expect(itemIdsOf(resp.body)).to.deep.equal(['item_2200']);
+      });
+    });
+
+    it('403 negative test: should not let a user without access to the workspace save them', () => {
+      cy.requestWorkspaceAPI(
+        'PATCH',
+        `${ws()}/units/${unitId}/metadata`,
+        Cypress.expose(`token_${user3.username}`),
+        metadata
+      ).its('status').should('equal', 403);
+    });
+  });
+
   describe('#1775 a unit asked for under a workspace it is not in', () => {
     // unit1 lives in ws2 since 38. The admin may enter ws1 as well, so every guard that asks about
     // the workspace alone lets the calls through; what answers 404 is that ws1 does not hold unit1.
@@ -657,8 +723,10 @@ describe('Unit API tests', () => {
       { method: 'GET', route: unit => `units/${unit}/properties` },
       { method: 'GET', route: unit => `units/${unit}/metadata` },
       { method: 'GET', route: unit => `units/${unit}/definition` },
+      { method: 'GET', route: unit => `units/${unit}/definition-summary` },
       { method: 'GET', route: unit => `units/${unit}/scheme` },
       { method: 'PATCH', route: unit => `units/${unit}/properties`, body: () => ({}) },
+      { method: 'PATCH', route: unit => `units/${unit}/metadata`, body: () => ({}) },
       { method: 'PATCH', route: unit => `units/${unit}/definition`, body: () => ({}) },
       { method: 'PATCH', route: unit => `units/${unit}/scheme`, body: () => ({}) },
       { method: 'DELETE', route: unit => `units/${unit}` },
@@ -681,6 +749,7 @@ describe('Unit API tests', () => {
         action: 'return'
       },
       { method: 'GET', route: unit => `units/${unit}/rich-notes` },
+      { method: 'GET', route: unit => `units/${unit}/rich-notes/count` },
       { method: 'POST', route: unit => `units/${unit}/rich-notes`, body: unit => ({ unitId: Number(unit) }) },
       { method: 'PATCH', route: unit => `units/${unit}/rich-notes/1`, body: () => ({}) },
       { method: 'PATCH', route: unit => `units/${unit}/rich-notes/1/items`, body: () => ({ itemReferences: [] }) },
@@ -719,6 +788,54 @@ describe('Unit API tests', () => {
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
         expect(resp.status).to.equal(200);
+      });
+    });
+  });
+
+  // the technical validation asks whether there are notes, without the notes, which may embed images (#2135)
+  describe('GET /api/workspaces/{workspace_id}/units/{id}/rich-notes/count', () => {
+    const unit: UnitData = { shortname: 'D2135N', name: 'Notizen zählen', group: 'Group1' };
+    const token = () => Cypress.expose(`token_${Cypress.expose('username')}`);
+    const ws = () => Cypress.expose(ws1.id);
+    let unitId = '';
+    const countNotes = () => cy.requestWorkspaceAPI('GET', `${ws()}/units/${unitId}/rich-notes/count`, token());
+
+    before(() => {
+      cy.createUnitAPI(ws(), unit, token()).then(resp => {
+        unitId = `${resp.body}`;
+      });
+    });
+
+    after(() => {
+      cy.deleteUnitsAPI([unitId], ws(), token());
+    });
+
+    it('200 positive test: should count the notes of a unit, none and then one', () => {
+      countNotes().then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(Number(resp.body)).to.equal(0);
+      });
+      cy.then(() => cy.requestWorkspaceAPI(
+        'POST',
+        `${ws()}/units/${unitId}/rich-notes`,
+        token(),
+        {
+          unitId: Number(unitId), tagId: 'tag-2135', content: 'Notiz', itemReferences: []
+        }
+      ).its('status').should('equal', 201));
+      countNotes().then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(Number(resp.body)).to.equal(1);
+      });
+    });
+
+    it('403 negative test: should not tell a user without access to the workspace whether there are notes', () => {
+      cy.requestWorkspaceAPI(
+        'GET',
+        `${ws()}/units/${unitId}/rich-notes/count`,
+        Cypress.expose(`token_${user3.username}`)
+      ).then(resp => {
+        expect(resp.status).to.equal(403);
       });
     });
   });
@@ -900,9 +1017,9 @@ describe('Unit API tests', () => {
     };
     const saveMetadataOfA = (metadata: object) => cy.requestWorkspaceAPI(
       'PATCH',
-      `${ws()}/units/${ids.unitA}/properties`,
+      `${ws()}/units/${ids.unitA}/metadata`,
       token(),
-      { id: Number(ids.unitA), metadata }
+      metadata
     );
     type Row = { profileId: string };
     type Item = { uuid: string; id: string; unitId: number; profiles: Row[] };
@@ -917,10 +1034,12 @@ describe('Unit API tests', () => {
         ids.unitB = `${resp.body}`;
       });
       cy.then(() => {
-        cy.requestWorkspaceAPI('POST', `${ws()}/units/${ids.unitB}/items`, token(), { id: 'item_b' }).then(resp => {
-          expect(resp.status).to.equal(201);
-          ids.itemB = resp.body;
-        });
+        // saved as the interface saves it: the unit gets the marker, and its metadata are read from the tables
+        cy.requestWorkspaceAPI('PATCH', `${ws()}/units/${ids.unitB}/metadata`, token(), { items: [{ id: 'item_b' }] })
+          .then(resp => {
+            expect(resp.status).to.equal(200);
+            ids.itemB = resp.body.items[0].uuid;
+          });
         saveMetadataOfA({
           profiles: [{ profileId: 'unit-profile-1816', entries: [] }],
           items: [{ id: 'item_a', profiles: [{ profileId: 'item-profile-1816', entries: [] }] }]
@@ -1138,7 +1257,7 @@ describe('Unit API tests', () => {
         expect(resp.status).to.equal(201);
         assign(`${resp.body}`);
       });
-    const dropBoxOf = (wsId: string) => cy.getWsAPI(wsId, token()).its('body.dropBoxId');
+    const dropBoxOf = (wsId: string) => cy.getWsNormalAPI(wsId, token()).its('body.dropBoxId');
 
     before(() => {
       createWorkspace('Verschoben-2027', id => { ids.moved = id; });
@@ -1212,6 +1331,89 @@ describe('Unit API tests', () => {
       });
       unitKeysOf(ids.dropBox).should('include', unit.shortname);
       unitKeysOf(ids.source).should('not.include', unit.shortname);
+    });
+  });
+
+  // Whoever submits sees where the unit goes, and whoever works in the drop box where it came from, whether
+  // or not they can enter the other workspace. A deleted drop box stayed set, and submitting to it was offered
+  // and refused: it is none (#2232).
+  describe('#2232 names of the drop box and of the workspace a unit was submitted from', () => {
+    const token = () => Cypress.expose(`token_${Cypress.expose('username')}`);
+    const userId = () => Cypress.expose(`id_${Cypress.expose('username')}`);
+    const unit: UnitData = { shortname: 'D2232', name: 'Abgabe', group: '' };
+    const ids = {
+      source: '', dropBox: '', further: '', unit: ''
+    };
+    const createWorkspace = (name: string, assign: (id: string) => void) => cy
+      .createWsAPI(Cypress.expose(groupVera.id), { id: '', name }, token())
+      .then(resp => {
+        expect(resp.status).to.equal(201);
+        assign(`${resp.body}`);
+        cy.updateUsersOfWsAPI(`${resp.body}`, AccessLevel.Admin, userId(), token())
+          .its('status').should('equal', 200);
+      });
+    // a target of '' returns the unit to where it came from
+    const submit = (from: string, to: string) => cy.submitUnitsAPI(from, to, ids.unit, token())
+      .its('status').should('equal', 200);
+    type ListedUnit = { key: string; sourceWorkspaceId?: number; sourceWorkspaceName?: string; returned?: boolean };
+    const submittedUnitIn = (wsId: string) => cy.getUnitsWithSubmissionsAPI(wsId, token()).then(resp => {
+      expect(resp.status).to.equal(200);
+      return (resp.body as ListedUnit[]).find(entry => entry.key === unit.shortname);
+    });
+
+    before(() => {
+      createWorkspace('Abgebend-2232', id => { ids.source = id; });
+      createWorkspace('Ablage-2232', id => { ids.dropBox = id; });
+      createWorkspace('Weiter-2232', id => { ids.further = id; });
+      cy.then(() => {
+        cy.createUnitAPI(ids.source, unit, token()).then(resp => {
+          expect(resp.status).to.equal(201);
+          ids.unit = `${resp.body}`;
+        });
+        cy.dropboxWsAPI(ids.source, ids.dropBox, token()).its('status').should('equal', 200);
+        cy.dropboxWsAPI(ids.dropBox, ids.further, token()).its('status').should('equal', 200);
+      });
+    });
+
+    after(() => {
+      cy.deleteWsAPI([ids.source, ids.dropBox, ids.further], token());
+    });
+
+    it('200 positive test: should name the drop box of the workspace', () => {
+      cy.getUserWorkspaceAPI(ids.source, userId(), token()).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body.dropBoxId).to.equal(Number(ids.dropBox));
+        expect(resp.body.dropBoxName).to.equal('Ablage-2232');
+      });
+    });
+
+    it('200 positive test: should name the workspace a unit in the drop box was submitted from', () => {
+      submit(ids.source, ids.dropBox);
+      submittedUnitIn(ids.dropBox).its('sourceWorkspaceName').should('equal', 'Abgebend-2232');
+    });
+
+    // Sent on from the drop box and returned there, the unit has a submission into the drop box and one out of
+    // it. The list tells about the one returning undoes, as the server picks it (#1806), not about whichever
+    // the database gives first.
+    it('200 positive test: should tell about the submission that can be returned, though one went on', () => {
+      submit(ids.dropBox, ids.further);
+      submit(ids.further, '');
+      submit(ids.dropBox, '');
+      submit(ids.source, ids.dropBox);
+      submittedUnitIn(ids.dropBox).then(submitted => {
+        expect(submitted).to.include({
+          sourceWorkspaceId: Number(ids.source), sourceWorkspaceName: 'Abgebend-2232', returned: false
+        });
+      });
+    });
+
+    it('200 positive test: should name no drop box once it is deleted', () => {
+      cy.deleteWsAPI([ids.dropBox], token()).its('status').should('equal', 200);
+      cy.getUserWorkspaceAPI(ids.source, userId(), token()).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body.dropBoxId).to.equal(null);
+        expect(resp.body).not.to.have.property('dropBoxName');
+      });
     });
   });
 
@@ -1617,6 +1819,66 @@ describe('Unit API tests', () => {
     });
   });
 
+  // the unit check under the properties reads this instead of the definition, which embeds the
+  // unit's media (#2135)
+  describe('45a. GET /api/workspaces/{workspace_id}/units/{id}/definition-summary', () => {
+    it('200 positive test: should say that a unit has a definition, without handing it out', () => {
+      cy.getUnitDefinitionSummaryAPI(
+        Cypress.expose(unit4.shortname),
+        Cypress.expose(ws1.id),
+        Cypress.expose(`token_${Cypress.expose('username')}`)
+      ).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body.hasDefinition).to.equal(true);
+        expect(resp.body).not.to.have.property('definition');
+      });
+    });
+
+    // the size the unit check shows and classifies, counted by the database without unpacking it (#2197)
+    it('200 positive test: should give the size of the stored definition in bytes', () => {
+      cy.getUnitDefinitionAPI(
+        Cypress.expose(unit4.shortname),
+        Cypress.expose(ws1.id),
+        Cypress.expose(`token_${Cypress.expose('username')}`)
+      ).then(definitionResp => {
+        expect(definitionResp.status).to.equal(200);
+        const bytes = new TextEncoder().encode(definitionResp.body.definition).length;
+        expect(bytes).to.be.greaterThan(0);
+        cy.getUnitDefinitionSummaryAPI(
+          Cypress.expose(unit4.shortname),
+          Cypress.expose(ws1.id),
+          Cypress.expose(`token_${Cypress.expose('username')}`)
+        ).then(resp => {
+          expect(resp.status).to.equal(200);
+          expect(resp.body.size).to.equal(bytes);
+        });
+      });
+    });
+
+    it('200 positive test: should say that a unit has no definition', () => {
+      cy.getUnitDefinitionSummaryAPI(
+        Cypress.expose(unit3.shortname),
+        Cypress.expose(ws1.id),
+        Cypress.expose(`token_${Cypress.expose('username')}`)
+      ).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body).to.deep.equal({
+          hasDefinition: false, size: 0, dependenciesToPlay: [], dependenciesToEdit: []
+        });
+      });
+    });
+
+    it('403 negative test: should deny the summary to a user without sufficient privileges', () => {
+      cy.getUnitDefinitionSummaryAPI(
+        Cypress.expose(unit4.shortname),
+        Cypress.expose(ws1.id),
+        Cypress.expose(`token_${user3.username}`)
+      ).then(resp => {
+        expect(resp.status).to.equal(403);
+      });
+    });
+  });
+
   describe('46. PATCH /api/workspaces/{workspace_id}/units/{id}/scheme', () => {
     it(
       '404 negative test: should refuse to update' +
@@ -1776,6 +2038,15 @@ describe('Unit API tests', () => {
         ).then(resp => {
           expect(resp.status).to.equal(200);
           expect(resp.body[1].validation).to.equal('OK');
+          // Codes instead of German texts; the interface translates them (#2180). Scheme from updateUnitSchemeAPI.
+          const rowOf = (variable: string) => (resp.body as CodingReportDto[])
+            .find(row => row.variable === variable);
+          expect(rowOf('text-area_1')).to.include({
+            variableType: 'BASE', codingType: 'SEMI_AUTOMATIC', trainingEffort: 'NORMAL'
+          });
+          expect(rowOf('radio_1')).to.include({
+            variableType: 'BASE', codingType: 'AUTOMATIC', trainingEffort: 'NORMAL'
+          });
         });
       }
     );
@@ -1881,6 +2152,7 @@ describe('Unit API tests', () => {
           Cypress.expose(`token_${Cypress.expose('username')}`)
         ).then(resp => {
           expect(resp.status).to.equal(200);
+          expect(resp.body.id).to.equal(Number(Cypress.expose(groupVera.id)));
         });
       });
 

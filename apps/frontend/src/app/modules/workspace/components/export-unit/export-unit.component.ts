@@ -1,7 +1,10 @@
-import { Component, Inject } from '@angular/core';
-import { BookletConfigDto, UnitDownloadSettingsDto } from '@studio-lite-lib/api-dto';
 import {
-  MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
+  Component, Inject, OnDestroy, signal
+} from '@angular/core';
+import { Subject, takeUntil } from 'rxjs';
+import { BookletConfigDto, UnitDownloadSettingsDto, UnitExportContentsDto } from '@studio-lite-lib/api-dto';
+import {
+  MAT_DIALOG_DATA, MatDialog, MatDialogRef, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
 } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatButton } from '@angular/material/button';
@@ -21,6 +24,8 @@ import { ExportUnitFileConfigComponent } from '../export-unit-file-config/export
 import { mapBookletConfigToModernKeys, normalizeLegacyBookletConfig } from '../../utils/booklet-config-export.utils';
 import { HasTakersPipe } from '../../pipes/has-takers.pipe';
 import { ExportFileSelection } from '../../utils/export-file-options.utils';
+import { ExportProblemsComponent } from '../export-problems/export-problems.component';
+import { exportProblems } from '../../utils/export-problems.utils';
 
 @Component({
   templateUrl: './export-unit.component.html',
@@ -35,7 +40,7 @@ import { ExportFileSelection } from '../../utils/export-file-options.utils';
     HasTakersPipe
   ]
 })
-export class ExportUnitComponent {
+export class ExportUnitComponent implements OnDestroy {
   unitExportSettings: UnitDownloadSettingsDto = {
     unitIdList: [],
     exportFormat: 'xml',
@@ -57,9 +62,18 @@ export class ExportUnitComponent {
   // The download button locks while the booklet id is invalid, so the reason shows while typing, not only on blur.
   readonly showErrorWhileTyping = new ShowOnDirtyErrorStateMatcher();
 
+  // undefined until the file config has the export contents; the download waits for them (#2119).
+  // null when they could not be read: the export stays possible, with a note that nothing was checked.
+  private readonly unitsWithExportProblemsState = signal<UnitExportContentsDto[] | null | undefined>(undefined);
+  readonly unitsWithExportProblems = this.unitsWithExportProblemsState.asReadonly();
+  private readonly problemsDialogOpen = signal(false);
+  private ngUnsubscribe = new Subject<void>();
+
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: { units: number[], bookletConfigSettings: BookletConfigDto },
-    public workspaceService: WorkspaceService
+    public workspaceService: WorkspaceService,
+    private dialogRef: MatDialogRef<ExportUnitComponent>,
+    private dialog: MatDialog
   ) {
     if (this.data && this.data.bookletConfigSettings) {
       this.bookletConfigSettings = normalizeLegacyBookletConfig(data.bookletConfigSettings);
@@ -77,5 +91,42 @@ export class ExportUnitComponent {
   // binding that was already checked.
   setFileSelection(selection: ExportFileSelection): void {
     Object.assign(this.unitExportSettings, selection);
+  }
+
+  setUnitsWithExportProblems(units: UnitExportContentsDto[] | null): void {
+    this.unitsWithExportProblemsState.set(units);
+  }
+
+  // The chosen units whose export would go wrong are named before it runs, with how to fix them (see
+  // exportProblems). Exporting anyway stays possible: the other units are fine.
+  download(): void {
+    if (this.problemsDialogOpen()) return;
+    const units = exportProblems(
+      this.unitExportSettings.unitIdList,
+      this.workspaceService.unitList,
+      this.unitsWithExportProblems() ?? null,
+      this.unitExportSettings.exportFormat,
+      this.unitExportSettings.addCodingScheme !== false
+    );
+    if (!units.length) {
+      this.dialogRef.close(this.unitExportSettings);
+      return;
+    }
+    this.problemsDialogOpen.set(true);
+    this.dialog.open(ExportProblemsComponent, {
+      width: '800px',
+      data: { units, exportFormat: this.unitExportSettings.exportFormat }
+    })
+      .afterClosed()
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(result => {
+        this.problemsDialogOpen.set(false);
+        if (result === true) this.dialogRef.close(this.unitExportSettings);
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
   }
 }

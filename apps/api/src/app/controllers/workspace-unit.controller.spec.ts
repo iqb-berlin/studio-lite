@@ -12,7 +12,6 @@ import {
   UnitSchemeDto
 } from '@studio-lite-lib/api-dto';
 import { StreamableFile } from '@nestjs/common';
-import { Response } from 'express';
 import { WorkspaceUnitController } from './workspace-unit.controller';
 import { AuthService } from '../services/auth.service';
 import { UnitService } from '../services/unit.service';
@@ -126,11 +125,17 @@ describe('WorkspaceUnitController', () => {
   // The access guards ask about the workspace in the path alone; the unit has to be held to it
   // before anything else is asked about the unit (#1775).
   it.each([
-    'findOnesProperties', 'findOnesMetadata', 'findOnesDefinition', 'findOnesScheme',
-    'patchUnitProperties', 'patchDefinition', 'patchScheme'
+    'findOnesProperties', 'findOnesMetadata', 'findOnesDefinition', 'findOnesDefinitionSummary', 'findOnesScheme',
+    'patchUnitProperties', 'patchOnesMetadata', 'patchDefinition', 'patchScheme'
   ] as const)('should hold the unit of %s to the workspace in its path', method => {
     expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype[method]).slice(0, 3))
       .toEqual([JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard]);
+  });
+
+  // whoever may write the properties may write the metadata, which were saved with them until #2200
+  it('should let only who may write reach patchOnesMetadata, as patchUnitProperties', () => {
+    expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype.patchOnesMetadata))
+      .toEqual([JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard]);
   });
 
   it('should hold the unit of removeUnit to the workspace in its path, after the group admin', () => {
@@ -205,42 +210,39 @@ describe('WorkspaceUnitController', () => {
     );
   });
 
-  describe('findAllWithProperties', () => {
-    it('should return properties', async () => {
-      const result: UnitPropertiesDto[] = [];
-      jest.spyOn(unitService, 'findAllWithProperties').mockResolvedValue(result);
-
-      expect(await controller.findAllWithProperties(1, null, null, 'other', createMock<Response>())).toBe(result);
-    });
-
-    it('should download report', async () => {
-      const mockFileBuffer = Buffer.from('test');
-      jest.spyOn(DownloadWorkspacesClass, 'getWorkspaceMetadataReport').mockResolvedValue(mockFileBuffer);
-      const res = createMock<Response>();
-
-      const result = await controller.findAllWithProperties(1, ['col'], [1], 'unit', res);
-
-      expect(DownloadWorkspacesClass.getWorkspaceMetadataReport).toHaveBeenCalled();
-      expect(res.set).toHaveBeenCalled();
-      expect(result).toBeInstanceOf(StreamableFile);
-    });
-  });
-
   describe('findExportContents', () => {
     it('should answer for every unit of the workspace which optional export files it fills', async () => {
       jest.spyOn(unitService, 'findAllExportSources').mockResolvedValue([
-        { id: 1, metadata: { profiles: [], items: [{ id: 'item1' }] }, scheme: '{}' },
-        { id: 2, metadata: null, scheme: '' }
+        {
+          id: 1, metadata: { profiles: [], items: [{ id: 'item1' }] }, scheme: '{}', variables: []
+        },
+        {
+          id: 2, metadata: null, scheme: '', variables: []
+        }
       ]);
       jest.spyOn(unitCommentService, 'findUnitIdsWithComments').mockResolvedValue(new Set([2]));
       jest.spyOn(unitRichNoteService, 'findUnitIdsWithNotes').mockResolvedValue(new Set([1]));
 
       expect(await controller.findExportContents(7)).toEqual([
         {
-          unitId: 1, metadata: false, items: true, codingScheme: true, comments: false, richNotes: true
+          unitId: 1,
+          metadata: false,
+          items: true,
+          codingScheme: true,
+          comments: false,
+          richNotes: true,
+          variableIdConflicts: [],
+          schemeProblems: []
         },
         {
-          unitId: 2, metadata: false, items: false, codingScheme: false, comments: true, richNotes: false
+          unitId: 2,
+          metadata: false,
+          items: false,
+          codingScheme: false,
+          comments: true,
+          richNotes: false,
+          variableIdConflicts: [],
+          schemeProblems: []
         }
       ]);
       expect(unitService.findAllExportSources).toHaveBeenCalledWith(7);

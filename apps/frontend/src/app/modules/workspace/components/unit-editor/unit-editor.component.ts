@@ -1,7 +1,8 @@
 import { Component, ElementRef, ViewChild } from '@angular/core';
 import { takeUntil } from 'rxjs';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { UnitDefinitionStore } from '../../classes/unit-definition-store';
+import { toUnitDependencies } from '@studio-lite/shared-code';
+import { ReportedDependencies, UnitDefinitionStore } from '../../classes/unit-definition-store';
 import { RolePipe } from '../../pipes/role.pipe';
 import { VeronaModuleDirective } from '../../../../directives/verona-module.directive';
 import { TrackIframeActivityDirective } from '../../../../directives/track-iframe-activity.directive';
@@ -47,6 +48,24 @@ export class UnitEditorComponent extends VeronaModuleDirective {
     return this.editorApiVersion >= UnitEditorComponent.ROLE_IN_CAPITALS_FROM ? role.toUpperCase() : role;
   }
 
+  // Editor spec 4.0 added dependenciesToPlay and dependenciesToEdit to the definition report (#1602).
+  private static readonly DEPENDENCIES_REPORTED_FROM = 4;
+
+  /**
+   * What the unit needs, as an editor that knows the lists reports it with a definition. A list it
+   * leaves out says there is nothing; an older editor reports nothing at all, and the stored lists
+   * stay as they are.
+   */
+  private reportedDependencies(
+    msgData: { dependenciesToPlay?: unknown; dependenciesToEdit?: unknown }
+  ): ReportedDependencies | undefined {
+    if (this.editorApiVersion < UnitEditorComponent.DEPENDENCIES_REPORTED_FROM) return undefined;
+    return {
+      toPlay: toUnitDependencies(msgData.dependenciesToPlay),
+      toEdit: toUnitDependencies(msgData.dependenciesToEdit)
+    };
+  }
+
   protected startSubscriptions(): void {
     this.subscribeForPostMessages();
     this.subscribeForSelectedUnitChange();
@@ -80,7 +99,6 @@ export class UnitEditorComponent extends VeronaModuleDirective {
         } else {
           this.editorApiVersion = 1;
         }
-        this.sessionId = UnitEditorComponent.getSessionId();
         this.sendUnitDefinition(this.workspaceService.selectedUnit$.getValue());
         break;
 
@@ -94,7 +112,8 @@ export class UnitEditorComponent extends VeronaModuleDirective {
                 ?.setData(
                   msgData.variables,
                   msgData.unitDefinition,
-                  typeof msgData.unitDefinitionType === 'string' ? msgData.unitDefinitionType : undefined
+                  typeof msgData.unitDefinitionType === 'string' ? msgData.unitDefinitionType : undefined,
+                  this.reportedDependencies(msgData)
                 );
               // } else { TODO: find solution for voeGetDefinitionRequest
               //   this.postMessageTarget.postMessage({
@@ -134,7 +153,7 @@ export class UnitEditorComponent extends VeronaModuleDirective {
 
   private subscribeForVeronaModuleLoaded(): void {
     this.getVeronaModuleId(
-      this.unitStores.metadataStore(),
+      this.unitStores.propertiesStore(),
       'editor'
     )
       .pipe(takeUntil(this.ngUnsubscribe))
@@ -168,7 +187,7 @@ export class UnitEditorComponent extends VeronaModuleDirective {
             sessionId: this.sessionId,
             editorConfig: {
               ...this.legacyDefinitionReportPolicy(),
-              directDownloadUrl: this.backendService.getDirectDownloadLink(),
+              directDownloadUrl: this.backendService.getDirectDownloadLink(this.workspaceService.selectedWorkspaceId),
               role: this.role(),
               sharedParameters: this.sharedParameters
             },

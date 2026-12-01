@@ -7,6 +7,8 @@ import {
   ChangePasswordDto,
   ConfigDto,
   AppLogoDto,
+  EffectsDto,
+  UnitValidationDto,
   MyDataDto,
   WorkspaceFullDto,
   WorkspaceSettingsDto,
@@ -14,12 +16,15 @@ import {
   UserWorkspaceFullDto,
   EmailTemplateDto
 } from '@studio-lite-lib/api-dto';
+import { ResourcePackageChoice } from '@studio-lite/shared-code';
 import { AppService, defaultAppConfig } from './app.service';
 import {
   authRequestContext, backgroundRequestContext, logoutContext, tokenRefreshContext
 } from '../interceptors/request-classification';
 import { succeeded } from '../utils/succeeded.utils';
 import { isNoAnswer } from '../utils/no-answer.utils';
+import { withTrimmedEmail } from '../utils/email.utils';
+import { randomSessionId } from '../utils/session-id.utils';
 
 /**
  * The API calls that belong to no single area: logging in and out, the token refresh, the user's own
@@ -32,6 +37,8 @@ import { isNoAnswer } from '../utils/no-answer.utils';
   providedIn: 'root'
 })
 export class BackendService {
+  private static readonly newSessionIdKey = 'new_session_id';
+
   constructor(
     @Inject('SERVER_URL') private readonly serverUrl: string,
     private appService: AppService,
@@ -41,12 +48,14 @@ export class BackendService {
 
   login(name: string, password: string, initLoginMode: boolean): Observable<boolean> {
     const sessionId = BackendService.getSessionIdFromToken();
+    const newSessionId = BackendService.getNewSessionId();
     return this.http.post<{ accessToken: string, refreshToken: string }>(
       `${this.serverUrl}${initLoginMode ? 'init-login' : 'login'}`,
       {
         username: name,
         password: password,
-        sessionId
+        sessionId,
+        newSessionId
       },
       { context: authRequestContext() }
     )
@@ -60,6 +69,11 @@ export class BackendService {
             };
             localStorage.setItem('id_token', accessToken);
             localStorage.setItem('refresh_token', refreshToken);
+            // Another tab may have replaced the id while this answer was on its way.
+            if (BackendService.getSessionIdFromToken(accessToken) === newSessionId &&
+              localStorage.getItem(BackendService.newSessionIdKey) === newSessionId) {
+              localStorage.removeItem(BackendService.newSessionIdKey);
+            }
             return this.getAuthData()
               .pipe(
                 map(authData => {
@@ -103,7 +117,7 @@ export class BackendService {
 
   setMyData(newMyData: MyDataDto): Observable<boolean> {
     return this.http
-      .patch<boolean>(`${this.serverUrl}my-data`, newMyData)
+      .patch<boolean>(`${this.serverUrl}my-data`, withTrimmedEmail(newMyData))
       .pipe(
         catchError(() => of(false))
       );
@@ -130,7 +144,7 @@ export class BackendService {
 
   getConfig(): Observable<ConfigDto | null> {
     return this.http
-      .get<ConfigDto | null>(`${this.serverUrl}admin/settings/config`, {})
+      .get<ConfigDto | null>(`${this.serverUrl}settings/config`, {})
       .pipe(
         catchError(() => of(defaultAppConfig))
       );
@@ -140,9 +154,28 @@ export class BackendService {
   // not offer an empty logo for saving over one it could not load (#1969).
   getAppLogo(): Observable<AppLogoDto | null | false> {
     return this.http
-      .get<AppLogoDto | null>(`${this.serverUrl}admin/settings/app-logo`, {})
+      .get<AppLogoDto | null>(`${this.serverUrl}settings/app-logo`, {})
       .pipe(
         catchError(() => of(false as const))
+      );
+  }
+
+  // A failure answers null: the start page then shows no snow, and the admin form says it could not load.
+  getEffects(): Observable<EffectsDto | null> {
+    return this.http
+      .get<EffectsDto>(`${this.serverUrl}settings/effects`, {})
+      .pipe(
+        catchError(() => of(null))
+      );
+  }
+
+  // A failure answers null: the technical validation then shows the size without a level, and the admin
+  // form says it could not load (#2229).
+  getUnitValidation(): Observable<UnitValidationDto | null> {
+    return this.http
+      .get<UnitValidationDto>(`${this.serverUrl}settings/unit-validation`, {})
+      .pipe(
+        catchError(() => of(null))
       );
   }
 
@@ -151,6 +184,15 @@ export class BackendService {
       .get<ResourcePackageDto[]>(`${this.serverUrl}resource-packages`, {})
       .pipe(
         catchError(() => of([]))
+      );
+  }
+
+  /** The default package per package name (#1358); none when they could not be read. */
+  getResourcePackageDefaults(): Observable<ResourcePackageChoice> {
+    return this.http
+      .get<ResourcePackageChoice>(`${this.serverUrl}resource-packages/defaults`)
+      .pipe(
+        catchError(() => of({}))
       );
   }
 
@@ -191,14 +233,19 @@ export class BackendService {
       .pipe(succeeded());
   }
 
-  getEmailTemplate(): Observable<EmailTemplateDto> {
+  // Without a stored template the API answers an empty one, so null means only that the load failed: the admin
+  // card says so instead of showing empty fields, and the user dialog offers no mail (#2188).
+  getEmailTemplate(): Observable<EmailTemplateDto | null> {
     return this.http
-      .get<EmailTemplateDto>(`${this.serverUrl}admin/settings/email-template`);
+      .get<EmailTemplateDto>(`${this.serverUrl}settings/email-template`)
+      .pipe(
+        catchError(() => of(null))
+      );
   }
 
   setEmailTemplate(emailTemplateDto: EmailTemplateDto): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}admin/settings/email-template`, emailTemplateDto)
+      .patch(`${this.serverUrl}settings/email-template`, emailTemplateDto)
       .pipe(succeeded());
   }
 
@@ -206,8 +253,26 @@ export class BackendService {
     return this.http.post<void>(`${this.serverUrl}activity`, {}, { context: backgroundRequestContext() });
   }
 
-  private static getSessionIdFromToken(): string | undefined {
-    const token = localStorage.getItem('id_token');
+  /**
+   * The id for the session a login opens, kept in the storage until a token names it. The server
+   * may open the session and its answer never arrive -- the page reloaded, the tab closed. The next
+   * login sends the same id and continues that session instead of leaving it behind (#2151).
+   *
+   * A login that does not open the session under it keeps it: a refused one, a review login, one
+   * that continued the session of the stored token, and one whose id another account holds -- the
+   * session a lost login opened under it may be another person's on the same browser profile, and
+   * stays theirs to continue. Once a token names the id, the session's id is in the token, and the
+   * next login without one gets a new id.
+   */
+  private static getNewSessionId(): string {
+    const storedId = localStorage.getItem(BackendService.newSessionIdKey);
+    if (storedId) return storedId;
+    const newId = randomSessionId();
+    localStorage.setItem(BackendService.newSessionIdKey, newId);
+    return newId;
+  }
+
+  private static getSessionIdFromToken(token: string | null = localStorage.getItem('id_token')): string | undefined {
     if (!token) return undefined;
     try {
       const base64Url = token.split('.')[1];

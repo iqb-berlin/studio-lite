@@ -1,5 +1,8 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import {
+  Component, ElementRef, signal, ViewChild
+} from '@angular/core';
 import { skip, takeUntil } from 'rxjs';
+import { UnitDependency } from '@studio-lite/shared-code';
 import { MatDialog } from '@angular/material/dialog';
 import { ShowCodingResultsComponent } from '@iqb/ngx-coding-components';
 import { UnitSchemeDto } from '@studio-lite-lib/api-dto';
@@ -18,7 +21,9 @@ import {
 import { PreviewDirective } from '../../../../directives/preview.directive';
 import { UnitState } from '../../../../models/verona.interface';
 import { TrackIframeActivityDirective } from '../../../../directives/track-iframe-activity.directive';
-import { matchDefinitionType } from '../../utils/definition-type-match.utils';
+import { matchDefinitionType, playerRejectsDefinitionType } from '../../utils/definition-type-match.utils';
+import { findMissingDependencies } from '../../utils/missing-dependencies.utils';
+import { InstalledDependenciesService } from '../../services/installed-dependencies.service';
 
 /**
  * The preview in the workspace: the unit as a test taker would see it, running in the player the
@@ -29,18 +34,24 @@ import { matchDefinitionType } from '../../utils/definition-type-match.utils';
   templateUrl: './unit-preview.component.html',
   styleUrls: ['./unit-preview.component.scss'],
   host: { class: 'unit-preview' },
+  // read once per workspace while the preview is shown, as the unit check does for itself (#2198)
+  providers: [InstalledDependenciesService],
   imports: [PreviewBarComponent, MatProgressSpinner, TrackIframeActivityDirective]
 })
 export class UnitPreviewComponent extends PreviewDirective {
   @ViewChild('hostingIframe') hostingIframe!: ElementRef;
   definitionTypeWarning = '';
+  /** What the unit needs to be played that the studio does not have (#1602); empty when nothing. */
+  readonly dependencyWarning = signal('');
+
   private dataParts!: Record<string, string> | null;
   private unitStateDataType: string | null = null;
 
   constructor(
     public previewService: PreviewService,
     public override errorDialog: MatDialog,
-    private router: Router
+    private router: Router,
+    private installedDependencies: InstalledDependenciesService
   ) {
     super();
   }
@@ -81,6 +92,7 @@ export class UnitPreviewComponent extends PreviewDirective {
       this.unitStateDataType = null;
       this.message = '';
       this.definitionTypeWarning = '';
+      this.dependencyWarning.set('');
       this.workspaceService
         .loadUnitProperties()
         .pipe(takeUntil(this.ngUnsubscribe))
@@ -96,7 +108,7 @@ export class UnitPreviewComponent extends PreviewDirective {
 
   private subscribeForVeronaModuleLoaded(): void {
     this.getVeronaModuleId(
-      this.unitStores.metadataStore(),
+      this.unitStores.propertiesStore(),
       'player'
     )
       .pipe(takeUntil(this.ngUnsubscribe))
@@ -128,7 +140,9 @@ export class UnitPreviewComponent extends PreviewDirective {
     const unitDef = unitDefinitionStore.getData();
     if (this.postMessageTarget) {
       this.definitionTypeWarning = this.getDefinitionTypeWarning(unitDef.definitionType);
+      this.updateDependencyWarning(unitDef.dependenciesToPlay);
       this.awaitPageListAfterRestart();
+      this.awaitProgressAfterRestart();
       if (this.playerApiVersion === 1) {
         this.postMessageTarget.postMessage(
           {
@@ -151,7 +165,7 @@ export class UnitPreviewComponent extends PreviewDirective {
             playerConfig: {
               ...this.legacyStateReportPolicy(),
               pagingMode: this.toPlayerValue(this.previewService.pagingMode.value),
-              directDownloadUrl: this.backendService.getDirectDownloadLink(),
+              directDownloadUrl: this.backendService.getDirectDownloadLink(this.workspaceService.selectedWorkspaceId),
               sharedParameters: this.sharedParameters
             },
             // a unit without a definition sends none, as the testcenter does, not an empty one (#719)
@@ -172,7 +186,7 @@ export class UnitPreviewComponent extends PreviewDirective {
    */
   private getDefinitionTypeWarning(definitionType: string | undefined): string {
     const player = this.moduleService.players[this.playerName];
-    if (!player || matchDefinitionType(definitionType, player.metadata?.model) !== 'incompatible') return '';
+    if (!player || !playerRejectsDefinitionType(definitionType, player)) return '';
     const alternatives = Object.values(this.moduleService.players)
       .filter(module => matchDefinitionType(definitionType, module.metadata?.model) === 'compatible')
       .map(module => module.nameAndVersion);
@@ -184,6 +198,39 @@ export class UnitPreviewComponent extends PreviewDirective {
       this.translateService.instant('workspace.definition-type-alternatives', { players: alternatives.join(', ') }) :
       this.translateService.instant('workspace.definition-type-no-alternative');
     return `${warning} ${hint}`;
+  }
+
+  /**
+   * A warning when the unit needs, to be played, a resource package, a widget or another file the
+   * studio does not have (#1602). The player still runs; it may only show part of the unit. Nothing
+   * is said of packages or widgets whose list cannot be read (#2198), and nothing for a unit left
+   * before the lists arrived.
+   */
+  private updateDependencyWarning(dependencies: UnitDependency[] | undefined): void {
+    this.dependencyWarning.set('');
+    if (!dependencies?.length) return;
+    const unitId = this.workspaceService.selectedUnit$.getValue();
+    this.installedDependencies.load(this.workspaceService.selectedWorkspaceId)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(installed => {
+        if (this.workspaceService.selectedUnit$.getValue() !== unitId) return;
+        const missing = findMissingDependencies(dependencies, installed);
+        // one whole sentence per kind, with only the names put in: the word order differs between languages
+        const sentences = ([
+          ['workspace.dependencies-missing-packages', missing.packages],
+          ['workspace.dependencies-missing-widgets', missing.widgets],
+          ['workspace.dependencies-missing-files', missing.files]
+        ] as const)
+          .filter(([, names]) => names.length > 0)
+          .map(([key, names]) => this.translateService.instant(key, { names: names.join(', ') }));
+        if (sentences.length === 0) return;
+        sentences.push(this.translateService.instant('workspace.dependencies-missing-hint'));
+        // packages and widgets can be installed; other files the studio does not keep at all
+        if (missing.packages.length > 0 || missing.widgets.length > 0) {
+          sentences.push(this.translateService.instant('workspace.dependencies-missing-install-hint'));
+        }
+        this.dependencyWarning.set(sentences.join(' '));
+      });
   }
 
   gotoUnit(target: string): void {

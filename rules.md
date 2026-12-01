@@ -3,9 +3,10 @@
 ## General Frontend Rules
 
 ### Internationalization (i18n)
-- **Rule**: Every user-facing text (German/English) in the frontend MUST be managed through translation keys in `assets/i18n/de.json` (and `en.json` if available).
+- **Rule**: Every user-facing text in the frontend MUST be managed through translation keys, in `assets/i18n/de.json` and in every other language file (`en.json`). A new text goes into all of them; `translation-files.spec.ts` fails otherwise and names the missing keys. Terms and style rules are in `TRANSLATION.md`.
 - **Rationale**: Hardcoded strings are strictly forbidden as they prevent proper localization and make the codebase harder to maintain.
 - **Preferred Solution**: Use the `translate` pipe in templates or the `TranslateService` in components to retrieve localized strings.
+- **Exception**: The names of the languages in the language menu stand in `UI_LANGUAGES` (`libs/shared-code`), each in its own language. They are not translated: whoever is looking for their language has to recognise it whatever language the page is in (#2175).
 
 ## TypeScript & Angular
 
@@ -38,6 +39,11 @@
 ### Dialog Results: Only the Confirming Button Confirms
 - **Rule**: Act on a dialog's result only when it is what its confirming button returns: `result === true` for `ConfirmDialogComponent`, the returned data (an object, a form) for a dialog that hands data back. `result !== false` on its own is not such a test.
 - **Rationale**: A `MatDialog` closed by Esc, by a click beside it or by navigation returns `undefined`, and `undefined !== false`. Written that way, a dismissed confirmation discarded unsaved work and deleted reviews and modules, and dismissed data dialogs ran on with `undefined` (#1844). The pattern had been fixed once before (79842c1c4) and came back with new dialogs.
+
+### Sorting: One Comparison for Text
+- **Rule**: Text a person reads — names, keys, item ids — is sorted with `compareText` or `byText` from `@studio-lite/shared-code`, in the frontend and in the API alike. Not with `<`, a `.sort()` without a comparison, `localeCompare`, or an `order` on a text column of a database query.
+- **Rule**: A Material table gets a `TextSortTableDataSource`, not a `MatTableDataSource` — ESLint rejects `new MatTableDataSource` in the frontend. A column that shows something other than it holds — a link, a number that arrives as text — says what it sorts by in a `sortingDataAccessor`.
+- **Rationale**: Sorted by character code, every upper-case name stands before the lower-case ones, umlauts stand behind z and `Unit10` before `Unit2`. And several tables show the order the API sent until a column header is clicked: if the two sides compare differently, the rows move on that click (#1872).
 
 ### Unit Testing: Asynchronous Tests
 - **Rule**: Prefer `fakeAsync` and `tick()` over `async/await` with `setTimeout` or manual `wait()` helpers for testing asynchronous logic.
@@ -179,7 +185,7 @@
 - **Examples**:
   - `UnitDownloadClass` and `DownloadWorkspacesClass` build what is downloaded; the controllers hand them the data and return the result.
   - `UnitImportData` and `UnitImportJsonData` read the import formats for `WorkspaceImportService`.
-  - `findOrphanedSessionIds` in `utils/` is asked by both `admin-user-controller.ts` (which displays them) and `SessionCleanupService` (which deletes them), so the two cannot drift into asking it in different words.
+  - `findOrphanedSessionIds` in `utils/` is asked by both `AuthService` (which deletes them for one user when an administrator asks) and `SessionCleanupService` (which deletes them all every hour), so the two cannot drift into asking it in different words.
 - **Rationale**: The services here run to a thousand lines and more, and what can be named on its own is what leaves without a fight. Once out, it is testable without the service's dependencies — and a second caller can have it.
 
 ## Workflow: Pull Requests and Tickets

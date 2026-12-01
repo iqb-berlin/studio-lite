@@ -9,7 +9,9 @@ import {
 } from '@studio-lite-lib/api-dto';
 import type AdmZip from 'adm-zip';
 import * as XmlBuilder from 'xmlbuilder2';
-import { toUnitXmlFormat, toVariableInfoListV1 } from '@studio-lite/shared-code';
+import {
+  derivedVariableId, hasCodingScheme, parseDerivedCodings, toUnitXmlFormat, toVariableInfoListV1
+} from '@studio-lite/shared-code';
 // Type-only, like every deep import into a package: should the package add an `exports` map, a
 // runtime require of this path would kill the boot -- see the import in api-file.decorator.ts.
 import type { XMLBuilder } from 'xmlbuilder2/lib/interfaces';
@@ -22,7 +24,7 @@ import { UnitRichNoteService } from '../services/unit-rich-note.service';
 import { hasItems, hasMetadataContent } from '../utils/unit-export-contents';
 import { LegacyMetadataDownloadClass } from './legacy-metadata-download.class';
 import { RichNotesDownloadClass } from './rich-notes-download.class';
-import { parseDerivedCodings } from '../utils/derived-codings';
+import { toUnitXmlDependencies } from '../utils/unit-dependencies';
 
 /**
  * A unit in the XML format the testcenter reads: the unit file with its references, and beside it
@@ -66,6 +68,7 @@ export class UnitXmlDownloadClass {
       unitMetadata,
       zip
     );
+    UnitXmlDownloadClass.addDependencies(definitionData, unitXml);
     UnitXmlDownloadClass.addVariables(definitionData, unitXml);
     if (unitDownloadSettings.addComments) {
       const comments = await unitCommentService.findOnesComments(unitId);
@@ -166,16 +169,30 @@ export class UnitXmlDownloadClass {
         Buffer.from(definitionData.definition)
       );
     } else {
+      // Without a definition there is no change of one to date: a stored date is left out, so that the
+      // next import does not take it for one (#2261).
       unitXml.root().ele({
         Definition: {
           '@player': unitMetadata.player || '',
-          '@editor': unitMetadata.editor || '',
-          ...(unitMetadata.lastChangedDefinition && {
-            '@lastChange': unitMetadata.lastChangedDefinition.toISOString()
-          })
+          '@editor': unitMetadata.editor || ''
         }
       });
     }
+  }
+
+  /** What the unit needs to be played and edited, which the testcenter checks for (#1602). */
+  static addDependencies(
+    definitionData: UnitDefinitionDto,
+    unitXml: XMLBuilder
+  ): void {
+    const dependencies = toUnitXmlDependencies(definitionData);
+    if (dependencies.length === 0) return;
+    const dependenciesElement = unitXml.root().ele('Dependencies');
+    dependencies.forEach(dependency => {
+      dependenciesElement.ele({
+        [dependency.element]: { '@for': dependency.target, '#': dependency.name }
+      });
+    });
   }
 
   static addVariables(
@@ -246,13 +263,13 @@ export class UnitXmlDownloadClass {
     schemeData: UnitSchemeDto,
     unitXml: XMLBuilder
   ): void {
-    const derivedCodings = parseDerivedCodings(schemeData);
+    const derivedCodings = parseDerivedCodings(schemeData?.scheme);
     if (derivedCodings.length === 0) return;
     const derivedVariablesElement = unitXml.root().ele('DerivedVariables');
     derivedCodings.forEach(coding => {
       derivedVariablesElement.ele({
         Variable: {
-          '@id': coding.alias || coding.id,
+          '@id': derivedVariableId(coding),
           '@type': UnitXmlDownloadClass.getDerivedVariableType(coding),
           '@format': '',
           '@nullable': false,
@@ -302,7 +319,8 @@ export class UnitXmlDownloadClass {
           ...(unitMetadata.schemeType && {
             '@schemeType': unitMetadata.schemeType
           }),
-          ...(unitMetadata.lastChangedScheme && {
+          // a reference without a scheme keeps its schemer, but has no change to date (#2261)
+          ...(hasCodingScheme(schemeData?.scheme) && unitMetadata.lastChangedScheme && {
             '@lastChange': unitMetadata.lastChangedScheme.toISOString()
           }),
           ...(schemeData?.scheme && { '#': `${unitMetadata.key}.vocs` })

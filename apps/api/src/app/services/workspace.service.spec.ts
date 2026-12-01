@@ -1,4 +1,5 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
@@ -99,48 +100,19 @@ describe('WorkspaceService', () => {
   });
 
   // A group admin used to get a person's workspaces in every group, names and access levels
-  // included (#1650).
-  describe('findAllInAdministeredGroups', () => {
-    const personsWorkspaces = [
-      { id: 1, groupId: 10 },
-      { id: 2, groupId: 20 },
-      { id: 3, groupId: 30 }
-    ] as UsersWorkspaceInListDto[];
+  // included (#1650). The group is now the one in the path (#1216).
+  describe('findAllInGroup', () => {
+    it('should keep only the workspaces of the group', async () => {
+      jest.spyOn(service, 'findAll').mockResolvedValue([
+        { id: 1, groupId: 10 },
+        { id: 2, groupId: 20 },
+        { id: 3, groupId: 10 }
+      ] as UsersWorkspaceInListDto[]);
 
-    beforeEach(() => {
-      jest.spyOn(service, 'findAll').mockResolvedValue(personsWorkspaces);
-    });
-
-    it('should keep only the workspaces in groups the requester administers', async () => {
-      (usersService.getUserIsAdmin as jest.Mock).mockResolvedValue(false);
-      (workspaceGroupAdminRepository.find as jest.Mock).mockResolvedValue([
-        { workspaceGroupId: 10 }, { workspaceGroupId: 30 }
-      ] as WorkspaceGroupAdmin[]);
-
-      const result = await service.findAllInAdministeredGroups(5, 7);
+      const result = await service.findAllInGroup(5, 10);
 
       expect(service.findAll).toHaveBeenCalledWith(5);
-      expect(workspaceGroupAdminRepository.find).toHaveBeenCalledWith({
-        where: { userId: 7 },
-        select: { workspaceGroupId: true }
-      });
       expect(result.map(workspace => workspace.id)).toEqual([1, 3]);
-    });
-
-    it('should answer with nothing for a person who works in none of the requester\'s groups', async () => {
-      (usersService.getUserIsAdmin as jest.Mock).mockResolvedValue(false);
-      (workspaceGroupAdminRepository.find as jest.Mock).mockResolvedValue([
-        { workspaceGroupId: 99 }
-      ] as WorkspaceGroupAdmin[]);
-
-      expect(await service.findAllInAdministeredGroups(5, 7)).toEqual([]);
-    });
-
-    it('should let an administrator see all of them', async () => {
-      (usersService.getUserIsAdmin as jest.Mock).mockResolvedValue(true);
-
-      expect(await service.findAllInAdministeredGroups(5, 1)).toBe(personsWorkspaces);
-      expect(workspaceGroupAdminRepository.find).not.toHaveBeenCalled();
     });
   });
 
@@ -189,6 +161,20 @@ describe('WorkspaceService', () => {
       expect(groups.map(({ id, workspaces }) => ({ id, workspaces: workspaces.map(workspace => workspace.id) })))
         .toEqual([{ id: 1, workspaces: [10, 20] }, { id: 2, workspaces: [] }]);
       expect(workspaceUsersRepository.find).not.toHaveBeenCalled();
+    });
+
+    it('should sort the groups and the workspaces of each as a dictionary does (#1872)', async () => {
+      (workspaceGroupRepository.find as jest.Mock)
+        .mockResolvedValue([{ id: 1, name: 'Zebra' }, { id: 2, name: 'apfel' }, { id: 3, name: 'Ärger' }]);
+      (workspaceRepository.find as jest.Mock).mockResolvedValue([
+        { id: 10, groupId: 2, name: 'Klasse 10' }, { id: 20, groupId: 2, name: 'klasse 9' }
+      ]);
+      (unitsRepository.find as jest.Mock).mockResolvedValue([]);
+
+      const groups = await service.findAllGroupwise();
+
+      expect(groups.map(group => group.name)).toEqual(['apfel', 'Ärger', 'Zebra']);
+      expect(groups[0].workspaces.map(workspace => workspace.name)).toEqual(['klasse 9', 'Klasse 10']);
     });
 
     describe('for the groups', () => {
@@ -297,6 +283,18 @@ describe('WorkspaceService', () => {
     });
   });
 
+  describe('findAllByGroup', () => {
+    it('should sort the workspaces of the group as a dictionary does (#1872)', async () => {
+      (workspaceRepository.find as jest.Mock)
+        .mockResolvedValue([{ id: 1, name: 'b' }, { id: 2, name: 'A 10' }, { id: 3, name: 'a 2' }]);
+      (unitsRepository.find as jest.Mock).mockResolvedValue([]);
+
+      const workspaces = await service.findAllByGroup(7);
+
+      expect(workspaces.map(workspace => workspace.name)).toEqual(['a 2', 'A 10', 'b']);
+    });
+  });
+
   describe('findAllWorkspaceGroups', () => {
     it('should return groups', async () => {
       const ws = { id: 1, settings: { unitGroups: ['g1'] } };
@@ -317,6 +315,16 @@ describe('WorkspaceService', () => {
       );
 
       expect(await service.findAllWorkspaceGroups(1)).toEqual(['A', 'B', 'C']);
+    });
+
+    it('should sort the groups as a dictionary does (#1872)', async () => {
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ id: 1, settings: { unitGroups: ['Zusatz'] } });
+      (unitsRepository.find as jest.Mock).mockResolvedValue(
+        [{ groupName: 'lesen' }, { groupName: 'Gruppe 10' }, { groupName: 'Ökologie' }, { groupName: 'Gruppe 2' }]
+      );
+
+      expect(await service.findAllWorkspaceGroups(1))
+        .toEqual(['Gruppe 2', 'Gruppe 10', 'lesen', 'Ökologie', 'Zusatz']);
     });
 
     it('should take the groups of the units alone when the settings name none', async () => {
@@ -545,6 +553,33 @@ describe('WorkspaceService', () => {
         { groupName: 'Beta' }
       );
     });
+
+    // #2131: the units' column holds 50 characters; a rename changed the settings and then failed on
+    // the units with a server problem
+    it.each([
+      ['add', { operation: 'add', groupName: 'G'.repeat(51) }],
+      ['rename to', { operation: 'rename', groupName: 'old', newGroupName: 'G'.repeat(51) }]
+    ])('should refuse to %s a group of more than 50 characters before writing', async (_, dto) => {
+      await expect(service.patchGroupName(1, dto as unknown as RenameGroupNameDto))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(workspaceRepository.save).not.toHaveBeenCalled();
+      expect(unitsRepository.update).not.toHaveBeenCalled();
+    });
+
+    // #2131: a longer group stored before can be renamed into one that fits
+    it('should rename a group of more than 50 characters to a shorter one', async () => {
+      const ws = { id: 1, settings: { unitGroups: ['G'.repeat(60)] } };
+      jest.spyOn(workspaceRepository, 'findOne').mockResolvedValue(ws as unknown as Workspace);
+
+      await service.patchGroupName(1, {
+        operation: 'rename',
+        groupName: 'G'.repeat(60),
+        newGroupName: 'Kurz'
+      } as unknown as RenameGroupNameDto);
+
+      expect(ws.settings.unitGroups).toEqual(['Kurz']);
+      expect(workspaceRepository.save).toHaveBeenCalled();
+    });
   });
 
   describe('dropBoxIdOf', () => {
@@ -615,7 +650,8 @@ describe('WorkspaceService', () => {
       (workspaceRepository.findOne as jest.Mock)
         .mockImplementation(async ({ where }) => ([ws].find(w => w.id === Number(where.id)) ?? null));
 
-      await expect(service.patchDropBoxId('1' as unknown as number, 1)).rejects.toThrow(AdminWorkspaceNotFoundException);
+      await expect(service.patchDropBoxId('1' as unknown as number, 1))
+        .rejects.toThrow(AdminWorkspaceNotFoundException);
     });
   });
 
@@ -670,7 +706,8 @@ describe('WorkspaceService', () => {
         itemMDProfile: itemProfile
       } as WorkspaceSettingsDto);
 
-      it('keeps the stored profiles and does not reclassify when the PATCH does not carry the profile keys', async () => {
+      it('keeps the stored profiles and does not reclassify when the PATCH does not carry ' +
+        'the profile keys', async () => {
         const ws = { id: 1, settings: storedSettings() };
         (workspaceRepository.findOne as jest.Mock).mockResolvedValue(ws);
         (unitService.getUnitIdsByWorkspaceId as jest.Mock).mockResolvedValue([7, 8]);

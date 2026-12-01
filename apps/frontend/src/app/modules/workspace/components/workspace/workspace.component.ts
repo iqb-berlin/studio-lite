@@ -5,9 +5,11 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { UserWorkspaceFullDto } from '@studio-lite-lib/api-dto';
 import {
-  filter, Subject, takeUntil, takeWhile
+  EMPTY, filter, Observable, Subject, switchMap, take, takeUntil, takeWhile
 } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
+import { compareText } from '@studio-lite/shared-code';
 import { ModuleService } from '../../../../services/module.service';
 import { AppService } from '../../../../services/app.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
@@ -38,6 +40,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   uploadProcessId = '';
   navTabs: { name: string; duplicable: boolean }[] = [
     { name: 'properties', duplicable: false },
+    { name: 'metadata', duplicable: true },
     { name: 'editor', duplicable: true },
     { name: 'preview', duplicable: true },
     { name: 'schemer', duplicable: true },
@@ -52,6 +55,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   routingOutlet = 'primary';
   private ngUnsubscribe = new Subject<void>();
   private userId = 0;
+  private readonly settingsSaving$: Observable<boolean>;
 
   constructor(
     public appService: AppService,
@@ -72,6 +76,8 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
       unitGroups: [],
       stableModulesOnly: true
     };
+    this.workspaceService.setSettingsLoaded(false);
+    this.settingsSaving$ = toObservable(this.workspaceService.settingsSaving);
   }
 
   ngOnInit(): void {
@@ -106,14 +112,23 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   }
 
   private fetchUserWorkspaceDataForUser(): void {
-    this.appBackendService.getUserWorkspaceData(
-      this.workspaceService.selectedWorkspaceId,
-      this.appService.authData.userId
+    // Saved with another profile, the settings leave the open unit, and the workspace is built anew while
+    // they are being saved. Asked for meanwhile, the server could answer with the ones before (#2243). So the
+    // request waits for a save under way, and a save that begins before the answer drops it and asks again.
+    this.settingsSaving$.pipe(
+      switchMap(saving => (saving ? EMPTY : this.appBackendService.getUserWorkspaceData(
+        this.workspaceService.selectedWorkspaceId,
+        this.appService.authData.userId
+      ))),
+      take(1),
+      takeUntil(this.ngUnsubscribe)
     ).subscribe(
       wResponse => {
         if (wResponse) {
           this.initWorkspace(wResponse);
         } else {
+          // the defaults are all the settings there are: what waits for them must not wait forever
+          this.workspaceService.setSettingsLoaded(true);
           this.snackBar.open(
             this.translateService.instant('workspace.workspace-not-loaded'),
             this.translateService.instant('error'),
@@ -133,11 +148,22 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   private initWorkspace(workspace: UserWorkspaceFullDto): void {
     this.workspaceService.selectedWorkspaceName = `${workspace.groupName}: ${workspace.name}`;
     this.workspaceService.groupId = workspace.groupId || 0;
-    this.workspaceService.dropBoxId = workspace.dropBoxId;
+    this.workspaceService.setDropBox(workspace.dropBoxId, workspace.dropBoxName);
     this.appService.appConfig.setPageTitle(this.workspaceService.selectedWorkspaceName);
     if (workspace.settings) {
-      this.workspaceService.workspaceSettings = workspace.settings;
+      // The unit list asks for the groups itself, and its answer may be here already. Replaced by
+      // the stored settings, the group select was empty, or listed only the groups added by hand,
+      // in the order they were added (#1872). The stored ones stand in until that answer comes.
+      const loadedGroups = this.workspaceService.workspaceSettings.unitGroups;
+      this.workspaceService.workspaceSettings = {
+        ...workspace.settings,
+        unitGroups: loadedGroups?.length ?
+          loadedGroups :
+          [...workspace.settings.unitGroups || []].sort(compareText)
+      };
     }
+    // stored or not, the settings are now the workspace's own, not the defaults it was entered with
+    this.workspaceService.setSettingsLoaded(true);
     this.workspaceService.setWorkspaceGroupStates();
     this.workspaceService.loadRichNoteTags();
 
@@ -150,5 +176,8 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
+    // The settings stay in the service, but they count as loaded only while this workspace is open: the
+    // hidden-route guard took them for current when the workspace was opened again later (#2223).
+    this.workspaceService.setSettingsLoaded(false);
   }
 }

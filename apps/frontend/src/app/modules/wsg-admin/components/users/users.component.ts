@@ -1,5 +1,5 @@
 import {
-  MatTableDataSource, MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell,
+  MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell,
   MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow
 } from '@angular/material/table';
 import {
@@ -29,6 +29,9 @@ import { ACCESS_LEVELS } from '../../models/access-levels';
 import { RolesHeaderComponent } from '../roles-header/roles-header.component';
 import { EntriesDividerComponent } from '../../../../components/entries-divider/entries-divider.component';
 import { ChangeResultService } from '../../../../services/change-result.service';
+import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { UserFullNamePipe } from '../../../../pipes/user-full-name.pipe';
+import { sortNameColumnAsShown } from '../../../../utils/user-name-sort.utils';
 
 @Component({
   selector: 'studio-lite-users',
@@ -39,13 +42,13 @@ import { ChangeResultService } from '../../../../services/change-result.service'
     SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader,
     MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatTooltip, EntriesDividerComponent,
     MatRadioButton, FormsModule, IsSelectedIdPipe, TranslateModule,
-    RolesHeaderComponent, MatFabButton, MatIcon
+    RolesHeaderComponent, MatFabButton, MatIcon, UserFullNamePipe
   ]
 })
 export class UsersComponent implements OnInit, OnDestroy {
   private ngUnsubscribe = new Subject<void>();
   private accessRightsRequest?: Subscription;
-  objectsDatasource = new MatTableDataSource<UserFullDto>([]);
+  objectsDatasource = new TextSortTableDataSource<UserFullDto>([]);
   displayedColumns = ['name', 'displayName', 'isAdmin', 'email', 'description'];
   tableSelectionCheckbox = new SelectionModel <UserFullDto>(true, []);
   tableSelectionRow = new SelectionModel <UserFullDto>(false, []);
@@ -121,7 +124,8 @@ export class UsersComponent implements OnInit, OnDestroy {
     if (this.selectedUser) {
       this.appService.dataLoading = true;
       this.isLoadingAccessRights = true;
-      this.accessRightsRequest = this.backendService.getWorkspacesByUser(this.selectedUser)
+      this.accessRightsRequest = this.backendService
+        .getWorkspacesByUser(this.wsgAdminService.selectedWorkspaceGroupId.value, this.selectedUser)
         .pipe(takeUntil(this.ngUnsubscribe))
         .subscribe(
           (workspaces: UsersWorkspaceInListDto[] | null) => {
@@ -137,13 +141,14 @@ export class UsersComponent implements OnInit, OnDestroy {
   }
 
   private setObjectsDatasource(users: UserFullDto[]): void {
-    this.objectsDatasource = new MatTableDataSource(users);
+    this.objectsDatasource = new TextSortTableDataSource(users);
     this.objectsDatasource
       .filterPredicate = (userList: UserFullDto, filter) => [
         'name', 'firstName', 'lastName', 'email', 'description'
       ].some(column => (userList[column as keyof UserFullDto] as string || '')
         .toLowerCase()
         .includes(filter));
+    sortNameColumnAsShown(this.objectsDatasource);
     this.objectsDatasource.sort = this.sort;
   }
 
@@ -154,8 +159,9 @@ export class UsersComponent implements OnInit, OnDestroy {
       if (this.userWorkspaces.hasChanged) {
         this.appService.dataLoading = true;
         this.backendService.setWorkspacesByUser(
+          this.wsgAdminService.selectedWorkspaceGroupId.value,
           this.selectedUser,
-          this.userWorkspaces.getChecks(this.wsgAdminService.selectedWorkspaceGroupId.value)
+          this.userWorkspaces.getChecks()
         )
           .pipe(takeUntil(this.ngUnsubscribe))
           .subscribe(

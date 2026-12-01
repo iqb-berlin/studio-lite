@@ -16,7 +16,7 @@ import { WorkspaceBackendService } from '../modules/workspace/services/workspace
 import { WorkspaceService } from '../modules/workspace/services/workspace.service';
 import { UnitStoresService } from '../modules/workspace/services/unit-stores.service';
 import { UnitDefinitionStore } from '../modules/workspace/classes/unit-definition-store';
-import { UnitMetadataStore } from '../modules/workspace/classes/unit-metadata-store';
+import { UnitPropertiesStore } from '../modules/workspace/classes/unit-properties-store';
 import { ModuleService } from '../services/module.service';
 import { VeronaModuleClass } from '../models/verona-module.class';
 import { VeronaModuleDirective } from './verona-module.directive';
@@ -217,6 +217,21 @@ describe('VeronaModuleDirective', () => {
     expect(backendService.getUnitDefinition).toHaveBeenCalledTimes(1);
   });
 
+  // A module kept for the next unit tells the units apart only by the session it is started under,
+  // the same for a unit each time and another for every other unit (#2172).
+  it('starts each unit under a session of its own', () => {
+    const { directive, backendService } = createDirective();
+    backendService.getUnitDefinition.mockReturnValue(of({ definition: 'x', variables: [] }));
+    const sessions: string[] = [];
+    directive.postStore.mockImplementation(() => sessions.push(directive.sessionId));
+
+    [5, 6, 5].forEach(unitId => directive.sendUnitDefinition(unitId));
+
+    expect(sessions[0]).not.toBe('');
+    expect(sessions[1]).not.toBe(sessions[0]);
+    expect(sessions[2]).toBe(sessions[0]);
+  });
+
   it('returns empty module id when metadata store is missing', async () => {
     const { directive } = createDirective();
 
@@ -228,7 +243,7 @@ describe('VeronaModuleDirective', () => {
   it('loads module list before resolving module id', async () => {
     const { directive, moduleService } = createDirective();
 
-    const metadataStore = new UnitMetadataStore({ id: 1, player: 'player-id' } as UnitPropertiesDto);
+    const propertiesStore = new UnitPropertiesStore({ id: 1, player: 'player-id' } as UnitPropertiesDto);
     const module = new VeronaModuleClass({
       key: 'module-1',
       sortKey: 'module-1',
@@ -251,7 +266,7 @@ describe('VeronaModuleDirective', () => {
 
     const matchSpy = jest.spyOn(VeronaModuleFactory, 'getBestMatch').mockReturnValue('module-1');
 
-    const moduleId = await firstValueFrom(directive.getVeronaModuleId(metadataStore, 'player'));
+    const moduleId = await firstValueFrom(directive.getVeronaModuleId(propertiesStore, 'player'));
 
     expect(moduleService.loadList).toHaveBeenCalled();
     expect(matchSpy).toHaveBeenCalledWith('player-id', ['module-1']);
@@ -264,9 +279,9 @@ describe('VeronaModuleDirective', () => {
   it('resolves the module id from the list it holds without loading the list again', async () => {
     const { directive, moduleService } = createDirective();
     moduleService.players = { 'player@1.2': createModule('player@1.2') };
-    const metadataStore = new UnitMetadataStore({ id: 1, player: 'player@1.1' } as UnitPropertiesDto);
+    const propertiesStore = new UnitPropertiesStore({ id: 1, player: 'player@1.1' } as UnitPropertiesDto);
 
-    const moduleId = await firstValueFrom(directive.getVeronaModuleId(metadataStore, 'player'));
+    const moduleId = await firstValueFrom(directive.getVeronaModuleId(propertiesStore, 'player'));
 
     expect(moduleService.loadList).not.toHaveBeenCalled();
     expect(moduleId).toBe('player@1.2');

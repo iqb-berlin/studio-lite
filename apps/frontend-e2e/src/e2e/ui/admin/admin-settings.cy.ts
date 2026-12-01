@@ -10,6 +10,7 @@ import {
   clickIndexTabAdmin
 } from '../../../support/helpers';
 import { baseGroup } from '../../../support/testData';
+import { getAppTitle } from '../../../support/app.po';
 
 describe('Admin Settings Tab Configuration', () => {
   before(() => {
@@ -23,7 +24,7 @@ describe('Admin Settings Tab Configuration', () => {
     it('saves a start-page warning message', () => {
       goToSettings();
       setFormControl('globalWarningText', 'System-Wartung am 01.01.2026');
-      saveAndExpect('PATCH', '/api/admin/settings/config', 'saveConfig', 0);
+      saveAndExpect('PATCH', '/api/settings/config', 'saveConfig', 0);
     });
 
     it('saves application title and HTML content', () => {
@@ -31,7 +32,7 @@ describe('Admin Settings Tab Configuration', () => {
       setFormControl('appTitle', 'IQB Studio Test');
       setFormControl('introHtml', '<p>Willkommen im Testsystem</p>');
       setFormControl('imprintHtml', '<p>Impressum Test</p>');
-      saveAndExpect('PATCH', '/api/admin/settings/config', 'saveConfigFull', 0);
+      saveAndExpect('PATCH', '/api/settings/config', 'saveConfigFull', 0);
     });
 
     it('sets a warning expiration time to a day after today', () => {
@@ -47,7 +48,7 @@ describe('Admin Settings Tab Configuration', () => {
       setFormControl('globalWarningExpiredDay', `${day}.${month}.${year}`);
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/config',
+        '/api/settings/config',
         'saveConfigWithDate',
         0
       );
@@ -65,15 +66,51 @@ describe('Admin Settings Tab Configuration', () => {
       login(Cypress.expose('username'), Cypress.expose('password'));
     });
 
+    // An administrator writes each text once per language; one missing in a language is the German one.
+    // The English page is loaded as a page of its own, since the language is fixed when it loads (#2186).
+    it('shows each text in the language of the interface, or the German one where it has none', () => {
+      goToSettings();
+      setFormControl('appTitle', 'Studio Deutsch');
+      setFormControl('introHtml', '<p>Willkommen im Studio</p>');
+      cy.get('[data-cy="admin-app-config-language-en"]').click();
+      clearFormControl('appTitle');
+      setFormControl('introHtml', '<p>Welcome to the studio</p>');
+      saveAndExpect('PATCH', '/api/settings/config', 'saveConfigPerLanguage', 0);
+      cy.get('@saveConfigPerLanguage').its('request.body').should('deep.include', {
+        appTitle: { de: 'Studio Deutsch', en: '' },
+        introHtml: { de: '<p>Willkommen im Studio</p>', en: '<p>Welcome to the studio</p>' }
+      });
+
+      cy.visit('/index.html#/en/home');
+      cy.get('html').should('have.attr', 'lang', 'en');
+      cy.get('studio-lite-app-info').should('contain.text', 'Welcome to the studio');
+      getAppTitle().should('contain.text', 'Studio Deutsch');
+
+      // back to German through the menu: the address stays in the language the page was loaded in
+      cy.get('[data-cy="language-menu"]').click();
+      cy.get('[data-cy="language-de"]').click();
+      cy.location('hash').should('eq', '#/home');
+      cy.get('html').should('have.attr', 'lang', 'de');
+      cy.get('studio-lite-app-info').should('contain.text', 'Willkommen im Studio');
+    });
+
     it('clears the warning message and restores defaults', () => {
       goToSettings();
+      clearFormControl('globalWarningText');
+      // The settings outlast the reset before each spec. An emptied title stays empty (#1964), and
+      // core/app.cy.ts, which looks for the title, saw it only while the config was still loading.
+      setFormControl('appTitle', 'IQB-Studio');
+      clearFormControl('introHtml');
+      clearFormControl('imprintHtml');
+      // the English texts as well, where an empty field shows the German one (#2186)
+      cy.get('[data-cy="admin-app-config-language-en"]').click();
       clearFormControl('globalWarningText');
       clearFormControl('appTitle');
       clearFormControl('introHtml');
       clearFormControl('imprintHtml');
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/config',
+        '/api/settings/config',
         'saveConfigClean',
         0
       );
@@ -91,7 +128,7 @@ describe('Admin Settings Tab Configuration', () => {
         .type('Dear {{user}},\n\nWelcome to Studio Lite.', { force: true, parseSpecialCharSequences: false });
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/email-template',
+        '/api/settings/email-template',
         'saveEmailTemplate',
         1
       );
@@ -103,7 +140,7 @@ describe('Admin Settings Tab Configuration', () => {
       clearFormControl('emailBody');
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/email-template',
+        '/api/settings/email-template',
         'clearEmailTemplate',
         1
       );
@@ -118,7 +155,7 @@ describe('Admin Settings Tab Configuration', () => {
       let release = (): void => undefined;
       const held = new Promise<void>(resolve => { release = resolve; });
       let saves = 0;
-      cy.intercept('PATCH', '/api/admin/settings/email-template', req => {
+      cy.intercept('PATCH', '/api/settings/email-template', req => {
         saves += 1;
         if (saves === 1) req.on('response', () => held);
       }).as('saveEmailTemplateSlowly');
@@ -129,10 +166,10 @@ describe('Admin Settings Tab Configuration', () => {
       // within the 10 s the held answer may wait, so that a missing lock fails here and says so
       cy.get('[data-cy="admin-email-template-save-button"]', { timeout: 2000 }).should('be.disabled');
       cy.then(() => release());
-      cy.wait('@saveEmailTemplateSlowly').its('request.body.emailSubject').should('equal', 'Vorher');
+      cy.wait('@saveEmailTemplateSlowly').its('request.body.emailSubject.de').should('equal', 'Vorher');
 
       saveButton().should('be.enabled').click();
-      cy.wait('@saveEmailTemplateSlowly').its('request.body.emailSubject').should('equal', 'Vorher danach');
+      cy.wait('@saveEmailTemplateSlowly').its('request.body.emailSubject.de').should('equal', 'Vorher danach');
       saveButton().should('be.disabled');
     });
   });
@@ -141,7 +178,7 @@ describe('Admin Settings Tab Configuration', () => {
   describe('Logo and Colors card', () => {
     // Saving the empty form shown after a failed load would replace the stored logo (#1969).
     it('offers no saving of logo and colors that could not be loaded', () => {
-      cy.intercept('GET', '/api/admin/settings/app-logo', { statusCode: 500 });
+      cy.intercept('GET', '/api/settings/app-logo', { statusCode: 500 });
       goToSettings();
       cy.get('[data-cy="admin-app-logo-not-loaded"]').should('exist');
       cy.get('[formcontrolname="bodyBackground"]').should('not.exist');
@@ -150,7 +187,7 @@ describe('Admin Settings Tab Configuration', () => {
     it('replaces the red to black logo', () => {
       goToSettings();
       cy.loadModule('iqb-logo-black.png');
-      saveAndExpect('PATCH', '/api/admin/settings/app-logo', 'saveLogo', 2);
+      saveAndExpect('PATCH', '/api/settings/app-logo', 'saveLogo', 2);
     });
 
     it('saves a custom application background color', () => {
@@ -158,7 +195,7 @@ describe('Admin Settings Tab Configuration', () => {
       setFormControl('bodyBackground', '#f0f4f8');
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/app-logo',
+        '/api/settings/app-logo',
         'saveBackground',
         2
       );
@@ -177,7 +214,7 @@ describe('Admin Settings Tab Configuration', () => {
       setFormControl('boxBackground', '#ffffff');
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/app-logo',
+        '/api/settings/app-logo',
         'saveBoxBackground',
         2
       );
@@ -197,7 +234,7 @@ describe('Admin Settings Tab Configuration', () => {
       clearFormControl('boxBackground');
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/app-logo',
+        '/api/settings/app-logo',
         'originalBackground',
         2
       );
@@ -227,9 +264,9 @@ describe('Admin Settings Tab Configuration', () => {
       clearFormControl('testTakersXsdUrl');
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/unit-export-config',
+        '/api/settings/unit-export-config',
         'clearUnitExport',
-        3
+        4
       );
     });
 
@@ -240,9 +277,9 @@ describe('Admin Settings Tab Configuration', () => {
       setFormControl('testTakersXsdUrl', testTakersXsdUrl);
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/unit-export-config',
+        '/api/settings/unit-export-config',
         'saveUnitExport',
-        3
+        4
       );
     });
   });
@@ -261,9 +298,9 @@ describe('Admin Settings Tab Configuration', () => {
       clearFormControl('csvUrl');
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/profiles-registry',
+        '/api/settings/profiles-registry',
         'clearRegistry',
-        4
+        5
       );
     });
 
@@ -272,9 +309,9 @@ describe('Admin Settings Tab Configuration', () => {
       setFormControl('csvUrl', testUrl);
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/profiles-registry',
+        '/api/settings/profiles-registry',
         'saveRegistry',
-        4
+        5
       );
     });
 
@@ -299,9 +336,9 @@ describe('Admin Settings Tab Configuration', () => {
       setFormControl('csvUrl', originalUrl);
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/profiles-registry',
+        '/api/settings/profiles-registry',
         'saveRegistry',
-        4
+        5
       );
 
       // checks that we have only 33 profiles
@@ -332,9 +369,9 @@ describe('Admin Settings Tab Configuration', () => {
         .type(validJson, { parseSpecialCharSequences: false, delay: 0 });
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/missings-profiles',
+        '/api/settings/missings-profiles',
         'saveMissings',
-        5
+        6
       );
     });
 
@@ -343,9 +380,9 @@ describe('Admin Settings Tab Configuration', () => {
       setFormControl('iqbStandardMissings', '[]');
       saveAndExpect(
         'PATCH',
-        '/api/admin/settings/missings-profiles',
+        '/api/settings/missings-profiles',
         'clearMissings',
-        5
+        6
       );
     });
   });
@@ -357,13 +394,13 @@ describe('Admin Settings Tab Configuration', () => {
       cy.get('studio-lite-unit-rich-note-tags-config input').last()
         .clear({ force: true })
         .type('https://w3id.org/iqb/v06/t1/index.json', { force: true });
-      saveAndExpect('PATCH', '/api/admin/settings/unit-rich-note-tags', 'saveRichNoteTags', 6);
+      saveAndExpect('PATCH', '/api/settings/unit-rich-note-tags-config', 'saveRichNoteTags', 7);
     });
 
     it('deletes the second rich note tags JSON and set again the default', () => {
       goToSettings();
       cy.get('studio-lite-unit-rich-note-tags-config .delete-button').last().click();
-      saveAndExpect('PATCH', '/api/admin/settings/unit-rich-note-tags', 'deleteRichNoteTags', 6);
+      saveAndExpect('PATCH', '/api/settings/unit-rich-note-tags-config', 'deleteRichNoteTags', 7);
     });
 
     it('resets the default JSON', () => {
@@ -372,7 +409,32 @@ describe('Admin Settings Tab Configuration', () => {
         .last()
         .clear({ force: true })
         .type('https://w3id.org/iqb/v05/r1/index.json', { force: true });
-      saveAndExpect('PATCH', '/api/admin/settings/unit-rich-note-tags', 'resetRichNoteTags', 6);
+      saveAndExpect('PATCH', '/api/settings/unit-rich-note-tags-config', 'resetRichNoteTags', 7);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe('Unit validation card', () => {
+    const defaults = { sizeLevels: { mediumFromKb: 200, largeFromKb: 1024, veryLargeFromKb: 5120 } };
+
+    // the settings outlast the reset before each spec: the next one starts with the defaults
+    after(() => {
+      cy.loginAPI(Cypress.expose('username'), Cypress.expose('password')).then(session => {
+        cy.patchSettingUnitValidationAPI(defaults, session.body.accessToken).its('status').should('equal', 200);
+      });
+    });
+
+    // where the levels of a unit's size begin (#2229)
+    it('saves where the size levels of the units begin', () => {
+      goToSettings();
+      cy.get('[data-cy="admin-unit-validation-medium-from"]').should('not.be.disabled').clear().type('150');
+      cy.intercept('PATCH', '/api/settings/unit-validation').as('saveUnitValidation');
+      cy.get('[data-cy="admin-unit-validation-save-button"]').click();
+      cy.wait('@saveUnitValidation').its('response.statusCode').should('equal', 200);
+      cy.loginAPI(Cypress.expose('username'), Cypress.expose('password')).then(session => {
+        cy.getSettingUnitValidationAPI(session.body.accessToken)
+          .its('body.sizeLevels.mediumFromKb').should('equal', 150);
+      });
     });
   });
 });

@@ -1,0 +1,117 @@
+<mat-card data-cy="unit-check">
+  <mat-card-header class="unit-check-header">
+    <mat-card-title>{{ 'unit-check.title' | translate }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p class="hint">{{ 'unit-check.hint' | translate }}</p>
+    <!-- what each sign asks of the reader; pointing at a sign explains its level (#2263) -->
+    <p class="legend" data-cy="unit-check-legend">
+      <!-- sign and word stay on one line when the legend wraps -->
+      <span class="legend-entry">
+        <studio-lite-unit-check-level-icon level="error" [compact]="true"></studio-lite-unit-check-level-icon>
+        <span>{{ 'unit-check.legend.error' | translate }}</span>
+      </span>
+      <span class="legend-separator" aria-hidden="true">·</span>
+      <span class="legend-entry">
+        <studio-lite-unit-check-level-icon level="warning" [compact]="true"></studio-lite-unit-check-level-icon>
+        <span>{{ 'unit-check.legend.warning' | translate }}</span>
+      </span>
+      <span class="legend-separator" aria-hidden="true">·</span>
+      <span class="legend-entry">
+        <studio-lite-unit-check-level-icon level="hint" [compact]="true"></studio-lite-unit-check-level-icon>
+        <span>{{ 'unit-check.legend.hint' | translate }}</span>
+      </span>
+    </p>
+    @if (sections(); as checked) {
+      @for (section of checked; track section.tab) {
+        <div class="section" [attr.data-cy]="'unit-check-' + section.tab">
+          <div class="section-header">
+            <!-- the signs are named for screen readers: they alone say how much a section or a finding weighs -->
+            @switch (section.status) {
+              @case ('error') {
+                <studio-lite-unit-check-level-icon class="status-icon" level="error">
+                </studio-lite-unit-check-level-icon>
+              }
+              @case ('warning') {
+                <studio-lite-unit-check-level-icon class="status-icon" level="warning">
+                </studio-lite-unit-check-level-icon>
+              }
+              @case ('info') {
+                <studio-lite-unit-check-level-icon class="status-icon" level="hint">
+                </studio-lite-unit-check-level-icon>
+              }
+              @default {
+                <mat-icon class="status-icon ok-icon">check_circle</mat-icon>
+              }
+            }
+            <span class="section-title">{{ 'workspace.routes.' + section.tab | translate }}</span>
+            <!-- information beside an error or a warning would contradict it: nothing to code, but a doubled id -->
+            @if (section.info && section.status === 'info') {
+              <span data-cy="unit-check-info">{{ section.info.key | translate }}</span>
+            } @else if (section.status === 'ok') {
+              <span data-cy="unit-check-ok">{{ 'unit-check.ok' | translate }}</span>
+            }
+          </div>
+          @if (section.definitionSize; as size) {
+            <p class="definition-size" data-cy="unit-check-definition-size">{{ size.key | translate: size.params }}</p>
+          }
+          @for (change of section.lastChanges; track change.key) {
+            <p class="last-change" data-cy="unit-check-last-change">{{ change.key | translate: change.params }}</p>
+          }
+          @if (section.metadataProfiles; as profiles) {
+            <studio-lite-metadata-profiles class="metadata-profiles" data-cy="unit-check-metadata-profiles"
+                                           [unit]="profiles.unit" [items]="profiles.items" [withTarget]="true">
+            </studio-lite-metadata-profiles>
+          }
+          @if (section.findings.length) {
+            <ul class="findings">
+              @for (finding of section.findings; track $index) {
+                <!-- each finding with the sign of its level: in a section of several, what fails stands out -->
+                <li class="finding" data-cy="unit-check-finding" [attr.data-level]="finding.level ?? 'error'"
+                    [class.hint-finding]="finding.level === 'hint'">
+                  <studio-lite-unit-check-level-icon class="finding-icon" [level]="finding.level ?? 'error'"
+                                                     [compact]="true"></studio-lite-unit-check-level-icon>
+                  <span data-cy="unit-check-finding-text">{{ finding.key | translate: finding.params }}</span>
+                </li>
+              }
+            </ul>
+          }
+          @if (section.dependencies; as lists) {
+            @for (list of lists; track list.purpose) {
+              <div class="dependencies" [attr.data-cy]="'unit-check-dependencies-' + list.purpose">
+                <p class="dependencies-title">{{ list.key | translate }}</p>
+                @if (list.entries.length) {
+                  <ul class="dependency-list">
+                    @for (entry of list.entries; track $index) {
+                      <li data-cy="unit-check-dependency">{{ entry.key | translate: entry.params }}</li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          }
+          @if (section.variableIdConflicts.length) {
+            <div class="conflicts" data-cy="unit-check-variable-id-conflicts">
+              <p class="finding">
+                <studio-lite-unit-check-level-icon class="finding-icon" level="error"
+                                                   [compact]="true"></studio-lite-unit-check-level-icon>
+                <span>{{ 'unit-check.variable-id-conflicts' | translate }}</span>
+              </p>
+              <studio-lite-variable-id-conflict-list [conflicts]="section.variableIdConflicts">
+              </studio-lite-variable-id-conflict-list>
+              @if (section.tab === 'schemer') {
+                <studio-lite-variable-id-conflict-fix class="manual-fix" [conflicts]="section.variableIdConflicts">
+                </studio-lite-variable-id-conflict-fix>
+              } @else {
+                <!-- under the properties only where the coding is hidden: its steps need tabs not shown here -->
+                <p class="hint" data-cy="unit-check-fix-elsewhere">{{ fixElsewhereKey() | translate }}</p>
+              }
+            </div>
+          }
+        </div>
+      }
+    } @else {
+      <mat-spinner class="wait-animation"></mat-spinner>
+    }
+  </mat-card-content>
+</mat-card>

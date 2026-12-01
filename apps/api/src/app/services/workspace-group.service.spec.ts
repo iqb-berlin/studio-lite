@@ -53,6 +53,15 @@ describe('WorkspaceGroupService', () => {
       expect(result).toHaveLength(1);
     });
 
+    it('should sort the groups as a dictionary does (#1872)', async () => {
+      mockRepository.find
+        .mockResolvedValue([{ id: 1, name: 'Zebra' }, { id: 2, name: 'apfel' }, { id: 3, name: 'Ärger' }]);
+
+      const result = await service.findAll();
+
+      expect(result.map(group => group.name)).toEqual(['apfel', 'Ärger', 'Zebra']);
+    });
+
     it('should filter by user access', async () => {
       const userId = 1;
       const adminEntries = [{ workspaceGroupId: 1 }] as WorkspaceGroupAdmin[];
@@ -230,7 +239,9 @@ describe('WorkspaceGroupService', () => {
     it.each([
       [{ states: 'x' }], [{ states: [null] }], [{ states: [{ label: 'a' }] }], [{ states: [{ id: 'abc' }] }],
       [{ profiles: 5 }], [{ profiles: ['id'] }], [{ profiles: [{ id: 5 }] }],
-      [{ lastStateId: 'abc' }], [{ richNoteTags: ['https://a.example', 5] }]
+      [{ lastStateId: 'abc' }], [{ richNoteTags: ['https://a.example', 5] }],
+      // #1358: a package per package name
+      [{ chosenResourcePackages: ['GeoGebra-5.3'] }], [{ chosenResourcePackages: { GeoGebra: 5 } }]
     ])('should refuse malformed fields in the settings: %j', async settings => {
       mockRepository.findOne.mockResolvedValue({ id: 1, name: 'g', settings: {} });
 
@@ -248,7 +259,8 @@ describe('WorkspaceGroupService', () => {
         states: [{ id: '3', label: 'alt' }],
         profiles: null,
         lastStateId: null,
-        richNoteTags: 'https://example.org/vocabulary'
+        richNoteTags: 'https://example.org/vocabulary',
+        chosenResourcePackages: { GeoGebra: 'GeoGebra-5.3' }
       };
 
       await service.patch(1, { id: 1, settings } as unknown as WorkspaceGroupFullDto);

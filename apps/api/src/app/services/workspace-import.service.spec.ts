@@ -1,9 +1,9 @@
 import AdmZip from 'adm-zip';
-import { createMock } from '@golevelup/ts-jest';
+import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { WorkspaceImportService } from './workspace-import.service';
 import Workspace from '../entities/workspace.entity';
 import { UnitService } from './unit.service';
@@ -11,6 +11,7 @@ import { UnitMetadataService } from './unit-metadata.service';
 import { UnitDefinitionService } from './unit-definition.service';
 import { UnitCommentService } from './unit-comment.service';
 import { UnitRichNoteService } from './unit-rich-note.service';
+import { ResourcePackageService } from './resource-package.service';
 import User from '../entities/user.entity';
 import { FileIo } from '../interfaces/file-io.interface';
 
@@ -22,6 +23,7 @@ describe('WorkspaceImportService', () => {
   let unitDefinitionService: UnitDefinitionService;
   let unitCommentService: UnitCommentService;
   let unitRichNoteService: UnitRichNoteService;
+  let resourcePackageService: DeepMocked<ResourcePackageService>;
 
   beforeEach(async () => {
     workspaceRepository = createMock<Repository<Workspace>>();
@@ -30,6 +32,7 @@ describe('WorkspaceImportService', () => {
     unitDefinitionService = createMock<UnitDefinitionService>();
     unitCommentService = createMock<UnitCommentService>();
     unitRichNoteService = createMock<UnitRichNoteService>();
+    resourcePackageService = createMock<ResourcePackageService>();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -39,7 +42,8 @@ describe('WorkspaceImportService', () => {
         { provide: UnitMetadataService, useValue: unitMetadataService },
         { provide: UnitDefinitionService, useValue: unitDefinitionService },
         { provide: UnitCommentService, useValue: unitCommentService },
-        { provide: UnitRichNoteService, useValue: unitRichNoteService }
+        { provide: UnitRichNoteService, useValue: unitRichNoteService },
+        { provide: ResourcePackageService, useValue: resourcePackageService }
       ]
     }).compile();
 
@@ -84,6 +88,73 @@ describe('WorkspaceImportService', () => {
 
       expect(result.messages).toEqual([{ objectKey: 'u1.xml', messageKey: 'unit-patch.duplicate-unit-id' }]);
       expect(unitService.patchUnitProperties).not.toHaveBeenCalled();
+    });
+
+    // #2128: the database refused the key, and the error failed the whole upload without its report
+    it('should report a unit whose key is longer than 20 characters, and import the others', async () => {
+      (unitService.create as jest.Mock).mockResolvedValue(10);
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+
+      const result = await service.uploadFiles(1, [
+        buildFile('long.xml', 'text/xml', xmlUnit('M1_002_ABCDEFGHIJKLMN')),
+        buildFile('short.xml', 'text/xml', xmlUnit('M1_002_ABCDEFGHIJKLM'))
+      ], user);
+
+      expect(result.messages).toEqual([{ objectKey: 'long.xml', messageKey: 'unit-upload.api-warning.key-too-long' }]);
+      expect(unitService.create).toHaveBeenCalledTimes(1);
+      expect(unitService.create).toHaveBeenCalledWith(
+        1, expect.objectContaining({ key: 'M1_002_ABCDEFGHIJKLM' }), user, true
+      );
+    });
+
+    // #2131: the database refused the name as well; the unit is kept with the name shortened
+    it('should create a unit whose name is longer than 100 characters with the name shortened', async () => {
+      (unitService.create as jest.Mock).mockResolvedValue(10);
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+      const xml = `<Unit><Metadata><Id>U1</Id><Label>${'N'.repeat(101)}</Label></Metadata></Unit>`;
+
+      const result = await service.uploadFiles(1, [buildFile('u1.xml', 'text/xml', xml)], user);
+
+      expect(result.messages).toEqual([{ objectKey: 'u1.xml', messageKey: 'unit-upload.api-warning.name-too-long' }]);
+      expect(unitService.create).toHaveBeenCalledWith(1, { key: 'U1', name: 'N'.repeat(100) }, user, true);
+    });
+
+    // #2133: a value of a unit longer than its column -- an item id, a uuid -- failed the whole upload
+    describe('when the database refuses a write of one unit', () => {
+      const refusedBy = (code: string) => new QueryFailedError(
+        'INSERT INTO "unit_item"',
+        [],
+        Object.assign(new Error(`database error ${code}`), { code })
+      );
+      const upload = () => service.uploadFiles(1, [
+        buildFile('u1.xml', 'text/xml', xmlUnit('U1')),
+        buildFile('u2.xml', 'text/xml', xmlUnit('U2'))
+      ], user);
+
+      beforeEach(() => {
+        (unitService.create as jest.Mock).mockImplementation(async (_, unit) => (unit.key === 'U1' ? 10 : 11));
+        (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+      });
+
+      it('should report the unit with a value too long for its column and import the others', async () => {
+        (unitService.patchUnitProperties as jest.Mock)
+          .mockImplementation(async id => { if (id === 10) throw refusedBy('22001'); });
+
+        const result = await upload();
+
+        expect(result.messages).toEqual([
+          { objectKey: 'u1.xml', messageKey: 'unit-upload.api-warning.value-too-long' }
+        ]);
+        expect(unitService.patchUnitProperties).toHaveBeenCalledWith(11, expect.anything(), null);
+      });
+
+      it('should still fail the upload on any other database error', async () => {
+        const error = refusedBy('23503');
+        (unitService.patchUnitProperties as jest.Mock)
+          .mockImplementation(async id => { if (id === 10) throw error; });
+
+        await expect(upload()).rejects.toBe(error);
+      });
     });
 
     // Comments and notes on an item follow it to the uuid the import gives it.
@@ -137,6 +208,57 @@ describe('WorkspaceImportService', () => {
         expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
           10, expect.objectContaining({ definition: '{"definition":1}' }), null, undefined
         );
+      });
+
+      // An export lays the resource packages its units name beside them (#1602).
+      describe('with a resource package beside a unit that names it', () => {
+        const exportWithPackage = (packageFile: string, named = 'GeoGebra.itcr.zip') => {
+          const zip = new AdmZip();
+          zip.addFile('U1.xml', Buffer.from(
+            '<Unit><Metadata><Id>U1</Id></Metadata><Definition player="p">{}</Definition>' +
+            `<Dependencies><File for="player">${named}</File></Dependencies></Unit>`
+          ));
+          zip.addFile(packageFile, Buffer.from('package'));
+          return zipFile(zip.toBuffer());
+        };
+
+        beforeEach(() => {
+          (unitService.create as jest.Mock).mockResolvedValue(10);
+          (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+        });
+
+        it('should take the package as part of the unit when the studio has it, and install nothing', async () => {
+          resourcePackageService.isServed.mockResolvedValue(true);
+
+          const result = await service.uploadFiles(1, [exportWithPackage('GeoGebra.itcr.zip')], user);
+
+          expect(result.messages).toEqual([]);
+          // whether it is served depends on the target workspace's group (#1358)
+          expect(resourcePackageService.isServed).toHaveBeenCalledWith('GeoGebra.itcr.zip', 1);
+          expect(resourcePackageService.create).not.toHaveBeenCalled();
+          expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(10, expect.objectContaining({
+            dependenciesToPlay: [{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }]
+          }), null, undefined);
+        });
+
+        it('should say when the studio does not have the package, whatever its case', async () => {
+          resourcePackageService.isServed.mockResolvedValue(false);
+
+          const result = await service.uploadFiles(1, [exportWithPackage('geogebra.ITCR.zip')], user);
+
+          expect(result.messages).toEqual([{
+            objectKey: 'export.zip/geogebra.ITCR.zip',
+            messageKey: 'unit-upload.api-warning.resource-package-not-installed'
+          }]);
+        });
+
+        it('should still report a package no unit names as ignored', async () => {
+          const result = await service.uploadFiles(1, [exportWithPackage('Other.itcr.zip')], user);
+
+          expect(result.messages).toEqual([{
+            objectKey: 'export.zip/Other.itcr.zip', messageKey: 'unit-upload.api-warning.ignore-file'
+          }]);
+        });
       });
 
       it('should report a zip that cannot be read', async () => {
@@ -239,6 +361,62 @@ describe('WorkspaceImportService', () => {
         ], user);
 
         expect(unitDefinitionService.patchDefinition).not.toHaveBeenCalled();
+      });
+    });
+
+    // A file may name the date of a definition or scheme it does not bring. Set with the properties, it
+    // stood beside "no coding scheme" in the unit and went out with every export (#2261).
+    describe('the dates of definition and scheme (#2261)', () => {
+      const propertiesOf = (call: number) => (unitService.patchUnitProperties as jest.Mock).mock.calls[call][1];
+
+      beforeEach(() => {
+        (unitService.create as jest.Mock).mockResolvedValueOnce(10).mockResolvedValueOnce(11);
+        (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+        (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+      });
+
+      it('should take no date for a definition or scheme the file does not bring', async () => {
+        await service.uploadFiles(1, [
+          buildFile('unit01.xml', 'text/xml', '<Unit><Metadata><Id>UNIT01</Id><Label>L</Label></Metadata>' +
+            '<Definition player="p@1.0" lastChange="2024-01-22T11:50:50.210Z"/>' +
+            '<CodingSchemeRef schemer="s@2.8" lastChange="2024-01-22T11:50:50.210Z"/></Unit>'),
+          buildFile('unit02.json', 'application/json', jsonIndex('UNIT02', {
+            userInterface: { player: 'p@1.0', modifiedAt: '2024-01-22T11:50:50.210Z' },
+            codingScheme: { id: 'missing.vocs.json', modifiedAt: '2024-01-22T11:50:50.210Z' }
+          }))
+        ], user);
+
+        [0, 1].forEach(call => {
+          expect(propertiesOf(call)).not.toHaveProperty('lastChangedDefinition');
+          expect(propertiesOf(call)).not.toHaveProperty('lastChangedScheme');
+        });
+        expect(unitDefinitionService.patchDefinition).not.toHaveBeenCalled();
+        expect(unitDefinitionService.patchScheme).not.toHaveBeenCalled();
+      });
+
+      it('should store the dates of a definition and scheme the file brings with them', async () => {
+        const scheme = JSON.stringify({ variableCodings: [] });
+        await service.uploadFiles(1, [
+          buildFile('unit01.xml', 'text/xml', '<Unit><Metadata><Id>UNIT01</Id><Label>L</Label></Metadata>' +
+            '<DefinitionRef player="p@1.0" lastChange="2025-12-19T19:13:44.574Z">unit01.voud</DefinitionRef>' +
+            '<CodingSchemeRef schemer="s@2.8" lastChange="2024-01-22T11:50:05.750Z">unit01.vocs</CodingSchemeRef>' +
+            '</Unit>'),
+          buildFile('unit01.voud', 'application/octet-stream', '{"content":1}'),
+          buildFile('unit01.vocs', 'application/octet-stream', scheme)
+        ], user);
+
+        expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
+          10,
+          expect.objectContaining({ definition: '{"content":1}' }),
+          null,
+          new Date('2025-12-19T19:13:44.574Z')
+        );
+        expect(unitDefinitionService.patchScheme).toHaveBeenCalledWith(
+          10,
+          expect.objectContaining({ scheme }),
+          null,
+          new Date('2024-01-22T11:50:05.750Z')
+        );
       });
     });
 

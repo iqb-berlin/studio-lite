@@ -14,6 +14,7 @@ import { EditUserComponent } from './edit-user.component';
 import { EditUserComponentData } from '../../models/edit-user-component-data.type';
 import { BackendService } from '../../../../services/backend.service';
 import { AppService } from '../../../../services/app.service';
+import { LanguageService } from '../../../../services/language.service';
 
 describe('EditUserComponent', () => {
   let component: EditUserComponent;
@@ -31,11 +32,11 @@ describe('EditUserComponent', () => {
     emailApproved: true
   };
 
-  const createTestModule = (dialogData: EditUserComponentData) => {
+  const createTestModule = (dialogData: EditUserComponentData, language = 'de') => {
     const backendServiceMock = {
       getEmailTemplate: jest.fn().mockReturnValue(of({
-        emailSubject: 'Test Subject',
-        emailBody: 'Hello {{firstname}} {{lastname}}, your user is {{user}} and password is {{password}}'
+        emailSubject: { de: 'Willkommen', en: 'Welcome' },
+        emailBody: { de: 'Hallo {{firstname}} {{lastname}}, Ihr Login ist {{user}}, Ihr Kennwort {{password}}' }
       }))
     };
 
@@ -58,6 +59,7 @@ describe('EditUserComponent', () => {
         { provide: BackendService, useValue: backendServiceMock },
         { provide: AppService, useValue: appServiceMock },
         { provide: MAT_DIALOG_DATA, useValue: dialogData },
+        { provide: LanguageService, useValue: { active: { code: language } } },
         { provide: 'SERVER_URL', useValue: environment.backendUrl }
       ]
     });
@@ -98,6 +100,52 @@ describe('EditUserComponent', () => {
     expect(isAdmin?.disabled).toBe(true);
     expect(isAdmin?.value).toBe(true);
     expect(ownFixture.nativeElement.textContent).toContain('admin.own-admin-hint');
+  });
+
+  // The fields turned red only once they had been left, which someone who only sets a password never
+  // does: the button stayed grey and nothing said why (#2147).
+  it('should show at once which stored values hold saving back (#2147)', async () => {
+    TestBed.resetTestingModule();
+    await createTestModule({ ...mockDialogData, name: 'test01', email: 'kein-at' }).compileComponents();
+    const storedFixture = TestBed.createComponent(EditUserComponent);
+    storedFixture.detectChanges();
+
+    const errors = Array.from<HTMLElement>(storedFixture.nativeElement.querySelectorAll('mat-error'))
+      .map(error => error.textContent?.trim());
+    expect(errors).toEqual(['user.invalid-login-name', 'user.invalid-email']);
+  });
+
+  // The template is written once per language; one missing in the language of the interface is German (#2186)
+  it('should write the mail in the language of the interface, or in German where it has none', async () => {
+    const body = 'Hallo John Doe, Ihr Login ist testuser, Ihr Kennwort testpass';
+    expect(decodeURIComponent(component.mailToHref()))
+      .toBe(`mailto:john.doe@example.com?subject=Willkommen&body=${body}`);
+
+    TestBed.resetTestingModule();
+    await createTestModule(mockDialogData, 'en').compileComponents();
+    const englishFixture = TestBed.createComponent(EditUserComponent);
+    englishFixture.detectChanges();
+
+    expect(decodeURIComponent(englishFixture.componentInstance.mailToHref()))
+      .toBe(`mailto:john.doe@example.com?subject=Welcome&body=${body}`);
+  });
+
+  // Unencoded, the subject ended at an "&", and a "#" made the rest of the address, the text with the password
+  // included, a fragment the mail program never sees (#2189).
+  it('should keep subject and text whole whatever characters the subject holds', () => {
+    component.emailTemplate = {
+      emailSubject: { de: 'Zugang & Kennwort #1?' },
+      emailBody: { de: 'Ihr Kennwort: {{password}}' }
+    };
+
+    const mail = new URL(component.mailToHref());
+    expect(mail.searchParams.get('subject')).toBe('Zugang & Kennwort #1?');
+    expect(mail.searchParams.get('body')).toBe('Ihr Kennwort: testpass');
+  });
+
+  it('should not hold saving back for blanks around the e-mail address (#2147)', () => {
+    component.editUserForm.get('email')?.setValue(' john.doe@example.com ');
+    expect(component.editUserForm.valid).toBe(true);
   });
 
   it('should not require password for existing users', () => {
@@ -162,8 +210,8 @@ describe('EditUserComponent (new user)', () => {
   beforeEach(async () => {
     const backendServiceMock = {
       getEmailTemplate: jest.fn().mockReturnValue(of({
-        emailSubject: 'Test Subject',
-        emailBody: 'Hello {{firstname}} {{lastname}}, your user is {{user}} and password is {{password}}'
+        emailSubject: { de: 'Willkommen', en: 'Welcome' },
+        emailBody: { de: 'Hallo {{firstname}} {{lastname}}, Ihr Login ist {{user}}, Ihr Kennwort {{password}}' }
       }))
     };
 

@@ -19,7 +19,7 @@ describe('UnitEditorComponent', () => {
 
   let backendServiceMock: jest.Mocked<WorkspaceBackendService>;
   let workspaceServiceMock: WorkspaceService;
-  let unitStoresMock: { definitionStore: jest.Mock; metadataStore: jest.Mock; loadDefinitionStore: jest.Mock };
+  let unitStoresMock: { definitionStore: jest.Mock; propertiesStore: jest.Mock; loadDefinitionStore: jest.Mock };
   let moduleServiceMock: ModuleService;
   let appServiceMock: AppService;
   let translateServiceMock: TranslateService;
@@ -39,7 +39,7 @@ describe('UnitEditorComponent', () => {
       definitionStore: jest.fn().mockReturnValue({
         setData: jest.fn()
       } as unknown as UnitDefinitionStore),
-      metadataStore: jest.fn(),
+      propertiesStore: jest.fn(),
       loadDefinitionStore: jest.fn()
     };
 
@@ -214,19 +214,83 @@ describe('UnitEditorComponent', () => {
     it('should hand the reported type to the store', () => {
       const store = notify({ unitDefinitionType: 'aspect-unit-definition@4.12.0' });
 
-      expect(store.setData).toHaveBeenCalledWith({ v: 1 }, '<xml />', 'aspect-unit-definition@4.12.0');
+      expect(store.setData)
+        .toHaveBeenCalledWith({ v: 1 }, '<xml />', 'aspect-unit-definition@4.12.0', expect.anything());
     });
 
     it('should hand on no type when the editor reports none', () => {
       const store = notify({});
 
-      expect(store.setData).toHaveBeenCalledWith({ v: 1 }, '<xml />', undefined);
+      expect(store.setData).toHaveBeenCalledWith({ v: 1 }, '<xml />', undefined, expect.anything());
     });
 
     it('should ignore a type that is not a string', () => {
       const store = notify({ unitDefinitionType: { name: 'aspect' } });
 
-      expect(store.setData).toHaveBeenCalledWith({ v: 1 }, '<xml />', undefined);
+      expect(store.setData).toHaveBeenCalledWith({ v: 1 }, '<xml />', undefined, expect.anything());
+    });
+  });
+
+  // Editor spec 4.0 reports what the unit needs beside the definition (#1602).
+  describe('dependencies in a definition change', () => {
+    const notify = (editorApiVersion: number, extra: Record<string, unknown>) => {
+      const frame = document.createElement('iframe');
+      document.body.appendChild(frame);
+      component.iFrameElement = frame;
+      component.sessionId = 's1';
+      component.editorApiVersion = editorApiVersion;
+      const store = { setData: jest.fn() } as unknown as UnitDefinitionStore;
+      unitStoresMock.definitionStore.mockReturnValue(store);
+      component.handleIncomingMessage(new MessageEvent('message', {
+        data: {
+          type: 'voeDefinitionChangedNotification', sessionId: 's1', variables: [], ...extra
+        },
+        source: frame.contentWindow as Window
+      }));
+      return store;
+    };
+
+    it('should hand on the lists of an editor of spec 5.0', () => {
+      const store = notify(5, {
+        unitDefinition: '<xml />',
+        dependenciesToPlay: [{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }, { id: 'CALC', type: 'WIDGET' }],
+        dependenciesToEdit: [{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }]
+      });
+
+      expect(store.setData).toHaveBeenCalledWith([], '<xml />', undefined, {
+        toPlay: [{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }, { id: 'CALC', type: 'WIDGET' }],
+        toEdit: [{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }]
+      });
+    });
+
+    it('should take the lower-case types of spec 4.0, and a missing list for none', () => {
+      const store = notify(4, {
+        unitDefinition: '<xml />',
+        dependenciesToPlay: [{ id: 'GeoGebra.itcr.zip', type: 'file' }, { id: 'https://example.org', type: 'service' }]
+      });
+
+      expect(store.setData).toHaveBeenCalledWith([], '<xml />', undefined, {
+        toPlay: [{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }, { id: 'https://example.org', type: 'SERVICE' }],
+        toEdit: []
+      });
+    });
+
+    it('should report no lists for an editor below spec 4.0', () => {
+      const store = notify(3, {
+        unitDefinition: '<xml />',
+        dependenciesToPlay: [{ id: 'GeoGebra.itcr.zip', type: 'file' }]
+      });
+
+      expect(store.setData).toHaveBeenCalledWith([], '<xml />', undefined, undefined);
+    });
+
+    it('should change nothing when the editor reports no definition', () => {
+      const store = notify(5, {
+        dependenciesToPlay: [{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }],
+        sharedParameters: []
+      });
+
+      expect(store.setData).not.toHaveBeenCalled();
     });
   });
 
@@ -388,6 +452,23 @@ describe('UnitEditorComponent', () => {
         }),
         '*'
       );
+    });
+
+    // The editor kept for the next unit is started under the session of that unit, so a change it still
+    // reports under the session of the unit before is not written into the next one (#2172).
+    it('should not take a change reported under the session of the unit before for the next unit', () => {
+      fromEditor({ type: 'voeReadyNotification', metadata: { specVersion: '4.0' } });
+      const sessionOfTheUnitBefore = component.sessionId;
+      component.sendUnitDefinition(2);
+
+      fromEditor({
+        type: 'voeDefinitionChangedNotification',
+        sessionId: sessionOfTheUnitBefore,
+        variables: [],
+        unitDefinition: 'the definition of the unit before'
+      });
+
+      expect(store.setData).not.toHaveBeenCalled();
     });
 
     // the definition stays as it is; saved, it would otherwise be lost

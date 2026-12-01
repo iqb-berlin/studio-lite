@@ -3,13 +3,15 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { EntityManager, In, Repository } from 'typeorm';
 import { UnitItemWithMetadataDto, UnitMetadataDto, UnitMetadataValues } from '@studio-lite-lib/api-dto';
-import { UnitMetadataService } from './unit-metadata.service';
+import { UnitMetadataService, newMetadataReadCache } from './unit-metadata.service';
 import UnitMetadata from '../entities/unit-metadata.entity';
 import Unit from '../entities/unit.entity';
 import Workspace from '../entities/workspace.entity';
 import { UnitItemService } from './unit-item.service';
 import { UnitMetadataToDeleteService } from './unit-metadata-to-delete.service';
 import { MetadataProfileService } from './metadata-profile.service';
+import { MetadataVocabularyService } from './metadata-vocabulary.service';
+import MetadataVocabulary from '../entities/metadata-vocabulary.entity';
 import { UnitNotFoundException } from '../exceptions/unit-not-found.exception';
 import MetadataProfile from '../entities/metadata-profile.entity';
 import UnitMetadataToDelete from '../entities/unit-metadata-to-delete.entity';
@@ -22,6 +24,7 @@ describe('UnitMetadataService', () => {
   let unitItemService: DeepMocked<UnitItemService>;
   let unitMetadataToDeleteService: DeepMocked<UnitMetadataToDeleteService>;
   let metadataProfileService: DeepMocked<MetadataProfileService>;
+  let metadataVocabularyService: DeepMocked<MetadataVocabularyService>;
 
   const mockRepository = {
     find: jest.fn(),
@@ -59,6 +62,10 @@ describe('UnitMetadataService', () => {
         {
           provide: MetadataProfileService,
           useValue: createMock<MetadataProfileService>()
+        },
+        {
+          provide: MetadataVocabularyService,
+          useValue: createMock<MetadataVocabularyService>()
         }
       ]
     }).compile();
@@ -70,6 +77,7 @@ describe('UnitMetadataService', () => {
     unitItemService = module.get(UnitItemService);
     unitMetadataToDeleteService = module.get(UnitMetadataToDeleteService);
     metadataProfileService = module.get(MetadataProfileService);
+    metadataVocabularyService = module.get(MetadataVocabularyService);
   });
 
   afterEach(() => {
@@ -434,6 +442,41 @@ describe('UnitMetadataService', () => {
     });
   });
 
+  // The units list reads the stored profile and vocabulary once for all units, from the database only,
+  // and every unit reads its terms in every language the vocabulary has (#2207).
+  describe('the texts of profile and vocabulary', () => {
+    it('should read a vocabulary once per request and put its labels in place of the stored ones', async () => {
+      const url = 'https://w3id.org/iqb/v85/dt/';
+      metadataProfileService.getStoredMetadataProfileFromDb.mockResolvedValue({
+        id: 'p1',
+        groups: [{
+          entries: [{
+            id: 'data', label: [], type: 'VOCABULARY', parameters: { url }
+          }]
+        }]
+      } as never);
+      metadataVocabularyService.getStoredMetadataVocabularyFromDb.mockResolvedValue(createMock<MetadataVocabulary>({
+        hasTopConcept: [{ id: `${url}3`, prefLabel: { de: 'Umfragedaten', en: 'Survey data' } as never, narrower: [] }]
+      }));
+      unitMetadataToDeleteService.getOneByUnit.mockResolvedValue(createMock<UnitMetadataToDelete>({ unitId: 1 }));
+      mockRepository.findBy.mockResolvedValue([{
+        profileId: 'p1',
+        entries: [{ id: 'data', value: [{ id: `${url}3`, label: [{ lang: 'de', value: 'Umfragedaten' }] }] }]
+      } as UnitMetadataDto]);
+      unitItemService.getAllByUnitIdWithMetadata.mockResolvedValue([]);
+      const cache = newMetadataReadCache();
+
+      const units = await Promise.all([1, 2].map(id => service
+        .getModifiedMetadataForUnit({ id } as Unit, {} as Workspace, cache)));
+
+      expect(metadataVocabularyService.getStoredMetadataVocabularyFromDb).toHaveBeenCalledTimes(1);
+      expect(metadataVocabularyService.getStoredMetadataVocabularyFromDb).toHaveBeenCalledWith(url);
+      expect(metadataVocabularyService.getStoredMetadataVocabularyById).not.toHaveBeenCalled();
+      units.forEach(unit => expect((unit.metadata as UnitMetadataValues).profiles[0].entries[0].valueAsText)
+        .toEqual([{ lang: 'de', value: 'Umfragedaten' }, { lang: 'en', value: 'Survey data' }]));
+    });
+  });
+
   // A unit whose metadata was saved since the tables came carries the marker and is read from them;
   // any other still from its metadata column.
   describe('reading the metadata of a unit', () => {
@@ -466,6 +509,37 @@ describe('UnitMetadataService', () => {
       expect(profiles.map(({ profileId, order }) => ({ profileId, order }))).toEqual([
         { profileId: 'p-a', order: -1 }, { profileId: 'p-b', order: 0 }
       ]);
+    });
+
+    // The metadata route read the tables alone and answered nothing for such a unit; the tab of its own
+    // would have shown none, and its next save written over them (#2200).
+    it('should answer the metadata route of a unit without the marker from its column', async () => {
+      unitMetadataToDeleteService.getOneByUnit.mockResolvedValue(null);
+      unitsRepository.findOne.mockResolvedValue({ id: 1, metadata: column } as Unit);
+      workspaceRepository.findOne.mockResolvedValue({ settings: { unitMDProfile: 'p-b' } } as Workspace);
+
+      const metadata = await service.findOnesCurrentMetadata(1, 3) as unknown as UnitMetadataValues;
+
+      expect(unitsRepository.findOne)
+        .toHaveBeenCalledWith(expect.objectContaining({ where: { id: 1, workspaceId: 3 } }));
+      expect(metadata.profiles.map(({ profileId, order }) => ({ profileId, order }))).toEqual([
+        { profileId: 'p-a', order: -1 }, { profileId: 'p-b', order: 0 }
+      ]);
+    });
+
+    it('should answer the metadata route of a unit with the marker from the tables', async () => {
+      unitMetadataToDeleteService.getOneByUnit.mockResolvedValue(createMock<UnitMetadataToDelete>({ unitId: 1 }));
+      unitsRepository.findOne.mockResolvedValue({ id: 1, metadata: column } as Unit);
+
+      const metadata = await service.findOnesCurrentMetadata(1, 3) as unknown as UnitMetadataValues;
+
+      expect(metadata.profiles.map(profile => profile.profileId)).toEqual(['from-table']);
+    });
+
+    it('should refuse the metadata of a unit the workspace does not hold', async () => {
+      unitsRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.findOnesCurrentMetadata(1, 3)).rejects.toThrow(UnitNotFoundException);
     });
 
     // A copy takes its metadata from where the source keeps it.
@@ -514,6 +588,27 @@ describe('UnitMetadataService', () => {
       await expect(service.patchMetadata(9, { profiles: [] })).rejects.toThrow(UnitNotFoundException);
       expect(workspaceRepository.findOne).not.toHaveBeenCalled();
       expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  // the metadata route writes them on their own: dated like a save of the properties, and answered as
+  // stored, so that the tab takes the uuids of the items it created (#1830, #2200)
+  describe('patchMetadataOfUnit', () => {
+    it('should write the metadata, date the change and answer them as stored', async () => {
+      const sent = { profiles: [], items: [{ id: 'item_1' }] } as unknown as UnitMetadataValues;
+      const stored = { profiles: [], items: [{ id: 'item_1', uuid: 'u-1' }] };
+      const patch = jest.spyOn(service, 'patchMetadata').mockResolvedValue();
+      const read = jest.spyOn(service, 'findOnesCurrentMetadata')
+        .mockResolvedValue(stored as unknown as Awaited<ReturnType<UnitMetadataService['findOnesCurrentMetadata']>>);
+
+      const answer = await service.patchMetadataOfUnit(1, 3, sent, 'Muster, Erika');
+
+      expect(patch).toHaveBeenCalledWith(1, sent, 'Muster, Erika');
+      expect(unitsRepository.update).toHaveBeenCalledWith(1, {
+        lastChangedMetadata: expect.any(Date), lastChangedMetadataUser: 'Muster, Erika'
+      });
+      expect(read).toHaveBeenCalledWith(1, 3);
+      expect(answer).toBe(stored);
     });
   });
 });

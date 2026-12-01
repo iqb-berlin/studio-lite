@@ -1,25 +1,37 @@
 import {
-  BehaviorSubject, lastValueFrom, Observable
+  BehaviorSubject, defaultIfEmpty, forkJoin, lastValueFrom, Observable, Subject
 } from 'rxjs';
 import {
-  EventEmitter, Injectable, Output, signal
+  computed, EventEmitter, Injectable, Output, signal
 } from '@angular/core';
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { map } from 'rxjs/operators';
 import {
   State,
   UnitInListDto,
+  UnitMetadataValues,
   UnitPropertiesDto,
   WorkspaceSettingsDto,
   UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceBackendService } from './workspace-backend.service';
+import { UnitPropertiesStore } from '../classes/unit-properties-store';
 import { UnitMetadataStore } from '../classes/unit-metadata-store';
+import { UnitSchemeStore } from '../classes/unit-scheme-store';
 import { AppService } from '../../../services/app.service';
 import { RichNoteTagsService } from './rich-note-tags.service';
 import { UnitStoresService } from './unit-stores.service';
 import { reconcileItemVariables } from '../utils/item-variables.utils';
+import { isUnitKeyTaken, UNIT_KEY_PATTERN } from '../utils/unit-key.utils';
+import { LastChange, UnitLastChanges } from '../models/unit-last-changes.interface';
+import { MetadataProfileIds } from '../utils/metadata-profiles.utils';
+
+/** A workspace units are submitted to, and its name. */
+export interface DropBox {
+  id: number;
+  name: string;
+}
 
 /**
  * The state of the workspace currently open: which unit is selected, what the user may do in it,
@@ -37,8 +49,28 @@ export class WorkspaceService {
   selectedWorkspaceId = 0;
   selectedWorkspaceName = '';
   selectedUnit$ = new BehaviorSubject<number>(0);
-  workspaceSettings: WorkspaceSettingsDto;
+  private workspaceSettingsValue!: WorkspaceSettingsDto;
+  // The tabs the workspace hides, for whoever derives from them: the settings arrive from the server
+  // after the workspace is entered, and a unit may be shown before that (#2135).
+  // the same tabs in another order are no change: the settings dialog appends what it hides
+  private readonly hiddenRoutesState = signal<string[]>([], {
+    equal: (a, b) => a.every(route => b.includes(route)) && b.every(route => a.includes(route))
+  });
+
+  readonly hiddenRoutes = this.hiddenRoutesState.asReadonly();
+  // The metadata profiles the workspace assigns, for whoever derives from them, as the tabs it hides (#2235)
+  private readonly metadataProfileIdsState = signal<MetadataProfileIds>({}, {
+    equal: (a, b) => a.unit === b.unit && a.item === b.item
+  });
+
+  readonly metadataProfileIds = this.metadataProfileIdsState.asReadonly();
+  // whether the settings are the workspace's stored ones, not the defaults it is entered with (#2135)
+  private readonly settingsLoadedState = signal(false);
+  readonly settingsLoaded = this.settingsLoadedState.asReadonly();
   unitList: { [key: string]: UnitInListDto[] } = {};
+  // the list again, for whoever derives from it: a computed cannot see the field replaced
+  private readonly unitListState = signal<{ [key: string]: UnitInListDto[] }>({});
+  readonly units = this.unitListState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
   private _userAccessLevel = new BehaviorSubject<number>(0);
 
@@ -66,26 +98,33 @@ export class WorkspaceService {
     return this._userAccessLevel.asObservable();
   }
 
-  lastChangedMetadata?: Date;
-  lastChangedDefinition?: Date;
-  lastChangedScheme?: Date;
-  lastChangedMetadataUser?: string;
-  lastChangedDefinitionUser?: string;
-  lastChangedSchemeUser?: string;
+  private readonly lastChangesState = signal<UnitLastChanges>({});
+  /** Who changed which part of the open unit when: as loaded, and as saved since. */
+  readonly lastChanges = this.lastChangesState.asReadonly();
   isValidFormKey = new BehaviorSubject<boolean>(true);
-  private readonly unitKeyTakenState = signal(false);
+  private readonly unitKeyRefusedState = signal(false);
   /**
-   * Whether another unit of the workspace already carries the key typed in the properties. Unlike
-   * a key that only breaks the format rules -- which units in use do, and must stay savable -- a
-   * taken key blocks saving (#1842).
+   * Whether the key typed in the properties is one that must not be saved: another unit of the
+   * workspace already carries it (#1842), it is longer than the database column holds (#2120), or it
+   * is empty (#2127). Unlike a key that only breaks the format rules -- which units in use do, and must
+   * stay savable -- it blocks saving, with the save button and in the dialog on leaving the unit.
    */
-  readonly unitKeyTaken = this.unitKeyTakenState.asReadonly();
+  readonly unitKeyRefused = this.unitKeyRefusedState.asReadonly();
   private readonly savingState = signal(false);
   /** Whether the open unit is being saved; no second save starts meanwhile (#1845). */
   readonly saving = this.savingState.asReadonly();
   private runningSave: Promise<boolean> | undefined;
+  // saves of the workspace settings under way; they may overlap
+  private readonly settingsSavesState = signal(0);
+  /**
+   * Whether the workspace settings are being saved. A workspace built meanwhile asks for its settings only
+   * afterwards: asked for during the save, the server could answer with the ones before it (#2243).
+   */
+  readonly settingsSaving = computed(() => this.settingsSavesState() > 0);
   states: State[] = [];
-  dropBoxId: number | null = null;
+  private readonly dropBoxState = signal<DropBox | null>(null);
+  /** The workspace units from here are submitted to, if there is one the server accepts (#1805, #2232). */
+  readonly dropBox = this.dropBoxState.asReadonly();
   hasDroppedUnits: boolean = false;
 
   get richNoteTags(): UnitRichNoteTagDto[] {
@@ -97,7 +136,56 @@ export class WorkspaceService {
   }
 
   @Output() onCommentsUpdated = new EventEmitter<void>();
+  // a rich note added or deleted, for whoever tells whether the unit has any (#2135)
+  private readonly richNotesChangedSubject = new Subject<void>();
+  readonly richNotesChanged$ = this.richNotesChangedSubject.asObservable();
   @Output() unitMetadataReloaded = new EventEmitter<void>();
+
+  get workspaceSettings(): WorkspaceSettingsDto {
+    return this.workspaceSettingsValue;
+  }
+
+  set workspaceSettings(settings: WorkspaceSettingsDto) {
+    this.workspaceSettingsValue = settings;
+    this.settingsDerived();
+  }
+
+  /** Tells that a rich note of the unit was added or deleted. */
+  notifyRichNotesChanged(): void {
+    this.richNotesChangedSubject.next();
+  }
+
+  /** Marks the settings as the workspace's stored ones, or as the defaults it is entered with. */
+  setSettingsLoaded(loaded: boolean): void {
+    this.settingsLoadedState.set(loaded);
+  }
+
+  /** Counts a save of the workspace settings as under way, until `endSettingsSave` ends it. */
+  beginSettingsSave(): void {
+    this.settingsSavesState.update(saves => saves + 1);
+  }
+
+  /** Ends a save begun with `beginSettingsSave`, whatever its outcome. */
+  endSettingsSave(): void {
+    this.settingsSavesState.update(saves => Math.max(0, saves - 1));
+  }
+
+  /** Changes the settings in place -- whoever holds them sees the change -- and what follows from them. */
+  updateWorkspaceSettings(changes: Partial<WorkspaceSettingsDto>): void {
+    Object.assign(this.workspaceSettingsValue, changes);
+    this.settingsDerived();
+  }
+
+  // what the signals derived from the settings hold, after the settings were set or changed
+  private settingsDerived(): void {
+    const settings = this.workspaceSettingsValue;
+    this.hiddenRoutesState.set(settings?.hiddenRoutes ?? []);
+    // an empty id, as the settings store "none", is none
+    this.metadataProfileIdsState.set({
+      unit: settings?.unitMDProfile || undefined,
+      item: settings?.itemMDProfile || undefined
+    });
+  }
 
   constructor(
     private backendService: WorkspaceBackendService,
@@ -105,7 +193,7 @@ export class WorkspaceService {
     private richNoteTagsService: RichNoteTagsService,
     private unitStores: UnitStoresService
   ) {
-    this.unitStores.metadataLoaded$.subscribe(unitData => this.setLastChanged(unitData));
+    this.unitStores.propertiesLoaded$.subscribe(unitData => this.setLastChanged(unitData));
     this.workspaceSettings = {
       defaultEditor: '',
       defaultPlayer: '',
@@ -118,8 +206,11 @@ export class WorkspaceService {
   }
 
   static unitKeyPatternString(): string {
-    return '[a-zA-Z][a-zA-Z0-9_-]*';
+    return UNIT_KEY_PATTERN;
   }
+
+  /** As the column the group goes into on each of its units holds; a longer one failed there (#2131) */
+  static readonly unitGroupNameMaxLength = 50;
 
   /**
    * The list is asked for each time the key is checked rather than handed over once: `resetUnitList`
@@ -131,15 +222,7 @@ export class WorkspaceService {
     unitList: () => { [key: string]: UnitInListDto[] }
   ): ValidatorFn {
     return (control: AbstractControl): ValidationErrors | null => {
-      const newKeyNormalised = control.value.toUpperCase().trim();
-      let allUnits: UnitInListDto[] = [];
-      Object.values(unitList()).forEach(units => {
-        allUnits = [...allUnits, ...units];
-      });
-      const allreadyIn = allUnits.filter(
-        u => u.key.toUpperCase().trim() === newKeyNormalised && u.id !== unitId
-      );
-      if (allreadyIn && allreadyIn.length > 0) {
+      if (isUnitKeyTaken(control.value, unitId, unitList())) {
         return {
           keyNotUnique:
             'Der Kurzname muss eindeutig innerhalb des Arbeitsbereiches sein.'
@@ -150,17 +233,15 @@ export class WorkspaceService {
   }
 
   resetUnitData(): void {
-    this.lastChangedMetadata = undefined;
-    this.lastChangedScheme = undefined;
-    this.lastChangedDefinition = undefined;
+    this.lastChangesState.set({});
     // the key checks belong to the unit left; the next one is checked when its properties are shown
     this.isValidFormKey.next(true);
-    this.unitKeyTakenState.set(false);
+    this.unitKeyRefusedState.set(false);
     this.unitStores.reset();
   }
 
-  setUnitKeyTaken(taken: boolean): void {
-    this.unitKeyTakenState.set(taken);
+  setUnitKeyRefused(refused: boolean): void {
+    this.unitKeyRefusedState.set(refused);
   }
 
   resetUnitList(data: UnitInListDto[]) {
@@ -180,6 +261,7 @@ export class WorkspaceService {
     });
     const notUsedGroups = unitGroups.filter(g => !usedUnitGroups.includes(g));
     notUsedGroups.forEach(groupName => this.addEmptyUnitGroup(groupName));
+    this.unitListState.set(this.unitList);
   }
 
   private addEmptyUnitGroup(groupName: string) {
@@ -202,18 +284,32 @@ export class WorkspaceService {
     }
   }
 
-  loadUnitProperties(): Observable<UnitMetadataStore | undefined> {
-    return this.unitStores.loadMetadataStore(this.selectedWorkspaceId, this.selectedUnit$.getValue());
+  loadUnitProperties(): Observable<UnitPropertiesStore | undefined> {
+    return this.unitStores.loadPropertiesStore(this.selectedWorkspaceId, this.selectedUnit$.getValue());
   }
 
   /** Who changed which part of the unit when, as the server reports it with freshly loaded properties. */
   private setLastChanged(unitData: UnitPropertiesDto): void {
-    this.lastChangedMetadata = unitData.lastChangedMetadata ? new Date(unitData.lastChangedMetadata) : undefined;
-    this.lastChangedMetadataUser = unitData.lastChangedMetadata ? unitData.lastChangedMetadataUser : undefined;
-    this.lastChangedDefinition = unitData.lastChangedDefinition ? new Date(unitData.lastChangedDefinition) : undefined;
-    this.lastChangedDefinitionUser = unitData.lastChangedDefinition ? unitData.lastChangedDefinitionUser : undefined;
-    this.lastChangedScheme = unitData.lastChangedScheme ? new Date(unitData.lastChangedScheme) : undefined;
-    this.lastChangedSchemeUser = unitData.lastChangedScheme ? unitData.lastChangedSchemeUser : undefined;
+    const lastChange = (at: Date | undefined, user: string | undefined): LastChange | undefined => (
+      at ? { at: new Date(at), user } : undefined);
+    this.lastChangesState.set({
+      metadata: lastChange(unitData.lastChangedMetadata, unitData.lastChangedMetadataUser),
+      definition: lastChange(unitData.lastChangedDefinition, unitData.lastChangedDefinitionUser),
+      scheme: lastChange(unitData.lastChangedScheme, unitData.lastChangedSchemeUser)
+    });
+  }
+
+  /** The part was saved just now, by the user logged in. */
+  private setChangedNow(part: keyof UnitLastChanges): void {
+    this.lastChangesState.update(changes => ({
+      ...changes,
+      [part]: { at: new Date(), user: this.getDisplayUserName() }
+    }));
+  }
+
+  /** Sets the drop box of the workspace entered, as the server names it. */
+  setDropBox(id: number | null, name: string | undefined): void {
+    this.dropBoxState.set(id ? { id, name: name ?? '' } : null);
   }
 
   private getDisplayUserName(): string {
@@ -248,14 +344,17 @@ export class WorkspaceService {
     this.appService.dataLoading = true;
     // the unit and its stores as they are when the save starts; another unit may be opened meanwhile
     const unitId = this.selectedUnit$.getValue();
-    const unitMetadataStore = this.unitStores.metadataStore();
+    const unitPropertiesStore = this.unitStores.propertiesStore();
+    let unitMetadataStore = this.unitStores.metadataStore();
     const unitDefinitionStore = this.unitStores.definitionStore();
-    const unitSchemeStore = this.unitStores.schemeStore();
-    if (unitMetadataStore && (unitDefinitionStore?.isChanged() || unitSchemeStore?.isChanged())) {
-      await this.reconcileItemVariables(unitMetadataStore, unitId);
+    let unitSchemeStore = this.unitStores.schemeStore();
+    if (unitDefinitionStore?.isChanged() || unitSchemeStore?.isChanged()) {
+      // loads the scheme and the metadata where no tab has yet: the save of the variables renames the
+      // codings with them (#2135), and the items follow them (#1361, #2200)
+      ({ unitSchemeStore, unitMetadataStore } = await this.reconcileItemVariables(unitId));
     }
-    if (unitMetadataStore && unitMetadataStore.isChanged()) {
-      const changedData = unitMetadataStore.getChangedData();
+    if (unitPropertiesStore && unitPropertiesStore.isChanged()) {
+      const changedData = unitPropertiesStore.getChangedData();
       saveOk = await lastValueFrom(
         this.backendService.setUnitProperties(
           this.selectedWorkspaceId,
@@ -263,14 +362,19 @@ export class WorkspaceService {
         )
       );
       if (saveOk) {
-        reloadUnitList = unitMetadataStore.isKeyOrNameOrGroupOrStateChanged();
-        unitMetadataStore.applyChanges(changedData);
-        this.lastChangedMetadata = new Date();
-        this.lastChangedMetadataUser = this.getDisplayUserName();
-        if (changedData.metadata?.items?.some(item => !item.uuid)) {
-          await this.reloadUnitMetadata(changedData.id);
-        }
+        reloadUnitList = unitPropertiesStore.isKeyOrNameOrGroupOrStateChanged();
+        unitPropertiesStore.applyChanges(changedData);
+        this.setChangedNow('metadata');
       }
+    }
+    const sentMetadata = saveOk ? unitMetadataStore?.getChangedData() : undefined;
+    if (unitMetadataStore && sentMetadata) {
+      // to the unit the store was loaded for, which may no longer be the one open
+      const storedMetadata = await lastValueFrom(
+        this.backendService.setUnitMetadata(this.selectedWorkspaceId, unitMetadataStore.unitId, sentMetadata)
+      );
+      saveOk = !!storedMetadata;
+      if (storedMetadata) this.applySavedMetadata(unitMetadataStore, sentMetadata, storedMetadata);
     }
     if (
       saveOk &&
@@ -286,9 +390,12 @@ export class WorkspaceService {
         )
       );
       if (saveOk) {
+        // The server renamed and dropped codings with the variables; the scheme here has to follow (#2135).
+        // First: a schemer open beside the editor sends the scheme again when the definition is applied,
+        // and has to get it renamed -- else it reports the old names, and the next save writes them back.
+        if (sentDefinition.variables) unitSchemeStore?.applyVariables(sentDefinition.variables);
         unitDefinitionStore.applyChanges(sentDefinition);
-        this.lastChangedDefinition = new Date();
-        this.lastChangedDefinitionUser = this.getDisplayUserName();
+        this.setChangedNow('definition');
       }
     }
     if (saveOk && unitSchemeStore && unitSchemeStore.isChanged()) {
@@ -302,8 +409,7 @@ export class WorkspaceService {
       );
       if (saveOk) {
         unitSchemeStore.applyChanges(sentScheme);
-        this.lastChangedScheme = new Date();
-        this.lastChangedSchemeUser = this.getDisplayUserName();
+        this.setChangedNow('scheme');
       }
     }
     if (reloadUnitList) {
@@ -330,35 +436,45 @@ export class WorkspaceService {
    * and the stored metadata kept an alias renamed or a variable removed elsewhere (#1361). It is done
    * only with the whole list -- the scheme loaded, the list not empty, the stores still this unit's --
    * since an incomplete list would remove assignments to variables that do exist.
+   *
+   * Answers the scheme and metadata stores it loaded for this, if there are any. Both are asked for in
+   * one step, before anything is awaited: the stores are loaded for the generation of the unit open
+   * when they are asked for, and asked for after a wait, those of the unit left would be put into the
+   * place of the unit opened meanwhile -- its tab would show them, and its next save write them (#2200).
    */
-  private async reconcileItemVariables(unitMetadataStore: UnitMetadataStore, unitId: number): Promise<void> {
-    const unitSchemeStore = await lastValueFrom(
-      this.unitStores.loadSchemeStore(this.selectedWorkspaceId, unitId),
-      { defaultValue: undefined }
-    );
+  private async reconcileItemVariables(
+    unitId: number
+  ): Promise<{ unitSchemeStore: UnitSchemeStore | undefined; unitMetadataStore: UnitMetadataStore | undefined }> {
+    const [unitSchemeStore, unitMetadataStore] = await lastValueFrom(forkJoin([
+      this.unitStores.loadSchemeStore(this.selectedWorkspaceId, unitId).pipe(defaultIfEmpty(undefined)),
+      this.unitStores.loadMetadataStore(this.selectedWorkspaceId, unitId).pipe(defaultIfEmpty(undefined))
+    ]));
+    const stores = { unitSchemeStore, unitMetadataStore };
     const variables = this.unitStores.variables();
-    const metadata = unitMetadataStore.getData().metadata;
-    if (!unitSchemeStore || !variables.length || !metadata) return;
-    if (this.unitStores.metadataStore() !== unitMetadataStore) return;
-    const reconciled = reconcileItemVariables(metadata, variables);
+    if (!unitSchemeStore || !unitMetadataStore || !variables.length) return stores;
+    // the unit has been left meanwhile: the variables are already the next unit's
+    if (this.unitStores.metadataStore() !== unitMetadataStore || unitMetadataStore.unitId !== unitId) return stores;
+    const reconciled = reconcileItemVariables(unitMetadataStore.getData(), variables);
     if (reconciled) unitMetadataStore.setMetadata(reconciled);
+    return stores;
   }
 
   /**
-   * Items that a save has just created get their uuid on the server only. Reading the metadata back
-   * hands it to the store and, via {@link unitMetadataReloaded}, to the form, so that the next save
-   * names these items as existing ones; named as new, the server would delete and recreate them
-   * (#1830). If the user has meanwhile moved to another unit, its store is left alone.
+   * Takes the metadata as the server stored them: items that a save has just created get their uuid
+   * there only, and named as new the next save would have the server delete and recreate them, links
+   * and all (#1830). The form is told, via {@link unitMetadataReloaded}, only where it shows this
+   * very store and the save created items; if the user has meanwhile moved to another unit, its form
+   * is left alone.
    */
-  private async reloadUnitMetadata(unitId: number): Promise<void> {
-    const unitData = await lastValueFrom(
-      this.backendService.getUnitProperties(this.selectedWorkspaceId, unitId)
-    );
-    const unitMetadataStore = this.unitStores.metadataStore();
-    if (unitData && unitMetadataStore?.getData().id === unitId) {
-      unitMetadataStore.reloadMetadata(unitData.metadata ?? {});
-      this.unitMetadataReloaded.emit();
-    }
+  private applySavedMetadata(
+    unitMetadataStore: UnitMetadataStore,
+    sent: UnitMetadataValues,
+    stored: UnitMetadataValues
+  ): void {
+    unitMetadataStore.applySaved(sent, stored);
+    this.setChangedNow('metadata');
+    const createdItems = !!sent.items?.some(item => !item.uuid);
+    if (createdItems && this.unitStores.metadataStore() === unitMetadataStore) this.unitMetadataReloaded.emit();
   }
 
   loadRichNoteTags(): void {

@@ -7,7 +7,10 @@ import { RequestReportDto } from '@studio-lite-lib/api-dto';
 // works in both.
 import AdmZip from 'adm-zip';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
+import { isResourcePackageName } from '@studio-lite/shared-code';
 import Workspace from '../entities/workspace.entity';
+import { UNIT_KEY_MAX_LENGTH, UNIT_NAME_MAX_LENGTH } from '../entities/unit.entity';
+import { cutToColumn, fitsColumn, isValueTooLong } from '../utils/column-length';
 import { FileIo } from '../interfaces/file-io.interface';
 import { UnitImportData } from '../classes/unit-import-data.class';
 import { NotAUnitXmlError } from '../exceptions/not-a-unit-xml.error';
@@ -17,6 +20,7 @@ import { UnitMetadataService } from './unit-metadata.service';
 import { UnitDefinitionService } from './unit-definition.service';
 import { UnitCommentService } from './unit-comment.service';
 import { UnitRichNoteService } from './unit-rich-note.service';
+import { ResourcePackageService } from './resource-package.service';
 import User from '../entities/user.entity';
 import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
 import { ZIP_MIME_TYPES } from '../constants/zip-mime-types';
@@ -47,7 +51,8 @@ export class WorkspaceImportService {
     private unitMetadataService: UnitMetadataService,
     private unitDefinitionService: UnitDefinitionService,
     private unitCommentService: UnitCommentService,
-    private unitRichNoteService: UnitRichNoteService
+    private unitRichNoteService: UnitRichNoteService,
+    private resourcePackageService: ResourcePackageService
   ) {}
 
   async uploadFiles(
@@ -69,14 +74,24 @@ export class WorkspaceImportService {
 
     await Promise.all(
       unitData.map(async u => {
-        await this.uploadFile(
-          usedFiles,
-          u,
-          workspaceId,
-          user,
-          functionReturn,
-          notXmlFiles
-        );
+        try {
+          await this.uploadFile(
+            usedFiles,
+            u,
+            workspaceId,
+            user,
+            functionReturn,
+            notXmlFiles
+          );
+        } catch (error) {
+          // A value of the unit longer than its column -- an item id, a uuid -- failed the whole
+          // upload without its report (#2133). The unit stays as far as it got, and is reported.
+          if (!isValueTooLong(error)) throw error;
+          functionReturn.messages.push({
+            objectKey: u.fileName,
+            messageKey: 'unit-upload.api-warning.value-too-long'
+          });
+        }
       })
     );
 
@@ -170,9 +185,27 @@ export class WorkspaceImportService {
     notXmlFiles: { [fName: string]: FileIo }
   ) {
     usedFiles.push(unitImportData.fileName);
+    // the database refused it, and the error failed the whole upload without its report (#2128)
+    if (!fitsColumn(unitImportData.key, UNIT_KEY_MAX_LENGTH)) {
+      functionReturn.messages.push({
+        objectKey: unitImportData.fileName,
+        messageKey: 'unit-upload.api-warning.key-too-long'
+      });
+      return;
+    }
+    // A longer name failed the upload in the same way (#2131). The name identifies nothing, so the
+    // unit is created with it shortened rather than left out.
+    let { name } = unitImportData;
+    if (!fitsColumn(name, UNIT_NAME_MAX_LENGTH)) {
+      name = cutToColumn(name, UNIT_NAME_MAX_LENGTH);
+      functionReturn.messages.push({
+        objectKey: unitImportData.fileName,
+        messageKey: 'unit-upload.api-warning.name-too-long'
+      });
+    }
     const newUnitId = await this.unitService.create(
       workspaceId,
-      { key: unitImportData.key, name: unitImportData.name },
+      { key: unitImportData.key, name },
       user,
       true
     );
@@ -198,17 +231,19 @@ export class WorkspaceImportService {
           unitImportData.definition =
             notXmlFiles[unitImportData.definitionFileName].buffer.toString();
           usedFiles.push(unitImportData.definitionFileName);
-          if (unitImportData.definition || unitImportData.lastChangedDefinition) {
+          if (unitImportData.definition) {
             await this.importDefinition(newUnitId, unitImportData);
           }
         } else {
           WorkspaceImportService.warnMissingFile(unitImportData.definitionFileName, functionReturn);
         }
-      } else if (unitImportData.definition || unitImportData.lastChangedDefinition) {
+      } else if (unitImportData.definition) {
         // An inline definition (`<Definition>` in the XML, `isDefinitionInline` in the JSON index) has
         // no file of its own, but is stored the same way, with its variables (#1839).
         await this.importDefinition(newUnitId, unitImportData);
       }
+
+      await this.acknowledgeResourcePackages(unitImportData, workspaceId, notXmlFiles, usedFiles, functionReturn);
 
       if (unitImportData.metadataFileName) {
         if (notXmlFiles[unitImportData.metadataFileName]) {
@@ -301,6 +336,37 @@ export class WorkspaceImportService {
     }
   }
 
+  /**
+   * A resource package the export laid beside a unit that names it (#1602). It belongs to the unit
+   * and is no "ignored file", but the import does not install it -- only an administrator installs
+   * packages. If no package serves it in the workspace (#1358), the report says so.
+   */
+  private async acknowledgeResourcePackages(
+    unitImportData: UnitImportData | UnitImportJsonData,
+    workspaceId: number,
+    notXmlFiles: { [fName: string]: FileIo },
+    usedFiles: string[],
+    functionReturn: RequestReportDto
+  ): Promise<void> {
+    const folder = unitImportData.fileName.substring(0, unitImportData.fileName.lastIndexOf('/') + 1);
+    const packageNames = [...unitImportData.dependenciesToPlay, ...unitImportData.dependenciesToEdit]
+      .filter(dependency => dependency.type !== 'WIDGET' && dependency.type !== 'SERVICE')
+      .map(dependency => dependency.id)
+      .filter(isResourcePackageName);
+    const enclosed = Object.keys(notXmlFiles).filter(fileName => fileName.startsWith(folder) &&
+      packageNames.some(name => fileName.substring(folder.length).toLowerCase() === name.toLowerCase()));
+    await Promise.all(enclosed.map(async fileName => {
+      if (usedFiles.includes(fileName)) return;
+      usedFiles.push(fileName);
+      if (!await this.resourcePackageService.isServed(fileName.substring(folder.length), workspaceId)) {
+        functionReturn.messages.push({
+          objectKey: fileName,
+          messageKey: 'unit-upload.api-warning.resource-package-not-installed'
+        });
+      }
+    }));
+  }
+
   private static warnMissingFile(fileName: string, functionReturn: RequestReportDto): void {
     functionReturn.messages.push({
       objectKey: fileName,
@@ -365,12 +431,11 @@ export class WorkspaceImportService {
         schemer: unitImportData.schemer || workspace.settings?.defaultSchemer,
         description: unitImportData.description,
         transcript: unitImportData.transcript,
+        // When definition and scheme were last changed is stored with them, by importDefinition and
+        // importScheme. A file may name a date for a definition or scheme it does not bring, and set
+        // here, it stood beside "no coding scheme" in the unit and went out with every export (#2261).
         lastChangedMetadata: unitImportData.lastChangedMetadata,
-        lastChangedDefinition: unitImportData.lastChangedDefinition,
-        lastChangedScheme: unitImportData.lastChangedScheme,
-        lastChangedMetadataUser: unitImportData.lastChangedMetadataUser,
-        lastChangedDefinitionUser: unitImportData.lastChangedDefinitionUser,
-        lastChangedSchemeUser: unitImportData.lastChangedSchemeUser
+        lastChangedMetadataUser: unitImportData.lastChangedMetadataUser
       },
       null
     );
@@ -397,7 +462,9 @@ export class WorkspaceImportService {
       {
         definition: unitImportData.definition,
         definitionType: unitImportData.definitionType,
-        variables: unitImportData.baseVariables
+        variables: unitImportData.baseVariables,
+        dependenciesToPlay: unitImportData.dependenciesToPlay,
+        dependenciesToEdit: unitImportData.dependenciesToEdit
       },
       null,
       unitImportData.lastChangedDefinition

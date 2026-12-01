@@ -11,19 +11,48 @@ import {
   UnitMetadataValues,
   UnitPropertiesDto
 } from '@studio-lite-lib/api-dto';
+import { byText } from '@studio-lite/shared-code';
+import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import Workspace from '../entities/workspace.entity';
-import Unit from '../entities/unit.entity';
+import Unit, {
+  UNIT_GROUP_NAME_MAX_LENGTH, UNIT_KEY_MAX_LENGTH, UNIT_NAME_MAX_LENGTH
+} from '../entities/unit.entity';
 import WorkspaceUser from '../entities/workspace-user.entity';
 import { UnitUserService } from './unit-user.service';
 import { UnitCommentService } from './unit-comment.service';
 import User from '../entities/user.entity';
 import UnitDropBoxHistory from '../entities/unit-drop-box-history.entity';
-import { ProfileFetchCache, UnitMetadataService } from './unit-metadata.service';
+import { UnitMetadataService, newMetadataReadCache } from './unit-metadata.service';
 import { UnitDefinitionService } from './unit-definition.service';
 import { UnitItemService } from './unit-item.service';
 import { UnitMetadataToDeleteService } from './unit-metadata-to-delete.service';
 import { UnitNotFoundException } from '../exceptions/unit-not-found.exception';
 import { UnitKeyExistsException } from '../exceptions/unit-key-exists.exception';
+import { assertFitsColumn } from '../utils/column-length';
+import { shownSubmission } from '../utils/shown-submission';
+
+/** The columns of a unit's properties, its metadata aside (#2200). */
+const PROPERTY_COLUMNS = {
+  id: true,
+  key: true,
+  name: true,
+  groupName: true,
+  editor: true,
+  schemer: true,
+  schemeType: true,
+  player: true,
+  description: true,
+  transcript: true,
+  reference: true,
+  uuid: true,
+  lastChangedMetadata: true,
+  lastChangedDefinition: true,
+  lastChangedScheme: true,
+  state: true,
+  lastChangedMetadataUser: true,
+  lastChangedDefinitionUser: true,
+  lastChangedSchemeUser: true
+} as const;
 
 /**
  * The units and their properties -- plus creating and copying a unit, moving it to another
@@ -129,34 +158,6 @@ export class UnitService {
     }));
   }
 
-  async findAll(): Promise<UnitInViewDto[]> {
-    this.logger.log('Retrieving units for workspaceId');
-    const units = await this.unitsRepository.find({
-      select: {
-        key: true,
-        name: true,
-        groupName: true,
-        id: true,
-        workspaceId: true,
-        lastChangedDefinition: true,
-        lastChangedMetadata: true,
-        lastChangedScheme: true,
-        metadata: false,
-        variables: false
-      }
-    });
-    const workspaces = await this.workspaceRepository.find();
-    const newUnits = units.map(unit => unit as UnitInViewDto);
-    return Promise.all(newUnits.map(async unit => {
-      const workspace = workspaces
-        .find(w => w.id === unit.workspaceId);
-      if (workspace) {
-        unit.workspaceName = workspace.name;
-      }
-      return unit;
-    }));
-  }
-
   async findAllForGroup(workspaceGroupId: number): Promise<UnitInViewDto[]> {
     const workspaces = await this.workspaceRepository.find({
       where: { groupId: workspaceGroupId },
@@ -166,7 +167,6 @@ export class UnitService {
     if (workspaceIds.length === 0) return [];
     const units = await this.unitsRepository.find({
       where: { workspaceId: In(workspaceIds) },
-      order: { key: 'ASC' },
       select: {
         key: true,
         name: true,
@@ -180,6 +180,7 @@ export class UnitService {
         lastChangedSchemeUser: true
       }
     }) as UnitInViewDto[];
+    units.sort(byText(unit => unit.key));
     // add workspace name to units
     return units.map(unit => ({
       ...unit,
@@ -195,7 +196,6 @@ export class UnitService {
     this.logger.log(`Retrieving units for workspaceId ${workspaceId}`);
     let units = await this.unitsRepository.find({
       where: { workspaceId: workspaceId },
-      order: { key: 'ASC' },
       select: {
         id: true,
         key: true,
@@ -210,6 +210,7 @@ export class UnitService {
         lastChangedSchemeUser: true
       }
     }) as UnitInListDto[];
+    units.sort(byText(unit => unit.key));
     if (userId && withLastSeenCommentTimeStamp) {
       units = await Promise.all(units.map(async unit => {
         const comment = await this.unitCommentService.findOnesLastChangedComment(unit.id, userId);
@@ -223,25 +224,50 @@ export class UnitService {
       }));
     }
     if (targetWorkspaceId) {
-      units = await Promise.all(units.map(async unit => {
-        const history = await this.unitDropBoxHistoryRepository.findOne({
-          where: [
-            { unitId: unit.id, targetWorkspaceId: targetWorkspaceId },
-            { unitId: unit.id, sourceWorkspaceId: targetWorkspaceId }
-          ]
-        });
+      const unitIds = units.map(unit => unit.id);
+      const submissions = unitIds.length ? await this.unitDropBoxHistoryRepository.find({
+        where: [
+          { unitId: In(unitIds), targetWorkspaceId: targetWorkspaceId },
+          { unitId: In(unitIds), sourceWorkspaceId: targetWorkspaceId }
+        ]
+      }) : [];
+      const submissionsOf = new Map<number, UnitDropBoxHistory[]>();
+      submissions.forEach(submission => submissionsOf.set(
+        submission.unitId,
+        [...(submissionsOf.get(submission.unitId) ?? []), submission]
+      ));
+      units = units.map(unit => {
+        const history = shownSubmission(submissionsOf.get(unit.id) ?? [], targetWorkspaceId);
         return {
           ...unit,
           targetWorkspaceId: history?.targetWorkspaceId || null,
           sourceWorkspaceId: history?.sourceWorkspaceId || null,
           returned: history?.returned || false
         };
-      }));
+      });
+      units = await this.withSourceWorkspaceNames(units);
     }
     if (filterTargetWorkspaceId) {
       units = units.filter(unit => unit.targetWorkspaceId === workspaceId);
     }
     return units;
+  }
+
+  /**
+   * The units with the name of the workspace they were submitted from, which those working in the drop box
+   * need not be able to enter (#2232). Asked once for all of them.
+   */
+  private async withSourceWorkspaceNames(units: UnitInListDto[]): Promise<UnitInListDto[]> {
+    const sourceIds = [...new Set(units.map(unit => unit.sourceWorkspaceId).filter(id => !!id))];
+    if (!sourceIds.length) return units;
+    const sources = await this.workspaceRepository.find({
+      where: { id: In(sourceIds) },
+      select: { id: true, name: true }
+    });
+    const names = new Map(sources.map(source => [source.id, source.name]));
+    return units.map(unit => (unit.sourceWorkspaceId && names.has(unit.sourceWorkspaceId) ?
+      { ...unit, sourceWorkspaceName: names.get(unit.sourceWorkspaceId) } :
+      unit));
   }
 
   private async getLastChangedMetadataUser(unit: Unit, newKey: string, user: User): Promise<string> {
@@ -259,8 +285,14 @@ export class UnitService {
   }
 
   async create(workspaceId: number, unit: CreateUnitDto, user: User, addComments: boolean): Promise<number> {
-    // TypeORM throws on an undefined key in the lookup below; a request without one is the caller's error (#2095)
-    if (!unit.key) throw new BadRequestException('A unit needs a key.');
+    // TypeORM throws on an undefined key in the lookup below; a request without one is the caller's error
+    // (#2095). A blank one is refused as on renaming (#2127).
+    if (!unit.key || (typeof unit.key === 'string' && !unit.key.trim())) {
+      throw new BadRequestException('A unit needs a key.');
+    }
+    assertFitsColumn('key', unit.key, UNIT_KEY_MAX_LENGTH);
+    assertFitsColumn('name', unit.name, UNIT_NAME_MAX_LENGTH);
+    assertFitsColumn('group', unit.groupName, UNIT_GROUP_NAME_MAX_LENGTH);
     const existingUnitId = await this.unitsRepository.findOne({
       where: { workspaceId: workspaceId, key: unit.key },
       select: { id: true }
@@ -404,32 +436,15 @@ export class UnitService {
     });
   }
 
+  /**
+   * The properties of one unit with its metadata, as the export and the review read them. The
+   * properties route answers without them: the metadata have a tab and a route of their own (#2200).
+   */
   async findOnesProperties(unitId: number, workspaceId: number): Promise<UnitPropertiesDto> {
     this.logger.log(`Returning metadata for unit wit id: ${unitId}`);
     const unit = await this.unitsRepository.findOne({
       where: { id: unitId, workspaceId: workspaceId },
-      select: {
-        id: true,
-        key: true,
-        name: true,
-        groupName: true,
-        editor: true,
-        schemer: true,
-        metadata: true,
-        schemeType: true,
-        player: true,
-        description: true,
-        transcript: true,
-        reference: true,
-        uuid: true,
-        lastChangedMetadata: true,
-        lastChangedDefinition: true,
-        lastChangedScheme: true,
-        state: true,
-        lastChangedMetadataUser: true,
-        lastChangedDefinitionUser: true,
-        lastChangedSchemeUser: true
-      }
+      select: { ...PROPERTY_COLUMNS, metadata: true }
     });
     if (!unit) throw new UnitNotFoundException(unitId, workspaceId, 'GET');
     const workspace = await this.workspaceRepository.findOne({
@@ -438,13 +453,24 @@ export class UnitService {
     return this.unitMetadataService.getModifiedMetadataForUnit(unit, workspace);
   }
 
+  /** The properties of one unit without its metadata, which are read and written on their own (#2200). */
+  async findOnesPropertiesWithoutMetadata(unitId: number, workspaceId: number): Promise<UnitPropertiesDto> {
+    const unit = await this.unitsRepository.findOne({
+      where: { id: unitId, workspaceId: workspaceId },
+      select: PROPERTY_COLUMNS
+    });
+    if (!unit) throw new UnitNotFoundException(unitId, workspaceId, 'GET');
+    // the entity starts with an empty `metadata` and `variables`, selected or not
+    const { metadata, variables, ...properties } = unit;
+    return properties;
+  }
+
   async findAllWithProperties(workspaceId: number): Promise<UnitPropertiesDto[]> {
     const workspace = await this.workspaceRepository.findOne({
       where: { id: workspaceId }
     });
     const units = await this.unitsRepository.find({
       where: { workspaceId: workspaceId },
-      order: { key: 'ASC' },
       select: {
         id: true,
         key: true,
@@ -469,14 +495,16 @@ export class UnitService {
         lastChangedSchemeUser: true
       }
     });
-    const profileCache: ProfileFetchCache = new Map();
+    units.sort(byText(unit => unit.key));
+    const cache = newMetadataReadCache();
     return Promise.all(units.map(async unit => this.unitMetadataService
-      .getModifiedMetadataForUnit(unit, workspace, profileCache)));
+      .getModifiedMetadataForUnit(unit, workspace, cache)));
   }
 
   /**
-   * The metadata and coding scheme of every unit of the workspace, read from the same source as the
-   * export reads them -- the metadata tables for a unit with the marker, its column otherwise.
+   * The metadata, coding scheme and variables of every unit of the workspace, read from the same
+   * source as the export reads them -- the metadata tables for a unit with the marker, its column
+   * otherwise.
    *
    * Only what decides content is read: the unit-level profiles and the items themselves, not the
    * items' own profiles and not the profile lookups that fill in `valueAsText`. Four queries for the
@@ -485,10 +513,14 @@ export class UnitService {
    */
   async findAllExportSources(
     workspaceId: number
-  ): Promise<{ id: number; metadata: UnitMetadataValues; scheme: string }[]> {
+  ): Promise<{
+    id: number; metadata: UnitMetadataValues; scheme: string; variables: VariableInfo[]
+  }[]> {
     const units = await this.unitsRepository.find({
       where: { workspaceId: workspaceId },
-      select: { id: true, metadata: true, scheme: true }
+      select: {
+        id: true, metadata: true, scheme: true, variables: true
+      }
     });
     const markedUnitIds = await this.unitMetadataToDeleteService
       .findMarkedUnitIds(units.map(unit => unit.id));
@@ -505,7 +537,8 @@ export class UnitService {
           items: items.filter(item => item.unitId === unit.id) as unknown as UnitMetadataValues['items']
         } :
         unit.metadata as UnitMetadataValues,
-      scheme: unit.scheme
+      scheme: unit.scheme,
+      variables: unit.variables
     }));
   }
 
@@ -521,22 +554,36 @@ export class UnitService {
     return user.firstName && user.firstName.trim() ? `${displayName}, ${user.firstName.trim()}` : displayName;
   }
 
+  /**
+   * Writes the unit's properties. The metadata are written on their own route since they have a tab
+   * of their own (#2200): a body that still carries them is refused, so that no caller loses them
+   * without a word.
+   */
   async patchUnit(unitId: number, newData: UnitPropertiesDto, userName: string | null): Promise<void> {
-    await this.patchUnitProperties(unitId, newData, userName);
-    const dataKeys = Object.keys(newData);
-    if (dataKeys.indexOf('metadata') >= 0) {
-      await this.unitMetadataService.patchMetadata(unitId, newData.metadata, userName);
+    if (Object.keys(newData).includes('metadata')) {
+      throw new BadRequestException('The metadata of a unit are written to its metadata route.');
     }
+    await this.patchUnitProperties(unitId, newData, userName);
   }
 
   async patchUnitProperties(unitId: number, newData: UnitPropertiesDto, userName: string): Promise<void> {
     const unit = await this.unitsRepository.findOne({ where: { id: unitId } });
     const dataKeys = Object.keys(newData);
     if (dataKeys.indexOf('key') >= 0) {
-      if (typeof newData.key === 'string' && newData.key !== unit.key) await this.assertKeyIsFree(unit, newData.key);
+      // the column refused it with a server problem (#2131)
+      if (newData.key === null) throw new BadRequestException('A unit needs a key.');
+      if (typeof newData.key === 'string' && newData.key !== unit.key) {
+        // an emptied or blank key, as the properties refuse it (#2127); creating refuses it too (#2095)
+        if (!newData.key.trim()) throw new BadRequestException('A unit needs a key.');
+        assertFitsColumn('key', newData.key, UNIT_KEY_MAX_LENGTH);
+        await this.assertKeyIsFree(unit, newData.key);
+      }
       unit.key = newData.key;
     }
-    if (dataKeys.indexOf('name') >= 0) unit.name = newData.name;
+    if (dataKeys.indexOf('name') >= 0) {
+      assertFitsColumn('name', newData.name, UNIT_NAME_MAX_LENGTH);
+      unit.name = newData.name;
+    }
     if (dataKeys.indexOf('description') >= 0) unit.description = newData.description;
     if (dataKeys.indexOf('transcript') >= 0) unit.transcript = newData.transcript;
     if (dataKeys.indexOf('reference') >= 0) unit.reference = newData.reference;
@@ -546,6 +593,7 @@ export class UnitService {
     if (dataKeys.indexOf('schemeType') >= 0) unit.schemeType = newData.schemeType;
     if (dataKeys.indexOf('state') >= 0) unit.state = newData.state;
     if (newData.groupName === '' || (newData.groupName && newData.groupName.length > 0)) {
+      assertFitsColumn('group', newData.groupName, UNIT_GROUP_NAME_MAX_LENGTH);
       unit.groupName = newData.groupName;
     }
     if (dataKeys.indexOf('lastChangedMetadata') >= 0) {
@@ -744,6 +792,7 @@ export class UnitService {
   }
 
   async patchUnitGroup(id: number, groupName: string, units: number[]): Promise<void> {
+    assertFitsColumn('group', groupName, UNIT_GROUP_NAME_MAX_LENGTH);
     await this.unitsRepository.update({
       workspaceId: id,
       groupName: groupName,

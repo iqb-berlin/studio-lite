@@ -22,69 +22,30 @@
     <table mat-table [dataSource]="dataSource" matSort data-cy="admin-workspaces-table">
 
       <ng-container matColumnDef="id">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>ID</th>
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'id' | translate }}</th>
         <td mat-cell *matCellDef="let workspace">
           <a [routerLink]="`/a/${workspace.id}`">{{ workspace.id }}</a>
         </td>
       </ng-container>
 
       <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'wsg-admin.name' | translate }}</th>
         <td mat-cell *matCellDef="let workspace">{{ workspace.name }}</td>
       </ng-container>
 
       <ng-container matColumnDef="groupId">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>GroupId</th>
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'admin.workspace-group-id' | translate }}</th>
         <td mat-cell *matCellDef="let workspace">{{ workspace.groupId }}</td>
       </ng-container>
 
-      <ng-container matColumnDef="editor">
-        <th mat-header-cell *matHeaderCellDef class="header-center">{{'workspace.routes.editor' | translate}}</th>
-        <td mat-cell *matCellDef="let workspace" class="cell-center">
-          <mat-icon [color]="isRouteHidden(workspace, 'editor') ? '' : 'primary'"
-                    [matTooltip]="(isRouteHidden(workspace, 'editor') ? 'wsg-admin.route-hidden' : 'wsg-admin.route-visible') | translate">
-            {{ isRouteHidden(workspace, 'editor') ? 'directions_off' : 'directions' }}
-          </mat-icon>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="preview">
-        <th mat-header-cell *matHeaderCellDef class="header-center">{{'workspace.routes.preview' | translate}}</th>
-        <td mat-cell *matCellDef="let workspace" class="cell-center">
-          <mat-icon [color]="isRouteHidden(workspace, 'preview') ? '' : 'primary'"
-                    [matTooltip]="(isRouteHidden(workspace, 'preview') ? 'wsg-admin.route-hidden' : 'wsg-admin.route-visible') | translate">
-            {{ isRouteHidden(workspace, 'preview') ? 'directions_off' : 'directions' }}
-          </mat-icon>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="schemer">
-        <th mat-header-cell *matHeaderCellDef class="header-center">{{'workspace.routes.schemer' | translate}}</th>
-        <td mat-cell *matCellDef="let workspace" class="cell-center">
-          <mat-icon [color]="isRouteHidden(workspace, 'schemer') ? '' : 'primary'"
-                    [matTooltip]="(isRouteHidden(workspace, 'schemer') ? 'wsg-admin.route-hidden' : 'wsg-admin.route-visible') | translate">
-            {{ isRouteHidden(workspace, 'schemer') ? 'directions_off' : 'directions' }}
-          </mat-icon>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="comments">
-        <th mat-header-cell *matHeaderCellDef class="header-center">{{'workspace.routes.comments' | translate}}</th>
-        <td mat-cell *matCellDef="let workspace" class="cell-center">
-          <mat-icon [color]="isRouteHidden(workspace, 'comments') ? '' : 'primary'"
-                    [matTooltip]="(isRouteHidden(workspace, 'comments') ? 'wsg-admin.route-hidden' : 'wsg-admin.route-visible') | translate">
-            {{ isRouteHidden(workspace, 'comments') ? 'directions_off' : 'directions' }}
-          </mat-icon>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="notes">
-        <th mat-header-cell *matHeaderCellDef class="header-center">{{'workspace.routes.notes' | translate}}</th>
-        <td mat-cell *matCellDef="let workspace" class="cell-center">
-          <mat-icon [color]="isRouteHidden(workspace, 'notes') ? '' : 'primary'"
-                    [matTooltip]="(isRouteHidden(workspace, 'notes') ? 'wsg-admin.route-hidden' : 'wsg-admin.route-visible') | translate">
-            {{ isRouteHidden(workspace, 'notes') ? 'directions_off' : 'directions' }}
-          </mat-icon>
+      <ng-container matColumnDef="hiddenRoutes">
+        <th mat-header-cell *matHeaderCellDef>{{ 'wsg-admin.hidden-routes' | translate }}</th>
+        <td mat-cell *matCellDef="let workspace" class="secondary-cell">
+          @for (route of workspace.settings?.hiddenRoutes | orderedHiddenRoutes; track route; let last = $last) {
+            {{ 'workspace.routes.' + route | translate }}{{ last ? '' : ', ' }}
+          } @empty {
+            –
+          }
         </td>
       </ng-container>
 
@@ -97,7 +58,7 @@
   <mat-paginator [length]="dataSource.data.length"
                  [pageSize]="10"
                  [pageSizeOptions]="[10, 25, 100]"
-                 aria-label="Select page"
+                 [attr.aria-label]="'paginator.select-page' | translate"
                  data-cy="admin-workspaces-paginator">
   </mat-paginator>
 

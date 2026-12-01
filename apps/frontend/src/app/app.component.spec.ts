@@ -4,24 +4,31 @@ import {
   ComponentFixture, fakeAsync, TestBed, tick
 } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, UrlSerializer } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { Title } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { AppLogoDto } from '@studio-lite-lib/api-dto';
 import { AppComponent } from './app.component';
-import { AppService, standardLogo } from './services/app.service';
+import { AppService, defaultAppConfig, standardLogo } from './services/app.service';
 import { BackendService } from './services/backend.service';
 import { HeartbeatService } from './services/heartbeat.service';
 import { I18nService } from './services/i18n.service';
 import { AppHttpError } from './classes/app-http-error.class';
 import { UserMenuComponent } from './components/user-menu/user-menu.component';
+import { LanguageMenuComponent } from './components/language-menu/language-menu.component';
+import { LanguageService } from './services/language.service';
+import { LanguageUrlSerializer } from './services/language-url-serializer';
 
 @Component({ template: '', standalone: true })
 class EmptyComponent {}
 
 @Component({ selector: 'studio-lite-user-menu', template: '', standalone: true })
 class MockUserMenuComponent {}
+
+@Component({ selector: 'studio-lite-language-menu', template: '', standalone: true })
+class MockLanguageMenuComponent {}
 
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -30,6 +37,8 @@ describe('AppComponent', () => {
   let router: Router;
   // The component writes the stored logo into the shared standardLogo; it is restored after each test.
   const standard = { ...standardLogo };
+  // German unless a test says otherwise; the serializer reads the prefix on every url it writes.
+  let language: { codes: string[]; prefix: string; active: { code: string } };
 
   beforeEach(async () => {
     backendService = createMock<BackendService>({
@@ -38,10 +47,14 @@ describe('AppComponent', () => {
       getAuthData: jest.fn().mockReturnValue(of(AppService.defaultAuthData))
     });
 
+    language = { codes: ['de', 'en'], prefix: '', active: { code: 'de' } };
+
     await TestBed.configureTestingModule({
       imports: [AppComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([{ path: '**', component: EmptyComponent }]),
+        { provide: UrlSerializer, useClass: LanguageUrlSerializer },
+        { provide: LanguageService, useFactory: () => language },
         { provide: BackendService, useValue: backendService },
         {
           provide: HeartbeatService,
@@ -52,8 +65,8 @@ describe('AppComponent', () => {
         { provide: I18nService, useValue: createMock<I18nService>() }
       ]
     }).overrideComponent(AppComponent, {
-      remove: { imports: [UserMenuComponent] },
-      add: { imports: [MockUserMenuComponent] }
+      remove: { imports: [UserMenuComponent, LanguageMenuComponent] },
+      add: { imports: [MockUserMenuComponent, MockLanguageMenuComponent] }
     }).compileComponents();
   });
 
@@ -95,6 +108,22 @@ describe('AppComponent', () => {
     expect(appService.appLogo).toEqual(shownLogo);
     expect(cssVariable('--st-body-background')).toBe(shownLogo.bodyBackground);
     expect(cssVariable('--st-box-background')).toBe(shownLogo.boxBackground);
+  }));
+
+  // The texts of the settings come in the language of the interface, the title of the page as well (#2186)
+  it('should take the texts of the config in the language of the interface', fakeAsync(() => {
+    language.active = { code: 'en' };
+    backendService.getConfig.mockReturnValue(of({
+      ...defaultAppConfig,
+      appTitle: { de: 'Studio', en: 'Studio EN' }
+    }));
+    const titleService = TestBed.inject(Title);
+
+    fixture.detectChanges();
+    tick();
+
+    expect(appService.appConfig.appTitle).toBe('Studio EN');
+    expect(titleService.getTitle()).toBe('Studio EN');
   }));
 
   // The guards wait for the authentication to be complete; until then every guarded link would hang.
@@ -170,22 +199,71 @@ describe('AppComponent', () => {
     expect(!!header.querySelector('[data-cy="goto-admin"]')).toBe(shown);
   }));
 
-  it.each([
-    ['/a/5/12/editor', '/a/5/12/editor'],
-    ['/', '']
-  ])('should log out from an error on %s and return to %j after the login', fakeAsync((url: string, back: string) => {
+  // The language stands next to last, before the user's menu
+  it('should put the language menu between the administration and the user menu', fakeAsync(() => {
+    appService.authData = { ...AppService.defaultAuthData, userId: 1, isAdmin: true };
     fixture.detectChanges();
     tick();
-    router.navigateByUrl(url);
+
+    router.navigateByUrl('/a/5/12/editor');
+    tick();
+    fixture.detectChanges();
+
+    const header: HTMLElement = fixture.nativeElement.querySelector('header');
+    const order = Array.from(header.querySelectorAll(
+      '[data-cy="app-info"], [data-cy="goto-admin"], studio-lite-language-menu, studio-lite-user-menu'
+    )).map(element => element.getAttribute('data-cy') ?? element.tagName.toLowerCase());
+    expect(order).toEqual(['app-info', 'goto-admin', 'studio-lite-language-menu', 'studio-lite-user-menu']);
+  }));
+
+  // In any language but German the url starts with the prefix, and the area is what follows it.
+  // The language menu is wanted in a review as well, only a printout has none (#2175).
+  it.each([
+    ['/print?unitIds=1&workspaceId=2', false, false],
+    ['/review/3', false, true],
+    ['/a/5/12/editor', true, true]
+  ])('should read the area behind the language prefix on /en%s', fakeAsync((
+    url: string, linksShown: boolean, languageMenuShown: boolean
+  ) => {
+    language.prefix = '/en';
+    appService.authData = { ...AppService.defaultAuthData, userId: 1, isAdmin: true };
+    fixture.detectChanges();
+    tick();
+
+    router.navigateByUrl(`/en${url}`);
+    tick();
+    fixture.detectChanges();
+
+    const header: HTMLElement = fixture.nativeElement.querySelector('header');
+    expect(router.url).toBe(`/en${url}`);
+    expect(!!header.querySelector('[data-cy="app-info"]')).toBe(linksShown);
+    expect(!!header.querySelector('studio-lite-language-menu')).toBe(languageMenuShown);
+  }));
+
+  // A 403 means the same account without the right, and logging in again with it brings the same
+  // answer; a lapsed login is what the button is for (#2156).
+  it.each([[401, true], [403, false], [410, true]])(
+    'should offer the login on a %i only where it can help: %s (#2156)',
+    fakeAsync((status: number, offered: boolean) => {
+      fixture.detectChanges();
+      tick();
+      appService.addErrorMessage(new AppHttpError(new HttpErrorResponse({ status })));
+      fixture.detectChanges();
+
+      expect(!!fixture.nativeElement.querySelector('.error-container [data-cy="error-login"]')).toBe(offered);
+    })
+  );
+
+  it('should log out from the login of the error box', fakeAsync(() => {
+    fixture.detectChanges();
     tick();
     appService.addErrorMessage(new AppHttpError(new HttpErrorResponse({ status: 401 })));
     fixture.detectChanges();
-    const navigate = jest.spyOn(router, 'navigate').mockResolvedValue(true);
+    jest.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    fixture.nativeElement.querySelector('.error-container button[mat-raised-button]').click();
+    fixture.nativeElement.querySelector('.error-container [data-cy="error-login"]').click();
 
     expect(backendService.logout).toHaveBeenCalled();
     expect(appService.errorMessages).toEqual([]);
-    expect(navigate).toHaveBeenCalledWith(['/'], { queryParams: { redirectTo: back } });
   }));
 });

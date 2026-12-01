@@ -63,4 +63,32 @@ describe('Workspace Unit Management (Core CRUD)', () => {
     selectUnit(unitCrudUnits.unsaved.shortname);
     cy.get('input[formControlName="name"]').should('have.value', unitCrudUnits.unsaved.name);
   });
+
+  // #2131: the column holds 100 characters, and saving a longer name failed with a server problem
+  it('takes no more than 100 characters for the name of a unit', () => {
+    cy.visitWs(primaryWorkspace);
+    selectUnit(unitCrudUnits.switchedTo.shortname);
+    clickIndexTabWorkspace('properties');
+
+    cy.get('input[formControlName="name"]').clear().type('N'.repeat(101), { delay: 0 });
+
+    cy.get('input[formControlName="name"]').invoke('val').should('have.length', 100);
+  });
+
+  // #2237: the report of an upload answered without a body named a key that no translation file holds, after a lone
+  // colon. The API always sends a report, so the answer is faked; the report dialog has to show the text alone.
+  it('reports an upload answered without a report in words', () => {
+    cy.visitWs(primaryWorkspace);
+    cy.intercept('POST', '**/api/workspaces/*', { statusCode: 201, body: '' }).as('emptyUpload');
+    cy.get('[data-cy="workspace-add-units"]').click();
+    cy.get('input[type=file]').selectFile(
+      { contents: Cypress.Buffer.from('<Unit/>'), fileName: 'EMPTY_ANSWER.xml', mimeType: 'text/xml' },
+      { action: 'select', force: true }
+    );
+    cy.wait('@emptyUpload');
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('mat-dialog-container li')
+        .should(item => expect(item.text().replace(/\s+/g, ' ').trim()).to.equal(json['unit-upload']['request-error']));
+    });
+  });
 });

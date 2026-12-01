@@ -1,11 +1,15 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture, TestBed, fakeAsync, tick
+} from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
-import { MatTab, MatTabChangeEvent, MatTabsModule } from '@angular/material/tabs';
-import { MatSortModule } from '@angular/material/sort';
+import {
+  MatTab, MatTabChangeEvent, MatTabGroup, MatTabsModule
+} from '@angular/material/tabs';
+import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
 import { MDProfileGroup } from '@iqbspecs/metadata-profile';
 import { ItemsMetadataValues, MetadataValuesEntry, UnitPropertiesDto } from '@studio-lite-lib/api-dto';
 import { saveAs } from 'file-saver-es';
@@ -13,8 +17,11 @@ import { TableViewComponent } from './table-view.component';
 import { MetadataService } from '../../services/metadata.service';
 import { WorkspaceService } from '../../../workspace/services/workspace.service';
 import { I18nService } from '../../../../services/i18n.service';
+import { buildXlsxFile } from '../../../../utils/xlsx-file.utils';
+import { LanguageService } from '../../../../services/language.service';
 
 jest.mock('file-saver-es', () => ({ saveAs: jest.fn() }));
+jest.mock('../../../../utils/xlsx-file.utils', () => ({ buildXlsxFile: jest.fn() }));
 
 interface ColumnValues {
   key?: string;
@@ -30,12 +37,12 @@ describe('TableViewComponent', () => {
   let mockMetadataService: Partial<MetadataService>;
   let mockWorkspaceService: Partial<WorkspaceService>;
   let mockI18nService: Partial<I18nService>;
+  let mockLanguageService: { active: { code: string } };
 
   beforeEach(async () => {
     mockMetadataService = {
       itemProfileColumns: { entries: [] } as unknown as MDProfileGroup,
-      unitProfileColumns: [],
-      downloadMetadataReport: jest.fn().mockReturnValue(of(new Blob()))
+      unitProfileColumns: []
     };
     mockWorkspaceService = {
       selectedWorkspaceId: 1
@@ -44,6 +51,7 @@ describe('TableViewComponent', () => {
       fullLocale: 'de-DE',
       fileDateFormat: 'yyyy-MM-dd'
     };
+    mockLanguageService = { active: { code: 'de' } };
 
     await TestBed.configureTestingModule({
       imports: [
@@ -59,6 +67,7 @@ describe('TableViewComponent', () => {
         { provide: MetadataService, useValue: mockMetadataService },
         { provide: WorkspaceService, useValue: mockWorkspaceService },
         { provide: I18nService, useValue: mockI18nService },
+        { provide: LanguageService, useValue: mockLanguageService },
         {
           provide: MAT_DIALOG_DATA,
           useValue: { units: [], warning: '' }
@@ -75,7 +84,7 @@ describe('TableViewComponent', () => {
   it('should initialize data source on ngOnInit', () => {
     component.data = { units: [{ id: 1, key: 'K1' } as unknown as UnitPropertiesDto], warning: '' };
     component.ngOnInit();
-    expect(component.dataSource.data.length).toBe(1);
+    expect(component.unitRows.data.length).toBe(1);
   });
 
   // The report lacks the columns of a profile that could not be loaded, and says so (#2002).
@@ -101,40 +110,96 @@ describe('TableViewComponent', () => {
     expect(component.viewMode).toBe('units');
   });
 
-  it('should apply filter to data source', () => {
-    component.dataSource = new MatTableDataSource<ColumnValues>([]);
-    const event = { target: { value: ' test ' } } as unknown as Event;
-    component.applyFilter(event);
-    expect(component.dataSource.filter).toBe('test');
-  });
+  // Material builds the content of both tabs up front, a table and a sorter each. The item table hung on
+  // the sorter of the unit tab, and a switch of tabs built new rows without the filter in the field (#2184).
+  it('should keep the sorting and the filter of the item tab when the tabs are switched (#2184)', fakeAsync(() => {
+    const item = (id: string, description: string): ItemsMetadataValues => ({ id, variableId: 'v', description });
+    component.data = {
+      units: [
+        { id: 1, key: 'K1', metadata: { items: [item('I1', 'Notiz'), item('I2', 'Notiz')] } },
+        { id: 2, key: 'K2', metadata: { items: [item('I3', '')] } }
+      ],
+      warning: ''
+    };
+    component.ngOnInit();
+    const openTab = (index: number) => {
+      fixture.debugElement.query(By.directive(MatTabGroup)).componentInstance.selectedIndex = index;
+      // what the tab group's selectedTabChange calls; the test environment does not send it
+      component.tabChanged({ index, tab: null as unknown as MatTab } as MatTabChangeEvent);
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+    };
+    const itemTab = () => fixture.nativeElement.querySelectorAll('mat-tab-body')[1] as HTMLElement;
+    const shownIds = () => Array.from(itemTab().querySelectorAll('tr.mat-mdc-row td:nth-child(2)'))
+      .map(cell => cell.textContent?.trim());
+    fixture.detectChanges();
 
-  it('keys cell values under the same resolved label as the column header', () => {
-    // 'de' deliberately NOT at index 0 to expose the label[0] vs extractLabelText mismatch
-    const label = [
-      { lang: 'en', value: 'Task time' },
-      { lang: 'de', value: 'Aufgabenzeit' }
-    ];
-    mockMetadataService.unitProfileColumns = [
-      {
-        label,
-        entries: [{
-          id: 'e1', label, type: 'text', parameters: null
-        }]
-      }
-    ] as unknown as MDProfileGroup[];
+    openTab(1);
+    const idHeader = Array.from(itemTab().querySelectorAll('th'))
+      .find(header => header.textContent?.trim() === 'metadata.id') as HTMLElement;
+    idHeader.click(); // ascending
+    idHeader.click(); // descending
+    const filter = itemTab().querySelector('input') as HTMLInputElement;
+    filter.value = 'notiz';
+    filter.dispatchEvent(new KeyboardEvent('keyup'));
+    fixture.detectChanges();
+    openTab(0);
+    openTab(1);
+
+    expect(shownIds()).toEqual(['I2', 'I1']);
+  }));
+
+  // A cell belongs to its field by id; the column shows the field's name in the language of the interface.
+  // Keyed by name, a value stored under another name than the profile's landed in no column (#2207).
+  it('keys cell values by field id and names the column in the language of the interface', () => {
+    const label = [{ lang: 'de', value: 'Aufgabenzeit' }, { lang: 'en', value: 'Task time' }];
+    mockMetadataService.unitProfileColumns = [{
+      label,
+      entries: [{
+        id: 'e1', label, type: 'TEXT', parameters: null
+      }]
+    }] as unknown as MDProfileGroup[];
     const unit = {
       id: 1,
       key: 'K1',
       metadata: {
-        profiles: [{ order: 0, entries: [{ label, valueAsText: { value: '42' } }] }]
+        profiles: [{
+          order: 0,
+          entries: [{
+            id: 'e1', label: [{ lang: 'de', value: 'Zeit (alt)' }], value: '42', valueAsText: { value: '42' }
+          }]
+        }]
       }
     } as unknown as UnitPropertiesDto;
+    mockLanguageService.active.code = 'en';
+    const english = TestBed.createComponent(TableViewComponent).componentInstance;
 
-    component.data = { units: [unit], warning: '' };
-    component.tabChanged({ index: 0, tab: null as unknown as MatTab } as MatTabChangeEvent);
+    english.data = { units: [unit], warning: '' };
+    english.ngOnInit();
 
-    expect(component.columnsToDisplay).toContain('Aufgabenzeit');
-    expect(component.dataSource.data[0]).toMatchObject({ Aufgabenzeit: '42' });
+    expect(english.unitColumns).toEqual(['key', 'e1']);
+    expect(english.fieldNames).toEqual({ e1: 'Task time' });
+    expect(english.unitRows.data[0]).toMatchObject({ e1: '42' });
+  });
+
+  it('shows every term of a field once, in the language of the interface (#2207)', () => {
+    const entries = [{
+      id: 'data',
+      label: [],
+      value: [{ id: 'dt/1' }, { id: 'dt/3' }],
+      valueAsText: [
+        { lang: 'de', value: 'Kompetenzdaten' }, { lang: 'en', value: 'Skills data' },
+        { lang: 'de', value: 'Umfragedaten' }, { lang: 'en', value: 'Survey data' }
+      ]
+    }] as unknown as MetadataValuesEntry[];
+    mockLanguageService.active.code = 'en';
+    const english = TestBed.createComponent(TableViewComponent).componentInstance;
+
+    english.data = { units: [{ id: 1, key: 'K1', metadata: { profiles: [{ order: 0, entries }] } }], warning: '' };
+    english.ngOnInit();
+
+    expect(english.unitRows.data[0]).toMatchObject({ data: 'Skills data<br>Survey data' });
   });
 
   describe('rows and report', () => {
@@ -165,9 +230,9 @@ describe('TableViewComponent', () => {
         warning: ''
       };
 
-      component.tabChanged(tab(1));
+      component.ngOnInit();
 
-      expect(component.dataSource.data).toEqual([
+      expect(component.itemRows.data).toEqual([
         {
           key: link(1, 'K1'), id: 'I1', variableId: 'v1', description: '', Zeit: '30'
         },
@@ -188,16 +253,72 @@ describe('TableViewComponent', () => {
         warning: ''
       };
 
-      component.tabChanged(tab(0));
+      component.ngOnInit();
 
-      expect(component.dataSource.data).toEqual([{ key: link(1, 'K1'), Themen: 'Zahlen<br>Raum', Stufe: 'II' }]);
+      expect(component.unitRows.data).toEqual([{ key: link(1, 'K1'), Themen: 'Zahlen<br>Raum', Stufe: 'II' }]);
     });
 
-    const itemColumns = ['key', 'id', 'variableId', 'description', 'Schwierigkeit'];
-    it.each<[string, number, string[], string]>([
-      ['unit', 0, ['key', 'Zeit'], 'metadata.unitMetadataReportFileName.xlsx'],
-      ['item', 1, itemColumns, 'metadata.itemsMetadataReportFileName.xlsx']
-    ])('should download the %s report from tab %i', (type, index, columns, fileName) => {
+    // The unit cell holds its link as HTML, and the filter searched it: every unit had "a" in "#/a/" (#2195).
+    it('should filter by what the table shows, not by the address of the unit link (#2195)', () => {
+      component.data = {
+        units: [{ id: 1, key: 'A1' }, { id: 2, key: 'B1' }],
+        warning: ''
+      };
+      component.ngOnInit();
+
+      component.applyFilter('units', { target: { value: 'a' } } as unknown as Event);
+
+      expect(component.unitRows.filteredData.map(row => row.key)).toEqual([link(1, 'A1')]);
+    });
+
+    const sortedBy = (rows: MatTableDataSource<ColumnValues>, column: string): ColumnValues[] => rows.sortData(
+      [...rows.data],
+      { active: column, direction: 'asc' } as MatSort
+    );
+
+    it('should sort the units by their key, not by the address of their link (#1872)', () => {
+      // loaded in the order of the keys; sorted by the link, unit 100 came first and 9 last
+      component.data = {
+        units: [{ id: 100, key: 'Aa' }, { id: 9, key: 'ab' }, { id: 12, key: 'Zz' }],
+        warning: ''
+      };
+      component.ngOnInit();
+      component.unitRows.data.reverse();
+
+      expect(sortedBy(component.unitRows, 'key').map(row => row.key))
+        .toEqual([link(100, 'Aa'), link(9, 'ab'), link(12, 'Zz')]);
+    });
+
+    it('should read a number in a profile field as a number, and an item id as text (#1872)', () => {
+      const field = 'Schwierigkeit';
+      const item = (id: string, value: string): ItemsMetadataValues => ({
+        id, profiles: [{ order: 0, entries: [entry(field, { lang: 'de', value })] }]
+      });
+      component.data = {
+        units: [{ id: 1, key: 'K1', metadata: { items: [item('1.10', '0.5'), item('1.9', '0.25')] } }],
+        warning: ''
+      };
+      component.ngOnInit();
+
+      expect(sortedBy(component.itemRows, field).map(row => row[field])).toEqual(['0.25', '0.5']);
+      expect(sortedBy(component.itemRows, 'id').map(row => row.id)).toEqual(['1.9', '1.10']);
+    });
+
+    // The file is the table as it is shown, in the language of the interface (#2181).
+    it.each<[string, number, string, string[], string]>([
+      ['unit', 0, 'metadata.units', ['metadata.key', 'Zeit'], 'metadata.unitMetadataReportFileName.xlsx'],
+      ['item', 1, 'metadata.items', [
+        'metadata.key', 'metadata.id', 'metadata.variableId', 'metadata.description', 'Schwierigkeit'
+      ], 'metadata.itemsMetadataReportFileName.xlsx']
+    ])('should save the %s report from tab %i under the headers of the table', async (
+      _,
+      index,
+      sheetName,
+      headers,
+      fileName
+    ) => {
+      const file = new Blob(['xlsx']);
+      jest.mocked(buildXlsxFile).mockResolvedValue(file);
       mockI18nService.fullLocale = 'en-US'; // the locale whose data Angular brings along
       mockMetadataService.unitProfileColumns = [group('Zeit')];
       mockMetadataService.itemProfileColumns = group('Schwierigkeit');
@@ -205,13 +326,45 @@ describe('TableViewComponent', () => {
         units: [{ id: 1, key: 'K1' }, { id: 2, key: 'K2' }],
         warning: ''
       };
+      component.ngOnInit();
       component.tabChanged(tab(index));
 
-      component.downloadMetadata();
+      await component.downloadMetadata();
 
-      expect(mockMetadataService.downloadMetadataReport).toHaveBeenCalledTimes(1);
-      expect(mockMetadataService.downloadMetadataReport).toHaveBeenCalledWith(type, columns, [1, 2]);
-      expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), fileName);
+      expect(jest.mocked(buildXlsxFile).mock.lastCall?.[0]).toBe(sheetName);
+      expect(jest.mocked(buildXlsxFile).mock.lastCall?.[1].map(column => column.header)).toEqual(headers);
+      expect(saveAs).toHaveBeenCalledWith(file, fileName);
+    });
+
+    // Built by the API, the file listed every unit in the order loaded, with the values under the label
+    // the API took for the column, which was not always the one the table shows.
+    it('should write the rows the table shows, filtered and sorted, the unit by its key (#2181)', async () => {
+      jest.mocked(buildXlsxFile).mockResolvedValue(new Blob());
+      mockI18nService.fullLocale = 'en-US'; // the locale whose data Angular brings along
+      mockMetadataService.unitProfileColumns = [group('Themen')];
+      const themes = (...values: string[]) => ({
+        profiles: [{ order: 0, entries: [entry('Themen', values.map(value => ({ lang: 'de', value })))] }]
+      });
+      component.data = {
+        units: [
+          { id: 1, key: 'K1', metadata: themes('Zahlen', 'Raum') },
+          { id: 2, key: 'K2', metadata: themes('Raum') },
+          { id: 3, key: 'K3', metadata: themes('Zahlen') }
+        ],
+        warning: ''
+      };
+      component.ngOnInit();
+      component.unitRows.filter = 'raum';
+      component.unitRows.sort = TestBed.runInInjectionContext(() => new MatSort());
+      component.unitRows.sort.active = 'key';
+      component.unitRows.sort.direction = 'desc';
+
+      await component.downloadMetadata();
+
+      expect(jest.mocked(buildXlsxFile).mock.lastCall?.[2]).toEqual([
+        { key: 'K2', Themen: 'Raum' },
+        { key: 'K1', Themen: 'Zahlen\nRaum' }
+      ]);
     });
   });
 });

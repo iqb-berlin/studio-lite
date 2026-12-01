@@ -19,7 +19,7 @@ export function addModules(filenames: string[]): void {
   cy.findAdminSettings().click();
   clickIndexTabAdmin('v-modules');
 
-  cy.intercept('POST', '**/api/admin/verona-modules*').as('uploadModule');
+  cy.intercept('POST', '**/api/verona-modules*').as('uploadModule');
 
   filenames.forEach(filename => {
     cy.loadModule(filename);
@@ -41,7 +41,7 @@ export function deleteAllModules(): void {
   cy.selectModule('IQB-Editor');
   cy.get('[data-cy="delete-modules-button"]').click();
   cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickButtonWithResponseCheck(json.delete, [200], '/api/admin/verona-modules*', 'DELETE', 'deleteModule');
+    cy.clickButtonWithResponseCheck(json.delete, [200], '/api/verona-modules*', 'DELETE', 'deleteModule');
   });
 }
 
@@ -62,6 +62,8 @@ export function addResourcePackage(resource: string): void {
       action: 'select',
       force: true
     });
+  // the package name the file name suggests (#1358)
+  cy.get('[data-cy="resource-package-dialog-confirm"]').click();
   cy.contains('mat-row', name)
     .should('exist');
 }
@@ -140,17 +142,16 @@ export function setModuleWithoutVerification(
   cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
   cy.get('[data-cy="workspace-edit-unit-settings"]').click();
 
-  // Set editor
-  cy.get('[data-cy="edit-workspace-settings-editor"]').click();
-  cy.get('mat-option>span').contains(editor).click();
-
-  // Set player
-  cy.get('[data-cy="edit-workspace-settings-player"]').click();
-  cy.get('mat-option>span').contains(player).click();
-
-  // Set schemer
-  cy.get('[data-cy="edit-workspace-settings-schemer"]').click();
-  cy.get('mat-option>span').contains(schemer).click();
+  // The select itself, not the element around it: it is rendered only once the module list has
+  // arrived. A click on the still empty element opened nothing, and the options were then waited
+  // for in vain (module-switch.cy.ts failed that way in the pipeline of #1872).
+  const selectModule = (moduleType: 'editor' | 'player' | 'schemer', module: string): void => {
+    cy.get(`[data-cy="edit-workspace-settings-${moduleType}"] mat-select`).click();
+    cy.get('mat-option>span').contains(module).click();
+  };
+  selectModule('editor', editor);
+  selectModule('player', player);
+  selectModule('schemer', schemer);
 
   // Save and wait for the answer: a reload right after the click would cancel the request (#1743)
   saveWorkspaceSettings();

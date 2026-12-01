@@ -1,5 +1,5 @@
 import {
-  MatTableDataSource, MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef,
+  MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef,
   MatHeaderRow, MatRowDef, MatRow
 } from '@angular/material/table';
 import {
@@ -9,7 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import { SelectionModel } from '@angular/cdk/collections';
 import {
-  CreateWorkspaceDto, WorkspaceInListDto, WorkspaceUserInListDto
+  WorkspaceInListDto, WorkspaceUserInListDto
 } from '@studio-lite-lib/api-dto';
 import { DatePipe } from '@angular/common';
 import { saveAs } from 'file-saver-es';
@@ -19,7 +19,9 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatIconButton, MatFabButton } from '@angular/material/button';
 import { MatRadioButton } from '@angular/material/radio';
 import { MatIcon } from '@angular/material/icon';
-import { Subject, Subscription, takeUntil } from 'rxjs';
+import {
+  catchError, finalize, of, Subject, Subscription, switchMap, takeUntil
+} from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-components';
 import { RouterLink } from '@angular/router';
@@ -36,10 +38,13 @@ import { WorkspaceUserToCheckCollection } from '../../models/workspace-users-to-
 import { WorkspaceUserChecked } from '../../models/workspace-user-checked.class';
 import { ACCESS_LEVELS } from '../../models/access-levels';
 import { RolesHeaderComponent } from '../roles-header/roles-header.component';
-import { WorkspaceNamePipe } from '../../pipes/workspace-name.pipe';
+import { DropBoxNamePipe, dropBoxName } from '../../pipes/drop-box-name.pipe';
+import { OrderedHiddenRoutesPipe } from '../../../../pipes/ordered-hidden-routes.pipe';
 import { I18nService } from '../../../../services/i18n.service';
 import { EntriesDividerComponent } from '../../../../components/entries-divider/entries-divider.component';
 import { ChangeResultService } from '../../../../services/change-result.service';
+import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { buildWorkspaceReportFile } from '../../../../utils/workspace-report.utils';
 
 /**
  * The workspaces of a group as their admin sees them: creating, renaming, moving and deleting them,
@@ -52,15 +57,13 @@ import { ChangeResultService } from '../../../../services/change-result.service'
   imports: [WorkspaceMenuComponent, SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef,
     MatHeaderCell, MatRadioButton, MatCellDef, MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow,
     MatTooltip, FormsModule, EntriesDividerComponent,
-    IsSelectedIdPipe, TranslateModule, MatIcon, RolesHeaderComponent, WorkspaceNamePipe, MatIconButton, MatFabButton,
-    RouterLink]
+    IsSelectedIdPipe, TranslateModule, MatIcon, RolesHeaderComponent, DropBoxNamePipe, OrderedHiddenRoutesPipe,
+    MatIconButton, MatFabButton, RouterLink]
 })
 export class WorkspacesComponent implements OnInit, OnDestroy {
-  objectsDatasource = new MatTableDataSource<WorkspaceInListDto>([]);
+  objectsDatasource = new TextSortTableDataSource<WorkspaceInListDto>([]);
   workspaces: WorkspaceInListDto[] = [];
-  displayedColumns = [
-    'id', 'name', 'unitsCount', 'editor', 'preview', 'schemer', 'comments', 'notes', 'dropBoxId', 'delete'
-  ];
+  displayedColumns = ['id', 'name', 'unitsCount', 'hiddenRoutes', 'dropBoxId', 'delete'];
 
   tableSelectionRow = new SelectionModel <WorkspaceInListDto>(false, []);
   selectedWorkspaceId = 0;
@@ -215,13 +218,18 @@ export class WorkspacesComponent implements OnInit, OnDestroy {
   }
 
   private setObjectsDatasource(workspaces: WorkspaceInListDto[]): void {
-    this.objectsDatasource = new MatTableDataSource(workspaces);
+    this.objectsDatasource = new TextSortTableDataSource(workspaces);
     this.objectsDatasource
       .filterPredicate = (workspaceList: WorkspaceInListDto, filter) => ['name', 'id', 'unitsCount']
         .some(column => (workspaceList[column as keyof WorkspaceInListDto] || '')
           .toString()
           .toLowerCase()
           .includes(filter));
+    // The column shows the name of the drop box, not its id
+    const sortingDataAccessor = this.objectsDatasource.sortingDataAccessor;
+    this.objectsDatasource.sortingDataAccessor = (workspace, column) => (column === 'dropBoxId' ?
+      dropBoxName(workspace.dropBoxId, workspace.id, workspaces) :
+      sortingDataAccessor(workspace, column));
     this.objectsDatasource.sort = this.sort;
   }
 
@@ -239,20 +247,30 @@ export class WorkspacesComponent implements OnInit, OnDestroy {
     this.tableSelectionRow.toggle(row);
   }
 
+  // The API sends the figures; the file is built here, in the language of the interface (#2181).
   xlsxDownloadWorkspaceReport() {
     this.appService.dataLoading = true;
-    this.backendService.getXlsWorkspaces(this.wsgAdminService.selectedWorkspaceGroupId.value)
-      .pipe(takeUntil(this.ngUnsubscribe))
-      .subscribe(workspace => {
-        if (workspace) {
+    this.backendService.getWorkspaceReport(this.wsgAdminService.selectedWorkspaceGroupId.value)
+      .pipe(
+        switchMap(report => (report ? buildWorkspaceReportFile(
+          report,
+          key => this.translateService.instant(key),
+          this.i18nService.dateFormat
+        ) : of(null))),
+        catchError(() => of(null)),
+        takeUntil(this.ngUnsubscribe),
+        // also when the page is left before the file is built: takeUntil ends without one
+        finalize(() => { this.appService.dataLoading = false; })
+      )
+      .subscribe(file => {
+        if (file) {
           const datePipe = new DatePipe(this.i18nService.fullLocale);
           const thisDate = datePipe.transform(new Date(), this.i18nService.fileDateFormat);
           saveAs(
-            workspace,
+            file,
             this.translateService.instant('wsg-admin.workspaces-excel-name', { date: thisDate })
           );
         }
-        this.appService.dataLoading = false;
       });
   }
 
@@ -313,10 +331,7 @@ export class WorkspacesComponent implements OnInit, OnDestroy {
 
   addWorkspace(result: string) {
     this.appService.dataLoading = true;
-    this.backendService.addWorkspace(<CreateWorkspaceDto>{
-      name: result,
-      groupId: this.wsgAdminService.selectedWorkspaceGroupId.value
-    })
+    this.backendService.addWorkspace(this.wsgAdminService.selectedWorkspaceGroupId.value, result)
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(
         respOk => {
@@ -372,14 +387,6 @@ export class WorkspacesComponent implements OnInit, OnDestroy {
           'wsg-admin.workspace-settings-not-changed'
         );
       });
-  }
-
-  // eslint-disable-next-line class-methods-use-this
-  isRouteHidden(workspace: WorkspaceInListDto, route: string): boolean {
-    if (!workspace.settings || !workspace.settings.hiddenRoutes) {
-      return false; // Routes are visible by default
-    }
-    return workspace.settings.hiddenRoutes.includes(route);
   }
 
   onWorkspaceNotLoaded(): void {

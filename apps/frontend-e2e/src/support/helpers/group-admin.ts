@@ -133,7 +133,7 @@ export function createWs(ws: string, group: string): void {
     .click();
   cy.translate(Cypress.expose('locale')).then(json => {
     cy.get(`input[placeholder="${json['wsg-admin']['enter-name']}"]`).type(ws);
-    cy.clickButtonWithResponseCheck(json.create, [201], '/api/group-admin/workspaces*', 'POST', 'createWs');
+    cy.clickButtonWithResponseCheck(json.create, [201], '/api/workspace-groups/*/workspaces', 'POST', 'createWs');
   });
 }
 
@@ -183,7 +183,8 @@ export function grantRemovePrivilegeAtUser(user: string, wss: string[], rights: 
  */
 export function configureDropBox(sourceWs: string, targetWs: string): void {
   clickIndexTabWsgAdmin('workspaces');
-  cy.contains('mat-row', sourceWs).click();
+  // by the name column: the drop box column holds names of workspaces as well (#2251)
+  cy.contains('mat-cell.mat-column-name', sourceWs).click();
   // Click the select-drop-box button (folder_special icon)
   cy.get('button[mat-button], button[mat-mdc-button]')
     .find('mat-icon')
@@ -198,11 +199,12 @@ export function configureDropBox(sourceWs: string, targetWs: string): void {
       .contains(json.save)
       .click();
   });
-  // Verify check_circle icon appears in the row
-  cy.contains('mat-row', sourceWs)
-    .find('mat-icon')
-    .contains('check_circle')
-    .should('exist');
+  // The drop box by name in the row of the workspace, found by its name column: the drop box column holds
+  // names of workspaces as well (#2251)
+  cy.contains('mat-cell.mat-column-name', sourceWs)
+    .parent()
+    .find('.mat-column-dropBoxId')
+    .should('contain', targetWs);
 }
 
 /**
@@ -222,12 +224,12 @@ export function addState(stateName: string): void {
 }
 
 /**
- * Deletes a state in workspace group settings
+ * Deletes a state in workspace group settings and saves the settings
  * @param stateName - The label of the state to delete
  */
 export function deleteState(stateName: string): void {
-  // A chain of queries, which Cypress runs again when the settings render the states anew after
-  // a save; an element taken out of the chain would be detached by then.
+  // A chain of queries, which Cypress runs again when the states are rendered anew; an element
+  // taken out of the chain would be detached by then.
   cy.get('studio-lite-states .state')
     .filter((_, el) => el.querySelector<HTMLInputElement>('.text-form-field input')?.value === stateName)
     .should('have.length', 1)
@@ -236,11 +238,11 @@ export function deleteState(stateName: string): void {
 
   cy.get('studio-lite-delete-state').should('exist');
   cy.translate(Cypress.expose('locale')).then(json => {
-    cy.intercept('PATCH', '/api/workspace-groups/*').as(
-      'deleteStateRequest'
-    );
     cy.clickDialogButton(json.delete);
-    waitForSuccess('@deleteStateRequest');
   });
   cy.get('studio-lite-delete-state').should('not.exist');
+  // Deleting is a change like any other: only the save button stores it (#2141).
+  cy.intercept('PATCH', '/api/workspace-groups/*').as('saveAfterDeletion');
+  cy.get('[data-cy="wsg-admin-settings-save-button"]').click();
+  waitForSuccess('@saveAfterDeletion');
 }

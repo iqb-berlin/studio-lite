@@ -11,7 +11,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, ActivatedRoute } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
   RequestReportDto, UnitDownloadSettingsDto, UnitPropertiesDto, UsersInWorkspaceDto, WorkspaceSettingsDto
@@ -68,6 +68,10 @@ describe('EditUnitButtonComponent', () => {
       selectedUnit$: new BehaviorSubject<number>(0),
       unitList: {}
     });
+    // the settings change in place, as the service changes them
+    mockWorkspaceService.updateWorkspaceSettings = jest.fn(changes => {
+      Object.assign(mockWorkspaceService.workspaceSettings, changes);
+    });
     mockWorkspaceBackendService = createMock<WorkspaceBackendService>();
     mockAppService = createMock<AppService>({
       dataLoading: false
@@ -114,10 +118,6 @@ describe('EditUnitButtonComponent', () => {
     fixture = TestBed.createComponent(EditUnitButtonComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
-
-  it('should set userListTitle on init', () => {
-    expect(component.userListTitle).toBe('workspace.user-list');
   });
 
   describe('exportUnit', () => {
@@ -254,6 +254,49 @@ describe('EditUnitButtonComponent', () => {
       expect(mockWorkspaceService.workspaceSettings.itemMDProfile).toBe('profile');
     });
 
+    // #2243: the unit left for another profile, the workspace is built anew and asks for its settings. Asked
+    // for while they were saved, they came back as they were before.
+    describe('counted as a save of the settings', () => {
+      let saves = 0;
+
+      beforeEach(() => {
+        saves = 0;
+        mockWorkspaceService.beginSettingsSave.mockImplementation(() => { saves += 1; });
+        mockWorkspaceService.endSettingsSave.mockImplementation(() => { saves -= 1; });
+      });
+
+      it('should count from before the unit is left until the save has ended', async () => {
+        const savesOnLeaving: number[] = [];
+        mockRouter.navigate.mockImplementation(() => {
+          savesOnLeaving.push(saves);
+          return Promise.resolve(true);
+        });
+        const answer = new Subject<boolean>();
+        mockAppBackendService.setWorkspaceSettings.mockReturnValue(answer);
+        closeSettingsWith({ ...mockWorkspaceService.workspaceSettings, unitMDProfile: 'other-profile' });
+
+        const settingsDone = component.settings();
+        await settle();
+
+        expect(savesOnLeaving).toEqual([1]);
+        expect(saves).toBe(1);
+        answer.next(true);
+        answer.complete();
+        await settingsDone;
+        expect(saves).toBe(0);
+      });
+
+      it('should end the count when the open unit cannot be left', async () => {
+        mockRouter.navigate.mockResolvedValue(false);
+        closeSettingsWith({ ...mockWorkspaceService.workspaceSettings, unitMDProfile: 'other-profile' });
+
+        await component.settings();
+
+        expect(mockWorkspaceService.beginSettingsSave).toHaveBeenCalledTimes(1);
+        expect(saves).toBe(0);
+      });
+    });
+
     it('should say when the backend refuses the settings', async () => {
       mockAppBackendService.setWorkspaceSettings.mockReturnValue(of(false));
       const snackBarOpen = jest.spyOn(component.snackBar, 'open');
@@ -341,24 +384,24 @@ describe('EditUnitButtonComponent', () => {
       translate = jest.spyOn(component.translateService, 'instant');
     });
 
-    it.each([[true, 'verschieben'], [false, 'kopieren']])(
+    // One sentence per case: a German verb put into the English sentence read "Unit(s) verschoben" (#2178).
+    it.each([[true, 'workspace.units-not-moved'], [false, 'workspace.units-not-copied']])(
       'should say that the units could not be moved (%s) or copied: %s',
-      (moveOnly, action) => {
+      (moveOnly, message) => {
         component.moveOrCopyUnitSubscription(false, moveOnly);
 
-        expect(translate).toHaveBeenCalledWith('workspace.unit-not-moved-or-copied', { action });
-        expect(snackBarOpen)
-          .toHaveBeenCalledWith('workspace.unit-not-moved-or-copied', 'workspace.error', { duration: 3000 });
+        expect(translate).toHaveBeenCalledWith(message);
+        expect(snackBarOpen).toHaveBeenCalledWith(message, 'workspace.error', { duration: 3000 });
         expect(mockWorkspaceBackendService.getUnitGroups).not.toHaveBeenCalled();
       });
 
-    it.each([[true, 'verschoben'], [false, 'kopiert']])(
+    it.each([[true, 'workspace.units-moved'], [false, 'workspace.units-copied']])(
       'should confirm that the units were moved (%s) or copied: %s and reload the unit list',
-      (moveOnly, action) => {
+      (moveOnly, message) => {
         component.moveOrCopyUnitSubscription({ source: 'unit-patch', messages: [] }, moveOnly);
 
-        expect(translate).toHaveBeenCalledWith('workspace.unit-moved-or-copied', { action });
-        expect(snackBarOpen).toHaveBeenCalledWith('workspace.unit-moved-or-copied', '', { duration: 5000 });
+        expect(translate).toHaveBeenCalledWith(message);
+        expect(snackBarOpen).toHaveBeenCalledWith(message, '', { duration: 5000 });
         expect(mockWorkspaceBackendService.getUnitGroups).toHaveBeenCalledWith(1);
       });
 
@@ -393,7 +436,7 @@ describe('EditUnitButtonComponent', () => {
     });
 
     it('should submit the selected units to the drop box after leaving the open unit', async () => {
-      mockWorkspaceService.dropBoxId = 7;
+      mockWorkspaceService.dropBox.mockReturnValue({ id: 7, name: 'Abgabe' });
       closeSelectDialogWith(true, [3, 4]);
 
       component.submitUnits();
@@ -420,7 +463,7 @@ describe('EditUnitButtonComponent', () => {
       ['is cancelled', false, [3]],
       ['has no unit selected', true, []]
     ])('should submit nothing when the dialog %s', async (_, result, ids) => {
-      mockWorkspaceService.dropBoxId = 7;
+      mockWorkspaceService.dropBox.mockReturnValue({ id: 7, name: 'Abgabe' });
       closeSelectDialogWith(result, ids);
 
       component.submitUnits();

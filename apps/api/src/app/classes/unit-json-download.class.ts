@@ -9,7 +9,9 @@ import {
   UnitSchemeDto
 } from '@studio-lite-lib/api-dto';
 import type AdmZip from 'adm-zip';
-import { HIDDEN_PROFILE_ORDER, toVariableInfoListV1 } from '@studio-lite/shared-code';
+import {
+  derivedVariableId, hasCodingScheme, HIDDEN_PROFILE_ORDER, parseDerivedCodings, toVariableInfoListV1
+} from '@studio-lite/shared-code';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import { UnitService } from '../services/unit.service';
 import { UnitDefinitionService } from '../services/unit-definition.service';
@@ -19,9 +21,9 @@ import {
 } from '../interfaces/unit-json-specs.interface';
 import { UnitCommentService } from '../services/unit-comment.service';
 import { UnitRichNoteService } from '../services/unit-rich-note.service';
-import { entryHasContent, hasCodingScheme, hasMetadataContent } from '../utils/unit-export-contents';
+import { entryHasContent, hasMetadataContent } from '../utils/unit-export-contents';
 import { RichNotesDownloadClass } from './rich-notes-download.class';
-import { parseDerivedCodings } from '../utils/derived-codings';
+import { toUnitIndexDependencies } from '../utils/unit-dependencies';
 
 // Comment shape as defined by the iqb unit-comments@0.1 specification
 // (https://iqb-specifications.github.io/unit-comments/). Fields without a
@@ -259,15 +261,23 @@ export class UnitJsonDownloadClass {
 
     const definitionData = await unitDefinitionService.findOnesDefinition(unitId);
     if (unitMetadata.editor) index.userInterface.editor = unitMetadata.editor;
-    if (definitionData?.definition?.length > 0) {
+    const hasDefinition = definitionData?.definition?.length > 0;
+    // Without a definition there is no change of one to date: a stored date is left out, here and at
+    // the variables, so that the next import does not take it for one (#2261).
+    const definitionChangedAt = hasDefinition ? unitMetadata.lastChangedDefinition?.toISOString() : undefined;
+    if (hasDefinition) {
       zip.addFile(`${key}.voud`, Buffer.from(definitionData.definition));
       index.userInterface.definition = `${key}.voud`;
       index.userInterface.isDefinitionInline = false;
       if (definitionData.definitionType) index.userInterface.type = definitionData.definitionType;
     }
-    if (unitMetadata.lastChangedDefinition) {
-      index.userInterface.modifiedAt = unitMetadata.lastChangedDefinition.toISOString();
-    }
+    if (definitionChangedAt) index.userInterface.modifiedAt = definitionChangedAt;
+    // what the unit needs to be played and edited (#1602); a service has no place in unit-index
+    const indexScope = new ExportReportScope(key, `${key}.json`, exportReport);
+    const playerDependencies = toUnitIndexDependencies(definitionData?.dependenciesToPlay, indexScope);
+    if (playerDependencies.length) index.userInterface.playerDependencies = playerDependencies;
+    const editorDependencies = toUnitIndexDependencies(definitionData?.dependenciesToEdit, indexScope);
+    if (editorDependencies.length) index.userInterface.editorDependencies = editorDependencies;
 
     const schemeData = await unitDefinitionService.findOnesScheme(unitId);
     // a missing flag means "add" -- see UnitDownloadSettingsDto
@@ -312,7 +322,7 @@ export class UnitJsonDownloadClass {
       index.variables = {
         id: `${key}.vova.json`,
         type: 'unit-variables',
-        ...(unitMetadata.lastChangedDefinition && { modifiedAt: unitMetadata.lastChangedDefinition.toISOString() })
+        ...(definitionChangedAt && { modifiedAt: definitionChangedAt })
       };
     }
 
@@ -380,9 +390,9 @@ export class UnitJsonDownloadClass {
   ): { baseVariables: VariableInfo[]; derivedVariables: { id: string; basedOn: string[] }[] } | null {
     // exported in the VariableInfo 1.x spelling, as the unit XML is (#1708)
     const baseVariables: VariableInfo[] = toVariableInfoListV1(definitionData?.variables);
-    const derivedVariables: { id: string; basedOn: string[] }[] = parseDerivedCodings(schemeData)
+    const derivedVariables: { id: string; basedOn: string[] }[] = parseDerivedCodings(schemeData?.scheme)
       .map(coding => ({
-        id: coding.alias || coding.id,
+        id: derivedVariableId(coding),
         basedOn: coding.deriveSources ?? []
       }));
 

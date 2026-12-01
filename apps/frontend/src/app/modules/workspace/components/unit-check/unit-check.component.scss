@@ -1,0 +1,107 @@
+.unit-check-header {
+  margin-bottom: 8px;
+}
+
+.hint {
+  color: #666;
+}
+
+.section {
+  padding: 6px 0;
+  border-top: 1px solid #eee;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-title {
+  font-weight: 600;
+  min-width: 130px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: #666;
+}
+
+.legend-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.legend-separator {
+  margin: 0 4px;
+}
+
+.status-icon {
+  flex: 0 0 auto;
+}
+
+.ok-icon {
+  color: #2e7d32;
+}
+
+.findings {
+  margin: 4px 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.finding {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0;
+}
+
+.finding-icon {
+  margin-top: 1px;
+}
+
+.definition-size,
+.last-change {
+  margin: 4px 0 0 32px;
+  color: #666;
+}
+
+.hint-finding {
+  color: #666;
+}
+
+.metadata-profiles {
+  display: block;
+  margin: 4px 0 0 32px;
+}
+
+.dependencies {
+  margin: 4px 0 0 32px;
+}
+
+.dependencies-title {
+  margin: 0;
+}
+
+.dependency-list {
+  margin: 2px 0 0;
+}
+
+.conflicts {
+  margin: 4px 0 0 32px;
+}
+
+.manual-fix {
+  display: block;
+  margin-top: 8px;
+}
+
+.wait-animation {
+  margin: 8px auto;
+}

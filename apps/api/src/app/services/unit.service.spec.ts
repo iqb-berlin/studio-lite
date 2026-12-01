@@ -141,16 +141,6 @@ describe('UnitService', () => {
     });
   });
 
-  describe('findAll', () => {
-    it('should return units with workspace name', async () => {
-      unitsRepository.find.mockResolvedValue([{ workspaceId: 1 } as Unit]);
-      workspaceRepository.find.mockResolvedValue([{ id: 1, name: 'ws' } as Workspace]);
-
-      const result = await service.findAll();
-      expect(result[0].workspaceName).toBe('ws');
-    });
-  });
-
   describe('findAllForGroup', () => {
     it('should return units for group', async () => {
       workspaceRepository.find.mockResolvedValue([{ id: 1, name: 'ws' } as Workspace]);
@@ -163,6 +153,30 @@ describe('UnitService', () => {
     it('should return empty array if no workspaces', async () => {
       workspaceRepository.find.mockResolvedValue([]);
       expect(await service.findAllForGroup(1)).toEqual([]);
+    });
+  });
+
+  // Sorted in the service and not by the query, with the comparison the frontend sorts by (#1872).
+  describe('the units in dictionary order', () => {
+    const keysOf = (units: { key?: string }[]) => units.map(unit => unit.key);
+
+    beforeEach(() => {
+      unitsRepository.find.mockResolvedValue(['b1', 'A10', 'a2', 'B'].map(key => ({ key, workspaceId: 1 } as Unit)));
+      workspaceRepository.find.mockResolvedValue([{ id: 1, name: 'ws' } as Workspace]);
+    });
+
+    it('should sort the units of a group', async () => {
+      expect(keysOf(await service.findAllForGroup(1))).toEqual(['a2', 'A10', 'B', 'b1']);
+    });
+
+    it('should sort the units of a workspace', async () => {
+      expect(keysOf(await service.findAllForWorkspace(1))).toEqual(['a2', 'A10', 'B', 'b1']);
+    });
+
+    it('should sort the units with their properties', async () => {
+      unitMetadataService.getModifiedMetadataForUnit.mockImplementation(async unit => unit);
+
+      expect(keysOf(await service.findAllWithProperties(1))).toEqual(['a2', 'A10', 'B', 'b1']);
     });
   });
 
@@ -205,11 +219,9 @@ describe('UnitService', () => {
     describe('with the drop box history', () => {
       beforeEach(() => {
         unitsRepository.find.mockResolvedValue([{ id: 1 }, { id: 2 }] as Unit[]);
-        unitDropBoxHistoryRepository.findOne.mockImplementation(async ({ where }) => (
-          (where as { unitId: number }[])[0].unitId === 1 ?
-            { sourceWorkspaceId: 4, targetWorkspaceId: 9, returned: true } as UnitDropBoxHistory :
-            null
-        ));
+        unitDropBoxHistoryRepository.find.mockResolvedValue([{
+          id: 1, unitId: 1, sourceWorkspaceId: 4, targetWorkspaceId: 9, returned: true, changedAt: new Date()
+        }]);
       });
 
       it('should tell for each unit where it was submitted from and to, and whether it came back', async () => {
@@ -221,6 +233,21 @@ describe('UnitService', () => {
           { sourceWorkspaceId: 4, targetWorkspaceId: 9, returned: true },
           { sourceWorkspaceId: null, targetWorkspaceId: null, returned: false }
         ]);
+      });
+
+      // a unit sent on from the drop box and returned there: what was submitted to it decides (#2232)
+      it('should tell about the submission that can be returned, before a later one out of the workspace', async () => {
+        const submission = (id: number, from: number, to: number, returned: boolean, day: number) => ({
+          id, unitId: 1, sourceWorkspaceId: from, targetWorkspaceId: to, returned, changedAt: new Date(2026, 10, day)
+        });
+        unitDropBoxHistoryRepository.find.mockResolvedValue([
+          submission(2, 9, 5, true, 3),
+          submission(1, 4, 9, false, 1)
+        ]);
+
+        const [unit] = await service.findAllForWorkspace(9, null, false, 9);
+
+        expect(unit).toEqual(expect.objectContaining({ sourceWorkspaceId: 4, targetWorkspaceId: 9, returned: false }));
       });
 
       it('should keep only the units submitted to the workspace when asked to', async () => {
@@ -318,6 +345,25 @@ describe('UnitService', () => {
       await expect(service.create(1, {} as CreateUnitDto, { id: 1 } as User, false))
         .rejects.toBeInstanceOf(BadRequestException);
       expect(unitsRepository.findOne).not.toHaveBeenCalled();
+      expect(unitsRepository.save).not.toHaveBeenCalled();
+    });
+
+    // #2128: the database refused it, and the user saw a server problem
+    it('should refuse a key longer than the 20 characters of its column', async () => {
+      await expect(service.create(1, { key: 'M1_002_ABCDEFGHIJKLMN' } as CreateUnitDto, { id: 1 } as User, false))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(unitsRepository.findOne).not.toHaveBeenCalled();
+      expect(unitsRepository.save).not.toHaveBeenCalled();
+    });
+
+    // #2131: the columns hold 100 and 50 characters; a blank key is refused as on renaming (#2127)
+    it.each([
+      ['a name of 101 characters', { key: 'K1', name: 'N'.repeat(101) }],
+      ['a group of 51 characters', { key: 'K1', groupName: 'G'.repeat(51) }],
+      ['a blank key', { key: '   ' }]
+    ])('should refuse %s', async (_, unit) => {
+      await expect(service.create(1, unit as CreateUnitDto, { id: 1 } as User, false))
+        .rejects.toBeInstanceOf(BadRequestException);
       expect(unitsRepository.save).not.toHaveBeenCalled();
     });
 
@@ -464,26 +510,39 @@ describe('UnitService', () => {
   describe('findAllExportSources', () => {
     it('reads the metadata column of an unmarked unit without resolving profiles', async () => {
       const metadata = { profiles: [{ profileId: 'p', entries: [] }], items: [] };
-      unitsRepository.find.mockResolvedValue([{ id: 1, metadata, scheme: '{}' } as unknown as Unit]);
+      const variables = [{ id: '05', alias: '_00a' }];
+      unitsRepository.find.mockResolvedValue([{
+        id: 1, metadata, scheme: '{}', variables
+      } as unknown as Unit]);
       unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set());
       unitMetadataService.getAllByUnitIds.mockResolvedValue([]);
       unitItemService.getAllByUnitIds.mockResolvedValue([]);
 
       const result = await service.findAllExportSources(4);
 
-      expect(result).toEqual([{ id: 1, metadata, scheme: '{}' }]);
+      expect(result).toEqual([{
+        id: 1, metadata, scheme: '{}', variables
+      }]);
       expect(unitsRepository.find).toHaveBeenCalledWith({
         where: { workspaceId: 4 },
-        select: { id: true, metadata: true, scheme: true }
+        select: {
+          id: true, metadata: true, scheme: true, variables: true
+        }
       });
       expect(unitMetadataService.buildHideNumberingMap).not.toHaveBeenCalled();
     });
 
     it('reads the metadata tables of the marked units, as the export does, in one query each', async () => {
       unitsRepository.find.mockResolvedValue([
-        { id: 2, metadata: { stale: true }, scheme: '' },
-        { id: 3, metadata: { stale: true }, scheme: '' },
-        { id: 5, metadata: { profiles: [] }, scheme: '' }
+        {
+          id: 2, metadata: { stale: true }, scheme: '', variables: []
+        },
+        {
+          id: 3, metadata: { stale: true }, scheme: '', variables: []
+        },
+        {
+          id: 5, metadata: { profiles: [] }, scheme: '', variables: []
+        }
       ] as unknown as Unit[]);
       unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set([2, 3]));
       unitMetadataService.getAllByUnitIds.mockResolvedValue([{ unitId: 2, profileId: 'p' } as UnitMetadataDto]);
@@ -492,9 +551,15 @@ describe('UnitService', () => {
       const result = await service.findAllExportSources(4);
 
       expect(result).toEqual([
-        { id: 2, metadata: { profiles: [{ unitId: 2, profileId: 'p' }], items: [] }, scheme: '' },
-        { id: 3, metadata: { profiles: [], items: [{ unitId: 3, id: 'item1' }] }, scheme: '' },
-        { id: 5, metadata: { profiles: [] }, scheme: '' }
+        {
+          id: 2, metadata: { profiles: [{ unitId: 2, profileId: 'p' }], items: [] }, scheme: '', variables: []
+        },
+        {
+          id: 3, metadata: { profiles: [], items: [{ unitId: 3, id: 'item1' }] }, scheme: '', variables: []
+        },
+        {
+          id: 5, metadata: { profiles: [] }, scheme: '', variables: []
+        }
       ]);
       expect(unitMetadataToDeleteService.findMarkedUnitIds).toHaveBeenCalledWith([2, 3, 5]);
       expect(unitMetadataService.getAllByUnitIds).toHaveBeenCalledWith([2, 3]);
@@ -521,15 +586,14 @@ describe('UnitService', () => {
       expect(unitsRepository.save).toHaveBeenCalled();
     });
 
-    it('should hand the metadata on only when it is sent', async () => {
+    // they have a route of their own; a caller still sending them would lose them without a word (#2200)
+    it('should refuse metadata and write nothing', async () => {
       unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
-      const metadata = { profiles: [], items: [] };
 
-      await service.patchUnit(1, { name: 'n' } as UnitPropertiesDto, 'user');
+      await expect(service.patchUnit(1, { name: 'n', metadata: { profiles: [] } } as UnitPropertiesDto, 'user'))
+        .rejects.toThrow(BadRequestException);
+      expect(unitsRepository.save).not.toHaveBeenCalled();
       expect(unitMetadataService.patchMetadata).not.toHaveBeenCalled();
-
-      await service.patchUnit(1, { metadata } as UnitPropertiesDto, 'user');
-      expect(unitMetadataService.patchMetadata).toHaveBeenCalledWith(1, metadata, 'user');
     });
 
     describe('of the properties', () => {
@@ -629,10 +693,24 @@ describe('UnitService', () => {
         expect(unitsRepository.save).not.toHaveBeenCalled();
       });
 
-      it('takes a key no other unit carries', async () => {
-        await service.patchUnit(1, { id: 1, key: 'M1_002' } as UnitPropertiesDto, 'user');
+      it.each(['M1_002', 'M1_002_ABCDEFGHIJKLM'])('takes %p, which no other unit carries', async key => {
+        await service.patchUnit(1, { id: 1, key } as UnitPropertiesDto, 'user');
 
-        expect(unitsRepository.save).toHaveBeenCalledWith(expect.objectContaining({ key: 'M1_002' }));
+        expect(unitsRepository.save).toHaveBeenCalledWith(expect.objectContaining({ key }));
+      });
+
+      // #2120: the database refused it, and the user saw a server problem
+      it('refuses a key longer than the 20 characters of its column', async () => {
+        await expect(service.patchUnit(1, { id: 1, key: 'M1_002_ABCDEFGHIJKLMN' } as UnitPropertiesDto, 'user'))
+          .rejects.toBeInstanceOf(BadRequestException);
+        expect(unitsRepository.save).not.toHaveBeenCalled();
+      });
+
+      // #2127: the properties refuse an emptied key, and creating refuses a unit without one (#2095)
+      it.each(['', '   '])('refuses the empty key %p', async key => {
+        await expect(service.patchUnit(1, { id: 1, key } as UnitPropertiesDto, 'user'))
+          .rejects.toBeInstanceOf(BadRequestException);
+        expect(unitsRepository.save).not.toHaveBeenCalled();
       });
 
       it('lets a unit keep or recase its own key', async () => {
@@ -646,6 +724,32 @@ describe('UnitService', () => {
 
         expect(unitsRepository.find).not.toHaveBeenCalled();
         expect(unitsRepository.save).toHaveBeenCalled();
+      });
+    });
+
+    // #2131: the columns refused these with a server problem
+    describe('with values that do not fit the columns', () => {
+      beforeEach(() => {
+        unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'OLD', workspaceId: 7 } as Unit);
+      });
+
+      it.each([
+        ['a name of 101 characters', { name: 'N'.repeat(101) }],
+        ['a group of 51 characters', { groupName: 'G'.repeat(51) }],
+        ['no key', { key: null }]
+      ])('refuses %s', async (_, data) => {
+        await expect(service.patchUnit(1, { id: 1, ...data } as unknown as UnitPropertiesDto, 'user'))
+          .rejects.toBeInstanceOf(BadRequestException);
+        expect(unitsRepository.save).not.toHaveBeenCalled();
+      });
+
+      it('takes a name of 100 and a group of 50 characters', async () => {
+        const data = { id: 1, name: 'N'.repeat(100), groupName: 'G'.repeat(50) };
+        await service.patchUnit(1, data as UnitPropertiesDto, 'user');
+
+        expect(unitsRepository.save).toHaveBeenCalledWith(expect.objectContaining({
+          name: data.name, groupName: data.groupName
+        }));
       });
     });
   });
@@ -967,6 +1071,12 @@ describe('UnitService', () => {
         { workspaceId: 3, id: In([1, 2]) },
         { groupName: 'Gruppe' }
       );
+    });
+
+    // #2131: the column holds 50 characters, and the second update failed with a server problem
+    it('should refuse a group of more than 50 characters before updating', async () => {
+      await expect(service.patchUnitGroup(3, 'G'.repeat(51), [1, 2])).rejects.toBeInstanceOf(BadRequestException);
+      expect(unitsRepository.update).not.toHaveBeenCalled();
     });
   });
 });

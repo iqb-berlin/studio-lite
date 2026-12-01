@@ -1,3 +1,4 @@
+import type { WorkspaceReportDto } from '@studio-lite-lib/api-dto';
 import {
   groupVera,
   group2,
@@ -57,12 +58,16 @@ describe('Unit API tests part II', () => {
     });
   });
 
-  describe('76. GET /api/admin/workspace-groups download', () => {
-    it('200 positive test: should allow an administrator to retrieve the workspace report', () => {
+  // The interface builds the Excel file from these figures, in its own language (#2181).
+  describe('76. GET /api/workspace-groups/report', () => {
+    it('200 positive test: should give an administrator the report over the workspaces of every group', () => {
       cy.getReportAPI(
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
         expect(resp.status).to.equal(200);
+        const report = resp.body as WorkspaceReportDto[];
+        expect(report.map(row => row.workspaceId))
+          .to.include.members([Number(Cypress.expose(ws1.id)), Number(Cypress.expose(ws3.id))]);
       });
     });
 
@@ -81,37 +86,42 @@ describe('Unit API tests part II', () => {
     });
   });
 
-  // ***************** IMPORTANT: changes MUST be reported to METHOD TEAM **********************
-  describe('77. GET /api/workspace-groups/{workspace_group_id} download=true', () => {
-    it('200 positive test: should allow an authorized user to download all workspaces within a group', () => {
-      cy.downloadWsAPI(
-        Cypress.expose(groupVera.id),
-        Cypress.expose(`token_${Cypress.expose('username')}`)
-      ).then(resp => {
+  describe('77. GET /api/workspace-groups/{workspace_group_id}/report', () => {
+    it('200 positive test: should count the units of each workspace of the group', () => {
+      const token = Cypress.expose(`token_${Cypress.expose('username')}`);
+      cy.getGroupReportAPI(Cypress.expose(groupVera.id), token).then(resp => {
         expect(resp.status).to.equal(200);
+        const report = resp.body as WorkspaceReportDto[];
+        expect(report).to.have.length.greaterThan(0);
+        expect(report.every(row => row.groupId === Number(Cypress.expose(groupVera.id)))).to.equal(true);
+        const row = report.find(workspace => workspace.workspaceId === Number(Cypress.expose(ws1.id)));
+        cy.getUnitsByWsAPI(Cypress.expose(ws1.id), token).then(units => {
+          expect(row?.unitCount).to.equal(units.body.length);
+          const editorCounts = Object.values(row?.editors ?? {});
+          expect(editorCounts.reduce((sum, count) => sum + count, 0)).to.equal(units.body.length);
+        });
       });
     });
 
-    it('401 negative test: should deny workspace group download when no valid credentials are provided', () => {
-      cy.downloadWsAPI(Cypress.expose(group2.id), noId).then(resp => {
+    it('401 negative test: should deny the report when no valid credentials are provided', () => {
+      cy.getGroupReportAPI(Cypress.expose(group2.id), noId).then(resp => {
         expect(resp.status).to.equal(401);
       });
     });
 
-    it('500/200 negative test: should return success but provide an empty file for an invalid group ID', () => {
-      cy.downloadWsAPI(
+    it('200 positive test: should give an empty report for a group that does not exist', () => {
+      cy.getGroupReportAPI(
         noId,
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
         expect(resp.status).to.equal(200);
-        // It downloads an empty file with only headers
+        expect(resp.body).to.deep.equal([]);
       });
     });
 
-    // Until #1712 this route asked for nothing but a valid token: anyone logged in could read any
-    // group and download the report over all its workspaces.
-    it('200 positive test: should let the admin of the group download its report', () => {
-      cy.downloadWsAPI(
+    // Until #1712 the report asked for nothing but a valid token.
+    it('200 positive test: should let the admin of the group read its report', () => {
+      cy.getGroupReportAPI(
         Cypress.expose(groupVera.id),
         Cypress.expose(`token_${userGroupAdmin.username}`)
       ).then(resp => {
@@ -167,7 +177,7 @@ describe('Unit API tests part II', () => {
       });
 
       it('403 negative test: should deny the report to a member who does not administer the group', () => {
-        cy.downloadWsAPI(
+        cy.getGroupReportAPI(
           Cypress.expose(groupVera.id),
           Cypress.expose(`token_${user3.username}`)
         ).then(resp => {
@@ -618,6 +628,43 @@ describe('Unit API tests part II', () => {
         });
       });
 
+      // #2134: a comment is signed "last name, first name" -- up to 202 characters, where its column
+      // held 100. Section 79 deleted the units of ws2, so the comment gets a unit of its own.
+      it('201 positive test: should take a comment from a user whose names come to more than 100 characters', () => {
+        const token = Cypress.expose(`token_${Cypress.expose('username')}`);
+        const wsId = Cypress.expose(ws2.id);
+        const author = `${'L'.repeat(60)}, ${'F'.repeat(60)}`;
+        cy.createUnitAPI(wsId, { shortname: 'NAMES2134', name: 'Lange Namen', group: '' }, token).then(unit => {
+          expect(unit.status, 'unit').to.equal(201);
+          const unitId = String(unit.body);
+          cy.updateMyData(token, { ...data, lastName: 'L'.repeat(60), firstName: 'F'.repeat(60) }).then(names => {
+            cy.postCommentAPI(wsId, unitId, { body: '<p>Lange Namen</p>', unitId: Number(unitId) }, token)
+              .then(comment => {
+                cy.getCommentsAPI(wsId, unitId, token).then(comments => {
+                  // cleaned up before anything is asserted, so that a failure leaves the account and ws2 as they were
+                  cy.deleteUnitsAPI([unitId], wsId, token);
+                  cy.updateMyData(token, data);
+                  cy.then(() => {
+                    expect(names.status, 'names').to.equal(200);
+                    expect(comment.status).to.equal(201);
+                    expect(comments.body.map((c: { userName: string }) => c.userName)).to.deep.equal([author]);
+                  });
+                });
+              });
+          });
+        });
+      });
+
+      // #2133: a value longer than its column failed in the database, and the user saw a server problem
+      it('400 negative test: should refuse a last name longer than the 100 characters of its column', () => {
+        cy.updateMyData(
+          Cypress.expose(`token_${Cypress.expose('username')}`),
+          { ...data, lastName: 'L'.repeat(101) }
+        ).then(resp => {
+          expect(resp.status).to.equal(400);
+        });
+      });
+
       it('403 negative test: should deny a superadmin from updating data belonging to another account', () => {
         cy.updateMyData(
           Cypress.expose(`token_${Cypress.expose('username')}`),
@@ -645,7 +692,7 @@ describe('Unit API tests part II', () => {
     });
   });
 
-  describe('82. GET /api/group-admin/users/{id}/workspaces', () => {
+  describe('82. GET /api/workspace-groups/{workspace_group_id}/users/{user_id}/workspaces', () => {
     before(() => {
       cy.updateWsByUserAPI(
         Cypress.expose(`id_${Cypress.expose('username')}`),
@@ -657,19 +704,22 @@ describe('Unit API tests part II', () => {
         expect(resp.status).to.equal(200);
       });
     });
+    // The workspaces of the group in the path, not of every group (#1216): ws3 is group2's only one.
     it('200 positive test: should successfully retrieve the workspace list for an administrator user', () => {
       cy.getWsByUserAPI(
+        Cypress.expose(group2.id),
         Cypress.expose(`id_${Cypress.expose('username')}`),
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
         expect(resp.status).to.equal(200);
-        expect(resp.body[1].userAccessLevel).to.equal(4);
-        expect(resp.body.length).to.equal(3);
+        expect(resp.body.length).to.equal(1);
+        expect(resp.body[0].userAccessLevel).to.equal(4);
       });
     });
 
     it('200 positive test: should successfully retrieve the workspace list for a regular user profile', () => {
       cy.getWsByUserAPI(
+        Cypress.expose(groupVera.id),
         Cypress.expose(`id_${userGroupAdmin.username}`),
         Cypress.expose(`token_${userGroupAdmin.username}`)
       ).then(resp => {
@@ -684,6 +734,7 @@ describe('Unit API tests part II', () => {
         // The administrator works in ws1 and ws2 (groupVera, which userGroupAdmin administers)
         // and in ws3 (group2, which it does not). ws3 used to be handed out as well (#1650).
         cy.getWsByUserAPI(
+          Cypress.expose(groupVera.id),
           Cypress.expose(`id_${Cypress.expose('username')}`),
           Cypress.expose(`token_${userGroupAdmin.username}`)
         ).then(resp => {
@@ -695,8 +746,20 @@ describe('Unit API tests part II', () => {
       }
     );
 
+    // The group is in the path, so the guard refuses a group the requester does not administer (#1650, #1216)
+    it('403 negative test: should deny the workspaces of a user in a group the requester does not administer', () => {
+      cy.getWsByUserAPI(
+        Cypress.expose(group2.id),
+        Cypress.expose(`id_${Cypress.expose('username')}`),
+        Cypress.expose(`token_${userGroupAdmin.username}`)
+      ).then(resp => {
+        expect(resp.status).to.equal(403);
+      });
+    });
+
     it('401 negative test: should deny access to the user workspace list when no authentication is provided', () => {
       cy.getWsByUserAPI(
+        Cypress.expose(groupVera.id),
         Cypress.expose(`id_${Cypress.expose('username')}`),
         noId
       ).then(resp => {
@@ -707,6 +770,7 @@ describe('Unit API tests part II', () => {
     it('404/200 negative test: should return error when requesting workspaces for a non-existent user ID', () => {
       // This test should be negative 404, but it returns an empty array
       cy.getWsByUserAPI(
+        Cypress.expose(groupVera.id),
         noId,
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
@@ -716,7 +780,7 @@ describe('Unit API tests part II', () => {
     });
   });
 
-  describe('83. UPDATE /api/group-admin/users/{id}/workspaces', () => {
+  describe('83. UPDATE /api/workspace-groups/{workspace_group_id}/users/{user_id}/workspaces', () => {
     it(
       '200 positive test: should allow a group administrator to update workspace ' +
         'access levels for managed users',
@@ -750,9 +814,9 @@ describe('Unit API tests part II', () => {
       }
     );
 
-    // The case this test was written for has arrived: it answered 200 until #1005. The group
-    // stands in the body and the path names a user, so the guard had nothing to read and asked
-    // only whether the caller administers any group at all.
+    // It answered 200 until #1005: the group stood in the body and the path named a user, so the
+    // guard had nothing to read and asked only whether the caller administers any group at all. The
+    // group is in the path since #1216, where the guard reads it.
     it('403 negative test: should deny a group administrator from modifying ' +
       'access in a group they do not manage', () => {
       cy.updateWsByUserAPI(
@@ -850,6 +914,34 @@ describe('Unit API tests part II', () => {
       }
     );
 
+    // The archive names the date of a scheme for units that bring none, and of a definition for units
+    // without content. Taken along, it stood beside "no coding scheme" in the unit (#2261).
+    it('200 positive test: should keep the date of a change only for a definition or scheme a unit brings (#2261)',
+      () => {
+        const token = Cypress.expose(`token_${Cypress.expose('username')}`);
+        const wsId = Cypress.expose(ws1.id);
+        cy.getUnitsByWsAPI(wsId, token).then(resp => {
+          const idOf = (key: string) => {
+            const unit = (resp.body as { id: number; key: string }[]).find(u => u.key === key);
+            expect(unit, `unit ${key} in the workspace`).to.not.equal(undefined);
+            return String(unit?.id);
+          };
+          // M6_AK0011 brings definition and scheme, M6_AK0013 a definition only, M6_AK0014 neither
+          cy.getUnitPropertiesAPI(wsId, idOf('M6_AK0011'), token).then(unit => {
+            expect(unit.body.lastChangedDefinition).to.be.a('string');
+            expect(unit.body.lastChangedScheme).to.be.a('string');
+          });
+          cy.getUnitPropertiesAPI(wsId, idOf('M6_AK0013'), token).then(unit => {
+            expect(unit.body.lastChangedDefinition).to.be.a('string');
+            expect(unit.body.lastChangedScheme).to.equal(null);
+          });
+          cy.getUnitPropertiesAPI(wsId, idOf('M6_AK0014'), token).then(unit => {
+            expect(unit.body.lastChangedDefinition).to.equal(null);
+            expect(unit.body.lastChangedScheme).to.equal(null);
+          });
+        });
+      });
+
     it(
       '201 positive test: should allow unit package uploads for group admin, although' +
         ' they only have developer credentials on the workspace',
@@ -905,7 +997,7 @@ describe('Unit API tests part II', () => {
 
   // The admin view links each item to /a/<workspace>/<unit>. Before #1709 the list carried no
   // workspace, and the link put the unit id in its place (#1698).
-  describe('GET /api/admin/unit-items', () => {
+  describe('GET /api/unit-items', () => {
     it('200 positive test: names the workspace each item\'s unit is in', () => {
       const adminToken = Cypress.expose(`token_${Cypress.expose('username')}`);
       // section 84 imported M6_AK0011, which brings an item, into ws1 and ws2
@@ -931,7 +1023,7 @@ describe('Unit API tests part II', () => {
   });
 
   // The admin view exports the list as CSV, whose column for the workspace stayed empty (#2012).
-  describe('GET /api/admin/units', () => {
+  describe('GET /api/units', () => {
     it('200 positive test: names the workspace each unit is in', () => {
       const adminToken = Cypress.expose(`token_${Cypress.expose('username')}`);
       // section 84 imported M6_AK0011 into ws1 and ws2, and section 39 renamed ws1
@@ -941,7 +1033,7 @@ describe('Unit API tests part II', () => {
         expect(units.map((u: { workspaceId: number }) => String(u.workspaceId)).sort())
           .to.deep.equal([String(Cypress.expose(ws1.id)), String(Cypress.expose(ws2.id))].sort());
         units.forEach((unit: { workspaceId: number, workspaceName: string }) => {
-          cy.getWsAPI(String(unit.workspaceId), adminToken).then(workspace => {
+          cy.getWsNormalAPI(String(unit.workspaceId), adminToken).then(workspace => {
             expect(workspace.body.name, `name of workspace ${unit.workspaceId}`).to.be.a('string').and.not.equal('');
             expect(unit.workspaceName, `workspace of unit ${unit.workspaceId}`).to.equal(workspace.body.name);
           });
@@ -1141,7 +1233,7 @@ describe('Unit API tests part II', () => {
     it('201 positive test: is the default schemer of the workspace', () => {
       const adminToken = Cypress.expose(`token_${Cypress.expose('username')}`);
       const wsId = Cypress.expose(ws1.id);
-      cy.getWsAPI(wsId, adminToken).then(workspace => {
+      cy.getWsNormalAPI(wsId, adminToken).then(workspace => {
         const defaultSchemer = workspace.body.settings?.defaultSchemer;
         expect(defaultSchemer, 'default schemer of ws1').to.be.a('string').and.not.equal('');
         cy.uploadUnitFilesAPI(wsId, jsonSchemeFixtures, adminToken).then(uploaded => {
@@ -1206,7 +1298,7 @@ describe('Unit API tests part II', () => {
     });
   });
 
-  describe('85. GET /api/admin/users/{id}/workspace-groups', () => {
+  describe('85. GET /api/users/{id}/administered-groups', () => {
     it(
       '200 positive test: should successfully retrieve the list of workspace groups' +
         ' associated with an administrator ID',
@@ -1256,7 +1348,7 @@ describe('Unit API tests part II', () => {
     });
   });
 
-  describe('86. PATCH /api/admin/users/{id}/workspace-groups', () => {
+  describe('86. PATCH /api/users/{id}/administered-groups', () => {
     it(
       '200 positive test: should allow an administrator to successfully update ' +
         "a user's assigned workspace groups",

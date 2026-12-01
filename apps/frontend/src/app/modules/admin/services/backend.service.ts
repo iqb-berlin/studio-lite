@@ -6,6 +6,8 @@ import {
   MissingsProfilesDto,
   ConfigDto,
   AppLogoDto,
+  EffectsDto,
+  UnitValidationDto,
   CreateUserDto,
   CreateWorkspaceGroupDto,
   UserFullDto,
@@ -17,9 +19,12 @@ import {
   UnitInViewDto,
   UnitItemInViewDto,
   ProfilesRegistryDto,
-  UnitRichNoteTagDto
+  UnitRichNoteTagDto,
+  WorkspaceReportDto
 } from '@studio-lite-lib/api-dto';
+import { ResourcePackageChoice, ResourcePackageGroup } from '@studio-lite/shared-code';
 import { succeeded } from '../../../utils/succeeded.utils';
+import { withTrimmedEmail } from '../../../utils/email.utils';
 import { Profile } from '../../../models/profile.type';
 
 /**
@@ -39,21 +44,21 @@ export class BackendService {
   ) {}
 
   getAllWorkspaces(): Observable<WorkspaceFullDto[] | boolean> {
-    return this.http.get<WorkspaceFullDto[]>(`${this.serverUrl}admin/workspaces`)
+    return this.http.get<WorkspaceFullDto[]>(`${this.serverUrl}workspaces`)
       .pipe(
         catchError(() => of(false))
       );
   }
 
   getAllUnits(): Observable<UnitInViewDto[] | boolean> {
-    return this.http.get<UnitInViewDto[]>(`${this.serverUrl}admin/units`)
+    return this.http.get<UnitInViewDto[]>(`${this.serverUrl}units`)
       .pipe(
         catchError(() => of(false))
       );
   }
 
   getAllUnitItems(): Observable<UnitItemInViewDto[] | boolean> {
-    return this.http.get<UnitItemInViewDto[]>(`${this.serverUrl}admin/unit-items`)
+    return this.http.get<UnitItemInViewDto[]>(`${this.serverUrl}unit-items`)
       .pipe(
         catchError(() => of(false))
       );
@@ -66,7 +71,7 @@ export class BackendService {
    */
   setWorkspaceGroupProfiles(profiles: Profile[], workspaceGroupId: number): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}admin/workspace-groups/${workspaceGroupId}`, {
+      .patch(`${this.serverUrl}workspace-groups/${workspaceGroupId}`, {
         id: workspaceGroupId,
         settings: { profiles }
       })
@@ -75,15 +80,7 @@ export class BackendService {
 
   getWorkspaceGroupById(workspaceGroupId: number):Observable<boolean | WorkspaceGroupFullDto> {
     return this.http
-      .get<WorkspaceGroupFullDto>(`${this.serverUrl}admin/workspace-groups/${workspaceGroupId}`)
-      .pipe(
-        catchError(() => of(false))
-      );
-  }
-
-  getWorkspaceById(workspaceId: number):Observable<boolean | WorkspaceFullDto> {
-    return this.http
-      .get<WorkspaceFullDto>(`${this.serverUrl}workspaces/${workspaceId}`)
+      .get<WorkspaceGroupFullDto>(`${this.serverUrl}workspace-groups/${workspaceGroupId}`)
       .pipe(
         catchError(() => of(false))
       );
@@ -91,7 +88,7 @@ export class BackendService {
 
   getUsers(): Observable<UserInListDto[]> {
     return this.http
-      .get<UserInListDto[]>(`${this.serverUrl}group-admin/users`)
+      .get<UserInListDto[]>(`${this.serverUrl}users`)
       .pipe(
         catchError(() => of([]))
       );
@@ -111,7 +108,7 @@ export class BackendService {
     const headers = countAsActivity ? new HttpHeaders({ 'x-activity-intent': 'user' }) : undefined;
     const requestOptions = { params: queryParams, headers };
     return this.http
-      .get<UserFullDto[]>(`${this.serverUrl}group-admin/users`, requestOptions)
+      .get<UserFullDto[]>(`${this.serverUrl}users`, requestOptions)
       .pipe(
         catchError(() => of([]))
       );
@@ -119,13 +116,13 @@ export class BackendService {
 
   addUser(newUser: CreateUserDto): Observable<boolean> {
     return this.http
-      .post(`${this.serverUrl}admin/users`, newUser)
+      .post(`${this.serverUrl}users`, withTrimmedEmail(newUser))
       .pipe(succeeded());
   }
 
   changeUserData(id: number, newData: UserFullDto): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}admin/users/${id}`, newData)
+      .patch(`${this.serverUrl}users/${id}`, withTrimmedEmail(newData))
       .pipe(succeeded());
   }
 
@@ -133,19 +130,19 @@ export class BackendService {
     let queryParams = new HttpParams();
     users.forEach(id => { queryParams = queryParams.append('id', id); });
     return this.http
-      .delete(`${this.serverUrl}admin/users`, { params: queryParams })
+      .delete(`${this.serverUrl}users`, { params: queryParams })
       .pipe(succeeded());
   }
 
   deleteUserSession(userId: number, sessionId: string): Observable<boolean> {
     return this.http
-      .delete(`${this.serverUrl}admin/users/${userId}/sessions/${sessionId}`)
+      .delete(`${this.serverUrl}users/${userId}/sessions/${sessionId}`)
       .pipe(succeeded());
   }
 
   deleteUserOrphanedSessions(userId: number): Observable<boolean> {
     return this.http
-      .delete(`${this.serverUrl}admin/users/${userId}/orphaned-sessions`)
+      .delete(`${this.serverUrl}users/${userId}/orphaned-sessions`)
       .pipe(succeeded());
   }
 
@@ -153,7 +150,7 @@ export class BackendService {
   // replace the stored groups (#2070).
   getWorkspaceGroupsByAdmin(userId: number): Observable<WorkspaceGroupInListDto[] | null> {
     return this.http
-      .get<WorkspaceGroupInListDto[]>(`${this.serverUrl}admin/users/${userId}/workspace-groups`)
+      .get<WorkspaceGroupInListDto[]>(`${this.serverUrl}users/${userId}/administered-groups`)
       .pipe(
         catchError(() => of(null))
       );
@@ -161,7 +158,7 @@ export class BackendService {
 
   setWorkspaceGroupsByAdmin(userId: number, accessTo: number[]): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}admin/users/${userId}/workspace-groups`, { ids: accessTo })
+      .patch(`${this.serverUrl}users/${userId}/administered-groups`, { ids: accessTo })
       .pipe(succeeded());
   }
 
@@ -169,7 +166,7 @@ export class BackendService {
   // replace the stored admins (#2070).
   getWorkspaceGroupAdmins(workspaceGroupId: number): Observable<UserInListDto[] | null> {
     return this.http
-      .get<UserInListDto[]>(`${this.serverUrl}admin/workspace-groups/${workspaceGroupId}/admins`)
+      .get<UserInListDto[]>(`${this.serverUrl}workspace-groups/${workspaceGroupId}/admins`)
       .pipe(
         catchError(() => of(null))
       );
@@ -178,7 +175,7 @@ export class BackendService {
   setWorkspaceGroupAdmins(workspaceGroupId: number, accessTo: number[]): Observable<boolean> {
     return this.http
       .patch(
-        `${this.serverUrl}admin/workspace-groups/${workspaceGroupId}/admins`,
+        `${this.serverUrl}workspace-groups/${workspaceGroupId}/admins`,
         accessTo
       )
       .pipe(succeeded());
@@ -188,13 +185,13 @@ export class BackendService {
     let queryParams = new HttpParams();
     files.forEach(file => { queryParams = queryParams.append('key', file); });
     return this.http
-      .delete(`${this.serverUrl}admin/verona-modules`, { params: queryParams })
+      .delete(`${this.serverUrl}verona-modules`, { params: queryParams })
       .pipe(succeeded());
   }
 
   getWorkspaceGroupList(): Observable<WorkspaceGroupInListDto[]> {
     return this.http
-      .get<WorkspaceGroupInListDto[]>(`${this.serverUrl}admin/workspace-groups`)
+      .get<WorkspaceGroupInListDto[]>(`${this.serverUrl}workspace-groups`)
       .pipe(
         catchError(() => of([]))
       );
@@ -202,7 +199,7 @@ export class BackendService {
 
   addWorkspaceGroup(workspaceGroupData: CreateWorkspaceGroupDto): Observable<boolean> {
     return this.http
-      .post<boolean>(`${this.serverUrl}admin/workspace-groups`, workspaceGroupData)
+      .post<boolean>(`${this.serverUrl}workspace-groups`, workspaceGroupData)
       .pipe(
         catchError(() => of(false))
       );
@@ -212,7 +209,7 @@ export class BackendService {
     let queryParams = new HttpParams();
     ids.forEach(id => { queryParams = queryParams.append('id', id); });
     return this.http
-      .delete(`${this.serverUrl}admin/workspace-groups`, {
+      .delete(`${this.serverUrl}workspace-groups`, {
         params: queryParams
       })
       .pipe(succeeded());
@@ -221,7 +218,7 @@ export class BackendService {
   changeWorkspaceGroup(workspaceGroupData: WorkspaceGroupFullDto): Observable<boolean> {
     return this.http
       .patch<boolean>(
-        `${this.serverUrl}admin/workspace-groups/${workspaceGroupData.id}`,
+        `${this.serverUrl}workspace-groups/${workspaceGroupData.id}`,
         workspaceGroupData
       )
       .pipe(succeeded());
@@ -231,7 +228,7 @@ export class BackendService {
   // page, this answers a failure with null: the form must not offer those defaults for saving (#1968).
   getAppConfig(): Observable<ConfigDto | null> {
     return this.http
-      .get<ConfigDto>(`${this.serverUrl}admin/settings/config`)
+      .get<ConfigDto>(`${this.serverUrl}settings/config`)
       .pipe(
         catchError(() => of(null))
       );
@@ -239,49 +236,93 @@ export class BackendService {
 
   setAppConfig(appConfig: ConfigDto): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}admin/settings/config`, appConfig)
+      .patch(`${this.serverUrl}settings/config`, appConfig)
+      .pipe(succeeded());
+  }
+
+  setEffects(effects: EffectsDto): Observable<boolean> {
+    return this.http
+      .patch(`${this.serverUrl}settings/effects`, effects)
+      .pipe(succeeded());
+  }
+
+  setUnitValidation(unitValidation: UnitValidationDto): Observable<boolean> {
+    return this.http
+      .patch(`${this.serverUrl}settings/unit-validation`, unitValidation)
       .pipe(succeeded());
   }
 
   setAppLogo(appLogo: AppLogoDto): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}admin/settings/app-logo`, appLogo)
+      .patch(`${this.serverUrl}settings/app-logo`, appLogo)
       .pipe(succeeded());
+  }
+
+  /** Sets the default package per package name, as a whole (#1358). */
+  setResourcePackageDefaults(defaults: ResourcePackageChoice): Observable<boolean> {
+    return this.http
+      .patch(`${this.serverUrl}resource-packages/defaults`, defaults)
+      .pipe(succeeded());
+  }
+
+  /** Gives an installed package another package name, the name it stands in for (#1358). */
+  setResourcePackageName(id: number, packageName: string): Observable<boolean> {
+    return this.http
+      .patch(`${this.serverUrl}resource-packages/${id}`, { packageName })
+      .pipe(succeeded());
+  }
+
+  /**
+   * Every workspace group with the packages it chose (#1358): whom a new default or an overwritten
+   * package reaches. Null when they could not be read.
+   */
+  getResourcePackageGroups(): Observable<ResourcePackageGroup[] | null> {
+    return this.http
+      .get<ResourcePackageGroup[]>(`${this.serverUrl}resource-packages/groups`)
+      .pipe(catchError(() => of(null)));
   }
 
   deleteResourcePackages(ids: number[]): Observable<boolean> {
     let queryParams = new HttpParams();
     ids.forEach(id => { queryParams = queryParams.append('id', id); });
     return this.http
-      .delete(`${this.serverUrl}admin/resource-packages`, {
+      .delete(`${this.serverUrl}resource-packages`, {
         params: queryParams
       })
       .pipe(succeeded());
   }
 
-  getProfilesRegistry(): Observable<ProfilesRegistryDto> {
+  // Without stored settings the API answers its defaults, so null means only that the load failed: the admin card
+  // says so instead of showing empty fields (#2191). The same holds for getUnitExportConfig.
+  getProfilesRegistry(): Observable<ProfilesRegistryDto | null> {
     return this.http
-      .get<ProfilesRegistryDto>(`${this.serverUrl}admin/settings/profiles-registry`);
+      .get<ProfilesRegistryDto>(`${this.serverUrl}settings/profiles-registry`)
+      .pipe(
+        catchError(() => of(null))
+      );
   }
 
   setProfilesRegistry(profilesRegistryDto: ProfilesRegistryDto): Observable<boolean> {
     return this.http
       .patch(
-        `${this.serverUrl}admin/settings/profiles-registry`,
+        `${this.serverUrl}settings/profiles-registry`,
         profilesRegistryDto
       )
       .pipe(succeeded());
   }
 
-  getUnitExportConfig(): Observable<UnitExportConfigDto> {
+  getUnitExportConfig(): Observable<UnitExportConfigDto | null> {
     return this.http
-      .get<UnitExportConfigDto>(`${this.serverUrl}admin/settings/unit-export-config`);
+      .get<UnitExportConfigDto>(`${this.serverUrl}settings/unit-export-config`)
+      .pipe(
+        catchError(() => of(null))
+      );
   }
 
   setUnitExportConfig(unitExportConfig: UnitExportConfigDto): Observable<boolean> {
     return this.http
       .patch(
-        `${this.serverUrl}admin/settings/unit-export-config`,
+        `${this.serverUrl}settings/unit-export-config`,
         unitExportConfig
       )
       .pipe(succeeded());
@@ -290,7 +331,7 @@ export class BackendService {
   setMissingsProfiles(missingsProfiles: MissingsProfilesDto[]): Observable<boolean> {
     return this.http
       .patch(
-        `${this.serverUrl}admin/settings/missings-profiles`,
+        `${this.serverUrl}settings/missings-profiles`,
         missingsProfiles
       )
       .pipe(succeeded());
@@ -298,7 +339,7 @@ export class BackendService {
 
   getMissingsProfiles():Observable<MissingsProfilesDto[]> {
     return this.http
-      .get<MissingsProfilesDto[]>(`${this.serverUrl}admin/settings/missings-profiles`)
+      .get<MissingsProfilesDto[]>(`${this.serverUrl}settings/missings-profiles`)
       .pipe(
         // An empty list, not an empty array returned from catchError: that one emits nothing, and
         // the form never learns that the load is over (#1943).
@@ -308,7 +349,7 @@ export class BackendService {
 
   getUnitRichNoteTags(): Observable<UnitRichNoteTagDto[]> {
     return this.http
-      .get<UnitRichNoteTagDto[]>(`${this.serverUrl}admin/settings/unit-rich-note-tags`)
+      .get<UnitRichNoteTagDto[]>(`${this.serverUrl}settings/unit-rich-note-tags`)
       .pipe(
         catchError(() => of([]))
       );
@@ -318,7 +359,7 @@ export class BackendService {
   // for saving over the stored URLs (#1993).
   getUnitRichNoteTagsConfig(): Observable<UnitRichNoteTagDto[] | string[] | string | null> {
     return this.http
-      .get<UnitRichNoteTagDto[] | string[] | string>(`${this.serverUrl}admin/settings/unit-rich-note-tags-config`)
+      .get<UnitRichNoteTagDto[] | string[] | string>(`${this.serverUrl}settings/unit-rich-note-tags-config`)
       .pipe(
         catchError(() => of(null))
       );
@@ -326,7 +367,7 @@ export class BackendService {
 
   setUnitRichNoteTags(tags: UnitRichNoteTagDto[] | string[] | string): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}admin/settings/unit-rich-note-tags`, tags)
+      .patch(`${this.serverUrl}settings/unit-rich-note-tags-config`, tags)
       .pipe(succeeded());
   }
 
@@ -345,28 +386,10 @@ export class BackendService {
     );
   }
 
-  getUnits(): Observable<UnitInViewDto[]> {
-    return this.http
-      .get<UnitInViewDto[]>(`${this.serverUrl}admin/workspace-groups/units`)
-      .pipe(
-        catchError(() => of([]))
-      );
-  }
-
   // A failure is answered with null: passed on as an error, it never reached the handler that takes
   // the spinner down (#2106).
-  getXlsWorkspaces(): Observable<Blob | null> {
-    const queryParams = new HttpParams().set('download', 'true');
-    return this.http.get(
-      `${this.serverUrl}admin/workspace-groups`,
-      {
-        headers: {
-          Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        },
-        params: queryParams,
-        responseType: 'blob'
-      }
-    ).pipe(
+  getWorkspaceReport(): Observable<WorkspaceReportDto[] | null> {
+    return this.http.get<WorkspaceReportDto[]>(`${this.serverUrl}workspace-groups/report`).pipe(
       catchError(() => of(null))
     );
   }

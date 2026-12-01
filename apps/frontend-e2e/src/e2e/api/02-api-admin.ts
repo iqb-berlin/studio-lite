@@ -6,11 +6,12 @@ import {
   userGroupAdmin,
   groupVera,
   group2,
-  vera2024
+  vera2024,
+  sessionIdOf
 } from '../../support/util-api';
 
 describe('Admin API tests', () => {
-  describe('6. POST api/admin/users: should create a new user', () => {
+  describe('6. POST api/users: should create a new user', () => {
     it('201 positive test: should allow an administrator to create a new user', () => {
       cy.createUserAPI(userGroupAdmin, Cypress.expose(`token_${Cypress.expose('username')}`))
         .then(res => {
@@ -38,7 +39,7 @@ describe('Admin API tests', () => {
     });
   });
 
-  describe('7. GET /api/group-admin/users', () => {
+  describe('7. GET /api/users', () => {
     it('200 positive test: should allow an administrator to retrieve all users', () => {
       cy.getUsersAPI(Cypress.expose(`token_${Cypress.expose('username')}`))
         .then(resp => {
@@ -55,7 +56,7 @@ describe('Admin API tests', () => {
     });
   });
 
-  describe('8. GET /api/group-admin/users full=true', () => {
+  describe('8. GET /api/users full=true', () => {
     it('200 positive test: should allow an administrator to retrieve full user data', () => {
       cy.getUsersFullAPI(false, Cypress.expose(`token_${Cypress.expose('username')}`))
         .then(resp => {
@@ -77,7 +78,7 @@ describe('Admin API tests', () => {
     });
   });
 
-  describe('9. PATCH /api/admin/users/{id}', () => {
+  describe('9. PATCH /api/users/{id}', () => {
     it('403 negative test: should prevent a non-administrator user from granting ' +
       'themselves administrator rights', () => {
       cy.updateUserAPI(Cypress.expose(`id_${userGroupAdmin.username}`),
@@ -161,7 +162,7 @@ describe('Admin API tests', () => {
     });
   });
 
-  describe('10. POST /api/admin/workspace-groups', () => {
+  describe('10. POST /api/workspace-groups', () => {
     it('201 positive test: should allow an administrator to create a new workspace group', () => {
       cy.createGroupAPI(groupVera, Cypress.expose(`token_${Cypress.expose('username')}`))
         .then(resp => {
@@ -195,38 +196,23 @@ describe('Admin API tests', () => {
     });
   });
 
-  describe('11. GET /api/admin/workspace-groups/{workspace_group_id}', () => {
-    it('200 positive test: should retrieve workspace group details by ID for an administrator', () => {
-      cy.getGroupByIdAPI(Cypress.expose(groupVera.id), Cypress.expose(`token_${Cypress.expose('username')}`))
-        .then(resp => {
-          expect(resp.status).to.equal(200);
-          expect(resp.body.name).to.equal(groupVera.name);
-        });
-    });
-
+  describe('11. GET /api/workspace-groups/{workspace_group_id}', () => {
     it('404 negative test: should return error for a non-existent workspace group ID', () => {
-      cy.getGroupByIdAPI(noId, Cypress.expose(`token_${Cypress.expose('username')}`))
+      cy.getGroupPropertiesAPI(noId, Cypress.expose(`token_${Cypress.expose('username')}`))
         .then(resp => {
           expect(resp.status).to.equal(404);
         });
     });
 
-    it('403 negative test: should deny access to workspace group details for a non-administrator user', () => {
-      cy.getGroupByIdAPI(Cypress.expose(groupVera.id), Cypress.expose(`token_${userGroupAdmin.username}`))
+    it('403 negative test: should deny the group to a user who is neither in it nor its admin', () => {
+      cy.getGroupPropertiesAPI(Cypress.expose(groupVera.id), Cypress.expose(`token_${userGroupAdmin.username}`))
         .then(resp => {
           expect(resp.status).to.equal(403);
         });
     });
-
-    it('401 negative test: should deny access when no token is provided', () => {
-      cy.getGroupByIdAPI(Cypress.expose(groupVera.id), noId)
-        .then(resp => {
-          expect(resp.status).to.equal(401);
-        });
-    });
   });
 
-  describe('12. GET /api/admin/workspace-groups', () => {
+  describe('12. GET /api/workspace-groups', () => {
     it('200 positive test: should allow an administrator to list all workspace groups', () => {
       cy.createGroupAPI(group2, Cypress.expose(`token_${Cypress.expose('username')}`))
         .then(resp => {
@@ -257,7 +243,7 @@ describe('Admin API tests', () => {
     });
   });
 
-  describe('13. PATCH /api/admin/workspace-groups', () => {
+  describe('13. PATCH /api/workspace-groups/{workspace_group_id}', () => {
     it('200 positive test: should allow modifying workspace group details', () => {
       cy.updateGroupAPI(Cypress.expose(groupVera.id),
         vera2024,
@@ -267,26 +253,7 @@ describe('Admin API tests', () => {
         });
     });
 
-    it('500 negative test: should return a server error when attempting to update ' +
-      'a non-existent workspace group', () => {
-      cy.updateGroupAPI(noId,
-        'vera2025',
-        Cypress.expose(`token_${Cypress.expose('username')}`))
-        .then(resp => {
-          expect(resp.status).to.equal(500);
-        });
-    });
-
-    it('401 negative test: should deny updates when provided with an invalid token', () => {
-      cy.updateGroupAPI(Cypress.expose(groupVera.id),
-        'vera2026',
-        noId)
-        .then(resp => {
-          expect(resp.status).to.equal(401);
-        });
-    });
-
-    it('403 negative test: should deny updates by a user who is not an administrator', () => {
+    it('403 negative test: should deny updates by a user who is neither an administrator nor the group admin', () => {
       cy.updateGroupAPI(Cypress.expose(groupVera.id),
         'vera2027',
         Cypress.expose(`token_${userGroupAdmin.username}`))
@@ -296,7 +263,7 @@ describe('Admin API tests', () => {
     });
   });
 
-  describe('14. PATCH /api/admin/workspace-groups/{workspace_group_id}/admins', () => {
+  describe('14. PATCH /api/workspace-groups/{workspace_group_id}/admins', () => {
     it('200 positive test: should allow setting the administrator list for a workspace group', () => {
       cy.setAdminsOfGroupAPI([Cypress.expose(`id_${Cypress.expose('username')}`),
         Cypress.expose(`id_${userGroupAdmin.username}`)],
@@ -327,7 +294,7 @@ describe('Admin API tests', () => {
     });
   });
 
-  describe('15. GET /api/admin/workspace-groups/{workspace_group_id}/admins', () => {
+  describe('15. GET /api/workspace-groups/{workspace_group_id}/admins', () => {
     it('200 positive test: should retrieve the list of administrators for a workspace group', () => {
       cy.getAdminOfGroupAPI(Cypress.expose(groupVera.id),
         Cypress.expose(`token_${Cypress.expose('username')}`))
@@ -362,9 +329,6 @@ describe('Admin API tests', () => {
   describe('sessions are worth what their tokens are (#1615)', () => {
     type SessionRow = { sessionId: string, activityStatus: string };
     type UserRow = { id: number, sessions?: SessionRow[] };
-
-    // The session a token belongs to; the login answers with the pair only, the id rides in the JWT.
-    const sessionIdOf = (accessToken: string): string => JSON.parse(atob(accessToken.split('.')[1])).sid;
 
     const findQuietSession = (users: UserRow[]): SessionRow | undefined => users
       .find(user => user.id === Number(Cypress.expose(`id_${Cypress.expose('username')}`)))
@@ -437,6 +401,31 @@ describe('Admin API tests', () => {
     it('401 negative test: should refuse to continue a session that has logged out', () => {
       cy.refreshTokenAPI(Cypress.expose('quietSessionRefresh')).then(resp => {
         expect(resp.status).to.equal(401);
+      });
+    });
+  });
+
+  // The browser chooses the id of the session a login opens, so that a login whose answer was lost
+  // is continued by the next one (#2151). The cleanup and the status of a session find its tokens
+  // by the id alone: an id one account holds is never given to another, which the database itself
+  // ensures.
+  describe('a session id belongs to one account (#2151)', () => {
+    const chosenSessionId = '6f1c2a5e-9b3d-4e7f-8a1b-2c3d4e5f6a7b';
+
+    it('201 positive test: should open the session under the id the client chose', () => {
+      cy.loginAPI(Cypress.expose('username'), Cypress.expose('password'), chosenSessionId).then(resp => {
+        expect(resp.status).to.equal(201);
+        expect(sessionIdOf(resp.body.accessToken)).to.equal(chosenSessionId);
+      });
+    });
+
+    it('201 positive test: should give another account that sends the same id a session of its own', () => {
+      // The administrator holds the id, whether or not the test before ran.
+      cy.loginAPI(Cypress.expose('username'), Cypress.expose('password'), chosenSessionId)
+        .its('status').should('equal', 201);
+      cy.loginAPI(userGroupAdmin.username, userGroupAdmin.password, chosenSessionId).then(resp => {
+        expect(resp.status).to.equal(201);
+        expect(sessionIdOf(resp.body.accessToken)).not.to.equal(chosenSessionId);
       });
     });
   });

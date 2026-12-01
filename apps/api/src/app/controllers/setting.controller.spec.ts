@@ -13,6 +13,8 @@ describe('SettingController', () => {
   it.each([
     'patchConfig',
     'patchAppLogo',
+    'patchEffects',
+    'patchUnitValidation',
     'patchUnitExportConfig',
     'patchProfilesRegistry',
     'findEmailTemplate',
@@ -29,6 +31,7 @@ describe('SettingController', () => {
   );
 
   it.each([
+    'findUnitValidation',
     'findUnitExportConfig',
     'findUnitProfilesRegistry',
     'findMissingsProfiles',

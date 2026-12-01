@@ -8,9 +8,11 @@ import { SafeUrl } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { AuthDataDto } from '@studio-lite-lib/api-dto';
+import { AuthDataDto, EffectsDto } from '@studio-lite-lib/api-dto';
+import { UI_LANGUAGES } from '@studio-lite/shared-code';
 import { HomeComponent } from './home.component';
-import { AppService } from '../../services/app.service';
+import { AppService, defaultAppConfig } from '../../services/app.service';
+import { LanguageService } from '../../services/language.service';
 import { BackendService } from '../../services/backend.service';
 import { LoginComponent } from '../login/login.component';
 import { AuthCheckFailedComponent } from '../auth-check-failed/auth-check-failed.component';
@@ -50,6 +52,7 @@ describe('HomeComponent', () => {
   beforeEach(async () => {
     backendService = createMock<BackendService>({
       getConfig: jest.fn().mockReturnValue(of(null)),
+      getEffects: jest.fn().mockReturnValue(of(null)),
       getAuthData: jest.fn().mockReturnValue(of(AppService.defaultAuthData))
     });
     await TestBed.configureTestingModule({
@@ -89,6 +92,29 @@ describe('HomeComponent', () => {
 
   afterEach(() => localStorage.removeItem('id_token'));
 
+  // an administrator switches the snow on and off (#2221)
+  describe('snow', () => {
+    const openWith = (effects: EffectsDto | null): HTMLElement => {
+      backendService.getEffects.mockReturnValue(of(effects));
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+      return fixture.nativeElement;
+    };
+
+    it('falls on the start page once switched on', fakeAsync(() => {
+      expect(openWith({ snowfall: true }).querySelector('studio-lite-snowfall')).not.toBeNull();
+    }));
+
+    it('does not fall once switched off', fakeAsync(() => {
+      expect(openWith({ snowfall: false }).querySelector('studio-lite-snowfall')).toBeNull();
+    }));
+
+    it('does not fall when the effects could not be read', fakeAsync(() => {
+      expect(openWith(null).querySelector('studio-lite-snowfall')).toBeNull();
+    }));
+  });
+
   // Back on the start page, the workspaces and reviews are read again: they may have changed since the login.
   it('should reload the auth data of a stored login', fakeAsync(() => {
     const authData: AuthDataDto = { ...AppService.defaultAuthData, userId: 3, userName: 'anna' };
@@ -99,6 +125,21 @@ describe('HomeComponent', () => {
     tick();
 
     expect(TestBed.inject(AppService).authData).toBe(authData);
+  }));
+
+  // The texts of the settings come in the language of the interface (#2186)
+  it('should take the texts of the config in the language of the interface', fakeAsync(() => {
+    const english = UI_LANGUAGES.find(language => language.code === 'en');
+    jest.replaceProperty(TestBed.inject(LanguageService), 'active', english!);
+    backendService.getConfig.mockReturnValue(of({
+      ...defaultAppConfig,
+      appTitle: { de: 'Studio', en: 'Studio EN' }
+    }));
+
+    fixture.detectChanges();
+    tick();
+
+    expect(TestBed.inject(AppService).appConfig.appTitle).toBe('Studio EN');
   }));
 
   it('should not ask for auth data without a stored login', fakeAsync(() => {

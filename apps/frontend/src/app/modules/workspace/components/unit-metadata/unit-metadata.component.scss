@@ -1,0 +1,32 @@
+.metadata-container {
+  background-color: white;
+  padding: 10px;
+  overflow: auto;
+  flex: 1 1 0;
+  box-sizing: border-box;
+}
+
+.full-height {
+  height: 100%;
+}
+
+.metadata-items {
+  margin-top: -40px;
+}
+
+.metadata-card-header {
+  margin-bottom: 8px;
+}
+
+.metadata-profiles {
+  display: block;
+  margin: 12px 0 20px;
+}
+
+.hint {
+  color: #666;
+}
+
+.wait-animation {
+  align-self: center;
+}

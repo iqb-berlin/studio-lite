@@ -9,6 +9,7 @@ import { ReviewBackendService } from '../../services/review-backend.service';
 import { PageNavigationComponent } from '../../../../components/page-navigation/page-navigation.component';
 import { UnitInfoComponent } from '../unit-info/unit-info.component';
 import { PreviewDirective } from '../../../../directives/preview.directive';
+import { VeronaModuleDirective } from '../../../../directives/verona-module.directive';
 import { UnitState } from '../../../../models/verona.interface';
 import { TrackIframeActivityDirective } from '../../../../directives/track-iframe-activity.directive';
 
@@ -121,6 +122,7 @@ export class UnitPlayerComponent extends PreviewDirective {
   }
 
   sendChangeData(): void {
+    this.sessionId = VeronaModuleDirective.sessionIdOf(this.unitData.databaseId);
     if (this.unitData.definition) {
       this.postStore(this.unitData.definition);
     } else {
@@ -161,15 +163,15 @@ export class UnitPlayerComponent extends PreviewDirective {
           sessionId: this.sessionId,
           unitState: {
             dataParts: this.unitData.responses || {},
-            presentationProgress: this.toPlayerValue('none'),
-            responseProgress: this.toPlayerValue('none')
+            presentationProgress: this.toPlayerValue(this.unitData.presentationProgress ?? 'none'),
+            responseProgress: this.toPlayerValue(this.unitData.responseProgress ?? 'none')
           },
           playerConfig: {
             ...this.legacyStateReportPolicy(),
             pagingMode: this.toPlayerValue(this.reviewService.bookletConfig?.pagingMode),
             enabledNavigationTargets: ['next', 'previous', 'first', 'last', 'end']
               .map(target => this.toPlayerValue(target)),
-            directDownloadUrl: this.backendService.getDirectDownloadLink(),
+            directDownloadUrl: this.backendService.getDirectDownloadLink(this.reviewService.workspaceId),
             sharedParameters: this.sharedParameters
           },
           // a unit without a definition sends none, as the testcenter does, not an empty one (#719)
@@ -182,8 +184,24 @@ export class UnitPlayerComponent extends PreviewDirective {
     this.unitLoaded.next(true);
   }
 
-  protected handleUnitStateData(unitState: UnitState): void {
-    if (unitState.dataParts) this.unitData.responses = unitState.dataParts;
+  /**
+   * Keeps a report with the unit its session names. That need not be the unit shown: a player still
+   * reports the unit it leaves after the next start command, and the review shows the next unit
+   * before it starts the player on it (#2172). A report without a session names no unit.
+   */
+  protected handleUnitStateData(unitState: UnitState, sessionId?: string): void {
+    const unit = this.reviewService.units
+      .find(u => VeronaModuleDirective.sessionIdOf(u.databaseId) === sessionId);
+    if (!unit) return;
+    // a player may send only what changed; the data parts and the progress it leaves out stay as
+    // they were (#2164, #2169)
+    if (unitState.dataParts) unit.responses = { ...unit.responses, ...unitState.dataParts };
+    if (unitState.presentationProgress !== undefined) {
+      unit.presentationProgress = PreviewDirective.presentationProgressOf(unitState.presentationProgress);
+    }
+    if (unitState.responseProgress !== undefined) {
+      unit.responseProgress = PreviewDirective.responseProgressOf(unitState.responseProgress);
+    }
   }
 
   gotoUnit(target: string): void {

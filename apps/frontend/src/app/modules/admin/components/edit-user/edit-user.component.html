@@ -8,14 +8,19 @@
     <mat-form-field>
       <input matInput
              formControlName="name"
+             maxlength="50"
              type="text"
              [placeholder]="'user.login-name' | translate"
              [value]="data.name"
              data-cy="admin-edit-user-username" />
+      @if (editUserForm.controls['name'].invalid) {
+        <mat-error>{{ 'user.invalid-login-name' | translate }}</mat-error>
+      }
     </mat-form-field>
     <mat-form-field>
       <input matInput
              formControlName="lastName"
+             maxlength="100"
              type="text"
              [placeholder]="'user.last-name' | translate"
              [value]="data.lastName"
@@ -24,6 +29,7 @@
     <mat-form-field>
       <input matInput
              formControlName="firstName"
+             maxlength="100"
              type="text"
              [placeholder]="'user.first-name' | translate"
              [value]="data.firstName"
@@ -32,11 +38,14 @@
     <mat-form-field>
       <input matInput
              formControlName="email"
+             maxlength="100"
              type="text"
              [placeholder]="'user.email' | translate"
              [value]="data.email"
-             [email]="true"
              data-cy="admin-edit-user-email" />
+      @if (editUserForm.controls['email'].invalid) {
+        <mat-error>{{ 'user.invalid-email' | translate }}</mat-error>
+      }
     </mat-form-field>
     @if (data.emailApproved) {
       <div class="consent fx-row-start-center">
@@ -51,7 +60,7 @@
       </div>
     }
     <mat-form-field>
-      <mat-label>Notiz</mat-label>
+      <mat-label>{{ 'user.note' | translate }}</mat-label>
       <input matInput
              formControlName="description"
              type="text"
@@ -81,6 +90,9 @@
                   (click)="setPasswordInputType(passwordInput)">
           {{ passwordInput.type === 'text' ? 'visibility_off' : 'visibility' }}
         </mat-icon>
+        @if (editUserForm.controls['password'].invalid) {
+          <mat-error>{{ 'user.invalid-password' | translate }}</mat-error>
+        }
       </mat-form-field>
       <button mat-mini-fab
               class="generate-password-button"

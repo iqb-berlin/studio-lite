@@ -2,9 +2,11 @@ import type { Element } from 'domhandler';
 import * as cheerio from 'cheerio';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import { UnitMetadataValues } from '@studio-lite-lib/api-dto';
+import { UnitDependency } from '@studio-lite/shared-code';
 import { FileIo } from '../interfaces/file-io.interface';
 import { NotAUnitXmlError } from '../exceptions/not-a-unit-xml.error';
 import { readXsdBoolean } from '../utils/xsd-boolean';
+import { fromUnitXmlDependencies } from '../utils/unit-dependencies';
 
 export class UnitImportData {
   key: string;
@@ -29,6 +31,8 @@ export class UnitImportData {
   schemer: string;
   schemeType: string;
   baseVariables: VariableInfo[] = [];
+  dependenciesToPlay: UnitDependency[] = [];
+  dependenciesToEdit: UnitDependency[] = [];
   codingScheme: string;
   codingSchemeFileName: string;
   variablesFileName = '';
@@ -36,8 +40,6 @@ export class UnitImportData {
   lastChangedDefinition: Date;
   lastChangedScheme: Date;
   lastChangedMetadataUser: string;
-  lastChangedDefinitionUser: string;
-  lastChangedSchemeUser: string;
 
   constructor(fileIo: FileIo) {
     this.fileName = fileIo.originalname;
@@ -52,7 +54,22 @@ export class UnitImportData {
     this.setCommentsRef(xmlDocument);
     this.setRichNotesRef(xmlDocument);
     this.setBaseVariables(xmlDocument);
+    this.setDependencies(xmlDocument);
     this.setCodingSchemeRef(xmlDocument);
+  }
+
+  // What the unit needs to be played and edited (#1602). Only the list is read: a package named
+  // here is installed by an administrator, never by the import.
+  private setDependencies(xmlDocument: cheerio.CheerioAPI): void {
+    const entries = xmlDocument('Dependencies').first().children().toArray()
+      .map(element => ({
+        element: element.name,
+        target: element.attribs.for,
+        name: xmlDocument(element).text()
+      }));
+    const { dependenciesToPlay, dependenciesToEdit } = fromUnitXmlDependencies(entries);
+    this.dependenciesToPlay = dependenciesToPlay;
+    this.dependenciesToEdit = dependenciesToEdit;
   }
 
   private setCodingSchemeRef(xmlDocument: cheerio.CheerioAPI) {
@@ -111,7 +128,8 @@ export class UnitImportData {
     const unitIdElement = metadataElement.find('Id').first();
     if (unitIdElement.length === 0) throw new Error('unit id element missing');
     this.key = unitIdElement.text();
-    if (this.key.length === 0) throw new Error('unit id missing');
+    // a blank id counts as none: creating refuses it, and the whole upload would fail with it (#2131)
+    if (!this.key.trim()) throw new Error('unit id missing');
     const unitLabelElement = metadataElement.find('Label').first();
     this.name = unitLabelElement.length > 0 ? unitLabelElement.text() : '';
     const unitMetadataReferenceElement = metadataElement.find('Reference').first();

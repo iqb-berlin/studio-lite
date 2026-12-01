@@ -10,12 +10,11 @@ import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { JWT_EXPIRES_IN } from './app.constants';
 import { AppController } from './controllers/app.controller';
 import { AppVersionProvider } from './guards/app-version.guard';
-import { GroupAdminWorkspaceController } from './controllers/group-admin-workspace.controller';
-import { AdminUserController } from './controllers/admin-user-controller';
-import { AdminWorkspaceGroupController } from './controllers/admin-workspace-group.controller';
+import { WorkspacesController } from './controllers/workspaces.controller';
+import { WorkspaceAccessController } from './controllers/workspace-access.controller';
+import { WorkspaceGroupsController } from './controllers/workspace-groups.controller';
 import { SettingController } from './controllers/setting.controller';
-import { AdminResourcePackageController } from './controllers/admin-resource-package.controller';
-import { AdminVeronaModuleController } from './controllers/admin-verona-module.controller';
+import { OutdatedFrontendController } from './controllers/outdated-frontend.controller';
 import { ReviewController } from './controllers/review.controller';
 import { MetadataController } from './controllers/metadata.controller';
 import { WorkspaceGroupController } from './controllers/workspace-group.controller';
@@ -70,7 +69,9 @@ import { ReviewUnitController } from './controllers/review-unit.controller';
 import { ReviewUnitCommentController } from './controllers/review-unit-comment.controller';
 import { VeronaModuleController } from './controllers/verona-module.controller';
 import { ResourcePackageController } from './controllers/resource-package.controller';
-import { GroupAdminUserController } from './controllers/group-admin-user-controller';
+import { WorkspaceResourcePackageController } from './controllers/workspace-resource-package.controller';
+import { UsersController } from './controllers/users.controller';
+import { WorkspaceGroupUserController } from './controllers/workspace-group-user.controller';
 import { WorkspaceUnitItemController } from './controllers/workspace-unit-item.controller';
 import { UnitItemService } from './services/unit-item.service';
 import UnitItem from './entities/unit-item.entity';
@@ -86,11 +87,13 @@ import { ItemCommentService } from './services/item-comment.service';
 import UnitCommentUnitItem from './entities/unit-comment-unit-item.entity';
 import { ReviewUnitItemController } from './controllers/review-unit-item.controller';
 import { HttpExceptionFilter } from './exceptions/http-exception.filter';
-import { AdminController } from './controllers/admin.controller';
+import { UnitsController } from './controllers/units.controller';
+import { UnitItemsController } from './controllers/unit-items.controller';
 import { WriteOrGroupAdminAccessGuard } from './guards/write-or-group-admin-access.guard';
 import { ReadOrGroupAdminAccessGuard } from './guards/read-or-group-admin-access.guard';
 import { ManageOrGroupAdminAccessGuard } from './guards/manage-or-group-admin-access.guard';
 import { ActivityInterceptor } from './interceptors/activity.interceptor';
+import { ValueTooLongInterceptor } from './interceptors/value-too-long.interceptor';
 
 // Unit rich notes
 import UnitRichNote from './entities/unit-rich-note.entity';
@@ -200,15 +203,17 @@ const ENTITIES = [
   ],
   controllers: [
     AppController,
-    GroupAdminWorkspaceController,
-    AdminUserController,
-    GroupAdminUserController,
-    AdminWorkspaceGroupController,
-    AdminController,
+    WorkspacesController,
+    WorkspaceAccessController,
+    UsersController,
+    WorkspaceGroupUserController,
+    WorkspaceGroupsController,
+    UnitsController,
+    UnitItemsController,
     SettingController,
-    AdminResourcePackageController,
+    OutdatedFrontendController,
     ResourcePackageController,
-    AdminVeronaModuleController,
+    WorkspaceResourcePackageController,
     VeronaModuleController,
     WorkspaceController,
     WorkspaceUnitController,
@@ -232,6 +237,10 @@ const ENTITIES = [
     {
       provide: APP_INTERCEPTOR,
       useClass: ActivityInterceptor
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: ValueTooLongInterceptor
     },
 
     AppVersionProvider,

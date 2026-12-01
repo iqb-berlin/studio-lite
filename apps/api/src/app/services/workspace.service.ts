@@ -14,11 +14,13 @@ import {
   GroupNameDto,
   RenameGroupNameDto
 } from '@studio-lite-lib/api-dto';
-import { profileIdsMatch, toW3idProfileId } from '@studio-lite/shared-code';
+import {
+  byText, compareText, profileIdsMatch, toW3idProfileId
+} from '@studio-lite/shared-code';
 import Workspace from '../entities/workspace.entity';
 import WorkspaceUser from '../entities/workspace-user.entity';
 import WorkspaceGroup from '../entities/workspace-group.entity';
-import Unit from '../entities/unit.entity';
+import Unit, { UNIT_GROUP_NAME_MAX_LENGTH } from '../entities/unit.entity';
 import { CodingReportClass } from '../classes/coding-report.class';
 import { UnitService } from './unit.service';
 import { UnitMetadataService } from './unit-metadata.service';
@@ -28,6 +30,7 @@ import { UsersService } from './users.service';
 import { WorkspaceUserService } from './workspace-user.service';
 import { UnitUserService } from './unit-user.service';
 import { GroupAdminUnprocessableWorkspaceException } from '../exceptions/group-admin-unprocessable-workspace.exception';
+import { assertFitsColumn } from '../utils/column-length';
 
 /**
  * The workspaces: creating and deleting them, moving them between groups, their settings, their
@@ -83,9 +86,8 @@ export class WorkspaceService {
       })
       );
     }
-    const workspaces: Workspace[] = await this.workspacesRepository.find({
-      order: { name: 'ASC' }
-    });
+    const workspaces: Workspace[] = await this.workspacesRepository.find();
+    workspaces.sort(byText(workspace => workspace.name));
     return Promise.all(
       workspaces
         .filter(
@@ -146,23 +148,16 @@ export class WorkspaceService {
   }
 
   /**
-   * A user's workspaces as a group admin sees them: only those in groups the requester
-   * administers; an administrator sees all of them (#1650). The group-admin area asks this to tick
-   * the boxes of the group it shows, and handed out the person's workspaces in foreign groups too.
+   * A user's workspaces in one group, as the admin of that group sees them to tick the boxes of the
+   * group page. The group comes from the path, where the guard has checked it (#1216); before, the
+   * answer held the user's workspaces in every group the requester administered (#1650).
    *
    * {@link findAll} stays as it is: it also builds a user's own list of workspaces
-   * ({@link findAllGroupwise}), where a filter by administered groups would hide them from anyone
-   * who administers none.
+   * ({@link findAllGroupwise}), where no group is asked for.
    */
-  async findAllInAdministeredGroups(userId: number, requesterId: number): Promise<UsersWorkspaceInListDto[]> {
+  async findAllInGroup(userId: number, workspaceGroupId: number): Promise<UsersWorkspaceInListDto[]> {
     const workspaces = await this.findAll(userId);
-    if (await this.usersService.getUserIsAdmin(requesterId)) return workspaces;
-    const administeredGroups = await this.workspaceGroupAdminRepository.find({
-      where: { userId: requesterId },
-      select: { workspaceGroupId: true }
-    });
-    const groupIds = new Set(administeredGroups.map(group => group.workspaceGroupId));
-    return workspaces.filter(workspace => groupIds.has(workspace.groupId));
+    return workspaces.filter(workspace => workspace.groupId === workspaceGroupId);
   }
 
   async findAllGroupwise(userId?: number): Promise<WorkspaceGroupDto[]> {
@@ -186,9 +181,8 @@ export class WorkspaceService {
         );
       }
     }
-    const workspaceGroups = await this.workspaceGroupRepository.find({
-      order: { name: 'ASC' }
-    });
+    const workspaceGroups = await this.workspaceGroupRepository.find();
+    workspaceGroups.sort(byText(workspaceGroup => workspaceGroup.name));
     const workspaces = await this.findAll(userId);
     const myReturn: WorkspaceGroupDto[] = [];
     workspaceGroups.forEach(workspaceGroup => {
@@ -215,9 +209,9 @@ export class WorkspaceService {
     workspaceGroupId: number
   ): Promise<WorkspaceInListDto[]> {
     const workspaces: Workspace[] = await this.workspacesRepository.find({
-      order: { name: 'ASC' },
       where: { groupId: workspaceGroupId }
     });
+    workspaces.sort(byText(workspace => workspace.name));
     return Promise.all(
       workspaces.map(async workspace => ({
         id: workspace.id,
@@ -284,11 +278,15 @@ export class WorkspaceService {
       const workspaceGroup = await this.workspaceGroupRepository.findOne({
         where: { id: workspace.groupId }
       });
+      // Only a drop box submissions are accepted for: a deleted workspace stays set as the drop box of
+      // those that submitted to it, and the button to submit was then offered and refused (#2232)
+      const dropBox = await this.dropBoxOf(workspace, workspace.dropBoxId);
       return <UserWorkspaceFullDto>{
         id: workspace.id,
         name: workspace.name,
         groupId: workspace.groupId,
-        dropBoxId: workspace.dropBoxId,
+        dropBoxId: dropBox?.id ?? null,
+        dropBoxName: dropBox?.name,
         groupName: workspaceGroup.name,
         userAccessLevel: userAccessLevel,
         // A rename onto an existing group left its name twice in the settings until #1989
@@ -314,7 +312,7 @@ export class WorkspaceService {
       // Each name once: a rename onto an existing group left it twice in the settings until #1989
       return [...new Set([...unitGroups.map(u => u.groupName), ...settingsGroups])]
         .filter(g => !!g)
-        .sort();
+        .sort(compareText);
     }
     throw new AdminWorkspaceNotFoundException(id, 'GET');
   }
@@ -424,9 +422,14 @@ export class WorkspaceService {
     if (dto.operation === 'remove') {
       return this.removeGroup(workspaceId, dto.groupName);
     }
+    // Only the name to be written is checked, before anything is: a longer one would rename the
+    // settings and then fail on the units (#2131). A longer group already in the settings can still
+    // be renamed or removed.
     if (dto.operation === 'rename' && 'newGroupName' in dto) {
+      assertFitsColumn('group', dto.newGroupName, UNIT_GROUP_NAME_MAX_LENGTH);
       return this.renameGroupName(workspaceId, dto.groupName, dto.newGroupName);
     }
+    assertFitsColumn('group', dto.groupName, UNIT_GROUP_NAME_MAX_LENGTH);
     return this.createGroup(workspaceId, dto.groupName);
   }
 
@@ -508,11 +511,17 @@ export class WorkspaceService {
 
   /** A drop box is another workspace of the same group (#1805): asked when it is set and when it is used. */
   private async isDropBoxFor(workspace: Workspace, dropBoxId: number): Promise<boolean> {
+    return !!await this.dropBoxOf(workspace, dropBoxId);
+  }
+
+  /** The workspace `dropBoxId` names, with its name, if it is a drop box for the workspace; else null. */
+  private async dropBoxOf(workspace: Workspace, dropBoxId: number | null): Promise<Workspace | null> {
+    if (!dropBoxId) return null;
     const dropBox = await this.workspacesRepository.findOne({
       where: { id: dropBoxId },
-      select: { id: true, groupId: true }
+      select: { id: true, groupId: true, name: true }
     });
-    return !!dropBox && dropBox.id !== workspace.id && dropBox.groupId === workspace.groupId;
+    return dropBox && dropBox.id !== workspace.id && dropBox.groupId === workspace.groupId ? dropBox : null;
   }
 
   /**

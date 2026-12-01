@@ -38,7 +38,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      const req = httpMock.expectOne(`${baseUrl}admin/workspace-groups/3`);
+      const req = httpMock.expectOne(`${baseUrl}workspace-groups/3`);
       expect(req.request.method).toBe('PATCH');
       expect(req.request.body).toEqual({ id: 3, settings: { profiles } });
       req.flush(false);
@@ -53,7 +53,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      httpMock.expectOne(`${baseUrl}admin/settings/missings-profiles`)
+      httpMock.expectOne(`${baseUrl}settings/missings-profiles`)
         .flush('error', { status: 500, statusText: 'Server Error' });
     });
   });
@@ -67,7 +67,33 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      httpMock.expectOne(`${baseUrl}admin/settings/config`)
+      httpMock.expectOne(`${baseUrl}settings/config`)
+        .flush('error', { status: 500, statusText: 'Server Error' });
+    });
+  });
+
+  // Without stored settings the API answers its defaults, so null can only mean the load failed: the admin
+  // card then says so instead of showing empty fields (#2191).
+  describe('getProfilesRegistry', () => {
+    it('should answer a failed request with null', done => {
+      service.getProfilesRegistry().subscribe(result => {
+        expect(result).toBeNull();
+        done();
+      });
+
+      httpMock.expectOne(`${baseUrl}settings/profiles-registry`)
+        .flush('error', { status: 500, statusText: 'Server Error' });
+    });
+  });
+
+  describe('getUnitExportConfig', () => {
+    it('should answer a failed request with null', done => {
+      service.getUnitExportConfig().subscribe(result => {
+        expect(result).toBeNull();
+        done();
+      });
+
+      httpMock.expectOne(`${baseUrl}settings/unit-export-config`)
         .flush('error', { status: 500, statusText: 'Server Error' });
     });
   });
@@ -81,7 +107,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      httpMock.expectOne(`${baseUrl}admin/workspace-groups/5/admins`)
+      httpMock.expectOne(`${baseUrl}workspace-groups/5/admins`)
         .flush('error', { status: 500, statusText: 'Server Error' });
     });
   });
@@ -95,7 +121,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      httpMock.expectOne(`${baseUrl}admin/users/7/workspace-groups`)
+      httpMock.expectOne(`${baseUrl}users/7/administered-groups`)
         .flush('error', { status: 500, statusText: 'Server Error' });
     });
   });
@@ -109,7 +135,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      httpMock.expectOne(`${baseUrl}admin/settings/unit-rich-note-tags-config`)
+      httpMock.expectOne(`${baseUrl}settings/unit-rich-note-tags-config`)
         .flush('error', { status: 500, statusText: 'Server Error' });
     });
   });
@@ -123,7 +149,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      const req = httpMock.expectOne(r => r.url === `${baseUrl}group-admin/users`);
+      const req = httpMock.expectOne(r => r.url === `${baseUrl}users`);
       expect(req.request.method).toBe('GET');
       expect(req.request.params.get('full')).toBe('true');
       expect(req.request.headers.has('x-activity-intent')).toBe(false);
@@ -138,11 +164,32 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      const req = httpMock.expectOne(r => r.url === `${baseUrl}group-admin/users`);
+      const req = httpMock.expectOne(r => r.url === `${baseUrl}users`);
       expect(req.request.method).toBe('GET');
       expect(req.request.params.get('full')).toBe('true');
       expect(req.request.headers.get('x-activity-intent')).toBe('user');
       req.flush(users);
+    });
+  });
+
+  // Blanks copied along with an address made the account unsaveable in the dialog (#2147).
+  describe('user data', () => {
+    it('should send a new user with the e-mail address trimmed (#2147)', () => {
+      service.addUser({
+        name: 'hugo', password: 'secret', isAdmin: false, description: '', email: ' hugo@example.org '
+      }).subscribe();
+
+      const req = httpMock.expectOne(`${baseUrl}users`);
+      expect(req.request.body.email).toBe('hugo@example.org');
+      req.flush(5);
+    });
+
+    it('should send changed user data with the e-mail address trimmed (#2147)', () => {
+      service.changeUserData(4, { id: 4, email: ' hugo@example.org ' }).subscribe();
+
+      const req = httpMock.expectOne(`${baseUrl}users/4`);
+      expect(req.request.body).toEqual({ id: 4, email: 'hugo@example.org' });
+      req.flush(null);
     });
   });
 
@@ -153,7 +200,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      const req = httpMock.expectOne(r => r.url === `${baseUrl}admin/users`);
+      const req = httpMock.expectOne(r => r.url === `${baseUrl}users`);
       expect(req.request.method).toBe('DELETE');
       expect(req.request.params.getAll('id')).toEqual(['1', '2']);
       req.flush(false);
@@ -167,7 +214,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      const req = httpMock.expectOne(r => r.url === `${baseUrl}admin/verona-modules`);
+      const req = httpMock.expectOne(r => r.url === `${baseUrl}verona-modules`);
       expect(req.request.method).toBe('DELETE');
       expect(req.request.params.getAll('key')).toEqual(['m1', 'm2']);
       req.flush(false);
@@ -181,7 +228,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      const req = httpMock.expectOne(r => r.url === `${baseUrl}admin/workspace-groups`);
+      const req = httpMock.expectOne(r => r.url === `${baseUrl}workspace-groups`);
       expect(req.request.method).toBe('DELETE');
       expect(req.request.params.getAll('id')).toEqual(['5', '6']);
       req.flush(false);
@@ -195,7 +242,7 @@ describe('Admin BackendService', () => {
         done();
       });
 
-      const req = httpMock.expectOne(r => r.url === `${baseUrl}admin/resource-packages`);
+      const req = httpMock.expectOne(r => r.url === `${baseUrl}resource-packages`);
       expect(req.request.method).toBe('DELETE');
       expect(req.request.params.getAll('id')).toEqual(['10', '11']);
       req.flush(false);

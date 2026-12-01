@@ -26,7 +26,10 @@ interface RoleAccess {
 @Component({
   selector: 'studio-lite-roles-matrix',
 
-  imports: [MatIcon, TranslateModule, MatTooltip, MatButton, MatDialogActions, MatDialogClose, MatDialogTitle, MatDialogContent, MatTable, MatTableModule, MatHeaderCellDef, MatCellDef, MatHeaderRowDef, MatRowDef],
+  imports: [
+    MatIcon, TranslateModule, MatTooltip, MatButton, MatDialogActions, MatDialogClose, MatDialogTitle, MatDialogContent,
+    MatTable, MatTableModule, MatHeaderCellDef, MatCellDef, MatHeaderRowDef, MatRowDef
+  ],
   templateUrl: './roles-matrix.component.html',
   styleUrl: './roles-matrix.component.scss'
 })
@@ -35,6 +38,12 @@ export class RolesMatrixComponent {
   dataSource: RoleAccess[] = [
     {
       functionality: 'unit-create', commenter: false, developer: true, super: true
+    },
+    {
+      functionality: 'unit-edit', commenter: false, developer: true, super: true
+    },
+    {
+      functionality: 'rich-note-edit', commenter: false, developer: true, super: true
     },
     {
       functionality: 'unit-copy', commenter: true, developer: true, super: true

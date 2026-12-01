@@ -77,9 +77,9 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
   });
 
-  // Every login without a sessionId creates its own session row, and the frontend keeps the
-  // tokens of the last response only -- so a second call leaves behind a session nobody can
-  // reach or log out for a whole inactivity window (#1617).
+  // A second call lands in the same session (#2151), but adds a refresh token the frontend
+  // overwrites with the next answer: a key nobody holds, which keeps the session resumable for
+  // the inactivity window (#1617).
   describe('protection against a second submit', () => {
     it('should send only one login while the first is still in flight', () => {
       backendService.login.mockReturnValue(new Subject<boolean>());
@@ -180,25 +180,37 @@ describe('LoginComponent', () => {
   describe('the page after a login', () => {
     let appService: AppService;
     let navigate: jest.SpyInstance;
+    let navigateByUrl: jest.SpyInstance;
 
     beforeEach(() => {
       appService = TestBed.inject(AppService);
       navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      navigateByUrl = jest.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     });
 
-    it.each([
-      ['the page the user was sent away from', '/a/5/12/editor', true, ['/a/5/12/editor']],
-      ['the administration after the first login of an installation', undefined, false, ['/admin']]
-    ])('should open %s', async (_: string, redirectTo: string | undefined, hasUsers: boolean, page: string[]) => {
+    // The url comes from the router with the language prefix and the secondary view; taken as one
+    // path segment by navigate(), neither would be found again (#2175).
+    it('should open the page the user was sent away from, as the url it was', async () => {
+      const redirectTo = '/en/a/5/12/(editor//secondary:preview)';
       queryParams.next({ redirectTo });
-      appService.appConfig = new AppConfig(TestBed.inject(Title), { ...defaultAppConfig, hasUsers });
       fillForm();
 
       component.login();
       await fixture.whenStable();
 
-      expect(backendService.login).toHaveBeenCalledWith('user', 'pw', !hasUsers);
-      expect(navigate).toHaveBeenCalledWith(page);
+      expect(navigateByUrl).toHaveBeenCalledWith(redirectTo);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('should open the administration after the first login of an installation', async () => {
+      appService.appConfig = new AppConfig(TestBed.inject(Title), { ...defaultAppConfig, hasUsers: false });
+      fillForm();
+
+      component.login();
+      await fixture.whenStable();
+
+      expect(backendService.login).toHaveBeenCalledWith('user', 'pw', true);
+      expect(navigate).toHaveBeenCalledWith(['/admin']);
     });
 
     // The start page shows the workspaces and reviews of whoever has logged in on it.
@@ -209,6 +221,7 @@ describe('LoginComponent', () => {
       await fixture.whenStable();
 
       expect(navigate).not.toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
     });
   });
 });

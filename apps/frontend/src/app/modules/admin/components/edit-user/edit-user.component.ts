@@ -1,7 +1,9 @@
 import {
   MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
 } from '@angular/material/dialog';
-import { Component, Inject, OnInit } from '@angular/core';
+import {
+  Component, Inject, inject, OnInit
+} from '@angular/core';
 import {
   UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule
 } from '@angular/forms';
@@ -11,12 +13,19 @@ import { MatCheckbox } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 
 import { MatInput } from '@angular/material/input';
-import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
+import {
+  MatError, MatFormField, MatLabel, MatSuffix
+} from '@angular/material/form-field';
 import { MatTooltip } from '@angular/material/tooltip';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { EmailTemplateDto } from '@studio-lite-lib/api-dto';
+import { textIn } from '@studio-lite/shared-code';
 import { EditUserComponentData } from '../../models/edit-user-component-data.type';
 import { AppService } from '../../../../services/app.service';
 import { BackendService } from '../../../../services/backend.service';
+import { FilledErrorStateMatcher } from '../../../../classes/filled-error-state-matcher.class';
+import { emailValidator, trimEmail } from '../../../../utils/email.utils';
+import { LanguageService } from '../../../../services/language.service';
 
 @Component({
   selector: 'studio-lite-edit-user',
@@ -24,12 +33,15 @@ import { BackendService } from '../../../../services/backend.service';
   styleUrls: ['./edit-user.component.scss'],
   imports: [MatDialogTitle, MatDialogContent, FormsModule, ReactiveFormsModule,
     MatFormField, MatInput, MatIcon, MatLabel, MatCheckbox, MatDialogActions, MatSuffix,
-    MatButton, MatDialogClose, TranslateModule, MatTooltip, MatMiniFabButton]
+    MatButton, MatDialogClose, TranslateModule, MatTooltip, MatMiniFabButton, MatError],
+  providers: [{ provide: ErrorStateMatcher, useClass: FilledErrorStateMatcher }]
 })
 
 export class EditUserComponent implements OnInit {
   editUserForm: UntypedFormGroup;
-  emailTemplate!: EmailTemplateDto;
+  emailTemplate: EmailTemplateDto | null = null;
+  // The mail comes in the language the administration is in, or in German where it has none (#2186)
+  private readonly language = inject(LanguageService).active.code;
 
   constructor(private fb: UntypedFormBuilder,
               @Inject(MAT_DIALOG_DATA) public data: EditUserComponentData,
@@ -40,7 +52,7 @@ export class EditUserComponent implements OnInit {
         [Validators.required, Validators.pattern(/^[a-zäöüß]{3,}$/)]),
       lastName: this.fb.control(this.data.lastName),
       firstName: this.fb.control(this.data.firstName),
-      email: this.fb.control(this.data.email),
+      email: this.fb.control(this.data.email, [emailValidator]),
       description: this.fb.control(this.data.description),
       // disabled, the control keeps its value, so that UsersComponent does not send it (#1950)
       isAdmin: this.fb.control({ value: this.data.isAdmin, disabled: !!this.data.isOwnAccount }),
@@ -84,13 +96,20 @@ export class EditUserComponent implements OnInit {
   }
 
   mailTo(): void {
-    const email: string = this.editUserForm.get('email')?.value || '';
-    const subject: string = this.emailTemplate.emailSubject;
-    window.location.href = `mailto:${email}?subject=${subject}&body=${this.getEmailBody()}`;
+    window.location.href = this.mailToHref();
+  }
+
+  /** The mail to the user, from the template in the language of the interface. */
+  mailToHref(): string {
+    const email: string = trimEmail(this.editUserForm.get('email')?.value) || '';
+    // Encoded like the text: an "&" in the subject would end it, a "#" the whole address (#2189). Not with
+    // URLSearchParams, whose "+" for a blank stays a plus in a mailto address.
+    const subject: string = encodeURIComponent(textIn(this.emailTemplate?.emailSubject, this.language));
+    return `mailto:${email}?subject=${subject}&body=${this.getEmailBody()}`;
   }
 
   private getEmailBody(): string {
-    const template = this.emailTemplate.emailBody;
+    const template = textIn(this.emailTemplate?.emailBody, this.language);
     const firstName = this.editUserForm.get('firstName')?.value || '';
     const lastName = this.editUserForm.get('lastName')?.value || '';
     const name = this.editUserForm.get('name')?.value || '';

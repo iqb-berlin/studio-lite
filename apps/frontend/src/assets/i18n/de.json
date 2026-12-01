@@ -23,7 +23,7 @@
   "id": "ID",
   "unit-patch": {
     "duplicate-unit-id": "Aufgabe bereits im Arbeitsbereich vorhanden",
-    "not-submitted": "Keine Abgabe in diese Drop-Box bekannt, Aufgabe kann nicht zurückgegeben werden",
+    "not-submitted": "Keine Abgabe in diesen Abgabebereich bekannt, Aufgabe kann nicht zurückgegeben werden",
     "other-group": "Der abgebende Arbeitsbereich liegt in einer anderen Bereichsgruppe, Aufgabe kann nicht zurückgegeben werden"
   },
   "unit-upload": {
@@ -35,7 +35,11 @@
       "json-parse": "Nicht als Unit-Json-Index erkannt",
       "missing-file": "Referenzierte Datei nicht im Upload gefunden",
       "ignore-file": "Datei wurde ignoriert",
-      "coding-scheme": "Kein gültiges Kodierschema, Unit wurde ohne Schema angelegt"
+      "coding-scheme": "Kein gültiges Kodierschema, Unit wurde ohne Schema angelegt",
+      "key-too-long": "Kurzname länger als 20 Zeichen, Aufgabe wurde nicht angelegt",
+      "name-too-long": "Name länger als 100 Zeichen, auf 100 Zeichen gekürzt",
+      "value-too-long": "Ein Wert (etwa eine Item-ID) ist länger als erlaubt, Aufgabe unvollständig angelegt",
+      "resource-package-not-installed": "Paket ist im Studio nicht installiert; installieren kann es nur die Administration"
     },
     "menu-label": {
       "import": "Import",
@@ -72,6 +76,17 @@
     "menu-label": {
       "import": "Export",
       "import-tooltip": "Unit-Dateien (*.xml, *.voud usw.) herunterladen"
+    },
+    "export-problems": {
+      "title": "Probleme vor dem Export",
+      "intro-scheme": "Diese Aufgaben lassen sich mit ihrem Kodierschema nicht kodieren: Der Schemer weist es zurück, oder es ist nicht lesbar. Die übrigen Aufgaben sind davon nicht betroffen.",
+      "intro-key": "Diese Aufgaben haben einen Kurznamen, der im XML keine gültige ID ist. Die übrigen Aufgaben sind davon nicht betroffen."
+    },
+    "variable-id-conflicts": {
+      "intro-xml": "Im XML dieser Aufgaben haben zwei Variablen dieselbe ID. Das Testcenter nimmt solche Aufgaben ab Version 19 nicht an. Die übrigen Aufgaben sind davon nicht betroffen.",
+      "intro-json": "Im JSON dieser Aufgaben haben zwei Variablen dieselbe ID. Programme, die Variablen über ihre ID zuordnen, können die beiden verwechseln. Die übrigen Aufgaben sind davon nicht betroffen.",
+      "export-anyway": "Trotzdem exportieren",
+      "check-failed": "Ob im Export zwei Variablen dieselbe ID haben oder der Schemer eine Kodierung zurückweist, konnte nicht geprüft werden."
     },
     "dialog": {
       "title": "Aufgabe(n) als Datei herunterladen",
@@ -114,6 +129,7 @@
   "home": {
     "welcome": "Willkommen!",
     "home-page": "Startseite",
+    "select-language": "Sprache wählen",
     "go-home": "Gehe zur Startseite",
     "select-workspace": "Arbeitsbereich wählen",
     "select-review": "Aufgabenfolge starten",
@@ -175,7 +191,11 @@
     "full-name": "Name",
     "note": "Notiz",
     "login-name": "Login-Name",
+    "invalid-login-name": "Nur Kleinbuchstaben, mindestens drei Zeichen",
     "email": "E-Mail",
+    "invalid-email": "Keine gültige E-Mail-Adresse",
+    "invalid-password": "Mindestens drei Zeichen, keine Leerzeichen",
+    "password-mismatch": "Stimmt nicht mit dem neuen Kennwort überein",
     "no-email": "keine",
     "last-name": "Nachname",
     "first-name": "Vorname",
@@ -186,6 +206,8 @@
     "active": "Aktiv",
     "inactive": "Inaktiv oder Offline",
     "passive": "Passiv (Eingeloggt, aber inaktiv)",
+    "passive-sessions": "{{count}} passive Sessions (Eingeloggt, aber inaktiv), letzte Aktivität:",
+    "passive-sessions-more": "und {{count}} weitere",
     "activity-remaining": "Verbleibende aktive Zeit (Session wird durch Arbeit verlängert)",
     "passive-remaining": "Passiv-Phase (automatischer Logout nach Ablauf)"
   },
@@ -208,8 +230,11 @@
     "true": "Ja",
     "false": "Nein",
     "modules": "Verona Module setzen die Zugriffsrechte nach eigenen Anforderungen um.",
+    "copy-target": "Kopieren und verschieben lassen sich Aufgaben nur in Arbeitsbereiche, in denen man die Rolle Admin hat.",
     "functionality": "Funktionalität",
     "unit-create": "Aufgaben anlegen",
+    "unit-edit": "Aufgaben bearbeiten",
+    "rich-note-edit": "Begleitmaterial anlegen, ändern und löschen",
     "unit-copy": "Aufgaben kopieren",
     "unit-copy-from": "Aufgabe aus vorhandener Aufgabe erstellen",
     "unit-move": "Aufgaben verschieben",
@@ -280,6 +305,8 @@
     "edit-selected-group": "Name ändern",
     "download-xlsx": "Excel Bericht über Module in Arbeitsbereich(en) ",
     "group-name": "Name",
+    "workspace-group-id": "ID (Bereichsgruppe)",
+    "invalid-group-name": "Mindestens drei Zeichen",
     "select-group": "Zugriffsrechte: Gruppe auswählen",
     "selected-group": "Zugriffsrechte für \"{{group}}\"",
     "new-group": "Neue Gruppe für Arbeitsbereiche",
@@ -317,9 +344,11 @@
     "item-profile": "Item Profil",
     "add-item": "Item hinzufügen",
     "select-profile": "Profil auswählen...",
+    "profile-languages": "Sprachen, in denen das Profil vollständig vorliegt",
     "assign-metadata-profiles": "Metadaten Profile zuweisen",
     "vocab-loading-error": "Vokabular konnte nicht geladen werden!",
     "no-unit-profiles-hint": "Bereichsgruppe enthält keine Aufgaben Profile!",
+    "profile-not-in-group": "(nicht in der Bereichsgruppe)",
     "no-item-profiles-hint": "Bereichsgruppe enthält keine Item Profile!",
     "error-fetching-metadata-profiles": "Metadaten Profile konnten nicht geladen werden!",
     "error-states": "Status Liste konnte nicht geladen werden!",
@@ -331,6 +360,7 @@
     "item-content": "Inhalt für Item übernehmen",
     "choose-item-variable": "Variable auswählen",
     "variable-id": "Variablen Id",
+    "item-id": "Item ID",
     "id-assigned": "Item ID mehrfach zugewiesen",
     "description": "Notiz",
     "formly-field-required": "Pflichtfeld",
@@ -341,6 +371,18 @@
     "units": "Metadaten Aufgaben",
     "unit-title": "Metadaten (Aufgabe)",
     "items-title": "Metadaten (Items)",
+    "assigned-profile": "Profil: {{name}}",
+    "no-profile": "Kein Profil zugewiesen.",
+    "assigned-unit-profile": "Profil für die Aufgabe: {{name}}",
+    "no-unit-profile": "Kein Profil für die Aufgabe zugewiesen.",
+    "assigned-item-profile": "Profil für die Items: {{name}}",
+    "no-item-profile": "Kein Profil für die Items zugewiesen.",
+    "unused-profiles": "Nur gespeichert, nicht genutzt – dem Arbeitsbereich nicht zugewiesen:",
+    "unused-profiles-toggle": "Nicht genutzte Profile ({{count}})",
+    "unused-profiles-hint": "Nur gespeichert, dem Arbeitsbereich nicht zugewiesen:",
+    "unused-unit-profile": "{{name}}",
+    "unused-item-profile": "{{name}} (bei {{count}} Items)",
+    "unused-item-profile-one": "{{name}} (bei 1 Item)",
     "id": "Item-Id",
     "key": "Aufgabe",
     "variableId": "Variable",
@@ -356,20 +398,27 @@
     "state-configs": "Status Konfigurationen",
     "add-state": "Status hinzufügen",
     "changed": "Einstellungen geändert",
-    "delete-state-warning": "Soll dieser Status gelöscht werden? Dadurch verliert dieser seine Gültigkeit und den Aufgaben muss ein neuer Status zugewiesen werden! Alle vorherigen Statusänderungen werden gespeichert.",
+    "delete-state-warning": "Soll dieser Status gelöscht werden? Dadurch verliert dieser seine Gültigkeit und den Aufgaben muss ein neuer Status zugewiesen werden! Die Löschung wird mit „Speichern“ übernommen.",
     "delete-state": "Status löschen",
     "changed-settings-warning": "Sollen die Änderungen in den Einstellungen gespeichert werden?",
     "route-visibility": "Arbeitsfläche",
     "unit-rich-note-tags": "Kategorien für Begleitmaterial",
+    "unit-rich-note-tags-url": "Vokabular-URL",
     "unit-rich-note-tags-info": "Wenn hier keine Kategorien für Begleitmaterial angegeben werden, werden die allgemeinen Kategorien für Begleitmaterial des IQB-Studios verwendet.",
     "use-global-tags": "Kategorien für Begleitmaterial aus den allgemeinen Einstellungen kopieren",
     "unit-rich-note-tags-group": "Kategorien für Begleitmaterial der Bereichsgruppen",
     "global-tags-preview": "Allgemeine Kategorien für Begleitmaterial",
-    "settings-not-loaded": "Die Einstellungen der Bereichsgruppe konnten nicht geladen werden."
+    "settings-not-loaded": "Die Einstellungen der Bereichsgruppe konnten nicht geladen werden.",
+    "resource-packages": "Pakete",
+    "resource-packages-hint": "Welches Paket diese Bereichsgruppe bekommt, wo mehrere Pakete für einen Paketnamen stehen. „Standard“ folgt der Festlegung in der Administration.",
+    "resource-package-default": "Standard (zurzeit {{name}})",
+    "resource-package-default-none": "Standard (zurzeit keins)"
   },
   "settings": {
     "texts": "Texte",
     "logo-and-colors": "Logo und Farben",
+    "effects": "Animationen und Effekte",
+    "unit-validation": "Aufgaben-Validierung",
     "unit-export-params": "Parameter für den Unit-Export",
     "missings-profiles": "Kodierung: Missings Profile",
     "profiles-registry": "Profilregistrierung",
@@ -382,12 +431,14 @@
   },
   "profiles-registry": {
     "csv-url": "URL der CSV-Datei",
-    "csv-url-saved": "URl zur Profilregistrierung gespeichert",
-    "csv-url-not-saved": "Konnte URl zur Profilregistrierung nicht speichern"
+    "csv-url-saved": "URL zur Profilregistrierung gespeichert",
+    "csv-url-not-saved": "Konnte URL zur Profilregistrierung nicht speichern",
+    "registry-not-loaded": "Die URL zur Profilregistrierung konnte nicht geladen werden."
   },
   "config": {
     "start-page-warning": "Warnung auf der Startseite",
     "warning-placeholder": "Warnung",
+    "missing-text-shows-german": "Ein leeres Feld zeigt den deutschen Text.",
     "show-warning-until": "Warnung anzeigen bis",
     "date": "Datum",
     "hour": "Stunde",
@@ -400,16 +451,35 @@
     "config-data-not-saved": "Konnte Konfigurationsdaten der Anwendung nicht speichern",
     "config-data-not-loaded": "Die Konfiguration konnte nicht geladen werden."
   },
+  "effects": {
+    "snowfall": "Schneefall auf der Startseite",
+    "saved": "Animationen und Effekte gespeichert",
+    "not-saved": "Konnte Animationen und Effekte nicht speichern",
+    "not-loaded": "Die Animationen und Effekte konnten nicht geladen werden."
+  },
+  "unit-validation": {
+    "size-levels": "Größe der Aufgaben",
+    "medium-from": "Mittel ab (KB)",
+    "large-from": "Groß ab (KB)",
+    "very-large-from": "Sehr groß ab (KB)",
+    "small-below": "Darunter gilt eine Aufgabe als klein.",
+    "size-levels-invalid": "Jede Grenze muss eine ganze Zahl über 0 und größer als die vorige sein.",
+    "saved": "Aufgaben-Validierung gespeichert",
+    "not-saved": "Konnte die Aufgaben-Validierung nicht speichern",
+    "not-loaded": "Die Einstellungen der Aufgaben-Validierung konnten nicht geladen werden."
+  },
   "email-template": {
     "template-saved": "E-Mail-Template gespeichert",
-    "template-not-saved": "Konnte E-Mail-Template nicht speichern"
+    "template-not-saved": "Konnte E-Mail-Template nicht speichern",
+    "template-not-loaded": "Das E-Mail-Template konnte nicht geladen werden."
   },
   "unit-export-config": {
     "test-taker-xml-path": "Xsd-Pfad für Testtaker.Xml",
     "booklet-xml-path": "Xsd-Pfad für Booklet.Xml",
     "unit-xml-path": "Xsd-Pfad für Unit.Xml",
     "params-saved": "Parameter für Unitexport gespeichert",
-    "params-not-saved": "Konnte Parameter für Unitexport nicht speichern"
+    "params-not-saved": "Konnte Parameter für Unitexport nicht speichern",
+    "params-not-loaded": "Die Parameter für den Unit-Export konnten nicht geladen werden."
   },
   "missings-profiles-config": {
     "iqb-standard": "IQB-Standard",
@@ -467,14 +537,14 @@
     "workspaces-not-moved": "Konnte Arbeitsbereich/e nicht verschieben",
     "workspace-added": "Arbeitsbereich hinzugefügt",
     "workspace-not-added": "Konnte Arbeitsbereich nicht hinzufügen",
-    "workspace-renamed": "Arbeitsbereich umbenennen",
+    "workspace-renamed": "Arbeitsbereich umbenannt",
     "workspace-not-renamed": "Konnte Arbeitsbereich nicht umbenennen",
     "workspace-settings-changed": "Einstellungen gespeichert",
     "workspace-settings-not-changed": "Einstellungen konnten nicht gespeichert werden",
     "workspace-not-loaded": "Konnte Daten für Arbeitsbereich nicht laden",
     "delete-workspaces": "Sollen {{count}} Arbeitsbereiche mit allen enthaltenen Aufgaben gelöscht werden?",
     "move-workspaces": "Sollen {{count}} Arbeitsbereiche mit allen enthaltenen Aufgaben verschoben werden?",
-    "move-workspaces-warning": "Befindet sich der Ziel Arbeitsbereich in einer anderen Bereichsgruppe, werden alle Aufgabenstatus zurückgesetzt! Ablagen zwischen verschobenen und verbleibenden Arbeitsbereichen werden entfernt, dort abgegebene Aufgaben können nicht mehr zurückgegeben werden.",
+    "move-workspaces-warning": "Befindet sich der Ziel Arbeitsbereich in einer anderen Bereichsgruppe, werden alle Aufgabenstatus zurückgesetzt! Zuordnungen zu Abgabebereichen zwischen verschobenen und verbleibenden Arbeitsbereichen werden entfernt, dort abgegebene Aufgaben können nicht mehr zurückgegeben werden.",
     "add-workspace": "Neuer Arbeitsbereich",
     "move-selected-workspaces": "Arbeitsbereich verschieben",
     "change-workspace-settings": "Arbeitsbereichseinstellungen ändern",
@@ -494,14 +564,13 @@
     "drop-box-selected": "Abgabebereich geändert",
     "drop-box-not-selected": "Konnte Abgabebereich nicht ändern",
     "no-drop-box": "Kein Abgabebereich",
-    "drop-box": "Abgabe-bereich",
+    "drop-box": "Abgabebereich",
     "too-many-workspaces-warning": "In dieser Bereichsgruppe sind mehr als {{maxWorkspaceCount}} Arbeitsbereiche mit insgesamt {{unitsCount}} Aufgaben vorhanden. Bitte löschen Sie Arbeitsbereiche, bevor Sie neue anlegen.",
     "too-many-workspaces-warning-small": "In dieser Bereichsgruppe sind mehr als {{maxWorkspaceCount}} Arbeitsbereiche vorhanden. Bitte löschen Sie Arbeitsbereiche, bevor Sie neue anlegen.",
     "units-count-info": "In dieser Bereichsgruppe sind insgesamt {{unitsCount}} Aufgaben vorhanden.",
     "backup-workspace-group-limit-reached": "Die maximale Anzahl von Arbeitsbereichen ist erreicht.",
     "backup-workspace-group-limit-reached-hint": "Die maximale Anzahl von Arbeitsbereichen ist auf {{maxWorkspaceCount}} begrenzt. Bitte löschen Sie Arbeitsbereiche, bevor Sie neue anlegen.",
-    "route-hidden": "Nicht verfügbar",
-    "route-visible": "Verfügbar",
+    "hidden-routes": "Ausgeblendet",
     "unit-items": "Items"
   },
   "workspace-settings": {
@@ -587,6 +656,135 @@
     "DISPLAYED": "Wurde angezeigt",
     "VALUE_CHANGED": "Wert geändert"
   },
+  "variable-id-conflicts": {
+    "stands-for": "Die ID „{{id}}“ steht für:",
+    "base": "das Element „{{name}}“ im Editor – die ID ist seine interne ID, die dort nicht angezeigt wird",
+    "derived": "die abgeleitete Variable „{{name}}“ in der Kodierung",
+    "manual-fix": "Manuell beheben",
+    "manual-fix-intro": "Eine der beiden Variablen braucht einen anderen Namen. Welche, entscheiden Sie – das Studio benennt nichts von selbst um.",
+    "keep-derived": {
+      "title": "Den Namen der abgeleiteten Variable behalten (meist der richtige Weg)",
+      "step-duplicate": "Im Editor das Element duplizieren und das Original löschen. Die Kopie erhält dabei eine neue interne ID.",
+      "step-take-over": "Der Kopie Position und ID des Originals geben.",
+      "step-coding": "In der Kodierung die Kopie so einstellen wie das Original, z. B. deaktivieren, wenn das Original deaktiviert war.",
+      "step-sources": "Abgeleitete Variablen, die aus dem Element gebildet werden, auf die Kopie umstellen.",
+      "step-items": "Items, die mit dem Element verknüpft waren, unter „Eigenschaften“ neu verknüpfen.",
+      "note": "Antworten, die zu dem Element schon erhoben wurden, sind unter seiner alten internen ID gespeichert."
+    },
+    "new-element-id": {
+      "title": "Einem der Elemente eine neue interne ID geben"
+    },
+    "rename-derived": {
+      "title": "Die abgeleitete Variable umbenennen",
+      "step-rename": "Der abgeleiteten Variable in der Kodierung einen neuen Namen geben.",
+      "step-items": "Items, die mit ihr verknüpft waren, unter „Eigenschaften“ neu verknüpfen.",
+      "note": "Damit ändert sich der Name, den die Kodierer:innen sehen. Was unter dem alten Namen schon kodiert wurde, behält ihn."
+    }
+  },
+  "unit-check": {
+    "title": "Technische Validierung",
+    "hint": "Geprüft wird der aktuelle Stand der Aufgabe, auch noch nicht gespeicherte Änderungen.",
+    "ok": "in Ordnung",
+    "not-loaded": "Konnte nicht geladen werden.",
+    "modules-not-loaded": "Die Liste der installierten Module konnte nicht geladen werden. Ob die zugewiesenen Module installiert sind, wurde nicht geprüft.",
+    "no-editor": "Kein Editor zugewiesen.",
+    "no-player": "Kein Player zugewiesen.",
+    "no-schemer": "Kein Schemer zugewiesen.",
+    "not-installed-editor": "Der zugewiesene Editor „{{module}}“ ist nicht installiert.",
+    "not-installed-player": "Der zugewiesene Player „{{module}}“ ist nicht installiert.",
+    "not-installed-schemer": "Der zugewiesene Schemer „{{module}}“ ist nicht installiert.",
+    "newer-module": "Diese Aufgabe verwendet {{used}}. Ein Update auf {{newer}} wird empfohlen.",
+    "newer-module-and-player": "Diese Aufgabe verwendet {{used}} und {{usedPlayer}}. Ein Update auf {{newer}} wird empfohlen, zusammen mit einem Update auf {{player}}.",
+    "key-missing": "Die Aufgabe hat keinen Kurznamen.",
+    "key-too-short": "Der Kurzname „{{key}}“ ist kürzer als die vorgesehenen {{min}} Zeichen.",
+    "key-too-long": "Der Kurzname „{{key}}“ ist länger als {{max}} Zeichen und lässt sich so nicht speichern.",
+    "key-format": "Der Kurzname „{{key}}“ weicht vom vorgesehenen Format ab: ein Buchstabe am Anfang, danach nur Buchstaben (A–Z, a–z), Ziffern, _ und -.",
+    "key-not-xml-id": "Der Kurzname „{{key}}“ ist im XML-Export keine gültige ID: Das Testcenter nimmt die Aufgabe so nicht an. Gültig ist ein Kurzname, der mit einem Buchstaben oder _ beginnt und sonst nur Buchstaben, Ziffern, _, - und . enthält.",
+    "key-taken": "Der Kurzname „{{key}}“ ist in diesem Arbeitsbereich schon vergeben.",
+    "no-definition": "Die Aufgabe hat noch keinen Inhalt.",
+    "definition-not-loaded": "Der Inhalt der Aufgabe konnte nicht geladen werden.",
+    "definition-size": {
+      "small": "Größe der Aufgabe: {{size}} (klein)",
+      "medium": "Größe der Aufgabe: {{size}} (mittel)",
+      "large": "Größe der Aufgabe: {{size}} (groß)",
+      "very-large": "Größe der Aufgabe: {{size}} (sehr groß)",
+      "no-level": "Größe der Aufgabe: {{size}}"
+    },
+    "last-changed-metadata": "Eigenschaften zuletzt geändert: {{date}} – {{user}}",
+    "last-changed-definition": "Definition zuletzt geändert: {{date}} – {{user}}",
+    "last-changed-scheme": "Kodierschema zuletzt geändert: {{date}} – {{user}}",
+    "definition-type-not-checked": "Ob der Player das Format dieser Aufgabe lesen kann, wurde nicht geprüft: Die Liste der installierten Module konnte nicht geladen werden.",
+    "dependencies-play": "Abhängigkeiten zum Abspielen:",
+    "dependencies-play-none": "Abhängigkeiten zum Abspielen: keine gemeldet",
+    "dependencies-edit": "Abhängigkeiten zum Bearbeiten:",
+    "dependencies-edit-none": "Abhängigkeiten zum Bearbeiten: keine gemeldet",
+    "dependency": {
+      "package-installed": "{{name}} – Paket, installiert",
+      "package-missing": "{{name}} – Paket, nicht installiert",
+      "package-unknown": "{{name}} – Paket, nicht geprüft",
+      "widget-installed": "{{name}} – Widget, installiert",
+      "widget-missing": "{{name}} – Widget, nicht installiert",
+      "widget-unknown": "{{name}} – Widget, nicht geprüft",
+      "file-not-provided": "{{name}} – Datei, kann das Studio nicht bereitstellen",
+      "service-not-checked": "{{name}} – Dienst"
+    },
+    "dependencies-missing-to-edit-packages": "Zum Bearbeiten braucht diese Aufgabe Pakete, die im Studio nicht installiert sind: {{names}}.",
+    "dependencies-missing-to-edit-widgets": "Zum Bearbeiten braucht diese Aufgabe Widgets, die im Studio nicht installiert sind: {{names}}.",
+    "dependencies-missing-to-edit-files": "Zum Bearbeiten braucht diese Aufgabe Dateien, die das Studio nicht bereitstellen kann: {{names}}.",
+    "dependencies-not-checked": "Ob das Studio alles hat, was die Aufgabe braucht, wurde nicht vollständig geprüft: Die Liste der installierten Pakete oder Widgets konnte nicht geladen werden.",
+    "no-scheme": "Die Aufgabe hat noch kein Kodierschema.",
+    "nothing-to-code": "Nichts zu kodieren – die Aufgabe enthält nur Elemente ohne Antwort, etwa Texte und Bilder.",
+    "scheme-not-loaded": "Das Kodierschema konnte nicht geladen werden und wurde deshalb nicht geprüft.",
+    "scheme-unreadable": "Das Kodierschema lässt sich nicht prüfen: Es hat nicht das Format, das der Schemer erwartet. In der Kodierung prüfen, ob es sich öffnen lässt.",
+    "fix-elsewhere": "Beheben lässt sich das nur in den Reitern „Editor“ und „Kodierung“. Dieser Arbeitsbereich blendet beide aus.",
+    "fix-elsewhere-coding": "Beheben lässt sich das nur in den Reitern „Editor“ und „Kodierung“. Dieser Arbeitsbereich blendet den Reiter „Kodierung“ aus.",
+    "variable-id-conflicts": "Im Export haben zwei Variablen dieselbe ID. Das Testcenter nimmt eine solche Aufgabe ab Version 19 nicht an.",
+    "scheme-problem": {
+      "NAME_TWICE": "Zwei Variablen heißen „{{variable}}“. Eine von ihnen umbenennen: ein Element im Editor über seine ID, eine abgeleitete Variable in der Kodierung.",
+      "INVALID_SOURCE": "„{{variable}}“ hat eine ungültige Quelle: Ihre ID kommt doppelt vor, ihr Name stimmt mit der ID einer anderen Variable überein, oder sie ist als Variable ohne Wert eingestellt, obwohl sie einen Wert hat. In der Kodierung die Variable prüfen und ihr wenn nötig einen eindeutigen Namen geben.",
+      "SOURCE_MISSING": "Für „{{variable}}“ fehlt eine Quelle: Die Basisvariable gibt es in der Aufgabe nicht mehr, oder eine Quelle der Ableitung fehlt. In der Kodierung die Quellen neu wählen oder die Variable löschen.",
+      "MORE_THAN_ONE_SOURCE": "„{{variable}}“ kopiert einen Wert, hat aber mehr als eine Quelle. In der Kodierung nur eine Quelle stehen lassen.",
+      "ONLY_ONE_SOURCE": "„{{variable}}“ wird aus nur einer Quelle abgeleitet. In der Kodierung weitere Quellen hinzufügen oder den Wert stattdessen kopieren.",
+      "VALUE_COPY_NOT_FROM_BASE": "„{{variable}}“ kopiert den Wert einer abgeleiteten Variable. In der Kodierung eine Basisvariable als Quelle wählen.",
+      "RULE_PARAMETER_COUNT_MISMATCH": "In der Kodierung von „{{variable}}“ hat eine Regel zu viele oder zu wenige Parameter. Die Parameter der Regel ergänzen oder entfernen.",
+      "RULE_REGEX_INVALID": "In der Kodierung von „{{variable}}“ ist der reguläre Ausdruck einer Regel ungültig. Den Ausdruck in der Regel korrigieren.",
+      "RULE_PARAMETER_INVALID": "In der Kodierung von „{{variable}}“ passt eine Regel nicht zum Wert der Variable oder hat einen ungültigen Parameter. Die Regel korrigieren.",
+      "RULE_NUMERIC_RANGE_INVALID": "In der Kodierung von „{{variable}}“ hat eine Bereichsregel ungültige Grenzen: Eine Grenze fehlt oder ist keine Zahl, oder die untere liegt über der oberen. Die Grenzen in der Regel korrigieren.",
+      "RULESET_VALUE_ARRAY_POS_INVALID": "In der Kodierung von „{{variable}}“ nennt ein Regelsatz eine Position im Wert, die es nicht gibt. Die Position im Regelsatz korrigieren."
+    },
+    "level": {
+      "error": "Fehler",
+      "warning": "Warnung",
+      "hint": "Hinweis"
+    },
+    "legend": {
+      "error": "beheben",
+      "warning": "prüfen",
+      "hint": "zur Kenntnis"
+    },
+    "level-explained": {
+      "error": "So funktioniert die Aufgabe nicht: Speichern, Vorschau, Export, Testcenter oder Kodierung scheitern. Beheben.",
+      "warning": "Die Aufgabe läuft, ist aber wohl unfertig oder inhaltlich nicht so gemeint, oder sie lässt sich nicht bearbeiten. Prüfen.",
+      "hint": "Zur Kenntnis. An der Aufgabe muss nichts geändert werden."
+    },
+    "scheme-problem-detail": {
+      "SOURCE_MISSING_ELEMENT": "„{{variable}}“ kodiert ein Element, das es in der Aufgabe nicht mehr gibt. In der Kodierung die Variable löschen.",
+      "SOURCE_MISSING_NONE": "Für „{{variable}}“ ist keine Quellvariable ausgewählt. In der Kodierung bei „{{variable}}“ die Quellvariablen auswählen oder die Variable löschen.",
+      "SOURCE_MISSING_ONE": "Für „{{variable}}“ fehlt die Quellvariable „{{source}}“: Es gibt sie in der Aufgabe nicht. In der Kodierung bei „{{variable}}“ die Quellvariablen neu wählen oder die Variable löschen.",
+      "SOURCE_MISSING_MANY": "Für „{{variable}}“ fehlen Quellvariablen, die es in der Aufgabe nicht gibt: {{sources}}. In der Kodierung bei „{{variable}}“ die Quellvariablen neu wählen oder die Variable löschen.",
+      "MORE_THAN_ONE_SOURCE": "„{{variable}}“ kopiert einen Wert, hat aber mehrere Quellvariablen: {{sources}}. Übernommen wird nur einer der Werte. In der Kodierung bei „{{variable}}“ nur eine Quellvariable auswählen oder eine andere Ableitung wählen, wenn alle zählen sollen.",
+      "ONLY_ONE_SOURCE": "„{{variable}}“ wird nur aus „{{source}}“ abgeleitet. In der Kodierung bei „{{variable}}“ die fehlenden Quellvariablen auswählen oder „Wert kopieren“ wählen, wenn nur diese eine gemeint ist.",
+      "VALUE_COPY_NOT_FROM_BASE": "„{{variable}}“ kopiert den Wert der abgeleiteten Variable „{{source}}“. In der Kodierung bei „{{variable}}“ eine Basisvariable als Quellvariable wählen."
+    },
+    "element-problem": {
+      "NAME_TWICE": "Zwei Elemente heißen „{{variable}}“. Im Editor einem von ihnen eine andere ID geben.",
+      "INVALID_SOURCE": "Das Element „{{variable}}“ passt nicht zu seiner Kodierung: Es hat einen Wert, ist aber als Variable ohne Wert kodiert, oder umgekehrt. In der Kodierung die Variable prüfen."
+    },
+    "comments-present": "Kommentare vorhanden",
+    "comments-absent": "Keine Kommentare",
+    "notes-present": "Begleitmaterial vorhanden",
+    "notes-absent": "Kein Begleitmaterial"
+  },
   "workspace": {
     "no-responses": "Es liegen keine Kodierungen vor",
     "responses": "Antwortdaten",
@@ -597,8 +795,7 @@
       "preview": "Vorschau",
       "schemer": "Kodierung",
       "comments": "Kommentare",
-      "notes": "Begleitmaterial",
-      "notes-separated": "Begleit-material"
+      "notes": "Begleitmaterial"
     },
     "title": "Arbeitsbereich",
     "workspace-not-loaded": "Konnte Daten für Arbeitsbereich nicht laden",
@@ -721,8 +918,10 @@
     "move": "Verschieben",
     "copy": "Kopieren",
     "state": "Status",
-    "unit-moved-or-copied": "Aufgabe(n) {{action}}",
-    "unit-not-moved-or-copied": "Konnte Aufgabe(n) nicht {{action}}",
+    "units-moved": "Aufgabe(n) verschoben",
+    "units-copied": "Aufgabe(n) kopiert",
+    "units-not-moved": "Konnte Aufgabe(n) nicht verschieben",
+    "units-not-copied": "Konnte Aufgabe(n) nicht kopieren",
     "show-submit-units": "Aufgabe(n) abgeben",
     "show-return-submitted-units": "Abgegebene Aufgabe(n) zurückgeben",
     "unit-not-returned": "Konnte Aufgabe nicht zurückgeben",
@@ -740,10 +939,7 @@
     "submit-units": "Abgeben",
     "return-submitted-units": "Zurückgeben",
     "submit-unit": "Aufgabe abgeben",
-    "submit-unit-confirm": "Soll die Aufgabe abgegeben werden?",
     "return-submitted-unit": "Aufgabe zurückgeben",
-    "return-submitted-unit-confirm": "Soll die Aufgabe zurückgegeben werden?",
-    "unit-actions": "Arbeitsablauf",
     "no-dropbox-defined": "Kein Abgabebereich definiert",
     "unit-dropbox-history-deleted": "Beim Verschieben von abgegebene Aufgaben wird die Information zum Zurückgeben gelöscht.",
     "no-units": "Dieser Arbeitsbereich enthält keine Aufgaben!",
@@ -753,10 +949,6 @@
     "description": "Beschreibung/Notizen",
     "transcript": "Transkript",
     "reference": "Copyright/Quellen",
-    "last-changed": "Letzte Änderungen",
-    "last-changed-definition": "Definition: {{date}} - {{user}}",
-    "last-changed-metadata": "Eigenschaften: {{date}} - {{user}}",
-    "last-changed-scheme": "Kodierschema: {{date}} - {{user}}",
     "unknown": "Unbekannt",
     "user-name": "Name",
     "user-email": "E-Mail",
@@ -772,11 +964,11 @@
     "target-workspace": "Ziel-Arbeitsbereich",
     "editor-not-loaded": "Der Editor \"{{id}}\" konnte nicht geladen werden.",
     "player-not-loaded": "Der Player \"{{id}}\" konnte nicht geladen werden.",
-    "schemer-not-loaded": "Der Editor für das Antwortschema \"{{id}}\" konnte nicht geladen werden.",
+    "schemer-not-loaded": "Der Editor für das Kodierschema \"{{id}}\" konnte nicht geladen werden.",
     "unit-not-found": "Aufgabe nicht gefunden oder Daten fehlerhaft.",
-    "unit-not-loaded": "Konnte Aufgabendefinition nicht laden",
+    "unit-definition-not-loaded": "Konnte Aufgabendefinition nicht laden",
     "coding-check-error": "Kodierung erst anlegen und verändern!",
-    "coding-scheme-not-loaded": "Konnte Antwortschema nicht laden",
+    "coding-scheme-not-loaded": "Konnte Kodierschema nicht laden",
     "coding-check": "Kodierung prüfen",
     "coding-report": "Kodierbericht",
     "export-coding-book": "Codebook exportieren",
@@ -788,12 +980,17 @@
     "select-additional-coding-types": "zusätzliche Kodiertypen auswählen" ,
     "export-warning-no-coding-vars":"Variablen ohne Codes werden nicht mit dem Codebook exportiert.",
     "show-coding-report": "Kodierung von Aufgaben anzeigen",
-    "no-schemer": "Kein gültiger Editor für das Antwortschema zugewiesen. Bitte gehen Sie zu \"Eigenschaften\".",
+    "no-schemer": "Kein gültiger Editor für das Kodierschema zugewiesen. Bitte gehen Sie zu \"Eigenschaften\".",
     "no-editor": "Kein gültiger Editor zugewiesen. Bitte gehen Sie zu \"Eigenschaften\".",
     "no-player": "Kein gültiger Player zugewiesen. Bitte gehen Sie zu \"Eigenschaften\".",
     "definition-type-incompatible": "Der Player \"{{player}}\" gibt an, das Format \"{{definitionType}}\" dieser Aufgabe nicht zu lesen. Die Darstellung kann fehlerhaft sein.",
     "definition-type-alternatives": "Laut eigener Angabe lesen es: {{players}}. Der Player lässt sich unter \"Eigenschaften\" wechseln.",
     "definition-type-no-alternative": "Kein installierter Player gibt an, dieses Format zu lesen.",
+    "dependencies-missing-packages": "Zum Abspielen braucht diese Aufgabe Pakete, die im Studio nicht installiert sind: {{names}}.",
+    "dependencies-missing-widgets": "Zum Abspielen braucht diese Aufgabe Widgets, die im Studio nicht installiert sind: {{names}}.",
+    "dependencies-missing-files": "Zum Abspielen braucht diese Aufgabe Dateien, die das Studio nicht bereitstellen kann: {{names}}.",
+    "dependencies-missing-hint": "Ohne sie kann die Darstellung fehlerhaft sein.",
+    "dependencies-missing-install-hint": "Pakete und Widgets kann die Administration installieren.",
     "no-widget": "Kein passendes Widget für den Typ \"{{widgetType}}\" gefunden.",
     "player-send-page-navigation-request": "Player sendet PageNavigationRequest: \"{{target}}\"",
     "player-send-unit-navigation-request": "Player sendet UnitNavigationRequest: \"{{target}}\"",
@@ -858,6 +1055,7 @@
     "codingType": "Kodiertyp",
     "trainingEffort": "Schulungsaufwand",
     "csv-validation-details": "Validierungsdetails",
+    "coded-variables-only": "Nur mit Regeln kodierte Variablen",
     "code-reference": "Code: {{code}}",
     "problem-count-one": "1 Problem",
     "problem-count-many": "{{count}} Probleme",
@@ -869,6 +1067,27 @@
     "severity": {
       "error": "Fehler",
       "warning": "Warnung"
+    },
+    "validation-status": {
+      "OK": "OK",
+      "WARNING": "Warnung",
+      "ERROR": "Fehler",
+      "SCHEME_MISSING_OR_TOO_OLD": "Kodierschema mit Schemer Version ab 1.5 erzeugen!",
+      "SCHEME_UNREADABLE": "Kodierschema kann nicht ausgewertet werden"
+    },
+    "variable-type": {
+      "BASE": "Basisvariable",
+      "DERIVED": "abgeleitete Variable"
+    },
+    "coding-type": {
+      "AUTOMATIC": "automatisch",
+      "MANUAL": "manuell",
+      "SEMI_AUTOMATIC": "halbautomatisch",
+      "NO_RULES": "keine Regeln"
+    },
+    "training-effort": {
+      "INCREASED": "erhöht",
+      "NORMAL": "normal"
     },
     "technical-type": "Technischer Typ: {{type}}",
     "validation-problems": {
@@ -885,12 +1104,51 @@
       "VALUE_COPY_NOT_FROM_BASE": "Wert wird nicht aus einer Basisvariable kopiert"
     }
   },
+  "workspace-report": {
+    "sheet": "Arbeitsbereiche",
+    "group-name": "Gruppe Name",
+    "group-id": "Gruppe Id",
+    "workspace-name": "Arbeitsbereich Name",
+    "workspace-id": "Arbeitsbereich Id",
+    "last-change": "Letzte Änderung",
+    "unit-count": "Anzahl Units",
+    "no-editor": "Kein Editor",
+    "no-player": "Kein Player",
+    "no-schemer": "Kein Schemer"
+  },
+  "unit-metadata": {
+    "not-loaded": "Die Metadaten der Aufgabe konnten nicht geladen werden."
+  },
   "unit-properties": {
     "title": "Aufgaben-Eigenschaften",
     "modules": "Verona-Module",
     "deprecated": "Veraltet",
     "settings": "Einstellungen",
     "not-loaded": "Die Eigenschaften der Aufgabe konnten nicht geladen werden."
+  },
+  "unit-actions": {
+    "title": "Aktionen",
+    "drop-box": "Abgabebereich: {{name}}",
+    "submitted-from": "Abgegeben aus: {{name}}",
+    "submit-confirm": "Soll die Aufgabe „{{unit}}“ in den Abgabebereich „{{dropBox}}“ abgegeben werden?",
+    "return-confirm": "Soll die Aufgabe „{{unit}}“ an „{{workspace}}“ zurückgegeben werden?",
+    "copy": "Kopieren",
+    "copy-tooltip": "Aufgabe kopieren",
+    "copy-title": "Aufgabe „{{unit}}“ kopieren",
+    "copy-saved-state": "Kopiert wird der gespeicherte Stand. Ungespeicherte Änderungen gehen nicht mit.",
+    "copy-comments": "Kommentare mitkopieren",
+    "copied": "Aufgabe kopiert",
+    "not-copied": "Konnte Aufgabe nicht kopieren",
+    "move": "Verschieben",
+    "move-tooltip": "Aufgabe verschieben",
+    "move-title": "Aufgabe „{{unit}}“ verschieben",
+    "moved": "Aufgabe verschoben",
+    "not-moved": "Konnte Aufgabe nicht verschieben",
+    "delete": "Löschen",
+    "delete-title": "Aufgabe löschen",
+    "delete-confirm": "Soll die Aufgabe „{{unit}}“ gelöscht werden? Das lässt sich nicht rückgängig machen.",
+    "deleted": "Aufgabe gelöscht",
+    "not-deleted": "Konnte Aufgabe nicht löschen"
   },
   "status": {
     "true": "Ja",
@@ -922,6 +1180,13 @@
     "filter-units": "Suche nach Aufgaben",
     "delete-filter": "Suchbegriff zurücksetzen",
     "enter-filter": "Suchbegriff"
+  },
+  "selection-scope": {
+    "shown-only": "Häkchen in der Kopfzeile wirkt nur auf angezeigte Einträge",
+    "toggle-shown": "Alle angezeigten Einträge aus- oder abwählen",
+    "toggle-all": "Alle Einträge aus- oder abwählen, auch ausgeblendete",
+    "hidden": ", davon {{count}} ausgeblendet",
+    "deselect-hidden": "ausgeblendete abwählen"
   },
   "comment-editor": {
     "write": "Verfassen",
@@ -1172,9 +1437,42 @@
     }
   },
   "resource-packages": {
-    "name": "Name",
+    "name": "Datei",
     "createdAt": "Hochgeladen am",
-    "no-packages": "Keine Pakete gespeichert."
+    "packageName": "Paketname",
+    "default": "Standard",
+    "is-default": "Standard für „{{packageName}}“: Bereichsgruppen ohne eigene Wahl bekommen dieses Paket",
+    "set-default": "Als Standard für „{{packageName}}“ festlegen",
+    "edit-package-name": "Paketnamen ändern",
+    "naming-hint": "Der Paketname ist der Name, den Aufgaben für ein Paket nennen, z. B. GeoGebra. Stehen mehrere Pakete für denselben Paketnamen, bekommt jede Bereichsgruppe den Standard oder das Paket, das sie gewählt hat.",
+    "upload-title": "Paket hochladen",
+    "edit-title": "Paketnamen ändern",
+    "file-label": "Datei: {{fileName}}",
+    "package-name-hint": "Der Name, den Aufgaben für das Paket nennen",
+    "package-name-invalid": "1 bis 100 Zeichen, ohne „/“",
+    "overwrite-notice": "„{{name}}“ ist bereits installiert. Überschreiben ändert es sofort für diese Bereichsgruppen: {{groups}}.",
+    "overwrite-notice-no-groups": "„{{name}}“ ist bereits installiert. Zurzeit bekommt es keine Bereichsgruppe.",
+    "becomes-default": "Das Paket wird Standard für „{{packageName}}“, weil es dafür noch kein Paket gibt.",
+    "in-use": "Der Paketname lässt sich nicht ändern, solange das Paket genutzt wird.",
+    "use-default": "Es ist Standard für „{{packageName}}“. Erst ein anderes Paket als Standard festlegen.",
+    "use-by-name": "Es bedient „{{packageName}}“, solange kein Standard festgelegt ist. Erst ein anderes Paket als Standard festlegen.",
+    "use-groups": "Diese Bereichsgruppen haben es gewählt: {{groups}}. Erst deren Wahl ändern.",
+    "delete-in-use-title": "Löschen nicht möglich",
+    "delete-in-use": "„{{name}}“ lässt sich nicht löschen, solange es genutzt wird.",
+    "upload": "Hochladen",
+    "overwrite": "Überschreiben",
+    "set-default-title": "Standard festlegen",
+    "set-default-content": "„{{name}}“ wird Standard für „{{packageName}}“. Diese Bereichsgruppen bekommen es damit sofort: {{groups}}.",
+    "set-default-content-no-groups": "„{{name}}“ wird Standard für „{{packageName}}“. Zurzeit folgt keine Bereichsgruppe dem Standard.",
+    "set-default-confirm": "Festlegen",
+    "default-set": "Standard festgelegt",
+    "default-not-set": "Standard konnte nicht festgelegt werden",
+    "package-name-changed": "Paketname geändert",
+    "package-name-not-changed": "Paketname konnte nicht geändert werden",
+    "no-packages": "Keine Pakete gespeichert.",
+    "no-package-selected": "Kein Paket ausgewählt",
+    "package-selected": "Ein Paket ausgewählt",
+    "packages-selected": "{{count}} Pakete ausgewählt"
   },
   "app-http-error": {
     "0": "Allgemeiner Fehler (Server erreichbar?)",
@@ -1265,6 +1563,12 @@
     "unit": "Aufgabe {{index}}",
     "block": "Review \"{{name}}\" (Block)",
     "booklet": "Review \"{{name}}\" (Testheft)"
+  },
+  "accordion": {
+    "expand": "Aufklappen",
+    "collapse": "Zuklappen",
+    "expand-all": "Alle aufklappen",
+    "collapse-all": "Alle zuklappen"
   },
   "paginator": {
     "items-per-page": "Einträge pro Seite",

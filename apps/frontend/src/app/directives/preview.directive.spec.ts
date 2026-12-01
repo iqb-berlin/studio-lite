@@ -13,7 +13,6 @@ import { UnitStoresService } from '../modules/workspace/services/unit-stores.ser
 import { ModuleService } from '../services/module.service';
 import { UnitState } from '../models/verona.interface';
 import { PreviewDirective } from './preview.directive';
-import { VeronaModuleDirective } from './verona-module.directive';
 
 const createIFrameWithWindow =
   (contentWindow: Window): HTMLIFrameElement => ({ contentWindow } as unknown as HTMLIFrameElement);
@@ -61,19 +60,16 @@ describe('PreviewDirective', () => {
     });
   });
 
-  it('handles ready notification and initializes session', () => {
+  it('handles ready notification', () => {
     const directive = createDirective();
     const mockWindow = window;
     directive.iFrameElement = createIFrameWithWindow(mockWindow);
-
-    jest.spyOn(VeronaModuleDirective, 'getSessionId').mockReturnValue('session-1');
 
     const message = createMessageEvent({ type: 'player', apiVersion: '2' }, mockWindow);
 
     directive.handleIncomingMessage(message);
 
     expect(directive.playerApiVersion).toBe(2);
-    expect(directive.sessionId).toBe('session-1');
     expect(directive.postMessageTarget).toBe(mockWindow as Window);
     expect(directive.sendChangeData).toHaveBeenCalled();
   });
@@ -186,6 +182,41 @@ describe('PreviewDirective', () => {
     ))).not.toThrow();
     expect(directive.presentationProgress).toBe('none');
     expect(directive.responseProgress).toBe('none');
+  });
+
+  // A player reports only what has changed since it was started (#2169).
+  describe('a report that leaves the progress out', () => {
+    const report = (directive: TestPreviewDirective, unitState: object): void => directive.handleIncomingMessage(
+      createMessageEvent({ type: 'vopStateChangedNotification', unitState }, window)
+    );
+
+    it('keeps the progress reported before', () => {
+      const directive = createDirective();
+      directive.iFrameElement = createIFrameWithWindow(window);
+      report(directive, { presentationProgress: 'SOME', responseProgress: 'COMPLETE' });
+
+      report(directive, { dataParts: { a: 'answer' } });
+
+      expect(directive.presentationProgress).toBe('some');
+      expect(directive.responseProgress).toBe('complete');
+    });
+
+    // The preview starts the player again on every change in the editor, with nothing seen and nothing
+    // answered, and leaves the progress on screen until the player reports.
+    it('takes it once as the none the player was started with after a restart', () => {
+      const directive = createDirective();
+      directive.iFrameElement = createIFrameWithWindow(window);
+      report(directive, { presentationProgress: 'COMPLETE', responseProgress: 'COMPLETE' });
+      directive.awaitProgressAfterRestart();
+
+      report(directive, { dataParts: { a: 'answer' } });
+      const afterRestart = [directive.presentationProgress, directive.responseProgress];
+      report(directive, { presentationProgress: 'SOME' });
+      report(directive, { dataParts: { a: 'changed' } });
+
+      expect(afterRestart).toEqual(['none', 'none']);
+      expect(directive.presentationProgress).toBe('some');
+    });
   });
 
   // Player spec 7.0 dropped vopWindowFocusChangedNotification; the focus is that of the window in the
@@ -403,7 +434,7 @@ describe('PreviewDirective', () => {
     expect(directive.pageList).toEqual(initialPageList);
     expect(directive.presentationProgress).toBe('complete');
     expect(directive.responseProgress).toBe('some');
-    expect(directive.handleUnitStateData).toHaveBeenCalledWith(unitState);
+    expect(directive.handleUnitStateData).toHaveBeenCalledWith(unitState, undefined);
     expect(directive.handleUnitStateData).toHaveBeenCalledTimes(1);
   });
 

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { RequestReportDto, UnitDownloadSettingsDto, UnitPropertiesDto } from '@studio-lite-lib/api-dto';
 import { format } from 'date-fns';
 import { saveAs } from 'file-saver-es';
@@ -57,7 +57,7 @@ import { SelectUnitComponent, SelectUnitData } from '../select-unit/select-unit.
   imports: [MatButton, MatMenuTrigger, MatTooltip, WrappedIconComponent, MatMenu, MatMenuItem, MatIcon, MatDivider,
     TranslateModule]
 })
-export class EditUnitButtonComponent extends RequestMessageDirective implements OnInit {
+export class EditUnitButtonComponent extends RequestMessageDirective {
   ngUnsubscribe: Subject<void> = new Subject<void>();
   constructor(
     public workspaceService: WorkspaceService,
@@ -82,16 +82,6 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
     super();
   }
 
-  userListTitle: string = '';
-
-  ngOnInit(): void {
-    this.userListTitle = this.workspaceService.selectedWorkspaceName ?
-      this.translateService
-        .instant('workspace.user-list', { workspace: this.workspaceService.selectedWorkspaceName }) :
-      this.translateService
-        .instant('workspace.user-list-no-selection');
-  }
-
   async settings(): Promise<void> {
     const dialogRef = this.editSettingsDialog.open(EditWorkspaceSettingsComponent, {
       width: '900px',
@@ -101,36 +91,34 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
       }
     });
     const result = await lastValueFrom(dialogRef.afterClosed());
-    if (result) {
-      let routingOk: boolean;
-      if ((result.unitMDProfile !== this.workspaceService.workspaceSettings.unitMDProfile) ||
-      (result.itemMDProfile !== this.workspaceService.workspaceSettings.itemMDProfile)) {
-        routingOk = await this.selectUnit(0);
+    if (!result) return;
+    const profileChanged = (result.unitMDProfile !== this.workspaceService.workspaceSettings.unitMDProfile) ||
+      (result.itemMDProfile !== this.workspaceService.workspaceSettings.itemMDProfile);
+    // Another profile leaves the open unit first, and the workspace is built anew without it. Marked before
+    // that, it asks for its settings only once these are saved: asked for during the save, the server could
+    // answer with the ones before, and they replaced the new (#2243).
+    this.workspaceService.beginSettingsSave();
+    try {
+      if (profileChanged && !await this.selectUnit(0)) return;
+      this.workspaceService.updateWorkspaceSettings(result);
+      const isOK = await lastValueFrom(this.appBackendService.setWorkspaceSettings(
+        this.workspaceService.selectedWorkspaceId, this.workspaceService.workspaceSettings
+      ));
+      if (isOK) {
+        this.snackBar.open(
+          this.translateService.instant('workspace.settings-saved'),
+          '',
+          { duration: 1000 }
+        );
       } else {
-        routingOk = true;
+        this.snackBar.open(
+          this.translateService.instant('workspace.settings-not-saved'),
+          this.translateService.instant('workspace.error'),
+          { duration: 3000 }
+        );
       }
-      if (routingOk) {
-        Object.assign(this.workspaceService.workspaceSettings, result);
-
-        this.appBackendService.setWorkspaceSettings(
-          this.workspaceService.selectedWorkspaceId, this.workspaceService.workspaceSettings
-        )
-          .subscribe(isOK => {
-            if (isOK) {
-              this.snackBar.open(
-                this.translateService.instant('workspace.settings-saved'),
-                '',
-                { duration: 1000 }
-              );
-            } else {
-              this.snackBar.open(
-                this.translateService.instant('workspace.settings-not-saved'),
-                this.translateService.instant('workspace.error'),
-                { duration: 3000 }
-              );
-            }
-          });
-      }
+    } finally {
+      this.workspaceService.endSettingsSave();
     }
   }
 
@@ -182,10 +170,9 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
 
   moveOrCopyUnitSubscription(uploadStatus: boolean | RequestReportDto, moveOnly: boolean): void {
     if (typeof uploadStatus === 'boolean') {
+      // Whole sentences, not a verb put into one: the word order differs between languages (#2178).
       this.snackBar.open(
-        this.translateService
-          .instant('workspace.unit-not-moved-or-copied',
-            { action: moveOnly ? 'verschieben' : 'kopieren' }),
+        this.translateService.instant(moveOnly ? 'workspace.units-not-moved' : 'workspace.units-not-copied'),
         this.translateService.instant('workspace.error'),
         { duration: 3000 }
       );
@@ -200,9 +187,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
         });
     } else {
       this.snackBar.open(
-        this.translateService
-          .instant('workspace.unit-moved-or-copied',
-            { action: moveOnly ? 'verschoben' : 'kopiert' }),
+        this.translateService.instant(moveOnly ? 'workspace.units-moved' : 'workspace.units-copied'),
         '',
         { duration: 5000 }
       );
@@ -344,10 +329,11 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
 
   async submitUnits(): Promise<void> {
     this.submitUnitsDialog().then((units: number[] | boolean) => {
-      if (typeof units !== 'boolean' && units.length && this.workspaceService.dropBoxId) {
+      const dropBox = this.workspaceService.dropBox();
+      if (typeof units !== 'boolean' && units.length && dropBox) {
         this.backendService.submitUnits(
           this.workspaceService.selectedWorkspaceId,
-          this.workspaceService.dropBoxId,
+          dropBox.id,
           units
         ).subscribe(
           uploadStatus => {

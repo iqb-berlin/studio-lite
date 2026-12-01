@@ -6,7 +6,6 @@ import { ComponentPortal } from '@angular/cdk/portal';
 import { UnitDefinitionDirective } from './unit-definition.directive';
 import { PageData } from '../modules/workspace/models/page-data.interface';
 import { Progress } from '../modules/workspace/models/types';
-import { VeronaModuleDirective } from './verona-module.directive';
 import { UnitState } from '../models/verona.interface';
 import {
   RuntimeError,
@@ -16,6 +15,7 @@ import { WidgetCallData } from '../modules/workspace/models/widget-call-data.int
 import { ModuleService } from '../services/module.service';
 import { WidgetOverlayComponent } from '../modules/workspace/components/widget-overlay/widget-overlay.component';
 import { readSpecVersion } from '../utils/spec-version.utils';
+import { widgetForType } from '../utils/widget-for-type.utils';
 
 /**
  * Hosting a PLAYER, on top of {@link VeronaModuleDirective}: it speaks the player's half of the
@@ -38,10 +38,16 @@ export abstract class PreviewDirective extends UnitDefinitionDirective {
   responseProgress: Progress = 'none';
   hasFocus = false;
   private pageListAwaited = false;
+  private progressAwaited = false;
   private runtimeErrorDialog?: MatDialogRef<VopRuntimeErrorNotificationDialogComponent>;
 
   abstract gotoUnit(target: string): void;
-  protected abstract handleUnitStateData(unitState: UnitState): void;
+  /**
+   * A report of the state of the unit started under `sessionId`, which need not be the one shown by
+   * now (#2172). Its progress has already been taken into `presentationProgress` and
+   * `responseProgress`.
+   */
+  protected abstract handleUnitStateData(unitState: UnitState, sessionId?: string): void;
 
   private readonly widgetModuleService = inject(ModuleService);
   private readonly widgetOverlay = inject(Overlay);
@@ -56,7 +62,6 @@ export abstract class PreviewDirective extends UnitDefinitionDirective {
         case 'player':
         case 'vo.FromPlayer.ReadyNotification':
           this.playerApiVersion = PreviewDirective.detectApiVersion(msgData);
-          this.sessionId = VeronaModuleDirective.getSessionId();
           this.postMessageTarget = m.source as Window;
           this.sendChangeData();
           break;
@@ -64,8 +69,7 @@ export abstract class PreviewDirective extends UnitDefinitionDirective {
         case 'vo.FromPlayer.StartedNotification':
         case 'vo.FromPlayer.ChangedDataTransfer':
           this.setPageList(msgData.validPages, msgData.currentPage);
-          this.setPresentationStatus(msgData.presentationComplete);
-          this.setResponsesStatus(msgData.responsesGiven);
+          this.takeProgress(msgData.presentationComplete, msgData.responsesGiven);
           break;
 
         case 'vopStateChangedNotification': {
@@ -77,9 +81,8 @@ export abstract class PreviewDirective extends UnitDefinitionDirective {
             }
           }
           if (msgData.unitState) {
-            this.setPresentationStatus(msgData.unitState.presentationProgress);
-            this.setResponsesStatus(msgData.unitState.responseProgress);
-            this.handleUnitStateData(msgData.unitState);
+            this.takeProgress(msgData.unitState.presentationProgress, msgData.unitState.responseProgress);
+            this.handleUnitStateData(msgData.unitState, msgData.sessionId);
           }
           break;
         }
@@ -258,20 +261,48 @@ export abstract class PreviewDirective extends UnitDefinitionDirective {
     }
   }
 
-  // Player spec 7.0 reports the progress in capitals, older players in lower case (#2064). The value
-  // comes from the player as it is: anything but a string counts as none instead of throwing.
+  /**
+   * The player has been started again with nothing seen and nothing answered, while the progress on
+   * screen stays until it reports, so that it does not blink on every change in the editor beside the
+   * preview. In its next report, a progress it leaves out is the none it was started with.
+   */
+  awaitProgressAfterRestart(): void {
+    this.progressAwaited = true;
+  }
+
+  /**
+   * The progress of a report. A player reports only what has changed since its start command, so a
+   * value it leaves out stays as it is (#2169), unless the player has been started again since, see
+   * {@link awaitProgressAfterRestart}.
+   */
+  private takeProgress(presentation: unknown, responses: unknown): void {
+    if (presentation !== undefined || this.progressAwaited) this.setPresentationStatus(presentation);
+    if (responses !== undefined || this.progressAwaited) this.setResponsesStatus(responses);
+    this.progressAwaited = false;
+  }
+
   setPresentationStatus(s?: unknown): void {
-    const status = typeof s === 'string' ? s.toLowerCase() : undefined;
-    if (status === 'yes' || status === 'complete') this.presentationProgress = 'complete';
-    else if (status === 'some') this.presentationProgress = 'some';
-    else this.presentationProgress = 'none';
+    this.presentationProgress = PreviewDirective.presentationProgressOf(s);
   }
 
   setResponsesStatus(s?: unknown): void {
+    this.responseProgress = PreviewDirective.responseProgressOf(s);
+  }
+
+  // Player spec 7.0 reports the progress in capitals, older players in lower case (#2064). The value
+  // comes from the player as it is: anything but a string counts as none instead of throwing.
+  static presentationProgressOf(s: unknown): Progress {
     const status = typeof s === 'string' ? s.toLowerCase() : undefined;
-    if (status === 'all' || status === 'complete') this.responseProgress = 'complete';
-    else if (status === 'yes' || status === 'some') this.responseProgress = 'some';
-    else this.responseProgress = 'none';
+    if (status === 'yes' || status === 'complete') return 'complete';
+    if (status === 'some') return 'some';
+    return 'none';
+  }
+
+  static responseProgressOf(s: unknown): Progress {
+    const status = typeof s === 'string' ? s.toLowerCase() : undefined;
+    if (status === 'all' || status === 'complete') return 'complete';
+    if (status === 'yes' || status === 'some') return 'some';
+    return 'none';
   }
 
   setFocusStatus(status: boolean): void {
@@ -358,13 +389,15 @@ export abstract class PreviewDirective extends UnitDefinitionDirective {
   handleWidgetCall(data: WidgetCallData): void {
     const loadWidgets$ = Object.keys(this.widgetModuleService.widgets).length === 0 ?
       from(this.widgetModuleService.loadWidgets()) :
-      from(Promise.resolve());
+      from(Promise.resolve(true));
 
     loadWidgets$
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(() => {
-        const matchingWidget = Object.values(this.widgetModuleService.widgets)
-          .find(w => w.metadata.model === data.widgetType);
+        const matchingWidget = widgetForType(
+          Object.values(this.widgetModuleService.widgets),
+          data.widgetType
+        );
 
         if (!matchingWidget) {
           this.snackBar.open(

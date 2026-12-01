@@ -34,7 +34,8 @@ Cypress.Commands.add('addFirstUserAPI', (username: string, password: string) => 
 
 // 2
 // ***************** IMPORTANT: changes MUST be reported to METHOD TEAM **********************
-Cypress.Commands.add('loginAPI', (username: string, password:string) => {
+// newSessionId: the id the session a login opens should get, as the browser chooses it (#2151).
+Cypress.Commands.add('loginAPI', (username: string, password:string, newSessionId?: string) => {
   cy.request({
     method: 'POST',
     url: '/api/login',
@@ -43,7 +44,8 @@ Cypress.Commands.add('loginAPI', (username: string, password:string) => {
     },
     body: {
       username: `${username}`,
-      password: `${password}`
+      password: `${password}`,
+      ...(newSessionId ? { newSessionId } : {})
     },
     failOnStatusCode: false
   });
@@ -153,7 +155,7 @@ Cypress.Commands.add('createUserAPI', (userData:UserData, token:string) => {
   const isAdmin = userData.isAdmin;
   cy.request({
     method: 'POST',
-    url: '/api/admin/users',
+    url: '/api/users',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -161,7 +163,9 @@ Cypress.Commands.add('createUserAPI', (userData:UserData, token:string) => {
     body: {
       name: `${userData.username}`,
       password: `${userData.password}`,
-      isAdmin: isAdmin
+      isAdmin: isAdmin,
+      ...(userData.lastName && { lastName: userData.lastName }),
+      ...(userData.firstName && { firstName: userData.firstName })
     },
     failOnStatusCode: false
   });
@@ -173,7 +177,7 @@ Cypress.Commands.add('getUsersAPI',
     const authorization = `bearer ${token}`;
     cy.request({
       method: 'GET',
-      url: '/api/group-admin/users',
+      url: '/api/users',
       headers: {
         'app-version': Cypress.expose('version'),
         authorization
@@ -188,7 +192,7 @@ Cypress.Commands.add('getUsersFullAPI',
     const authorization = `bearer ${token}`;
     cy.request({
       method: 'GET',
-      url: `/api/group-admin/users?full=${full}`,
+      url: `/api/users?full=${full}`,
       headers: {
         'app-version': Cypress.expose('version'),
         authorization
@@ -204,7 +208,7 @@ Cypress.Commands.add('updateUserAPI',
     const nu = parseInt(`${Cypress.expose(`id_${user.username}`)}`, 10);
     cy.request({
       method: 'PATCH',
-      url: `/api/admin/users/${id}`,
+      url: `/api/users/${id}`,
       headers: {
         'app-version': Cypress.expose('version'),
         authorization
@@ -224,7 +228,7 @@ Cypress.Commands.add('deleteSessionAPI', (userId: string, sessionId: string, tok
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'DELETE',
-    url: `/api/admin/users/${userId}/sessions/${sessionId}`,
+    url: `/api/users/${userId}/sessions/${sessionId}`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -238,7 +242,7 @@ Cypress.Commands.add('deleteOrphanedSessionsAPI', (userId: string, token: string
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'DELETE',
-    url: `/api/admin/users/${userId}/orphaned-sessions`,
+    url: `/api/users/${userId}/orphaned-sessions`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -252,7 +256,7 @@ Cypress.Commands.add('createGroupAPI', (group:GroupData, token:string, settings?
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'POST',
-    url: '/api/admin/workspace-groups',
+    url: '/api/workspace-groups',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -265,26 +269,12 @@ Cypress.Commands.add('createGroupAPI', (group:GroupData, token:string, settings?
   });
 });
 
-// 11
-Cypress.Commands.add('getGroupByIdAPI', (groupId: string, token:string) => {
-  const authorization = `bearer ${token}`;
-  cy.request({
-    method: 'GET',
-    url: `/api/admin/workspace-groups/${groupId}`,
-    headers: {
-      'app-version': Cypress.expose('version'),
-      authorization
-    },
-    failOnStatusCode: false
-  });
-});
-
 // 12
 Cypress.Commands.add('getWsGroupsAPI', (token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: '/api/admin/workspace-groups',
+    url: '/api/workspace-groups',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -298,7 +288,7 @@ Cypress.Commands.add('updateGroupAPI', (groupId:string, newGroupName: string, to
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: `/api/admin/workspace-groups/${groupId}`,
+    url: `/api/workspace-groups/${groupId}`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -316,7 +306,7 @@ Cypress.Commands.add('setAdminsOfGroupAPI', (userIds: string[], groupId: string,
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: `/api/admin/workspace-groups/${groupId}/admins`,
+    url: `/api/workspace-groups/${groupId}/admins`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -331,7 +321,7 @@ Cypress.Commands.add('getAdminOfGroupAPI', (groupId: string, token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: `/api/admin/workspace-groups/${groupId}/admins`,
+    url: `/api/workspace-groups/${groupId}/admins`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -346,14 +336,13 @@ Cypress.Commands.add('createWsAPI', (groupId: string, ws:WsData, token:string, e
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'POST',
-    url: '/api/group-admin/workspaces',
+    url: `/api/workspace-groups/${groupId}/workspaces`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
     },
     body: {
       ...extra,
-      groupId: `${groupId}`,
       name: `${ws.name}`
     },
     failOnStatusCode: false
@@ -365,7 +354,7 @@ Cypress.Commands.add('moveWsAPI', (ws: string | string[], newGroup: string, toke
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: '/api/group-admin/workspaces/group-id',
+    url: '/api/workspaces/group-id',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -378,20 +367,6 @@ Cypress.Commands.add('moveWsAPI', (ws: string | string[], newGroup: string, toke
   });
 });
 
-// 18
-Cypress.Commands.add('getWsAPI', (wsId: string, token:string) => {
-  const authorization = `bearer ${token}`;
-  cy.request({
-    method: 'GET',
-    url: `/api/group-admin/workspaces/${wsId}`,
-    headers: {
-      'app-version': Cypress.expose('version'),
-      authorization
-    },
-    failOnStatusCode: false
-  });
-});
-
 // 19
 Cypress.Commands.add('updateUsersOfWsAPI', (wsId:string, level:AccessLevel,
                                             userId: string, token:string) => {
@@ -399,7 +374,7 @@ Cypress.Commands.add('updateUsersOfWsAPI', (wsId:string, level:AccessLevel,
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: `/api/group-admin/workspaces/${wsId}/users`,
+    url: `/api/workspaces/${wsId}/access`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -421,7 +396,7 @@ Cypress.Commands.add(
     const authorization = `bearer ${token}`;
     cy.request({
       method: 'PATCH',
-      url: `/api/group-admin/workspaces/${wsId}/users`,
+      url: `/api/workspaces/${wsId}/access`,
       headers: {
         'app-version': Cypress.expose('version'),
         authorization
@@ -446,7 +421,7 @@ Cypress.Commands.add('getUsersOfWsAPI', (wsId: string, token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: `/api/group-admin/workspaces/${wsId}/users`,
+    url: `/api/workspaces/${wsId}/access`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -461,7 +436,7 @@ Cypress.Commands.add('getWsByGroupAPI',
     const authorization = `bearer ${token}`;
     cy.request({
       method: 'GET',
-      url: `/api/admin/workspace-groups/${id}/workspaces`,
+      url: `/api/workspace-groups/${id}/workspaces`,
       headers: {
         'app-version': Cypress.expose('version'),
         authorization
@@ -479,7 +454,7 @@ Cypress.Commands.add('addModuleAPI', (module:string, token: string, types = ['ed
       formData.append('file', new Blob([fileContent], { type: 'html' }), module);
       cy.request({
         method: 'POST',
-        url: `/api/admin/verona-modules?${types.map(type => `type=${type}`).join('&')}`,
+        url: `/api/verona-modules?${types.map(type => `type=${type}`).join('&')}`,
         headers: {
           'app-version': Cypress.expose('version'),
           'Content-Type': 'multipart/form-data',
@@ -540,20 +515,6 @@ Cypress.Commands.add('createUnitAPI', (wsId:string, unit: UnitData, token:string
   });
 });
 
-// 26
-Cypress.Commands.add('getUnitsAPI', (token:string) => {
-  const authorization = `bearer ${token}`;
-  cy.request({
-    method: 'GET',
-    url: '/api/admin/workspace-groups/units',
-    headers: {
-      'app-version': Cypress.expose('version'),
-      authorization
-    },
-    failOnStatusCode: false
-  });
-});
-
 // 27
 Cypress.Commands.add('updateWsSettingsAPI', (wsId:string, ws: WsSettings, token:string) => {
   const authorization = `bearer ${token}`;
@@ -571,7 +532,8 @@ Cypress.Commands.add('updateWsSettingsAPI', (wsId:string, ws: WsSettings, token:
       unitGroups: ws.unitGroups,
       stableModulesOnly: ws.stableModulesOnly,
       unitMDProfile: ws.unitMDProfile,
-      itemMDProfile: ws.itemMDProfile
+      itemMDProfile: ws.itemMDProfile,
+      hiddenRoutes: ws.hiddenRoutes
     },
     failOnStatusCode: false
   });
@@ -651,6 +613,21 @@ Cypress.Commands.add('getUnitsByWsAPI', (wsId:string, token:string) => {
   cy.request({
     method: 'GET',
     url: `/api/workspaces/${wsId}/units`,
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization
+    },
+    failOnStatusCode: false
+  });
+});
+
+// The units as the frontend lists them in the workspace, with where each was submitted from and to
+Cypress.Commands.add('getUnitsWithSubmissionsAPI', (wsId:string, token:string) => {
+  const authorization = `bearer ${token}`;
+  cy.request({
+    method: 'GET',
+    url: `/api/workspaces/${wsId}/units`,
+    qs: { targetWorkspaceId: wsId },
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -829,10 +806,17 @@ Cypress.Commands.add('uploadUnitFilesAPI', (wsId: string, fixtures: string[], to
 });
 
 // 44
-Cypress.Commands.add('updateUnitDefinitionAPI', (unitId: string, wsId: string, token:string) => {
+// With dependencies, what the editor reports the unit needs to be played and edited (#2198); with a
+// definition type, the format the editor reports it in (#2199)
+Cypress.Commands.add('updateUnitDefinitionAPI', (
+  unitId: string,
+  wsId: string,
+  token: string,
+  dependencies?: Record<'dependenciesToPlay' | 'dependenciesToEdit', { id: string; type: string }[]>,
+  definitionType?: string
+) => {
   const authorization = `bearer ${token}`;
 
-  // const definition = '{"type":"aspect-unit-definition","stateVariables":[],"enableSectionNumbering":false,"sectionNumberingPosition":"left","showUnitNavNext":false,"version":"4.9.0","pages":[{"sections":[{"elements":[{"isRelevantForPresentationComplete":true,"id":"text_1743412177740_1","alias":"text_1","position":{"xPosition":0,"yPosition":0,"gridColumn":1,"gridColumnRange":1,"gridRow":1,"gridRowRange":1,"marginLeft":{"value":0,"unit":"px"},"marginRight":{"value":0,"unit":"px"},"marginTop":{"value":0,"unit":"px"},"marginBottom":{"value":10,"unit":"px"},"zIndex":0},"dimensions":{"width":180,"height":98,"isWidthFixed":false,"isHeightFixed":false,"minWidth":null,"maxWidth":null,"minHeight":null,"maxHeight":null},"type":"text","text":"<p style=\"padding-left: 0px; text-indent: 0px; margin-bottom: 0px; margin-top: 0\" indentsize=\"20\">Wie viele Monde hat Jupiter?</p>","markingMode":"selection","markingPanels":[],"highlightableOrange":false,"highlightableTurquoise":false,"highlightableYellow":false,"hasSelectionPopup":false,"columnCount":1,"styling":{"backgroundColor":"transparent","fontColor":"#000000","font":"NunitoSans","fontSize":20,"bold":false,"italic":false,"underline":false,"lineHeight":135}},{"isRelevantForPresentationComplete":true,"id":"text-area_1743412202936_1","alias":"text-area_1","position":{"xPosition":0,"yPosition":0,"gridColumn":1,"gridColumnRange":1,"gridRow":2,"gridRowRange":1,"marginLeft":{"value":0,"unit":"px"},"marginRight":{"value":0,"unit":"px"},"marginTop":{"value":0,"unit":"px"},"marginBottom":{"value":0,"unit":"px"},"zIndex":0},"dimensions":{"width":230,"height":132,"isWidthFixed":false,"isHeightFixed":false,"minWidth":null,"maxWidth":null,"minHeight":null,"maxHeight":null},"label":"","value":"Jupiter hat ... Monde.","required":false,"requiredWarnMessage":"Eingabe erforderlich","readOnly":false,"inputAssistancePreset":null,"inputAssistanceCustomKeys":"","inputAssistancePosition":"floating","inputAssistanceFloatingStartPosition":"startBottom","restrictedToInputAssistanceChars":false,"hasArrowKeys":false,"hasBackspaceKey":false,"showSoftwareKeyboard":true,"addInputAssistanceToKeyboard":true,"hideNativeKeyboard":true,"type":"text-area","appearance":"outline","resizeEnabled":false,"hasDynamicRowCount":true,"hasAutoHeight":false,"rowCount":3,"expectedCharactersCount":135,"hasReturnKey":false,"hasKeyboardIcon":false,"styling":{"backgroundColor":"transparent","fontColor":"#000000","font":"NunitoSans","fontSize":20,"bold":false,"italic":false,"underline":false,"lineHeight":135}}],"height":400,"backgroundColor":"#ffffff","dynamicPositioning":true,"autoColumnSize":true,"autoRowSize":true,"gridColumnSizes":[{"value":1,"unit":"fr"}],"gridRowSizes":[{"value":1,"unit":"fr"}],"visibilityDelay":0,"animatedVisibility":false,"enableReHide":false,"logicalConnectiveOfRules":"disjunction","visibilityRules":[],"ignoreNumbering":false}],"hasMaxWidth":true,"maxWidth":750,"margin":30,"backgroundColor":"#ffffff","alwaysVisible":false,"alwaysVisiblePagePosition":"left","alwaysVisibleAspectRatio":50}]}';
   cy.request({
     method: 'PATCH',
     url: `/api/workspaces/${wsId}/units/${unitId}/definition`,
@@ -1239,7 +1223,9 @@ Cypress.Commands.add('updateUnitDefinitionAPI', (unitId: string, wsId: string, t
           ],
           valuesComplete: true
         }
-      ]
+      ],
+      ...dependencies,
+      ...(definitionType && { definitionType })
     },
     failOnStatusCode: false
   });
@@ -1260,13 +1246,156 @@ Cypress.Commands.add('getUnitDefinitionAPI', (unitId: string, wsId: string, toke
   });
 });
 
+// 45a
+// Whether the unit has a definition, and its format -- without the definition (#2135)
+Cypress.Commands.add('getUnitDefinitionSummaryAPI', (unitId: string, wsId: string, token: string) => {
+  cy.request({
+    method: 'GET',
+    url: `/api/workspaces/${wsId}/units/${unitId}/definition-summary`,
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    failOnStatusCode: false
+  });
+});
+
 // 46
-Cypress.Commands.add('updateUnitSchemeAPI', (unitId: string, wsId: string, token:string) => {
+// Without a scheme of the spec's own, the fixed scheme1 below
+Cypress.Commands.add('updateUnitSchemeAPI', (unitId: string, wsId: string, token:string, scheme?: string) => {
   const authorization = `bearer ${token}`;
 
-  // const scheme1:string = '{"variableCodings":[{"id":"text-area_1","alias":"text-area_1","label":"","sourceType":"BASE","sourceParameters":{"solverExpression":"","processing":[]},"deriveSources":[],"processing":[],"fragmenting":"","manualInstruction":"","codeModel":"NONE","codes":[{"id":1,"type":"FULL_CREDIT","label":"","score":1,"ruleSetOperatorAnd":false,"ruleSets":[{"ruleOperatorAnd":true,"rules":[{"method":"MATCH","parameters":["Jupiter hat 92 Monde."]}]}],"manualInstruction":""},{"id":0,"type":"RESIDUAL","label":"","score":0,"ruleSetOperatorAnd":false,"ruleSets":[],"manualInstruction":"<p>\\n Alle anderen Antworten \\n </p>"}]}],"version":"3.0"}';
-
-  const scheme1:string = '{"variableCodings":[{"id":"text-area_1","alias":"text-area_1","label":"","sourceType":"BASE","sourceParameters":{"solverExpression":"","processing":[]},"deriveSources":[],"processing":[],"fragmenting":"","manualInstruction":"","codeModel":"NONE","codes":[{"id":1,"type":"FULL_CREDIT","label":"","score":1,"ruleSetOperatorAnd":false,"ruleSets":[{"ruleOperatorAnd":true,"rules":[{"method":"MATCH","parameters":["Jupiter hat 92 Monde."]}]}],"manualInstruction":""},{"id":0,"type":"RESIDUAL","label":"","score":0,"ruleSetOperatorAnd":false,"ruleSets":[],"manualInstruction":"<p>\\n Alle anderen Antworten \\n </p>"}]},{"id":"text_1","alias":"text_1","label":"","sourceType":"BASE_NO_VALUE","sourceParameters":{"solverExpression":"","processing":[]},"deriveSources":[],"processing":[],"fragmenting":"","manualInstruction":"","codeModel":"NONE","codes":[]},{"id":"text_1744012056375_1","alias":"text_2","label":"","sourceType":"BASE_NO_VALUE","sourceParameters":{"solverExpression":"","processing":[]},"deriveSources":[],"processing":[],"fragmenting":"","manualInstruction":"","codeModel":"NONE","codes":[]},{"id":"radio_1744012095680_1","alias":"radio_1","label":"","sourceType":"BASE","sourceParameters":{"solverExpression":"","processing":[]},"deriveSources":[],"processing":[],"fragmenting":"","manualInstruction":"","codeModel":"NONE","codes":[{"id":1,"type":"FULL_CREDIT","label":"","score":1,"ruleSetOperatorAnd":true,"ruleSets":[{"ruleOperatorAnd":false,"rules":[{"method":"MATCH","parameters":["3"]}]}],"manualInstruction":""},{"id":0,"type":"RESIDUAL_AUTO","label":"","score":0,"ruleSetOperatorAnd":true,"ruleSets":[],"manualInstruction":""}]}],"version":"3.0"}';
+  const scheme1 = JSON.stringify({
+    variableCodings: [
+      {
+        id: 'text-area_1',
+        alias: 'text-area_1',
+        label: '',
+        sourceType: 'BASE',
+        sourceParameters: {
+          solverExpression: '',
+          processing: []
+        },
+        deriveSources: [],
+        processing: [],
+        fragmenting: '',
+        manualInstruction: '',
+        codeModel: 'NONE',
+        codes: [
+          {
+            id: 1,
+            type: 'FULL_CREDIT',
+            label: '',
+            score: 1,
+            ruleSetOperatorAnd: false,
+            ruleSets: [
+              {
+                ruleOperatorAnd: true,
+                rules: [
+                  {
+                    method: 'MATCH',
+                    parameters: [
+                      'Jupiter hat 92 Monde.'
+                    ]
+                  }
+                ]
+              }
+            ],
+            manualInstruction: ''
+          },
+          {
+            id: 0,
+            type: 'RESIDUAL',
+            label: '',
+            score: 0,
+            ruleSetOperatorAnd: false,
+            ruleSets: [],
+            manualInstruction: '<p>\\n Alle anderen Antworten \\n </p>'
+          }
+        ]
+      },
+      {
+        id: 'text_1',
+        alias: 'text_1',
+        label: '',
+        sourceType: 'BASE_NO_VALUE',
+        sourceParameters: {
+          solverExpression: '',
+          processing: []
+        },
+        deriveSources: [],
+        processing: [],
+        fragmenting: '',
+        manualInstruction: '',
+        codeModel: 'NONE',
+        codes: []
+      },
+      {
+        id: 'text_1744012056375_1',
+        alias: 'text_2',
+        label: '',
+        sourceType: 'BASE_NO_VALUE',
+        sourceParameters: {
+          solverExpression: '',
+          processing: []
+        },
+        deriveSources: [],
+        processing: [],
+        fragmenting: '',
+        manualInstruction: '',
+        codeModel: 'NONE',
+        codes: []
+      },
+      {
+        id: 'radio_1744012095680_1',
+        alias: 'radio_1',
+        label: '',
+        sourceType: 'BASE',
+        sourceParameters: {
+          solverExpression: '',
+          processing: []
+        },
+        deriveSources: [],
+        processing: [],
+        fragmenting: '',
+        manualInstruction: '',
+        codeModel: 'NONE',
+        codes: [
+          {
+            id: 1,
+            type: 'FULL_CREDIT',
+            label: '',
+            score: 1,
+            ruleSetOperatorAnd: true,
+            ruleSets: [
+              {
+                ruleOperatorAnd: false,
+                rules: [
+                  {
+                    method: 'MATCH',
+                    parameters: [
+                      '3'
+                    ]
+                  }
+                ]
+              }
+            ],
+            manualInstruction: ''
+          },
+          {
+            id: 0,
+            type: 'RESIDUAL_AUTO',
+            label: '',
+            score: 0,
+            ruleSetOperatorAnd: true,
+            ruleSets: [],
+            manualInstruction: ''
+          }
+        ]
+      }
+    ],
+    version: '3.0'
+  });
   cy.request({
     method: 'PATCH',
     url: `/api/workspaces/${wsId}/units/${unitId}/scheme`,
@@ -1275,7 +1404,7 @@ Cypress.Commands.add('updateUnitSchemeAPI', (unitId: string, wsId: string, token
       authorization
     },
     body: {
-      scheme: scheme1,
+      scheme: scheme ?? scheme1,
       schemeType: 'iqb@3.0'
     },
     failOnStatusCode: false
@@ -1668,7 +1797,7 @@ Cypress.Commands.add('setUsersOfWsAPI', (wsId: string, users: AccessUser[], toke
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: `/api/group-admin/workspaces/${wsId}/users`,
+    url: `/api/workspaces/${wsId}/access`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -1968,7 +2097,7 @@ Cypress.Commands.add('getReportAPI', (token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: '/api/admin/workspace-groups?download=true',
+    url: '/api/workspace-groups/report',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -1978,12 +2107,11 @@ Cypress.Commands.add('getReportAPI', (token:string) => {
 });
 
 // 77
-// ***************** IMPORTANT: changes MUST be reported to METHOD TEAM **********************
-Cypress.Commands.add('downloadWsAPI', (groupId:string, token:string) => {
+Cypress.Commands.add('getGroupReportAPI', (groupId:string, token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: `/api/workspace-groups/${groupId}?download=true`,
+    url: `/api/workspace-groups/${groupId}/report`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2060,11 +2188,11 @@ Cypress.Commands.add('updateMyData', (token: string, data: MyData) => {
 });
 
 // 82
-Cypress.Commands.add('getWsByUserAPI', (userId:string, token:string) => {
+Cypress.Commands.add('getWsByUserAPI', (groupId: string, userId:string, token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: `/api/group-admin/users/${userId}/workspaces`,
+    url: `/api/workspace-groups/${groupId}/users/${userId}/workspaces`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2079,20 +2207,17 @@ Cypress.Commands.add('updateWsByUserAPI', (userId:string, groupId: string,
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: `/api/group-admin/users/${userId}/workspaces`,
+    url: `/api/workspace-groups/${groupId}/users/${userId}/workspaces`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
     },
-    body: {
-      groupId: parseInt(groupId, 10),
-      workspaces: [
-        {
-          accessLevel: levels[0],
-          id: wsIds[0]
-        }
-      ]
-    },
+    body: [
+      {
+        accessLevel: levels[0],
+        id: wsIds[0]
+      }
+    ],
     failOnStatusCode: false
   });
 });
@@ -2161,7 +2286,21 @@ Cypress.Commands.add('getAdminUnitsAPI', (token: string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: '/api/admin/units',
+    url: '/api/units',
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization
+    },
+    failOnStatusCode: false
+  });
+});
+
+// All workspaces of the installation, as the admin view lists them
+Cypress.Commands.add('getAdminWorkspacesAPI', (token: string) => {
+  const authorization = `bearer ${token}`;
+  cy.request({
+    method: 'GET',
+    url: '/api/workspaces',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2175,7 +2314,7 @@ Cypress.Commands.add('getAdminUnitItemsAPI', (token: string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: '/api/admin/unit-items',
+    url: '/api/unit-items',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2189,7 +2328,7 @@ Cypress.Commands.add('getGroupsByUserAPI', (userId:string, token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: `/api/admin/users/${userId}/workspace-groups`,
+    url: `/api/users/${userId}/administered-groups`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2203,7 +2342,7 @@ Cypress.Commands.add('updateGroupsByUserAPI', (userId:string, groupIds: string[]
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: `/api/admin/users/${userId}/workspace-groups`,
+    url: `/api/users/${userId}/administered-groups`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2221,7 +2360,7 @@ Cypress.Commands.add('deleteWsAPI', (qs:string[], token:string) => {
   const qp = buildQueryParameters('id', qs);
   cy.request({
     method: 'DELETE',
-    url: `/api/group-admin/workspaces${qp}`,
+    url: `/api/workspaces${qp}`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2236,7 +2375,7 @@ Cypress.Commands.add('deleteGroupsAPI', (qs: string[], token:string) => {
   const qp = buildQueryParameters('id', qs);
   cy.request({
     method: 'DELETE',
-    url: `/api/admin/workspace-groups${qp}`,
+    url: `/api/workspace-groups${qp}`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2251,7 +2390,7 @@ Cypress.Commands.add('deleteModulesAPI', (modules:string[], token:string) => {
   const qp = buildQueryParameters('key', modules);
   cy.request({
     method: 'DELETE',
-    url: `/api/admin/verona-modules${qp}`,
+    url: `/api/verona-modules${qp}`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2283,7 +2422,7 @@ Cypress.Commands.add('deleteUsersAPI', (ids: string[], token: string) => {
   const qp = buildQueryParameters('id', ids);
   cy.request({
     method: 'DELETE',
-    url: `/api/admin/users${qp}`,
+    url: `/api/users${qp}`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2297,7 +2436,7 @@ Cypress.Commands.add('getSettingConfigAPI', (token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: '/api/admin/settings/config',
+    url: '/api/settings/config',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2311,18 +2450,73 @@ Cypress.Commands.add('updateSettingConfigAPI', (token:string, hour:number) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: '/api/admin/settings/config',
+    url: '/api/settings/config',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
     },
     body: {
-      appTitle: 'IQB-Studio',
-      globalWarningText: 'Warnung Achtung 2',
+      appTitle: { de: 'IQB-Studio' },
+      globalWarningText: { de: 'Warnung Achtung 2', en: 'Warning 2' },
       globalWarningExpiredHour: `${hour}`,
       globalWarningExpiredDay: new Date(),
       hasUsers: true
     },
+    failOnStatusCode: false
+  });
+});
+
+// 101, with a config as a frontend sends it
+Cypress.Commands.add('patchSettingConfigAPI', (config: object, token: string) => {
+  const authorization = `bearer ${token}`;
+  cy.request({
+    method: 'PATCH',
+    url: '/api/settings/config',
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization
+    },
+    body: config,
+    failOnStatusCode: false
+  });
+});
+
+// the effects, as the settings card saves them (#2221)
+Cypress.Commands.add('patchSettingEffectsAPI', (effects: { snowfall: boolean }, token: string) => {
+  cy.request({
+    method: 'PATCH',
+    url: '/api/settings/effects',
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    body: effects,
+    failOnStatusCode: false
+  });
+});
+
+// what an administrator sets for the technical validation of units, so far the size levels (#2229)
+Cypress.Commands.add('getSettingUnitValidationAPI', (token: string) => {
+  cy.request({
+    method: 'GET',
+    url: '/api/settings/unit-validation',
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    failOnStatusCode: false
+  });
+});
+
+Cypress.Commands.add('patchSettingUnitValidationAPI', (validation: object, token: string) => {
+  cy.request({
+    method: 'PATCH',
+    url: '/api/settings/unit-validation',
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    body: validation,
     failOnStatusCode: false
   });
 });
@@ -2332,7 +2526,7 @@ Cypress.Commands.add('getSettingLogoAPI', (token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: '/api/admin/settings/app-logo',
+    url: '/api/settings/app-logo',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2346,7 +2540,7 @@ Cypress.Commands.add('updateSettingLogoAPI', (token:string, color: string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: '/api/admin/settings/app-logo',
+    url: '/api/settings/app-logo',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2366,7 +2560,7 @@ Cypress.Commands.add('getSettingUnitExportAPI', (token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: '/api/admin/settings/unit-export-config',
+    url: '/api/settings/unit-export-config',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2380,15 +2574,16 @@ Cypress.Commands.add('updateSettingUnitExportAPI', (token:string, unitExport: Un
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: '/api/admin/settings/unit-export-config',
+    url: '/api/settings/unit-export-config',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
     },
+    // as given: a field a stored config lacks stays out, rather than going back as "undefined"
     body: {
-      unitXsdUrl: `${unitExport.unitXsdUrl}`,
-      bookletXsdUrl: `${unitExport.bookletXsdUrl}`,
-      testTakersXsdUrl: `${unitExport.testTakersXsdUrl}`
+      unitXsdUrl: unitExport.unitXsdUrl,
+      bookletXsdUrl: unitExport.bookletXsdUrl,
+      testTakersXsdUrl: unitExport.testTakersXsdUrl
     },
     failOnStatusCode: false
   });
@@ -2399,7 +2594,7 @@ Cypress.Commands.add('getSettingMissingProfilesAPI', (token:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'GET',
-    url: '/api/admin/settings/missings-profiles',
+    url: '/api/settings/missings-profiles',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2413,7 +2608,7 @@ Cypress.Commands.add('updateSettingMissingProfilesAPI', (token:string, profile:s
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'PATCH',
-    url: '/api/admin/settings/missings-profiles',
+    url: '/api/settings/missings-profiles',
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2427,16 +2622,25 @@ Cypress.Commands.add('updateSettingMissingProfilesAPI', (token:string, profile:s
 });
 
 // 108
-Cypress.Commands.add('addPackageAPI', (resource:string, token:string) => {
+// The fixture may be uploaded under another file name, and with the package name it stands in for (#1358).
+Cypress.Commands.add('addPackageAPI', (
+  resource:string,
+  token:string,
+  options: { fileName?: string; packageName?: string; overwrite?: boolean } = {}
+) => {
   const authorization = `bearer ${token}`;
   cy.fixture(resource, 'binary')
     .then(fileContent => {
       const blob = Cypress.Blob.binaryStringToBlob(fileContent, 'application/zip');
       const formData = new FormData();
-      formData.append('resourcePackage', blob, resource);
+      formData.append('resourcePackage', blob, options.fileName ?? resource);
       cy.request({
         method: 'POST',
-        url: '/api/admin/resource-packages',
+        url: '/api/resource-packages',
+        qs: {
+          ...(options.packageName === undefined ? {} : { packageName: options.packageName }),
+          ...(options.overwrite ? { overwrite: 'true' } : {})
+        },
         headers: {
           'app-version': Cypress.expose('version'),
           'Content-Type': 'multipart/form-data',
@@ -2467,7 +2671,7 @@ Cypress.Commands.add('deletePackageAPI', (token:string, packageId:string) => {
   const authorization = `bearer ${token}`;
   cy.request({
     method: 'DELETE',
-    url: `/api/admin/resource-packages?id=${packageId}`,
+    url: `/api/resource-packages?id=${packageId}`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
@@ -2475,6 +2679,214 @@ Cypress.Commands.add('deletePackageAPI', (token:string, packageId:string) => {
     failOnStatusCode: false
   });
 });
+
+// 110a -- versions of a resource package (#1358)
+Cypress.Commands.add('patchPackageNameAPI', (packageId: string, packageName: string, token: string) => {
+  cy.request({
+    method: 'PATCH',
+    url: `/api/resource-packages/${packageId}`,
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    body: { packageName },
+    failOnStatusCode: false
+  });
+});
+
+Cypress.Commands.add('getPackageDefaultsAPI', (token: string) => {
+  cy.request({
+    method: 'GET',
+    url: '/api/resource-packages/defaults',
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    failOnStatusCode: false
+  });
+});
+
+Cypress.Commands.add('setPackageDefaultsAPI', (defaults: Record<string, string>, token: string) => {
+  cy.request({
+    method: 'PATCH',
+    url: '/api/resource-packages/defaults',
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    body: defaults,
+    failOnStatusCode: false
+  });
+});
+
+Cypress.Commands.add('getPackageGroupsAPI', (token: string) => {
+  cy.request({
+    method: 'GET',
+    url: '/api/resource-packages/groups',
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    failOnStatusCode: false
+  });
+});
+
+Cypress.Commands.add('getWsPackageNamesAPI', (wsId: string, token: string) => {
+  cy.request({
+    method: 'GET',
+    url: `/api/workspaces/${wsId}/resource-packages`,
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    failOnStatusCode: false
+  });
+});
+
+// a module asks for the files without a token, as from api/packages
+Cypress.Commands.add('getWsPackageFileAPI', (wsId: string, path: string) => {
+  cy.request({
+    method: 'GET',
+    url: `/api/workspaces/${wsId}/packages/${path}`,
+    failOnStatusCode: false
+  });
+});
+
+// A request below /api with the headers every route expects, for the commands that follow (#2239)
+function requestAPI(
+  method: string,
+  url: string,
+  token: string,
+  { body, encoding }: { body?: string | object; encoding?: Cypress.Encodings } = {}
+) {
+  return cy.request({
+    method,
+    url: `/api/${url}`,
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    ...(body === undefined ? {} : { body }),
+    ...(encoding ? { encoding } : {}),
+    failOnStatusCode: false
+  });
+}
+
+// 111
+Cypress.Commands.add('getEmailTemplateAPI', (token: string) => requestAPI('GET', 'settings/email-template', token));
+
+// 111
+Cypress.Commands.add('patchEmailTemplateAPI',
+  (template: object, token: string) => requestAPI('PATCH', 'settings/email-template', token, { body: template }));
+
+// 112
+Cypress.Commands.add('getProfilesRegistryAPI',
+  (token: string) => requestAPI('GET', 'settings/profiles-registry', token));
+
+// 112
+Cypress.Commands.add('patchProfilesRegistryAPI',
+  (registry: { csvUrl: string }, token: string) => requestAPI(
+    'PATCH',
+    'settings/profiles-registry',
+    token,
+    { body: registry }
+  ));
+
+// 113: the tags a note may get, for a group if one is given
+Cypress.Commands.add('getRichNoteTagsAPI',
+  (token: string, groupId?: string) => requestAPI(
+    'GET',
+    `settings/unit-rich-note-tags${groupId ? `?workspaceGroupId=${groupId}` : ''}`,
+    token
+  ));
+
+// 114: what the administrator configured: tags, or vocabulary URLs
+Cypress.Commands.add('getRichNoteTagsConfigAPI',
+  (token: string) => requestAPI('GET', 'settings/unit-rich-note-tags-config', token));
+
+// 114
+Cypress.Commands.add('patchRichNoteTagsConfigAPI',
+  (tags: string | string[] | object[], token: string) => requestAPI(
+    'PATCH',
+    'settings/unit-rich-note-tags-config',
+    token,
+    { body: tags }
+  ));
+
+// the session in the token is still in use
+Cypress.Commands.add('postActivityAPI', (token: string) => requestAPI('POST', 'activity', token));
+
+// the units of every workspace of a group, for its group admin
+Cypress.Commands.add('getGroupUnitsAPI',
+  (groupId: string, token: string) => requestAPI('GET', `workspace-groups/${groupId}/units`, token));
+
+// the items of every unit of a group, for its group admin
+Cypress.Commands.add('getGroupUnitItemsAPI',
+  (groupId: string, token: string) => requestAPI('GET', `workspace-groups/${groupId}/unit-items`, token));
+
+// the units given get the group, and the group's other units of the workspace lose it
+Cypress.Commands.add('patchUnitsGroupNameAPI',
+  (wsId: string, name: string, unitIds: string[], token: string) => requestAPI(
+    'PATCH',
+    `workspaces/${wsId}/units/group-name`,
+    token,
+    { body: { name, ids: unitIds.map(Number) } }
+  ));
+
+// The JSON export, kept as a binary string: the zip lists its file names uncompressed
+Cypress.Commands.add('downloadUnitsJsonAPI',
+  (wsId: string, downloadQuery: string, token: string) => requestAPI(
+    'POST',
+    `workspaces/${wsId}/download-units`,
+    token,
+    { body: JSON.parse(downloadQuery), encoding: 'binary' }
+  ));
+
+// the query that declines the metadata of items, or leaves it to the route
+function metadataQuery(withoutMetadata?: boolean): string {
+  return withoutMetadata === undefined ? '' : `?withoutMetadata=${withoutMetadata}`;
+}
+
+// the items of a unit, with their metadata unless asked without
+Cypress.Commands.add('getUnitItemsAPI',
+  (wsId: string, unitId: string, token: string, withoutMetadata?: boolean) => requestAPI(
+    'GET',
+    `workspaces/${wsId}/units/${unitId}/items${metadataQuery(withoutMetadata)}`,
+    token
+  ));
+
+// which comment of a unit is about which of its items
+Cypress.Commands.add('getUnitItemCommentsAPI',
+  (wsId: string, unitId: string, token: string) => requestAPI(
+    'GET',
+    `workspaces/${wsId}/units/${unitId}/items/comments`,
+    token
+  ));
+
+// the review's settings, which updateReviewAPI sends as all switched on
+Cypress.Commands.add('setReviewConfigAPI',
+  (wsId: string, review: ReviewData, reviewConfig: Record<string, boolean>, token: string) => requestAPI(
+    'PATCH',
+    `workspaces/${wsId}/reviews/${review.id}`,
+    token,
+    { body: { id: review.id, name: review.name, settings: { reviewConfig } } }
+  ));
+
+// the items of a unit of a review, with their metadata if the review shows it and it is not declined
+Cypress.Commands.add('getReviewUnitItemsAPI',
+  (reviewId: string, unitId: string, token: string, withoutMetadata?: boolean) => requestAPI(
+    'GET',
+    `reviews/${reviewId}/units/${unitId}/items${metadataQuery(withoutMetadata)}`,
+    token
+  ));
+
+// who voted on a comment, through a review
+Cypress.Commands.add('getReviewCommentVotersAPI',
+  (reviewId: string, unitId: string, commentId: string, token: string) => requestAPI(
+    'GET',
+    `reviews/${reviewId}/units/${unitId}/comments/${commentId}/votes`,
+    token
+  ));
 
 // 400 Bad Request
 // 401 Unauthorized

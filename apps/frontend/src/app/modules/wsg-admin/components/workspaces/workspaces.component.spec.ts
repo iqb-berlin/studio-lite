@@ -1,13 +1,17 @@
 /* eslint-disable max-classes-per-file */
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
-  Component, Input, Pipe, PipeTransform
+  ComponentFixture, fakeAsync, flushMicrotasks, TestBed
+} from '@angular/core/testing';
+import {
+  Component, Input
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { WorkspaceInListDto, WorkspaceUserInListDto } from '@studio-lite-lib/api-dto';
-import { BehaviorSubject, of, Subject } from 'rxjs';
+import { WorkspaceInListDto, WorkspaceReportDto, WorkspaceUserInListDto } from '@studio-lite-lib/api-dto';
+import {
+  BehaviorSubject, NEVER, of, Subject
+} from 'rxjs';
 import { saveAs } from 'file-saver-es';
 import { ConfirmDialogComponent } from '@studio-lite-lib/iqb-components';
 import { AppService } from '../../../../services/app.service';
@@ -15,7 +19,6 @@ import { I18nService } from '../../../../services/i18n.service';
 import { EntriesDividerComponent } from '../../../../components/entries-divider/entries-divider.component';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { WorkspaceBackendService } from '../../../workspace/services/workspace-backend.service';
-import { WorkspaceNamePipe } from '../../pipes/workspace-name.pipe';
 import { BackendService } from '../../services/backend.service';
 import { WsgAdminService } from '../../services/wsg-admin.service';
 import { RolesHeaderComponent } from '../roles-header/roles-header.component';
@@ -23,8 +26,10 @@ import { WorkspaceMenuComponent } from '../workspace-menu/workspace-menu.compone
 import { WorkspacesComponent } from './workspaces.component';
 import { WorkspaceUserChecked } from '../../models/workspace-user-checked.class';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
+import { buildWorkspaceReportFile } from '../../../../utils/workspace-report.utils';
 
 jest.mock('file-saver-es', () => ({ saveAs: jest.fn() }));
+jest.mock('../../../../utils/workspace-report.utils', () => ({ buildWorkspaceReportFile: jest.fn() }));
 
 @Component({ selector: 'studio-lite-workspace-menu', template: '', standalone: true })
 class MockWorkspaceMenuComponent {
@@ -50,12 +55,6 @@ class MockRolesHeaderComponent {
 @Component({ selector: 'studio-lite-entries-divider', template: '', standalone: true })
 class MockEntriesDividerComponent {}
 
-@Pipe({ name: 'workspaceName', standalone: true })
-class MockWorkspaceNamePipe implements PipeTransform {
-  // eslint-disable-next-line class-methods-use-this
-  transform(value: string): string { return value; }
-}
-
 describe('WorkspacesComponent', () => {
   let component: WorkspacesComponent;
   let fixture: ComponentFixture<WorkspacesComponent>;
@@ -69,7 +68,7 @@ describe('WorkspacesComponent', () => {
     addWorkspace: jest.Mock;
     selectWorkspaceDropBox: jest.Mock;
     renameWorkspace: jest.Mock;
-    getXlsWorkspaces: jest.Mock;
+    getWorkspaceReport: jest.Mock;
   };
   let mockAppBackendService: {
     setWorkspaceSettings?: jest.Mock;
@@ -86,7 +85,7 @@ describe('WorkspacesComponent', () => {
   let mockSnackBar: {
     open: jest.Mock;
   };
-  let mockI18nService: Record<string, never>;
+  let mockI18nService: Partial<I18nService>;
 
   beforeEach(async () => {
     mockBackendService = {
@@ -99,7 +98,7 @@ describe('WorkspacesComponent', () => {
       addWorkspace: jest.fn().mockReturnValue(of(false)),
       selectWorkspaceDropBox: jest.fn().mockReturnValue(of(false)),
       renameWorkspace: jest.fn().mockReturnValue(of(false)),
-      getXlsWorkspaces: jest.fn().mockReturnValue(of(null))
+      getWorkspaceReport: jest.fn().mockReturnValue(of(null))
     };
     mockAppBackendService = {};
     mockWorkspaceBackendService = {};
@@ -114,7 +113,8 @@ describe('WorkspacesComponent', () => {
     mockSnackBar = {
       open: jest.fn()
     };
-    mockI18nService = {};
+    // en-US: the locale whose data Angular brings along
+    mockI18nService = { fullLocale: 'en-US', fileDateFormat: 'yyyy-MM-dd', dateFormat: 'dd.MM.yyyy' };
 
     await TestBed.configureTestingModule({
       imports: [WorkspacesComponent, TranslateModule.forRoot()],
@@ -134,8 +134,7 @@ describe('WorkspacesComponent', () => {
             WorkspaceMenuComponent,
             SearchFilterComponent,
             RolesHeaderComponent,
-            EntriesDividerComponent,
-            WorkspaceNamePipe
+            EntriesDividerComponent
           ]
         },
         add: {
@@ -143,8 +142,7 @@ describe('WorkspacesComponent', () => {
             MockWorkspaceMenuComponent,
             MockSearchFilterComponent,
             MockRolesHeaderComponent,
-            MockEntriesDividerComponent,
-            MockWorkspaceNamePipe
+            MockEntriesDividerComponent
           ]
         }
       })
@@ -371,10 +369,27 @@ describe('WorkspacesComponent', () => {
     expect(mockAppService.dataLoading).toBe(false);
   });
 
+  // The API sends the figures, and the file is built here, in the language of the interface (#2181)
+  it('should save the report over the workspaces of the group as a file built from the figures', fakeAsync(() => {
+    jest.mocked(saveAs).mockClear();
+    const report = [{ workspaceId: 10 }] as WorkspaceReportDto[];
+    const file = new Blob(['xlsx']);
+    mockBackendService.getWorkspaceReport.mockReturnValue(of(report));
+    jest.mocked(buildWorkspaceReportFile).mockResolvedValue(file);
+
+    component.xlsxDownloadWorkspaceReport();
+    flushMicrotasks();
+
+    expect(mockBackendService.getWorkspaceReport).toHaveBeenCalledWith(1);
+    expect(buildWorkspaceReportFile).toHaveBeenCalledWith(report, expect.any(Function), 'dd.MM.yyyy');
+    expect(saveAs).toHaveBeenCalledWith(file, 'wsg-admin.workspaces-excel-name');
+    expect(mockAppService.dataLoading).toBe(false);
+  }));
+
   // A failed report never reached the component, and the spinner stayed (#2106)
   it('should save no file and take the spinner down when the report could not be loaded', () => {
     jest.mocked(saveAs).mockClear();
-    mockBackendService.getXlsWorkspaces.mockReturnValue(of(null));
+    mockBackendService.getWorkspaceReport.mockReturnValue(of(null));
 
     component.xlsxDownloadWorkspaceReport();
 
@@ -382,34 +397,16 @@ describe('WorkspacesComponent', () => {
     expect(mockAppService.dataLoading).toBe(false);
   });
 
-  describe('Route Visibility Configurations', () => {
-    let ws: WorkspaceInListDto;
+  // takeUntil ends the request without an answer, and the spinner stayed on the next page
+  it('should take the spinner down when the page is left before the report arrives', () => {
+    jest.mocked(saveAs).mockClear();
+    mockBackendService.getWorkspaceReport.mockReturnValue(NEVER);
 
-    beforeEach(() => {
-      ws = {
-        id: 1,
-        name: 'ws1',
-        groupId: 1,
-        unitsCount: 0,
-        settings: {
-          defaultEditor: '', defaultPlayer: '', defaultSchemer: '', hiddenRoutes: ['preview']
-        }
-      } as WorkspaceInListDto;
-      mockAppBackendService.setWorkspaceSettings = jest.fn().mockReturnValue(of(true));
-      component.workspaces = [ws];
-    });
+    component.xlsxDownloadWorkspaceReport();
+    component.ngOnDestroy();
 
-    it('isRouteHidden should determine correctly', () => {
-      expect(component.isRouteHidden(ws, 'preview')).toBe(true);
-      expect(component.isRouteHidden(ws, 'editor')).toBe(false);
-      expect(component.isRouteHidden(ws, 'notes')).toBe(false);
-
-      ws.settings!.hiddenRoutes!.push('notes');
-      expect(component.isRouteHidden(ws, 'notes')).toBe(true);
-
-      ws.settings = undefined;
-      expect(component.isRouteHidden(ws, 'editor')).toBe(false);
-    });
+    expect(saveAs).not.toHaveBeenCalled();
+    expect(mockAppService.dataLoading).toBe(false);
   });
 
   describe('onRoleChange and onRoleClick', () => {
@@ -417,7 +414,12 @@ describe('WorkspacesComponent', () => {
 
     beforeEach(() => {
       userEntry = {
-        id: 1, name: 'user1', displayName: 'User 1', description: undefined, isChecked: false, accessLevel: 0
+        id: 1,
+        name: 'user1',
+        label: 'User 1 (user1)',
+        description: undefined,
+        isChecked: false,
+        accessLevel: 0
       };
       component.selectedWorkspaceId = 1;
       jest.spyOn(component.workspaceUsers, 'updateHasChanged');
@@ -509,6 +511,22 @@ describe('WorkspacesComponent', () => {
     component.objectsDatasource.filter = filter;
 
     expect(component.objectsDatasource.filteredData.map(ws => ws.name)).toEqual(names);
+  });
+
+  // The column shows the name of the drop box, so it sorts by that name and not by the id (#2251)
+  it('should sort the drop box column by the name it shows', () => {
+    mockBackendService.getWorkspaces.mockReturnValue(of([
+      { ...workspace(1, 'Zebra', 0), dropBoxId: 3 },
+      { ...workspace(2, 'Mitte', 0), dropBoxId: 4 },
+      workspace(3, 'Abgabe Z', 0),
+      workspace(4, 'Abgabe B', 0)
+    ]));
+    fixture.detectChanges();
+
+    component.objectsDatasource.sort!.sort({ id: 'dropBoxId', start: 'asc', disableClear: true });
+
+    expect(component.objectsDatasource.connect().value.map(ws => ws.name))
+      .toEqual(['Abgabe Z', 'Abgabe B', 'Mitte', 'Zebra']);
   });
 
   it('should add up the units of all workspaces of the group', () => {

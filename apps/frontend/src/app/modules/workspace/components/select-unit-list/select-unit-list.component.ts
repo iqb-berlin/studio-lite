@@ -1,9 +1,10 @@
 import {
-  Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild
+  Component, EventEmitter, Input, OnChanges, OnDestroy, Output, signal, SimpleChanges, ViewChild
 } from '@angular/core';
 import {
 
-  MatTableDataSource, MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow
+  MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow,
+  MatRowDef, MatRow
 } from '@angular/material/table';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { SelectionModel } from '@angular/cdk/collections';
@@ -11,15 +12,18 @@ import { MatSort, MatSortHeader } from '@angular/material/sort';
 import { Subscription } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatCheckbox } from '@angular/material/checkbox';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
+import { MatTooltip } from '@angular/material/tooltip';
 
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
-import { HasSelectionValuePipe } from '../../../../pipes/has-selection-value.pipe';
-import { IsAllSelectedPipe } from '../../../../pipes/is-all-selected.pipe';
 import { IsSelectedPipe } from '../../../../pipes/is-selected.pipe';
+import { SelectionScopeStatePipe } from '../../../../pipes/selection-scope-state.pipe';
+import { deselectHidden, SelectionScope, toggleAllInScope } from '../../../../utils/selection-scope.utils';
 import { IncludePipe } from '../../../../pipes/include.pipe';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { ScrollIntoViewDirective } from '../../directives/scroll-into-view.directive';
+import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 
 /**
  * A tickable list of units, used wherever a selection has to be made outside the workspace itself --
@@ -30,13 +34,23 @@ import { ScrollIntoViewDirective } from '../../directives/scroll-into-view.direc
   templateUrl: './select-unit-list.component.html',
   styleUrls: ['select-unit-list.component.scss'],
 
-  imports: [SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCheckbox, MatCellDef, MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, IncludePipe, IsSelectedPipe, IsAllSelectedPipe, HasSelectionValuePipe, TranslateModule, ScrollIntoViewDirective]
+  imports: [
+    SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCheckbox, MatCellDef,
+    MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatSlideToggle, MatTooltip,
+    IncludePipe, IsSelectedPipe, SelectionScopeStatePipe, TranslateModule, ScrollIntoViewDirective
+  ]
 })
 export class SelectUnitListComponent implements OnChanges, OnDestroy {
   private static readonly allColumns = ['selectCheckbox', 'key', 'name', 'groupName'];
-  objectsDatasource = new MatTableDataSource<UnitInListDto>();
+  objectsDatasource = new TextSortTableDataSource<UnitInListDto>();
   displayedColumns = SelectUnitListComponent.allColumns;
   tableSelectionCheckboxes = new SelectionModel <UnitInListDto>(true, []);
+  // What the header checkbox acts on (#433). It keeps its setting while the list is shown, also when
+  // the group management or the review admin swaps the selection.
+  readonly selectionScope = signal<SelectionScope>('all');
+  // Set again on every data source the list loads: the copy dialog loads another workspace's units
+  // while the search field keeps its term (#2139).
+  private readonly searchTerm = signal('');
   disabledUnits: number[] = [];
   selectionChangedSubscription: Subscription | null = null;
 
@@ -66,12 +80,12 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
 
   private setObjectsDatasource(units: UnitInListDto[]): void {
     if (this.filter && this.filter.length) {
-      this.objectsDatasource = new MatTableDataSource(
+      this.objectsDatasource = new TextSortTableDataSource(
         units
           .filter(unit => this.filter.indexOf(unit.id) > -1)
       );
     } else {
-      this.objectsDatasource = new MatTableDataSource(units);
+      this.objectsDatasource = new TextSortTableDataSource(units);
     }
     this.objectsDatasource
       .filterPredicate = (unitList: UnitInListDto, filter) => ['key', 'name', 'groupName']
@@ -79,6 +93,7 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
           .toLowerCase()
           .includes(filter)
         );
+    this.objectsDatasource.filter = this.searchTerm();
 
     this.objectsDatasource.sort = this.sort;
     this.objectsDatasource.data.forEach(row => {
@@ -150,16 +165,17 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
       .subscribe(() => this.selectionChanged.emit(this.selectedUnitIds));
   }
 
-  private isAllSelected(): boolean {
-    const numSelected = this.tableSelectionCheckboxes.selected.length;
-    const numRows = this.objectsDatasource ? this.objectsDatasource.data.length : 0;
-    return numSelected === numRows;
+  filterUnits(term: string): void {
+    this.searchTerm.set(term.trim().toLowerCase());
+    this.objectsDatasource.filter = this.searchTerm();
   }
 
   masterToggle(): void {
-    this.isAllSelected() || !this.objectsDatasource ?
-      this.tableSelectionCheckboxes.clear() :
-      this.objectsDatasource.data.forEach(row => this.tableSelectionCheckboxes.select(row));
+    toggleAllInScope(this.tableSelectionCheckboxes, this.objectsDatasource, this.selectionScope());
+  }
+
+  deselectHidden(): void {
+    deselectHidden(this.tableSelectionCheckboxes, this.objectsDatasource);
   }
 
   ngOnDestroy(): void {

@@ -23,18 +23,24 @@ describe('Player API 7.0 and older', () => {
   ];
   const previewFrame = '[data-cy="unit-preview-iframe"]';
   const reviewName = 'Player API';
-  let token = '';
-  let wsId = '';
-  let unitIds: string[] = [];
+  const reviewPlayer = 'studio-lite-unit-player iframe';
+  let reviewId = '';
 
   before(() => {
     createTestBaseAPI({ units }).then(base => {
-      token = base.token;
-      wsId = base.wsId;
-      unitIds = base.unitIds;
       cy.addModuleAPI('verona-test-player-2.0.0.html', base.token).its('status').should('equal', 201);
       // its metadata take the old JSON-LD branch of VeronaModuleMetadataDto.getFromJsonLd
       cy.addModuleAPI('verona-test-player-legacy-1.0.0.html', base.token).its('status').should('equal', 201);
+      cy.addReviewAPI(base.wsId, reviewName, base.token).then(created => {
+        expect(created.status, reviewName).to.equal(201);
+        reviewId = String(created.body);
+        cy.getReviewAPI(base.wsId, reviewId, base.token).then(stored => {
+          expect(stored.status, 'link of the review').to.equal(200);
+          cy.updateReviewAPI(base.wsId, {
+            id: created.body, link: stored.body.link, name: reviewName, units: base.unitIds.map(Number)
+          }, base.token).its('status').should('equal', 200);
+        });
+      });
     });
   });
 
@@ -80,21 +86,62 @@ describe('Player API 7.0 and older', () => {
 
   // The target comes in capitals, and the review only showed a message (#2064).
   it('follows the request of a player of spec 7.0 for the next unit of a review', () => {
-    cy.addReviewAPI(wsId, reviewName, token).then(created => {
-      expect(created.status, reviewName).to.equal(201);
-      const reviewId = String(created.body);
-      cy.getReviewAPI(wsId, reviewId, token).then(stored => {
-        expect(stored.status, 'link of the review').to.equal(200);
-        cy.updateReviewAPI(wsId, {
-          id: created.body, link: stored.body.link, name: reviewName, units: unitIds.map(Number)
-        }, token).its('status').should('equal', 200);
-      });
-      cy.visit(`/#/review/${reviewId}/u/0`);
-      cy.getIFrameBody('studio-lite-unit-player iframe').within(() => {
-        cy.get('#status', { timeout: 30000 }).should('have.text', 'started');
-        cy.get('#request-next').click();
-      });
-      cy.url().should('include', `/review/${reviewId}/u/1`);
+    cy.visit(`/#/review/${reviewId}/u/0`);
+    cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#status', { timeout: 30000 }).should('have.text', 'started');
+      cy.get('#request-next').click();
+    });
+    cy.url().should('include', `/review/${reviewId}/u/1`);
+  });
+
+  // A player may report only the data parts that changed, and the review kept only the last
+  // report (#2164). It may leave the progress out as well, and the review gave none back (#2169).
+  it('gives a player all data parts and its progress back when the review returns to the unit', () => {
+    cy.visit(`/#/review/${reviewId}/u/0`);
+    // The review of the test before may still be open, its player started on another unit: what it
+    // reports before it is started on this one belongs to that other unit (#2172).
+    cy.reload();
+    cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#status', { timeout: 30000 }).should('have.text', 'started');
+      cy.get('#report-progress').click();
+      cy.get('#report-part-a').click();
+      cy.get('#report-part-b').click();
+      cy.get('#request-next').click();
+    });
+    cy.url().should('include', `/review/${reviewId}/u/1`);
+    cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#request-previous').click();
+    });
+    cy.url().should('include', `/review/${reviewId}/u/0`);
+    cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#data-parts', { timeout: 10000 }).should('have.text', '{"a":"answer-a","b":"answer-b"}');
+      cy.get('#progress').should('have.text', 'SOME/COMPLETE');
+    });
+  });
+
+  // aspect reports the unit it leaves once more while it takes it down, after the next start command
+  // has arrived, and the review kept that report with the next unit (#2172).
+  it('keeps a report that arrives after the next start with the unit it belongs to', () => {
+    cy.visit(`/#/review/${reviewId}/u/0`);
+    cy.reload();
+    cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#status', { timeout: 30000 }).should('have.text', 'started');
+      cy.get('#arm-final-report').click();
+      cy.get('#request-next').click();
+    });
+    cy.url().should('include', `/review/${reviewId}/u/1`);
+    cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#data-parts', { timeout: 10000 }).should('have.text', '{}');
+      cy.get('#request-previous').click();
+    });
+    cy.url().should('include', `/review/${reviewId}/u/0`);
+    cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#data-parts', { timeout: 10000 }).should('contain', 'final-answer');
+      cy.get('#request-next').click();
+    });
+    cy.url().should('include', `/review/${reviewId}/u/1`);
+    cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#data-parts', { timeout: 10000 }).should('have.text', '{}');
     });
   });
 });

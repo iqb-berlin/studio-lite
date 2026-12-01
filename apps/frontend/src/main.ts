@@ -1,5 +1,5 @@
 import {
-  enableProdMode, ApplicationModule, importProvidersFrom, provideZoneChangeDetection
+  enableProdMode, ApplicationModule, importProvidersFrom, provideZoneChangeDetection, inject, LOCALE_ID
 } from '@angular/core';
 
 import { MatSelectModule } from '@angular/material/select';
@@ -10,7 +10,10 @@ import {
   TranslateService, TranslateParser
 } from '@ngx-translate/core';
 import { IqbComponentsModule } from '@studio-lite-lib/iqb-components';
-import { provideRouter, withRouterConfig } from '@angular/router';
+import {
+  provideRouter, RouteReuseStrategy, UrlSerializer, withRouterConfig
+} from '@angular/router';
+import { DEFAULT_UI_LANGUAGE } from '@studio-lite/shared-code';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ReactiveFormsModule, FormsModule } from '@angular/forms';
@@ -31,8 +34,7 @@ import {
 } from '@angular/common/http';
 import { provideDateFnsAdapter } from '@angular/material-date-fns-adapter';
 import { MAT_DATE_LOCALE } from '@angular/material/core';
-import { de } from 'date-fns/locale';
-import { LocationStrategy, HashLocationStrategy } from '@angular/common';
+import { LocationStrategy, HashLocationStrategy, registerLocaleData } from '@angular/common';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { PaginatorIntlService } from './app/services/paginator-intl.service';
 import { AuthInterceptor } from './app/interceptors/auth.interceptor';
@@ -42,6 +44,10 @@ import { AppComponent } from './app/app.component';
 import { environment } from './environments/environment';
 import { BackendService } from './app/services/backend.service';
 import { createTranslateLoader } from './app/services/translation-loader';
+import { LanguageService } from './app/services/language.service';
+import { LanguageUrlSerializer } from './app/services/language-url-serializer';
+import { UI_LOCALE_DATA } from './app/services/ui-locale-data';
+import { AreaRouteReuseStrategy } from './app/classes/area-route-reuse-strategy.class';
 // Named, not the whole file: esbuild then keeps just the version string in the bundle -- a default
 // import would ship all of package.json, dependency list included, to the browser.
 import { version as appVersion } from '../../../package.json';
@@ -53,6 +59,9 @@ if (environment.production) {
 bootstrapApplication(AppComponent, {
   providers: [
     provideZoneChangeDetection(), provideRouter(APP_ROUTES, withRouterConfig({ onSameUrlNavigation: 'reload' })),
+    { provide: UrlSerializer, useClass: LanguageUrlSerializer },
+    // another workspace, group or review by its address is built anew, as from the start page (#2242)
+    { provide: RouteReuseStrategy, useClass: AreaRouteReuseStrategy },
     provideHttpClient(withInterceptorsFromDi()),
     importProvidersFrom(
       ApplicationModule,
@@ -75,7 +84,7 @@ bootstrapApplication(AppComponent, {
       IqbComponentsModule.forRoot(),
       MetadataModule,
       TranslateModule.forRoot({
-        defaultLanguage: 'de',
+        defaultLanguage: DEFAULT_UI_LANGUAGE,
         loader: {
           provide: TranslateLoader,
           useFactory: createTranslateLoader,
@@ -99,7 +108,17 @@ bootstrapApplication(AppComponent, {
     },
     {
       provide: MAT_DATE_LOCALE,
-      useValue: de
+      useFactory: () => UI_LOCALE_DATA[inject(LanguageService).active.code].dateFns
+    },
+    {
+      // The date pipe's locale; without it every date pipe ran in en-US whatever the language. Its
+      // data are registered here, so that nothing that reads the locale can come before them.
+      provide: LOCALE_ID,
+      useFactory: () => {
+        const { code, locale } = inject(LanguageService).active;
+        registerLocaleData(UI_LOCALE_DATA[code].angular);
+        return locale;
+      }
     },
     provideDateFnsAdapter(),
     {

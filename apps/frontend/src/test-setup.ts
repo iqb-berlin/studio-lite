@@ -6,6 +6,8 @@ setupZoneTestEnv();
 Object.defineProperty(window, 'Intl', {
   writable: true,
   value: {
+    // the real one: sorting is compared against the order a browser gives (#1872)
+    Collator: Intl.Collator,
     /* eslint-disable  @typescript-eslint/no-explicit-any */
     DateTimeFormat: jest.fn().mockImplementation((locale?: string, options?: any) => ({
       resolvedOptions: jest.fn(() => ({
@@ -46,8 +48,11 @@ jest.mock('@angular/common', () => ({
   registerLocaleData: jest.fn()
 }));
 
-// Mock the German locale data
+// Mock the locale data of the interface languages: they ship as ES modules, which Jest does not load
 jest.mock('@angular/common/locales/de', () => ({
+  default: {}
+}));
+jest.mock('@angular/common/locales/en-GB', () => ({
   default: {}
 }));
 

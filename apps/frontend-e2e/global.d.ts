@@ -35,7 +35,7 @@ declare namespace Cypress {
 
     // commands-api.ts
     addFirstUserAPI(username: string, password: string): Chainable<Response>; // 1
-    loginAPI(username: string, password: string): Chainable<Response>; // 2
+    loginAPI(username: string, password: string, newSessionId?: string): Chainable<Response>; // 2
     refreshTokenAPI(refreshToken: string): Chainable<Response>; // 2a
     logoutAPI(token: string, refreshToken: string): Chainable<Response>; // 2b
     logoutSilentAPI(refreshToken: string): Chainable<Response>; // 2c
@@ -49,7 +49,6 @@ declare namespace Cypress {
     deleteSessionAPI(userId: string, sessionId: string, token: string): Chainable<Response>; // 9a
     deleteOrphanedSessionsAPI(userId: string, token: string): Chainable<Response>; // 9b
     createGroupAPI(group: GroupData, token: string, settings?: unknown): Chainable<Response>; // 10
-    getGroupByIdAPI(groupId: string, token: string): Chainable<Response>; // 11
     getWsGroupsAPI(token: string): Chainable<Response>; // 12
 
     updateGroupAPI(groupId:string, newGroupName: string, token: string): Chainable<Response>; // 13
@@ -57,7 +56,6 @@ declare namespace Cypress {
     getAdminOfGroupAPI(groupId: string, token: string): Chainable<Response>; // 15
     createWsAPI(groupId: string, ws: WsData, token: string, extra?: object): Chainable<Response>; // 16
     moveWsAPI(ws: string | string[], newGroup: string, token: string): Chainable<Response>; // 17
-    getWsAPI(wsId: string, token: string): Chainable<Response>; // 18
     updateUsersOfWsAPI(wsId: string, level: AccessLevel, userId: string, token: string): Chainable<Response>; // 19
     updateUserListOfWsAPI(wsId: string, list: AccessUser[], token: string): Chainable<Response>; // 19a
     getUsersOfWsAPI(wsId: string, token: string): Chainable<Response>; // 20
@@ -66,7 +64,6 @@ declare namespace Cypress {
     getModulesAPI(token: string): Chainable<Response>; // 23
     getModuleAPI(module: string, token: string): Chainable<Response>; // 24
     createUnitAPI(wsId: string, unit: UnitData, token: string): Chainable<Response>; // 25
-    getUnitsAPI(token: string): Chainable<Response>; // 26
     updateWsSettingsAPI(wsId: string, settings: WsSettings, token: string): Chainable<Response>; // 27
     getWsNormalAPI(wsId: string, token: string): Chainable<Response>; // 28
     getUsersByWsAPI(wsId: string, token: string): Chainable<Response>; // 29
@@ -74,19 +71,27 @@ declare namespace Cypress {
     updateUnitPropertiesAPI(wsId: string, unitId: string, entry: DefinitionUnit, token: string):
     Chainable<Response>; // 36
     getUnitsByWsAPI(wsId: string, token: string): Chainable<Response>; // 37
+    getUnitsWithSubmissionsAPI(wsId: string, token: string): Chainable<Response>;
     getUserWorkspaceAPI(wsId: string, userId: string, token: string): Chainable<Response>;
     moveToAPI(wsOriginId:string, wsDestinyId: string, unitId:string, token:string):Chainable<Response>; // 38
     renameWsAPI(wsId: string, wsName: string, token: string): Chainable<Response>; // 39
     copyToAPI(wsDestinationId:string, copyUnit: CopyUnit, token:string): Chainable<Response>; // 40
     getGroupsOfWsAPI(wsId: string, token:string): Chainable<Response>; // 41
     updateGroupNameOfWsAPI(wsId: string, groupName:string, token:string): Chainable<Response>; // 42
-    getUnitSchemeAPI(wsId: string, unitId: string, token: string): Chainable<Response>; // 43
+    getUnitSchemeAPI(unitId: string, wsId: string, token: string): Chainable<Response>; // 43
     // eslint-disable-next-line max-len
     updateUnitVariablesAPI(unitId: string, wsId: string, variables: Record<string, unknown>[], token: string): Chainable<Response>;
     uploadUnitFilesAPI(wsId: string, fixtures: string[], token: string): Chainable<Response>;
-    updateUnitDefinitionAPI(wsId: string, unitId: string, token: string): Chainable<Response>; // 44
-    getUnitDefinitionAPI(wsId: string, unitId: string, token: string): Chainable<Response>; // 45
-    updateUnitSchemeAPI(wsId: string, unitId: string, token: string): Chainable<Response>; // 46
+    updateUnitDefinitionAPI(
+      unitId: string,
+      wsId: string,
+      token: string,
+      dependencies?: Record<'dependenciesToPlay' | 'dependenciesToEdit', { id: string; type: string }[]>,
+      definitionType?: string
+    ): Chainable<Response>; // 44
+    getUnitDefinitionAPI(unitId: string, wsId: string, token: string): Chainable<Response>; // 45
+    getUnitDefinitionSummaryAPI(unitId: string, wsId: string, token: string): Chainable<Response>; // 45a
+    updateUnitSchemeAPI(unitId: string, wsId: string, token: string, scheme?: string): Chainable<Response>; // 46
     generateMetadataReportAPI(wsId: string, token:string): Chainable<Response>; // 47
     getWsSchemeAPI(wsId: string, token:string): Chainable<Response>; // 48
     getWsCodingBookAPI(units: string[], wsId: string, token:string): Chainable<Response>; // 49
@@ -134,13 +139,12 @@ declare namespace Cypress {
     deleteReviewAPI(wsId:string, reviewId:string, token:string): Chainable<Response> // 74
     getWsForUserAPI(wsId:string, userId:string, token:string): Chainable<Response> // 75
     getReportAPI(token: string): Chainable<Response> // 76
-    getReportAPI(groupId:string, token: string): Chainable<Response> // 76
-    downloadWsAPI(groupId: string, token: string): Chainable<Response>; // 77
+    getGroupReportAPI(groupId: string, token: string): Chainable<Response>; // 77
     downloadWsUnitsAPI(wsId: string, downloadQuery: string, token: string): Chainable<Response>; // 78
     deleteUnitsAPI(ids: string[], wsId: string, token: string): Chainable<Response>; // 79
     getMyData(token:string): Chainable<Response>; // 80
     updateMyData(token:string, data:MyData): Chainable<Response>; // 81
-    getWsByUserAPI(id: string, token: string): Chainable<Response>; // 82
+    getWsByUserAPI(groupId: string, id: string, token: string): Chainable<Response>; // 82
     // eslint-disable-next-line max-len
     updateWsByUserAPI(id: string, groupId: string, levels: number[], wsIds: string[], token: string): Chainable<Response>; // 83
     uploadUnitsAPI(wsId: string, filename:string, token:string): Chainable<Response>; // 84
@@ -148,6 +152,7 @@ declare namespace Cypress {
     importUnitsAPI(wsId: string, zipContent: string, token: string): Chainable<Response>;
     getUnitExportContentsAPI(wsId: string, token: string): Chainable<Response>;
     getAdminUnitsAPI(token: string): Chainable<Response>;
+    getAdminWorkspacesAPI(token: string): Chainable<Response>;
     getAdminUnitItemsAPI(token: string): Chainable<Response>;
     getGroupsByUserAPI(id: string, token: string): Chainable<Response>; // 85
     updateGroupsByUserAPI(id: string, groupIds: string[], token: string): Chainable<Response>; // 86
@@ -158,14 +163,55 @@ declare namespace Cypress {
 
     getSettingConfigAPI(token:string): Chainable<Response>; // 100
     updateSettingConfigAPI(token:string, hour: number): Chainable<Response>; // 101
+    patchSettingConfigAPI(config: object, token: string): Chainable<Response>; // 101
+    patchSettingEffectsAPI(effects: { snowfall: boolean }, token: string): Chainable<Response>;
+    getSettingUnitValidationAPI(token: string): Chainable<Response>;
+    patchSettingUnitValidationAPI(validation: object, token: string): Chainable<Response>;
     getSettingLogoAPI(token:string): Chainable<Response>; // 102
     updateSettingLogoAPI(token:string, color: string): Chainable<Response>; // 103
     getSettingUnitExportAPI(token:string): Chainable<Response>; // 104
     updateSettingUnitExportAPI(token:string, unitExport:UnitExport): Chainable<Response>; // 105
     getSettingMissingProfilesAPI(token:string): Chainable<Response>; // 106
     updateSettingMissingProfilesAPI(token:string, profile:string): Chainable<Response>; // 107
-    addPackageAPI(resource:string, token:string): Chainable<Response>; // 108
+    addPackageAPI(
+      resource:string,
+      token:string,
+      options?: { fileName?: string; packageName?: string; overwrite?: boolean }
+    ): Chainable<Response>; // 108
     getPackageAPI(token:string): Chainable<Response>; // 109
     deletePackageAPI(token:string, packageId:string): Chainable<Response>; // 110
+    patchPackageNameAPI(packageId: string, packageName: string, token: string): Chainable<Response>; // 110a
+    getPackageDefaultsAPI(token: string): Chainable<Response>; // 110a
+    setPackageDefaultsAPI(defaults: Record<string, string>, token: string): Chainable<Response>; // 110a
+    getPackageGroupsAPI(token: string): Chainable<Response>; // 110a
+    getWsPackageNamesAPI(wsId: string, token: string): Chainable<Response>; // 110a
+    getWsPackageFileAPI(wsId: string, path: string): Chainable<Response>; // 110a
+    getEmailTemplateAPI(token: string): Chainable<Response>; // 111
+    patchEmailTemplateAPI(template: object, token: string): Chainable<Response>; // 111
+    getProfilesRegistryAPI(token: string): Chainable<Response>; // 112
+    patchProfilesRegistryAPI(registry: { csvUrl: string }, token: string): Chainable<Response>; // 112
+    getRichNoteTagsAPI(token: string, groupId?: string): Chainable<Response>; // 113
+    getRichNoteTagsConfigAPI(token: string): Chainable<Response>; // 114
+    patchRichNoteTagsConfigAPI(tags: string | string[] | object[], token: string): Chainable<Response>; // 114
+    postActivityAPI(token: string): Chainable<Response>;
+    getGroupUnitsAPI(groupId: string, token: string): Chainable<Response>;
+    getGroupUnitItemsAPI(groupId: string, token: string): Chainable<Response>;
+    patchUnitsGroupNameAPI(wsId: string, name: string, unitIds: string[], token: string): Chainable<Response>;
+    downloadUnitsJsonAPI(wsId: string, downloadQuery: string, token: string): Chainable<Response>;
+    getUnitItemsAPI(wsId: string, unitId: string, token: string, withoutMetadata?: boolean): Chainable<Response>;
+    getUnitItemCommentsAPI(wsId: string, unitId: string, token: string): Chainable<Response>;
+    setReviewConfigAPI(
+      wsId: string,
+      review: ReviewData,
+      reviewConfig: Record<string, boolean>,
+      token: string
+    ): Chainable<Response>;
+    getReviewUnitItemsAPI(
+      reviewId: string,
+      unitId: string,
+      token: string,
+      withoutMetadata?: boolean
+    ): Chainable<Response>;
+    getReviewCommentVotersAPI(reviewId: string, unitId: string, commentId: string, token: string): Chainable<Response>;
   }
 }

@@ -265,12 +265,12 @@ describe('UnitXmlDownloadClass', () => {
       zip = new AdmZip();
     });
 
-    it('should describe a unit without definition in its XML, with no definition file', () => {
+    it('should describe a unit without definition in its XML, with no definition file and no date (#2261)', () => {
       UnitXmlDownloadClass.addUnitDefinition(
         { definition: '' } as UnitDefinitionDto, unitXml, { ...unit, player: 'P', lastChangedDefinition: changed }, zip
       );
 
-      expect(unitXml.toString()).toContain(`<Definition player="P" editor="" lastChange="${changed.toISOString()}"/>`);
+      expect(unitXml.toString()).toContain('<Definition player="P" editor=""/>');
       expect(files()).toEqual([]);
     });
 
@@ -314,6 +314,17 @@ describe('UnitXmlDownloadClass', () => {
       expect($('CodingSchemeRef').attr()).toEqual({ schemer: '' });
       expect($('CodingSchemeRef').text()).toBe('K1.vocs');
       expect(files()).toEqual(['K1.vocs']);
+    });
+
+    it('should name the schemer of a unit without scheme, but no date of a change to it (#2261)', () => {
+      UnitXmlDownloadClass.addScheme(
+        { scheme: '' } as UnitSchemeDto, unitXml, { ...unit, schemer: 'iqb-schemer@2.8', lastChangedScheme: changed }, zip
+      );
+
+      const $ = load(unitXml.toString(), { xml: true });
+      expect($('CodingSchemeRef').attr()).toEqual({ schemer: 'iqb-schemer@2.8' });
+      expect($('CodingSchemeRef').text()).toBe('');
+      expect(files()).toEqual([]);
     });
 
     it('should leave out the reference of a unit with neither scheme nor schemer', () => {

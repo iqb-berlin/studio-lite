@@ -9,11 +9,12 @@ import {
 } from 'rxjs';
 import { createMock } from '@golevelup/ts-jest';
 import { UnitPropertiesDto } from '@studio-lite-lib/api-dto';
+import { UnitDependency } from '@studio-lite/shared-code';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { Router, UrlCreationOptions, UrlTree } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Overlay } from '@angular/cdk/overlay';
 import { ShowCodingResultsComponent } from '@iqb/ngx-coding-components';
 import { CodingSchemeFactory } from '@iqb/responses';
@@ -24,7 +25,7 @@ import { WorkspaceBackendService } from '../../services/workspace-backend.servic
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitStoresService } from '../../services/unit-stores.service';
 import { UnitSchemeStore } from '../../classes/unit-scheme-store';
-import { UnitMetadataStore } from '../../classes/unit-metadata-store';
+import { UnitPropertiesStore } from '../../classes/unit-properties-store';
 import { PreviewService } from '../../services/preview.service';
 import { ModuleService } from '../../../../services/module.service';
 import { AppService } from '../../../../services/app.service';
@@ -87,7 +88,7 @@ describe('UnitPreviewComponent', () => {
 
     unitStoresStub = {
       changed: jest.fn().mockReturnValue(false),
-      metadataStore: () => undefined,
+      propertiesStore: () => undefined,
       definitionStore$: new Subject<void>(),
       loadDefinitionStore: jest.fn().mockReturnValue(of(undefined)),
       loadSchemeStore: jest.fn().mockReturnValue(of(undefined))
@@ -329,6 +330,28 @@ describe('UnitPreviewComponent', () => {
       expect(moduleServiceStub.getModuleHtml).toHaveBeenCalledWith(calcWidget);
     }));
 
+    // Listed oldest first, as the API sends them: the old version stayed in use beside the new one (#2225)
+    it('opens the newest version of a widget installed in two', fakeAsync(() => {
+      const calcWidget = (key: string) => ({
+        key,
+        sortKey: key,
+        metadata: { id: 'calc', model: 'CALC', type: 'WIDGET' }
+      }) as VeronaModuleClass;
+      const older = calcWidget('calc@1.0');
+      const newer = calcWidget('calc@1.1');
+      moduleServiceStub.widgets = { 'calc@1.0': older, 'calc@1.1': newer };
+      jest.spyOn(TestBed.inject(Overlay), 'create').mockReturnValue({
+        attach: jest.fn().mockReturnValue({ instance: {} }),
+        dispose: jest.fn()
+      } as never);
+
+      component.handleWidgetCall({ callId: 'c5', widgetType: 'CALC' });
+      tick();
+
+      expect(moduleServiceStub.getModuleHtml).toHaveBeenCalledWith(newer);
+      expect(moduleServiceStub.getModuleHtml).not.toHaveBeenCalledWith(older);
+    }));
+
     it('warns when no matching widget is found', fakeAsync(() => {
       moduleServiceStub.widgets = {};
       (moduleServiceStub.loadWidgets as jest.Mock).mockResolvedValue(undefined);
@@ -474,6 +497,24 @@ describe('UnitPreviewComponent', () => {
 
       expect(component.pageList).toEqual([]);
     });
+
+    // The progress on screen stays until the restarted player reports. What it leaves out then is the
+    // none it was started with, not the progress from before the restart (#2169).
+    it('should take the progress a restarted player leaves out as the none it was started with', () => {
+      component.postMessageTarget = { postMessage: jest.fn() } as never;
+      component.playerApiVersion = 6;
+      component.setPresentationStatus('complete');
+
+      component.postStore(store);
+      const untilReport = component.presentationProgress;
+      component.handleIncomingMessage(new MessageEvent('message', {
+        data: { type: 'vopStateChangedNotification', unitState: { dataParts: {} } },
+        source: fixture.nativeElement.querySelector('iframe').contentWindow
+      }));
+
+      expect(untilReport).toBe('complete');
+      expect(component.presentationProgress).toBe('none');
+    });
   });
 
   // Player spec 7.0 writes the values of its enumerations in capitals; older players keep the spelling
@@ -612,6 +653,120 @@ describe('UnitPreviewComponent', () => {
     });
   });
 
+  // What the unit needs to be played and the studio does not have (#1602).
+  describe('dependency warning', () => {
+    const storeWith = (dependenciesToPlay: UnitDependency[]) => ({
+      getData: () => ({ definition: 'def', dependenciesToPlay })
+    }) as never;
+    const calc = new VeronaModuleClass({
+      key: 'calc@1.0',
+      sortKey: 'calc@1.0',
+      metadata: {
+        id: 'calc', version: '1.0.0', model: 'CALC', type: 'WIDGET'
+      }
+    } as never);
+
+    beforeEach(() => {
+      component.postMessageTarget = { postMessage: jest.fn() } as never;
+      component.playerApiVersion = 6;
+      moduleServiceStub.widgets = { 'calc@1.0': calc };
+    });
+
+    it('should name the packages, widgets and files the studio does not have, each kind in a sentence', () => {
+      backendServiceStub.getResourcePackageNames = jest.fn().mockReturnValue(of(['Videos']));
+      const instant = jest.spyOn(TestBed.inject(TranslateService), 'instant');
+
+      component.postStore(storeWith([
+        { id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' },
+        { id: 'videos.itcr.zip', type: 'FILE_TO_UNPACK' },
+        { id: 'CALC', type: 'WIDGET' },
+        { id: 'PERIODIC_TABLE', type: 'WIDGET' },
+        { id: 'sheet.pdf', type: 'FILE' }
+      ]));
+
+      // which package serves a name depends on the workspace's group (#1358)
+      expect(backendServiceStub.getResourcePackageNames).toHaveBeenCalledWith(7);
+      expect(instant).toHaveBeenCalledWith('workspace.dependencies-missing-packages', { names: 'GeoGebra.itcr.zip' });
+      expect(instant).toHaveBeenCalledWith('workspace.dependencies-missing-widgets', { names: 'PERIODIC_TABLE' });
+      expect(instant).toHaveBeenCalledWith('workspace.dependencies-missing-files', { names: 'sheet.pdf' });
+      expect(component.dependencyWarning()).toBe([
+        'workspace.dependencies-missing-packages',
+        'workspace.dependencies-missing-widgets',
+        'workspace.dependencies-missing-files',
+        'workspace.dependencies-missing-hint',
+        'workspace.dependencies-missing-install-hint'
+      ].join(' '));
+    });
+
+    it('should leave out the sentence of a kind of which nothing is missing', () => {
+      backendServiceStub.getResourcePackageNames = jest.fn().mockReturnValue(of([]));
+
+      component.postStore(storeWith([{ id: 'PERIODIC_TABLE', type: 'WIDGET' }]));
+
+      expect(component.dependencyWarning()).toBe([
+        'workspace.dependencies-missing-widgets',
+        'workspace.dependencies-missing-hint',
+        'workspace.dependencies-missing-install-hint'
+      ].join(' '));
+    });
+
+    // other files the studio does not keep, so nobody can install them there (#1602)
+    it('should not point to the administration for files alone', () => {
+      backendServiceStub.getResourcePackageNames = jest.fn().mockReturnValue(of([]));
+
+      component.postStore(storeWith([{ id: 'sheet.pdf', type: 'FILE' }]));
+
+      expect(component.dependencyWarning())
+        .toBe('workspace.dependencies-missing-files workspace.dependencies-missing-hint');
+    });
+
+    it('should say nothing when the studio has everything the unit needs', () => {
+      backendServiceStub.getResourcePackageNames = jest.fn().mockReturnValue(of(['GeoGebra']));
+
+      component.postStore(storeWith([
+        { id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }, { id: 'CALC', type: 'WIDGET' }
+      ]));
+
+      expect(component.dependencyWarning()).toBe('');
+    });
+
+    // what the studio has is read once per workspace, a failed read not kept: installed-dependencies.service.spec.ts
+    it('should not name packages when their list cannot be read', () => {
+      backendServiceStub.getResourcePackageNames = jest.fn().mockReturnValue(of(null));
+
+      component.postStore(storeWith([{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }]));
+
+      expect(component.dependencyWarning()).toBe('');
+    });
+
+    // a list that could not be read hides only what it would tell (#2198)
+    it('should still name the packages the studio lacks when the widgets cannot be read', fakeAsync(() => {
+      moduleServiceStub.widgets = {};
+      moduleServiceStub.loadWidgets = jest.fn().mockResolvedValue(false);
+      backendServiceStub.getResourcePackageNames = jest.fn().mockReturnValue(of([]));
+
+      component.postStore(storeWith([
+        { id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }, { id: 'PERIODIC_TABLE', type: 'WIDGET' }
+      ]));
+      tick();
+
+      expect(component.dependencyWarning()).toBe([
+        'workspace.dependencies-missing-packages',
+        'workspace.dependencies-missing-hint',
+        'workspace.dependencies-missing-install-hint'
+      ].join(' '));
+    }));
+
+    it('should not ask for the packages of a unit that needs nothing', () => {
+      backendServiceStub.getResourcePackageNames = jest.fn().mockReturnValue(of([]));
+
+      component.postStore(storeWith([]));
+
+      expect(backendServiceStub.getResourcePackageNames).not.toHaveBeenCalled();
+      expect(component.dependencyWarning()).toBe('');
+    });
+  });
+
   describe('onLoadUnitProperties', () => {
     it('should drop the page list of the unit left behind', () => {
       component.setPageList(['p1', 'p2', 'p3'], 'p1');
@@ -624,7 +779,7 @@ describe('UnitPreviewComponent', () => {
     it('should name the player it loads for the unit', () => {
       const playerKey = 'iqb-player-aspect@3.0';
       moduleServiceStub.players = { [playerKey]: createMock<VeronaModuleClass>() };
-      jest.spyOn(unitStoresStub, 'metadataStore').mockReturnValue(createMock<UnitMetadataStore>({
+      jest.spyOn(unitStoresStub, 'propertiesStore').mockReturnValue(createMock<UnitPropertiesStore>({
         getData: () => ({ id: 5, player: playerKey }) as UnitPropertiesDto
       }));
 
@@ -637,7 +792,7 @@ describe('UnitPreviewComponent', () => {
     it('should name no player for a unit without one', () => {
       moduleServiceStub.players = { 'iqb-player-aspect@3.0': createMock<VeronaModuleClass>() };
       component.playerName = 'iqb-player-aspect@3.0';
-      jest.spyOn(unitStoresStub, 'metadataStore').mockReturnValue(createMock<UnitMetadataStore>({
+      jest.spyOn(unitStoresStub, 'propertiesStore').mockReturnValue(createMock<UnitPropertiesStore>({
         getData: () => ({ id: 6, player: '' }) as UnitPropertiesDto
       }));
 

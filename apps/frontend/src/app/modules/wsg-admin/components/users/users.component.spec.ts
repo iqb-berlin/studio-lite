@@ -4,6 +4,7 @@ import {
   Component, Input, Output, EventEmitter
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSort } from '@angular/material/sort';
 import { TranslateModule } from '@ngx-translate/core';
 import { of, BehaviorSubject, Subject } from 'rxjs';
 import { UserFullDto, UsersWorkspaceInListDto } from '@studio-lite-lib/api-dto';
@@ -111,6 +112,26 @@ describe('UsersComponent', () => {
     expect(component.objectsDatasource.data).toEqual(users);
   });
 
+  it('should sort the name column by the name shown (#2145)', () => {
+    const users = [
+      { id: 1, name: 'bert' },
+      {
+        id: 2, name: 'zoe', lastName: 'Abel', firstName: 'Zoe'
+      },
+      { id: 3, name: 'anna', lastName: 'Zimmer' }
+    ] as UserFullDto[];
+    mockBackendService.getUsersFull.mockReturnValue(of(users));
+    fixture.detectChanges();
+
+    const sorted = component.objectsDatasource
+      .sortData(users.slice(), { active: 'lastName', direction: 'asc' } as MatSort);
+
+    expect(sorted.map(user => user.name)).toEqual(['zoe', 'bert', 'anna']);
+    const shownNames = [...fixture.nativeElement.querySelectorAll('.mat-column-displayName.mat-mdc-cell')]
+      .map((cell: HTMLElement) => cell.textContent?.trim());
+    expect(shownNames).toEqual(['bert', 'Abel, Zoe', 'Zimmer']);
+  });
+
   it('should render one radio button per access level in each row', () => {
     mockBackendService.getWorkspaces.mockReturnValue(of([{ id: 1, name: 'ws1', groupId: 1 }]));
 
@@ -139,7 +160,9 @@ describe('UsersComponent', () => {
     component.tableSelectionRow.select(user);
 
     expect(component.selectedUser).toBe(1);
-    expect(mockBackendService.getWorkspacesByUser).toHaveBeenCalledWith(1);
+    // the rights of the user in the group of the page (#1216)
+    expect(mockBackendService.getWorkspacesByUser)
+      .toHaveBeenCalledWith(mockWsgAdminService.selectedWorkspaceGroupId.value, 1);
   });
 
   it('should set selectedUser to 0 when deselected', () => {
@@ -190,7 +213,7 @@ describe('UsersComponent', () => {
       workspacesOfUser2 = new Subject<UsersWorkspaceInListDto[] | null>();
       mockBackendService.getWorkspaces.mockReturnValue(of([{ id: 1, name: 'ws1', groupId: 1 }]));
       mockBackendService.getWorkspacesByUser
-        .mockImplementation((id: number) => (id === 1 ? workspacesOfUser1 : workspacesOfUser2));
+        .mockImplementation((groupId: number, id: number) => (id === 1 ? workspacesOfUser1 : workspacesOfUser2));
       fixture.detectChanges();
     });
 
@@ -318,7 +341,8 @@ describe('UsersComponent', () => {
 
     component.saveWorkspaces();
 
-    expect(mockBackendService.setWorkspacesByUser).toHaveBeenCalled();
+    expect(mockBackendService.setWorkspacesByUser)
+      .toHaveBeenCalledWith(mockWsgAdminService.selectedWorkspaceGroupId.value, 1, []);
     expect(mockSnackBar.open).toHaveBeenCalledWith('access-rights.changed', '', { duration: 1000 });
   });
 

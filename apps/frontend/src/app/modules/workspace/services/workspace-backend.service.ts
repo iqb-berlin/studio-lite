@@ -13,10 +13,11 @@ import {
   RequestReportDto,
   ReviewFullDto,
   ReviewInListDto,
-  UnitDefinitionDto,
+  UnitDefinitionDto, UnitDefinitionSummaryDto,
   UnitDownloadSettingsDto,
   UnitExportContentsDto,
   UnitInListDto,
+  UnitMetadataValues,
   UnitPropertiesDto,
   UnitSchemeDto,
   UsersInWorkspaceDto,
@@ -65,7 +66,7 @@ export class WorkspaceBackendService {
 
   getMissingsProfiles():Observable<MissingsProfilesDto[]> {
     return this.http
-      .get<MissingsProfilesDto[]>(`${this.serverUrl}admin/settings/missings-profiles`)
+      .get<MissingsProfilesDto[]>(`${this.serverUrl}settings/missings-profiles`)
       .pipe(
         catchError(() => of([]))
       );
@@ -268,6 +269,18 @@ export class WorkspaceBackendService {
     return of(null);
   }
 
+  /** Whether the unit has a definition, and its format -- without the definition (#2135). */
+  getUnitDefinitionSummary(workspaceId: number, unitId: number): Observable<UnitDefinitionSummaryDto | null> {
+    if (workspaceId > 0 && unitId > 0) {
+      return this.http
+        .get<UnitDefinitionSummaryDto>(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/definition-summary`)
+        .pipe(
+          catchError(() => of(null))
+        );
+    }
+    return of(null);
+  }
+
   getUnitScheme(workspaceId: number, unitId: number): Observable<UnitSchemeDto | null> {
     if (workspaceId > 0 && unitId > 0) {
       return this.http
@@ -283,6 +296,32 @@ export class WorkspaceBackendService {
     return this.http
       .patch(`${this.serverUrl}workspaces/${workspaceId}/units/${unitData.id}/properties`, unitData)
       .pipe(succeeded());
+  }
+
+  /** The unit's metadata, its profiles and items, wherever the server holds them (#2200). */
+  getUnitMetadata(workspaceId: number, unitId: number): Observable<UnitMetadataValues | null> {
+    if (!(workspaceId > 0 && unitId > 0)) return of(null);
+    return this.http
+      .get<UnitMetadataValues>(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/metadata`)
+      .pipe(
+        catchError(() => of(null))
+      );
+  }
+
+  /**
+   * Saves the unit's metadata and answers them as the server stored them, the items it created with
+   * their uuids; null when the save failed (#1830, #2200).
+   */
+  setUnitMetadata(
+    workspaceId: number,
+    unitId: number,
+    metadata: UnitMetadataValues
+  ): Observable<UnitMetadataValues | null> {
+    return this.http
+      .patch<UnitMetadataValues>(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/metadata`, metadata)
+      .pipe(
+        catchError(() => of(null))
+      );
   }
 
   uploadUnits(workspaceId: number, files: FileList | null): Observable<RequestReportDto | number> {
@@ -303,7 +342,7 @@ export class WorkspaceBackendService {
             if (event.type === HttpEventType.Response) {
               return event.body || {
                 source: 'upload-units',
-                messages: [{ objectKey: '', messageKey: 'upload-units.request-error' }]
+                messages: [{ objectKey: '', messageKey: 'unit-upload.request-error' }]
               };
             }
             return 0;
@@ -367,8 +406,23 @@ export class WorkspaceBackendService {
       .pipe(succeeded());
   }
 
-  getDirectDownloadLink(): string {
-    return `${this.serverUrl}packages/`;
+  /**
+   * Where a module of this workspace finds the resource packages (#1358): `<package name>/<path>`
+   * appended, the package that serves the name in the workspace's group.
+   */
+  getDirectDownloadLink(workspaceId: number): string {
+    return `${this.serverUrl}workspaces/${workspaceId}/packages/`;
+  }
+
+  /**
+   * The package names units of the workspace can give and find served, for the preview's check of
+   * what a unit needs (#1602, #1358). Null when they could not be read: unknown is not missing, and
+   * the preview then warns about nothing.
+   */
+  getResourcePackageNames(workspaceId: number): Observable<string[] | null> {
+    return this.http
+      .get<string[]>(`${this.serverUrl}workspaces/${workspaceId}/resource-packages`)
+      .pipe(catchError(() => of(null)));
   }
 
   getUnitGroups(workspaceId: number): Observable <string[]> {
@@ -440,6 +494,19 @@ export class WorkspaceBackendService {
       );
   }
 
+  /**
+   * Whether the unit has rich notes, counted by the server rather than read: they may embed images.
+   * undefined when the server does not answer (#2135).
+   */
+  hasUnitRichNotes(workspaceId: number, unitId: number): Observable<boolean | undefined> {
+    return this.http
+      .get<number>(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes/count`)
+      .pipe(
+        map(count => count > 0),
+        catchError(() => of(undefined))
+      );
+  }
+
   addUnitRichNote(workspaceId: number, unitId: number, newNote: CreateUnitRichNoteDto): Observable<number | null> {
     return this.http
       .post<number>(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes`, newNote)
@@ -477,7 +544,7 @@ export class WorkspaceBackendService {
       params = params.set('workspaceGroupId', workspaceGroupId.toString());
     }
     return this.http
-      .get<UnitRichNoteTagDto[]>(`${this.serverUrl}admin/settings/unit-rich-note-tags`, { params })
+      .get<UnitRichNoteTagDto[]>(`${this.serverUrl}settings/unit-rich-note-tags`, { params })
       .pipe(
         catchError(() => of([]))
       );

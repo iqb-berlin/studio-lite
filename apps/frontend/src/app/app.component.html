@@ -18,10 +18,11 @@
              [matTooltip]="e.message">
           <mat-icon class="error-icon" [color]="'warn'">error_outline</mat-icon>
           <span>{{('app-http-error.' + e.status) | translate}}</span>
-          @if (e.status | isInArray: [401, 403, 410]) {
+          @if (e.status | isInArray: [401, 410]) {
             <button mat-raised-button
                     [color]="'primary'"
-                    (click)="logout_from_error()">
+                    studioLiteLoginAgain
+                    data-cy="error-login">
               {{'app-http-error.login' | translate}}
             </button>
           }
@@ -83,9 +84,13 @@
             icon="construction"></studio-lite-wrapped-icon>
         </button>
       }
-      @if (appService.authData.userId) {
-        <studio-lite-user-menu></studio-lite-user-menu>
-      }
+    }
+    <!-- the language next to last, before the user's menu; in a review as well, only a printout has none (#2175) -->
+    @if (currentRoutePath !== 'print') {
+      <studio-lite-language-menu></studio-lite-language-menu>
+    }
+    @if (currentRoutePath !== 'review' && currentRoutePath !== 'print' && appService.authData.userId) {
+      <studio-lite-user-menu></studio-lite-user-menu>
     }
     </div>
   </div>
