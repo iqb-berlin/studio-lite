@@ -79,7 +79,8 @@
     },
     "export-problems": {
       "title": "Probleme vor dem Export",
-      "intro-scheme": "Diese Aufgaben lassen sich mit ihrem Kodierschema nicht kodieren: Der Schemer weist es zurück, oder es ist nicht lesbar. Die übrigen Aufgaben sind davon nicht betroffen."
+      "intro-scheme": "Diese Aufgaben lassen sich mit ihrem Kodierschema nicht kodieren: Der Schemer weist es zurück, oder es ist nicht lesbar. Die übrigen Aufgaben sind davon nicht betroffen.",
+      "intro-key": "Diese Aufgaben haben einen Kurznamen, der im XML keine gültige ID ist. Die übrigen Aufgaben sind davon nicht betroffen."
     },
     "variable-id-conflicts": {
       "intro-xml": "Im XML dieser Aufgaben haben zwei Variablen dieselbe ID. Das Testcenter nimmt solche Aufgaben ab Version 19 nicht an. Die übrigen Aufgaben sind davon nicht betroffen.",
@@ -698,6 +699,7 @@
     "key-too-short": "Der Kurzname „{{key}}“ ist kürzer als die vorgesehenen {{min}} Zeichen.",
     "key-too-long": "Der Kurzname „{{key}}“ ist länger als {{max}} Zeichen und lässt sich so nicht speichern.",
     "key-format": "Der Kurzname „{{key}}“ weicht vom vorgesehenen Format ab: ein Buchstabe am Anfang, danach nur Buchstaben (A–Z, a–z), Ziffern, _ und -.",
+    "key-not-xml-id": "Der Kurzname „{{key}}“ ist im XML-Export keine gültige ID: Das Testcenter nimmt die Aufgabe so nicht an. Gültig ist ein Kurzname, der mit einem Buchstaben oder _ beginnt und sonst nur Buchstaben, Ziffern, _, - und . enthält.",
     "key-taken": "Der Kurzname „{{key}}“ ist in diesem Arbeitsbereich schon vergeben.",
     "no-definition": "Die Aufgabe hat noch keinen Inhalt.",
     "definition-not-loaded": "Der Inhalt der Aufgabe konnte nicht geladen werden.",

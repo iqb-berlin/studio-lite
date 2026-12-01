@@ -660,7 +660,7 @@ describe('UnitCheckComponent', () => {
     expect(Array.from(
       sectionOf('properties')?.querySelectorAll('[data-cy="unit-check-finding-text"]') ?? [],
       finding => finding.textContent
-    )).toEqual(['unit-check.key-format']);
+    )).toEqual(['unit-check.key-not-xml-id']);
   }));
 
   // the list of units can arrive after the unit, when it is opened by its address (#1842)

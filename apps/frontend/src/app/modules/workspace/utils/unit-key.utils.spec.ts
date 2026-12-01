@@ -36,20 +36,24 @@ describe('checkUnitKey', () => {
     expect(findingKeys('A'.repeat(20))).toEqual([]);
   });
 
-  // a key the form marks is saved all the same, and older units have such keys (#1842): a hint
-  it('names a key that does not start with a letter as a hint', () => {
+  // the export writes the key as the <Id> of the unit XML, an xs:ID: the testcenter rejects the unit (#2266).
+  // Which keys are no xs:ID, xml-name.utils.spec.ts answers.
+  it('names a key the testcenter rejects as a problem, without the hint on the format', () => {
     expect(checkUnitKey('00_INVALID_NAME', 9, unitList)).toEqual([
-      { key: 'unit-check.key-format', params: { key: '00_INVALID_NAME' }, level: 'hint' }
+      { key: 'unit-check.key-not-xml-id', params: { key: '00_INVALID_NAME' } }
     ]);
   });
 
-  it('names a key with a character the form does not allow', () => {
-    expect(findingKeys('UNIT 09')).toEqual(['unit-check.key-format']);
-    expect(findingKeys('UNIT_ä')).toEqual(['unit-check.key-format']);
+  // a key the form marks is saved all the same, and older units have such keys (#1842): a hint, where the
+  // testcenter takes it
+  it('names a key in another format the testcenter takes as a hint', () => {
+    expect(checkUnitKey('UNIT_ä', 9, unitList)).toEqual([
+      { key: 'unit-check.key-format', params: { key: 'UNIT_ä' }, level: 'hint' }
+    ]);
   });
 
   it('names every rule a key breaks', () => {
-    expect(findingKeys('0')).toEqual(['unit-check.key-too-short', 'unit-check.key-format']);
+    expect(findingKeys('0')).toEqual(['unit-check.key-too-short', 'unit-check.key-not-xml-id']);
   });
 
   // the save is refused: a problem, not a hint

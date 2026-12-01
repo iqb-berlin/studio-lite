@@ -5,14 +5,17 @@ import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/t
 /**
  * The element's internal id 05 and the derived variable's alias 05 are each unique in their own
  * list, but both export formats write both as an id; the Testcenter from version 19 rejects the
- * XML (#2119). A spec of its own: the unit with the conflict must not reach the units of the other
- * export tests, also when this one fails before its end.
+ * XML (#2119), as it rejects a unit whose key is no xs:ID (#2266). A spec of its own: the unit with
+ * the conflict must not reach the units of the other export tests, also when this one fails before
+ * its end.
  */
-describe('Workspace Unit Export: ids written twice', () => {
+describe('Workspace Unit Export: problems named before the export', () => {
   const conflictUnit = { shortname: 'EXP_ID05', name: 'Doppelte ID', group: '' };
   // two elements of one name: the export writes them under their internal ids, but the schemer
   // rejects the coding (#2135)
   const nameTwiceUnit = { shortname: 'EXP_NAME', name: 'Doppelter Name', group: '' };
+  // a key the unit XML cannot carry as its id, an xs:ID: the testcenter rejects the unit (#2266)
+  const keyUnit = { shortname: '00_EXP', name: 'Ziffer vorn', group: '' };
   // a code, so that the schemer finds nothing missing in a coding
   const code = {
     id: 1,
@@ -28,7 +31,7 @@ describe('Workspace Unit Export: ids written twice', () => {
   });
 
   before(() => {
-    createTestBaseAPI({ units: [conflictUnit, nameTwiceUnit] }).then(base => {
+    createTestBaseAPI({ units: [conflictUnit, nameTwiceUnit, keyUnit] }).then(base => {
       const [unitId, nameTwiceId] = base.unitIds;
       cy.updateUnitVariablesAPI(unitId, base.wsId, [{
         id: '05', alias: '_00a', type: 'string', format: '', multiple: true, nullable: false, values: []
@@ -110,5 +113,22 @@ describe('Workspace Unit Export: ids written twice', () => {
     cy.get('[data-cy="export-problems-export-anyway"]').click();
     waitForSuccess('@downloadNameTwiceReq');
     cy.get('[data-cy="workspace-export-unit-button"]').should('not.exist');
+  });
+
+  it('names a unit whose key the unit XML cannot carry (#2266)', () => {
+    cy.visitWs(primaryWorkspace);
+    cy.contains('.unit-row, mat-row', keyUnit.shortname, { timeout: 15000 }).should('be.visible');
+    goToWsMenu();
+    cy.get('[data-cy="workspace-edit-unit-download-unit"]').should('be.visible').click();
+    selectListUnits([keyUnit.shortname]);
+    cy.get('mat-radio-button[value="xml"]').click();
+
+    cy.get('[data-cy="workspace-export-unit-button"]').click();
+    cy.get('[data-cy="export-problems-unit"]')
+      .should('contain.text', keyUnit.shortname)
+      .find('[data-cy="export-key-problem"]')
+      .should('contain.text', 'Das Testcenter nimmt die Aufgabe so nicht an');
+    cy.get('[data-cy="export-problems-cancel"]').click();
+    cy.get('[data-cy="export-problems-unit"]').should('not.exist');
   });
 });

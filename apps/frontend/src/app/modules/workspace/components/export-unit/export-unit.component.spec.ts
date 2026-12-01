@@ -414,67 +414,34 @@ describe('ExportUnitComponent', () => {
       expect(dialogRef.close).toHaveBeenCalledWith(component.unitExportSettings);
     });
 
-    // the schemer rejects the coding: coding with the exported scheme fails (#2135)
-    it('names a chosen unit whose coding the schemer rejects, in the words of the unit check', () => {
-      answerProblemsDialog(false);
-      reportProblems([{
-        ...conflictIn(3), variableIdConflicts: [], schemeProblems: [{ type: 'NAME_TWICE', variable: 'text_1' }]
-      }]);
-
-      component.download();
-
-      expect(openDialog).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-        data: {
-          units: [{
-            id: 3,
-            key: 'GL_NC08',
-            name: 'Markieren',
-            conflicts: [],
-            schemeProblems: [{ key: 'unit-check.scheme-problem.NAME_TWICE', params: { variable: 'text_1' } }]
-          }],
-          exportFormat: 'xml'
-        }
-      }));
-    });
-
-    // without the scheme in the export, nothing codes with it
-    it('leaves the rejected coding out when the scheme is not exported, but not the ids', () => {
-      answerProblemsDialog(false);
-      const schemeProblems: UnitExportContentsDto['schemeProblems'] = [{ type: 'NAME_TWICE', variable: 'text_1' }];
-      reportProblems([
-        { ...conflictIn(3), variableIdConflicts: [], schemeProblems },
-        { ...conflictIn(4), schemeProblems }
-      ]);
-      component.unitExportSettings.unitIdList = [3, 4];
-      component.workspaceService.unitList = { '': [{ id: 3, key: 'A' }, { id: 4, key: 'B' }] };
-      component.setFileSelection({ addCodingScheme: false });
-
-      component.download();
-
-      expect(openDialog).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-        data: {
-          units: [{
-            id: 4,
-            key: 'B',
-            name: undefined,
-            conflicts: conflictIn(4).variableIdConflicts,
-            schemeProblems: []
-          }],
-          exportFormat: 'xml'
-        }
-      }));
-    });
-
+    // an unset choice exports the scheme (#2135): only a scheme left out drops what the schemer rejects
     it('exports at once when the scheme is not exported and its rejection is the only problem', () => {
       answerProblemsDialog(false);
       reportProblems([{
         ...conflictIn(3), variableIdConflicts: [], schemeProblems: [{ type: 'NAME_TWICE', variable: 'text_1' }]
       }]);
-      component.setFileSelection({ addCodingScheme: false });
 
       component.download();
+      expect(openDialog).toHaveBeenCalledTimes(1);
 
-      expect(openDialog).not.toHaveBeenCalled();
+      component.setFileSelection({ addCodingScheme: false });
+      component.download();
+      expect(openDialog).toHaveBeenCalledTimes(1);
+      expect(dialogRef.close).toHaveBeenCalledWith(component.unitExportSettings);
+    });
+
+    // the unit XML carries the key as its id (#2266); the JSON has no xs:ID
+    it('names a key the testcenter rejects only before an XML export', () => {
+      component.workspaceService.unitList = { '': [{ id: 3, key: '00_ALT' }] };
+      answerProblemsDialog(false);
+      reportProblems([]);
+
+      component.download();
+      expect(openDialog).toHaveBeenCalledTimes(1);
+
+      component.unitExportSettings.exportFormat = 'json';
+      component.download();
+      expect(openDialog).toHaveBeenCalledTimes(1);
       expect(dialogRef.close).toHaveBeenCalledWith(component.unitExportSettings);
     });
 

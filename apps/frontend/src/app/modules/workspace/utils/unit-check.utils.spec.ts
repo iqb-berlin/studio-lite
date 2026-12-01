@@ -664,9 +664,9 @@ describe('checkUnit', () => {
 describe('withKeyFindings', () => {
   const keyFinding = { key: 'unit-check.key-taken', params: { key: 'UNIT_01' } };
 
-  // a key in an older format is saved all the same (#1842)
+  // a key in an older format the testcenter takes is saved all the same (#1842)
   it('leaves the properties in order with a hint about the key, and shows it', () => {
-    const hint: UnitCheckFinding = { key: 'unit-check.key-format', params: { key: '00_INVALID_NAME' }, level: 'hint' };
+    const hint: UnitCheckFinding = { key: 'unit-check.key-format', params: { key: 'UNIT_ä' }, level: 'hint' };
 
     expect(section(withKeyFindings(checkUnit(okInput()), [hint]), 'properties')).toEqual(expect.objectContaining({
       findings: [hint], status: 'info'

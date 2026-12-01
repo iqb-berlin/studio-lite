@@ -92,8 +92,9 @@ describe('Workspace Unit Check', () => {
     });
   });
 
-  // the API takes a key the form would not, as an import brings it (#2135)
-  it('names a key that does not start with a letter under the properties', () => {
+  // the API takes a key the form would not, as an import brings it (#2135); as the <Id> of the exported unit
+  // XML it is no xs:ID, and the testcenter rejects the unit: an error (#2266)
+  it('names a key that does not start with a letter under the properties, as an error', () => {
     const invalidKeyUnit = { shortname: '00_CHECK', name: 'Kurzname mit Ziffer', group: '' };
     cy.then(() => cy.createUnitAPI(base.wsId, invalidKeyUnit, base.token)
       .its('status').should('equal', 201));
@@ -103,7 +104,9 @@ describe('Workspace Unit Check', () => {
 
     cy.get('[data-cy="unit-check-properties"]')
       .contains('[data-cy="unit-check-finding"]', invalidKeyUnit.shortname)
-      .should('be.visible');
+      .should('be.visible')
+      .and('have.attr', 'data-level', 'error')
+      .and('contain.text', 'Das Testcenter nimmt die Aufgabe so nicht an');
   });
 
   // elements copied with their names: the schemer rejects the coding, and they are renamed in the editor (#2135)
