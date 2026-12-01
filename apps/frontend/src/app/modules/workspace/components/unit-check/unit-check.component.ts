@@ -36,6 +36,7 @@ import { InstalledDependencies } from '../../utils/missing-dependencies.utils';
 import { InstalledDependenciesService } from '../../services/installed-dependencies.service';
 import { VariableIdConflictListComponent } from '../variable-id-conflict-list/variable-id-conflict-list.component';
 import { VariableIdConflictFixComponent } from '../variable-id-conflict-fix/variable-id-conflict-fix.component';
+import { UnitCheckLevelIconComponent } from '../unit-check-level-icon/unit-check-level-icon.component';
 
 /** What the check reads from the server for the unit, apart from the stores. */
 interface UnitCheckSources {
@@ -98,7 +99,8 @@ const sameModules = (a: Modules | undefined, b: Modules | undefined): boolean =>
   providers: [CommentsBackendService, InstalledDependenciesService],
   imports: [
     MatCard, MatCardHeader, MatCardTitle, MatCardContent, MatIcon, MatProgressSpinner, TranslateModule,
-    VariableIdConflictListComponent, VariableIdConflictFixComponent, MetadataProfilesComponent
+    VariableIdConflictListComponent, VariableIdConflictFixComponent, MetadataProfilesComponent,
+    UnitCheckLevelIconComponent
   ]
 })
 export class UnitCheckComponent implements OnInit, OnDestroy {

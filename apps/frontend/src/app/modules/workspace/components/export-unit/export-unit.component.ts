@@ -24,8 +24,8 @@ import { ExportUnitFileConfigComponent } from '../export-unit-file-config/export
 import { mapBookletConfigToModernKeys, normalizeLegacyBookletConfig } from '../../utils/booklet-config-export.utils';
 import { HasTakersPipe } from '../../pipes/has-takers.pipe';
 import { ExportFileSelection } from '../../utils/export-file-options.utils';
-import { ExportProblemsComponent, UnitExportProblems } from '../export-problems/export-problems.component';
-import { schemeProblemFinding } from '../../utils/scheme-problems.utils';
+import { ExportProblemsComponent } from '../export-problems/export-problems.component';
+import { exportProblems } from '../../utils/export-problems.utils';
 
 @Component({
   templateUrl: './export-unit.component.html',
@@ -97,31 +97,17 @@ export class ExportUnitComponent implements OnDestroy {
     this.unitsWithExportProblemsState.set(units);
   }
 
-  // The chosen units whose export would go wrong are named before it runs, with how to fix them.
-  // - Both formats write an id twice where a derived alias equals an element's internal id: the
-  //   Testcenter (from version 19) rejects such a unit XML, and a reader of the JSON that looks
-  //   variables up by id mixes the two up (#2119).
-  // - A coding the schemer rejects makes coding with the exported scheme fail (#2135) -- only when the
-  //   scheme is exported. The ids are written either way: both formats carry the derived variables.
-  // Exporting anyway stays possible: the other units are fine.
+  // The chosen units whose export would go wrong are named before it runs, with how to fix them (see
+  // exportProblems). Exporting anyway stays possible: the other units are fine.
   download(): void {
     if (this.problemsDialogOpen()) return;
-    const schemeExported = this.unitExportSettings.addCodingScheme !== false;
-    const unitsInList = Object.values(this.workspaceService.unitList).flat();
-    // the file config passes on only the units with a problem
-    const units: UnitExportProblems[] = (this.unitsWithExportProblems() ?? [])
-      .filter(contents => this.unitExportSettings.unitIdList.includes(contents.unitId))
-      .map(contents => {
-        const unit = unitsInList.find(unitInList => unitInList.id === contents.unitId);
-        return {
-          id: contents.unitId,
-          key: unit?.key ?? String(contents.unitId),
-          name: unit?.name,
-          conflicts: contents.variableIdConflicts,
-          schemeProblems: schemeExported ? contents.schemeProblems.map(schemeProblemFinding) : []
-        };
-      })
-      .filter(unit => unit.conflicts.length || unit.schemeProblems.length);
+    const units = exportProblems(
+      this.unitExportSettings.unitIdList,
+      this.workspaceService.unitList,
+      this.unitsWithExportProblems() ?? null,
+      this.unitExportSettings.exportFormat,
+      this.unitExportSettings.addCodingScheme !== false
+    );
     if (!units.length) {
       this.dialogRef.close(this.unitExportSettings);
       return;

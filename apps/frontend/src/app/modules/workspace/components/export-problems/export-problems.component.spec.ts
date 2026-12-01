@@ -3,7 +3,8 @@ import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { VariableIdConflict } from '@studio-lite/shared-code';
-import { ExportProblemsComponent, UnitExportProblems } from './export-problems.component';
+import { ExportProblemsComponent } from './export-problems.component';
+import { UnitExportProblems } from '../../utils/export-problems.utils';
 import { VariableIdConflictListComponent } from '../variable-id-conflict-list/variable-id-conflict-list.component';
 import { VariableIdConflictFixComponent } from '../variable-id-conflict-fix/variable-id-conflict-fix.component';
 
@@ -94,9 +95,26 @@ describe('ExportProblemsComponent', () => {
     expect(fixture.debugElement.query(By.directive(VariableIdConflictFixComponent))).toBeNull();
   });
 
-  it('leaves out the explanation of schemer problems where there are only ids twice', async () => {
+  it('explains only the kinds of problem there are, here ids twice', async () => {
     await create({ units, exportFormat: 'xml' });
 
     expect(element().querySelector('[data-cy="export-scheme-problems-intro"]')).toBeNull();
+    expect(element().querySelector('[data-cy="export-key-problems-intro"]')).toBeNull();
+  });
+
+  // a key that is no xs:ID: the testcenter rejects the unit XML (#2266)
+  it('names a key the unit XML cannot carry, and explains why', async () => {
+    const keyProblem = { key: 'unit-check.key-not-xml-id', params: { key: '00_ALT' } };
+    await create({
+      units: [{
+        id: 6, key: '00_ALT', keyProblem, conflicts: [], schemeProblems: []
+      }],
+      exportFormat: 'xml'
+    });
+
+    expect(Array.from(element().querySelectorAll('[data-cy="export-key-problem"]'), item => item.textContent))
+      .toEqual(['unit-check.key-not-xml-id']);
+    expect(element().querySelector('[data-cy="export-key-problems-intro"]')).not.toBeNull();
+    expect(element().querySelector('[data-cy="variable-id-conflicts-intro"]')).toBeNull();
   });
 });

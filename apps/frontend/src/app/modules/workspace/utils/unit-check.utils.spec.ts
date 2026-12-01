@@ -88,7 +88,7 @@ describe('checkUnit', () => {
       input.modules = { ...input.modules, schemer: '' };
 
       expect(section(checkUnit(input), 'properties')?.findings)
-        .toEqual([{ key: 'unit-check.no-schemer', level: 'hint' }]);
+        .toEqual([{ key: 'unit-check.no-schemer', level: 'warning' }]);
     });
 
     it('says so when the properties could not be loaded', () => {
@@ -115,7 +115,7 @@ describe('checkUnit', () => {
       input.modules = { ...input.modules, schemer: undefined };
 
       expect(section(checkUnit(input), 'properties')?.findings).toEqual([
-        { key: 'unit-check.modules-not-loaded', level: 'hint' }, { key: 'unit-check.no-schemer', level: 'hint' }
+        { key: 'unit-check.modules-not-loaded', level: 'hint' }, { key: 'unit-check.no-schemer', level: 'warning' }
       ]);
     });
 
@@ -126,30 +126,30 @@ describe('checkUnit', () => {
       expect(section(checkUnit(input), 'properties')?.findings).toEqual([]);
     });
 
-    // Without its editor or its schemer a unit or its coding cannot be edited, but preview, export, test and
-    // coding work all the same: the testcenter does not read the schemer (#1990)
-    it.each(['editor', 'schemer'] as const)('names a missing or uninstalled %s as a hint, the properties as in order',
+    // Without its editor or its schemer a unit or its coding cannot be edited (#2265), but preview, export, test
+    // and coding work all the same: the testcenter does not read the schemer (#1990)
+    it.each(['editor', 'schemer'] as const)('names a missing or uninstalled %s as a warning, not as an error',
       moduleType => {
         const input = okInput();
         input.modules = { ...input.modules, [moduleType]: '' };
         expect(section(checkUnit(input), 'properties')).toEqual(expect.objectContaining({
-          findings: [{ key: `unit-check.no-${moduleType}`, level: 'hint' }], status: 'info'
+          findings: [{ key: `unit-check.no-${moduleType}`, level: 'warning' }], status: 'warning'
         }));
 
         input.modules = { ...input.modules, [moduleType]: `iqb-${moduleType}-other@1.0` };
         expect(section(checkUnit(input), 'properties')?.findings).toEqual([{
           key: `unit-check.not-installed-${moduleType}`,
           params: { module: `iqb-${moduleType}-other@1.0` },
-          level: 'hint'
+          level: 'warning'
         }]);
       });
 
-    it('shows a missing player as a problem, hints beside it or not', () => {
+    it('shows a missing player as a problem, warnings beside it or not', () => {
       const input = okInput();
       input.modules = { editor: '', player: '', schemer: input.modules?.schemer };
 
       expect(section(checkUnit(input), 'properties')).toEqual(expect.objectContaining({
-        findings: [{ key: 'unit-check.no-editor', level: 'hint' }, { key: 'unit-check.no-player' }],
+        findings: [{ key: 'unit-check.no-editor', level: 'warning' }, { key: 'unit-check.no-player' }],
         status: 'error'
       }));
     });
@@ -360,7 +360,7 @@ describe('checkUnit', () => {
         const sections = checkUnit(input);
 
         expect(section(sections, 'schemer')?.findings).toEqual([{ key: 'unit-check.no-scheme', level: 'warning' }]);
-        expect(section(sections, 'properties')?.findings).toEqual([{ key: 'unit-check.no-schemer', level: 'hint' }]);
+        expect(section(sections, 'properties')?.findings).toEqual([{ key: 'unit-check.no-schemer', level: 'warning' }]);
       });
 
       // a new unit has no elements yet: nothing says it is an information unit
@@ -370,7 +370,7 @@ describe('checkUnit', () => {
         const sections = checkUnit(input);
 
         expect(section(sections, 'schemer')?.findings).toEqual([{ key: 'unit-check.no-scheme', level: 'warning' }]);
-        expect(section(sections, 'properties')?.findings).toEqual([{ key: 'unit-check.no-schemer', level: 'hint' }]);
+        expect(section(sections, 'properties')?.findings).toEqual([{ key: 'unit-check.no-schemer', level: 'warning' }]);
       });
 
       // what is not known is not nothing: without the variables, or without the scheme, which may exist
@@ -383,7 +383,7 @@ describe('checkUnit', () => {
         const withoutScheme = infoInput();
         withoutScheme.scheme = undefined;
         expect(section(checkUnit(withoutScheme), 'properties')?.findings)
-          .toEqual([{ key: 'unit-check.no-schemer', level: 'hint' }]);
+          .toEqual([{ key: 'unit-check.no-schemer', level: 'warning' }]);
       });
 
       // the scheme of an information unit is checked as any other: it may derive variables
@@ -395,7 +395,7 @@ describe('checkUnit', () => {
         };
 
         expect(section(checkUnit(input), 'properties')?.findings)
-          .toEqual([{ key: 'unit-check.no-schemer', level: 'hint' }]);
+          .toEqual([{ key: 'unit-check.no-schemer', level: 'warning' }]);
         expect(section(checkUnit(input), 'schemer')?.info).toBeUndefined();
       });
     });
@@ -664,9 +664,9 @@ describe('checkUnit', () => {
 describe('withKeyFindings', () => {
   const keyFinding = { key: 'unit-check.key-taken', params: { key: 'UNIT_01' } };
 
-  // a key in an older format is saved all the same (#1842)
+  // a key in an older format the testcenter takes is saved all the same (#1842)
   it('leaves the properties in order with a hint about the key, and shows it', () => {
-    const hint: UnitCheckFinding = { key: 'unit-check.key-format', params: { key: '00_INVALID_NAME' }, level: 'hint' };
+    const hint: UnitCheckFinding = { key: 'unit-check.key-format', params: { key: 'UNIT_ä' }, level: 'hint' };
 
     expect(section(withKeyFindings(checkUnit(okInput()), [hint]), 'properties')).toEqual(expect.objectContaining({
       findings: [hint], status: 'info'

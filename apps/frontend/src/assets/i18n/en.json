@@ -79,7 +79,8 @@
     },
     "export-problems": {
       "title": "Problems before export",
-      "intro-scheme": "These units cannot be coded with their coding scheme: the schemer rejects it, or it cannot be read. The other units are not affected."
+      "intro-scheme": "These units cannot be coded with their coding scheme: the schemer rejects it, or it cannot be read. The other units are not affected.",
+      "intro-key": "These units have a key that is not a valid ID in the XML. The other units are not affected."
     },
     "variable-id-conflicts": {
       "intro-xml": "In the XML of these units, two variables have the same ID. From version 19 onwards, the testcenter does not accept such units. The other units are not affected.",
@@ -696,6 +697,7 @@
     "key-too-short": "The key \"{{key}}\" is shorter than the intended {{min}} characters.",
     "key-too-long": "The key \"{{key}}\" is longer than {{max}} characters and cannot be saved like this.",
     "key-format": "The key \"{{key}}\" differs from the intended format: a letter first, then only letters (A–Z, a–z), digits, _ and -.",
+    "key-not-xml-id": "In the XML export, the key \"{{key}}\" is not a valid ID: the testcenter does not accept the unit like this. A valid key starts with a letter or _, followed only by letters, digits, _, - or full stops.",
     "key-taken": "The key \"{{key}}\" is already in use in this workspace.",
     "no-definition": "The unit has no content yet.",
     "definition-not-loaded": "Could not load the content of the unit.",
@@ -752,6 +754,16 @@
       "error": "Error",
       "warning": "Warning",
       "hint": "Hint"
+    },
+    "legend": {
+      "error": "fix",
+      "warning": "check",
+      "hint": "for information"
+    },
+    "level-explained": {
+      "error": "The unit does not work like this: saving, preview, export, the testcenter or coding will fail. Fix it.",
+      "warning": "The unit runs, but is probably unfinished or its content is not what was meant, or it cannot be edited. Check it.",
+      "hint": "For information. Nothing in the unit needs to be changed."
     },
     "scheme-problem-detail": {
       "SOURCE_MISSING_ELEMENT": "\"{{variable}}\" codes an element that is no longer in the unit. Delete the variable in coding.",

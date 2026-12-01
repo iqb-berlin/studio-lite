@@ -12,6 +12,9 @@
   @if (hasSchemeProblems) {
     <p data-cy="export-scheme-problems-intro">{{ 'unit-download.export-problems.intro-scheme' | translate }}</p>
   }
+  @if (hasKeyProblems) {
+    <p data-cy="export-key-problems-intro">{{ 'unit-download.export-problems.intro-key' | translate }}</p>
+  }
   @for (unit of data.units; track unit.id) {
     <div data-cy="export-problems-unit">
       <h3 class="unit-title">
@@ -20,6 +23,9 @@
           <span>– {{ unit.name }}</span>
         }
       </h3>
+      @if (unit.keyProblem; as keyProblem) {
+        <p class="key-problem" data-cy="export-key-problem">{{ keyProblem.key | translate: keyProblem.params }}</p>
+      }
       @if (unit.conflicts.length) {
         <studio-lite-variable-id-conflict-list [conflicts]="unit.conflicts"></studio-lite-variable-id-conflict-list>
       }

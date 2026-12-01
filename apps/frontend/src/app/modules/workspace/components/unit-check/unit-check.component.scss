@@ -22,24 +22,31 @@
   min-width: 130px;
 }
 
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: #666;
+}
+
+.legend-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.legend-separator {
+  margin: 0 4px;
+}
+
 .status-icon {
   flex: 0 0 auto;
 }
 
 .ok-icon {
   color: #2e7d32;
-}
-
-.error-icon {
-  color: #b3261e;
-}
-
-.warning-icon {
-  color: #e65100;
-}
-
-.info-icon {
-  color: #1565c0;
 }
 
 .findings {
@@ -56,10 +63,6 @@
 }
 
 .finding-icon {
-  flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
   margin-top: 1px;
 }
 
