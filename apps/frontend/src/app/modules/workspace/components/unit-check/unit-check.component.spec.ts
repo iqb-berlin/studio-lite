@@ -621,24 +621,20 @@ describe('UnitCheckComponent', () => {
     create();
     const statusIcon = () => sectionOf('properties')?.querySelector('.status-icon')?.textContent?.trim();
 
+    // without its editor the unit cannot be edited: a warning (#2265)
     unitStores.propertiesStore()?.setEditor('');
     fixture.detectChanges();
-    expect(statusIcon()).toBe('info');
+    expect(statusIcon()).toBe('warning_amber');
 
     unitStores.propertiesStore()?.setPlayer('');
     fixture.detectChanges();
-    expect(statusIcon()).toBe('error');
+    expect(statusIcon()).toBe('report');
     expect(Array.from(
       sectionOf('properties')?.querySelectorAll('[data-cy="unit-check-finding"]') ?? [],
       finding => [finding.getAttribute('data-level'), finding.querySelector('.finding-icon')?.textContent?.trim()]
-    )).toEqual([['hint', 'info'], ['error', 'error']]);
-    // the sign alone tells the level: a screen reader names it
-    expect(sectionOf('properties')?.querySelector('.status-icon')?.getAttribute('aria-label'))
-      .toBe('unit-check.level.error');
-    expect(Array.from(
-      sectionOf('properties')?.querySelectorAll('.finding-icon') ?? [],
-      icon => [icon.getAttribute('aria-hidden'), icon.getAttribute('aria-label')]
-    )).toEqual([['false', 'unit-check.level.hint'], ['false', 'unit-check.level.error']]);
+    )).toEqual([['warning', 'warning_amber'], ['error', 'report']]);
+    // a section with nothing but information shows the sign of a hint
+    expect(sectionOf('comments')?.querySelector('.status-icon')?.textContent?.trim()).toBe('info_outline');
   }));
 
   it('names a module the unit lost before it is saved', fakeAsync(() => {

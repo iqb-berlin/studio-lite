@@ -753,6 +753,16 @@
       "warning": "Warning",
       "hint": "Hint"
     },
+    "legend": {
+      "error": "fix",
+      "warning": "check",
+      "hint": "for information"
+    },
+    "level-explained": {
+      "error": "The unit does not work like this: saving, preview, export, the testcenter or coding will fail. Fix it.",
+      "warning": "The unit runs, but is probably unfinished or its content is not what was meant, or it cannot be edited. Check it.",
+      "hint": "For information. Nothing in the unit needs to be changed."
+    },
     "scheme-problem-detail": {
       "SOURCE_MISSING_ELEMENT": "\"{{variable}}\" codes an element that is no longer in the unit. Delete the variable in coding.",
       "SOURCE_MISSING_NONE": "No source variable is selected for \"{{variable}}\". In coding, select the source variables of \"{{variable}}\", or delete the variable.",

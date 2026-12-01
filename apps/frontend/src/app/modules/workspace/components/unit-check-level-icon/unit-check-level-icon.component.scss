@@ -1,0 +1,23 @@
+:host {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.compact {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.error-icon {
+  color: #b3261e;
+}
+
+// darker than orange: an outline that stands behind the filled error
+.warning-icon {
+  color: #b26a00;
+}
+
+.info-icon {
+  color: #1565c0;
+}

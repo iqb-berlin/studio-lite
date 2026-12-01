@@ -48,8 +48,9 @@ const isMissing = (entry: CheckedDependency): boolean => entry.state === 'missin
 
 /** One finding per kind of which something is missing, naming all of that kind. */
 function missingFindings({ purpose, entries }: Checked): UnitCheckFinding[] {
-  // without what its editor needs the unit cannot be edited in full, but it is played all the same
-  const level: Pick<UnitCheckFinding, 'level'> = purpose === 'edit' ? { level: 'hint' } : {};
+  // without what its editor needs the unit cannot be edited in full -- a warning, as without its editor
+  // (#2265) --, but it is played all the same
+  const level: Pick<UnitCheckFinding, 'level'> = purpose === 'edit' ? { level: 'warning' } : {};
   return (['package', 'widget', 'file'] as const).flatMap(kind => {
     const names = entries.filter(entry => entry.kind === kind && isMissing(entry)).map(entry => entry.id);
     return names.length ?
@@ -78,7 +79,7 @@ function toList({ purpose, entries }: Checked): UnitDependencyList {
 /**
  * What a unit needs to be played and to be edited, and what of it the studio lacks (#2198), checked
  * as the preview checks it. What is missing to be played fails the preview, the export and the test,
- * and is an error; what is missing only to be edited is a hint, as a missing editor is. That
+ * and is an error; what is missing only to be edited is a warning, as a missing editor is (#2265). That
  * packages and widgets can be installed is said once, after them. Where what is installed could not
  * be read, that is said as a hint -- unknown is not missing.
  *

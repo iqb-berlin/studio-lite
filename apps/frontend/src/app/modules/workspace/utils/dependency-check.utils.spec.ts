@@ -64,7 +64,7 @@ describe('checkDependencies', () => {
   });
 
   // the unit is played all the same, as it is without its editor
-  it('names what is missing only to be edited as hints, and says once that it can be installed', () => {
+  it('names what is missing only to be edited as warnings, and says once that it can be installed', () => {
     const { findings } = checkDependencies(
       { toPlay: [geogebra], toEdit: [geogebra, periodicTable, sheet] },
       { packages: [], widgets: [] },
@@ -74,10 +74,12 @@ describe('checkDependencies', () => {
     expect(findings).toEqual([
       { key: 'workspace.dependencies-missing-packages', params: { names: 'GeoGebra.itcr.zip' } },
       {
-        key: 'unit-check.dependencies-missing-to-edit-packages', params: { names: 'GeoGebra.itcr.zip' }, level: 'hint'
+        key: 'unit-check.dependencies-missing-to-edit-packages',
+        params: { names: 'GeoGebra.itcr.zip' },
+        level: 'warning'
       },
-      { key: 'unit-check.dependencies-missing-to-edit-widgets', params: { names: 'PERIODIC_TABLE' }, level: 'hint' },
-      { key: 'unit-check.dependencies-missing-to-edit-files', params: { names: 'sheet.pdf' }, level: 'hint' },
+      { key: 'unit-check.dependencies-missing-to-edit-widgets', params: { names: 'PERIODIC_TABLE' }, level: 'warning' },
+      { key: 'unit-check.dependencies-missing-to-edit-files', params: { names: 'sheet.pdf' }, level: 'warning' },
       { key: 'workspace.dependencies-missing-install-hint', level: 'hint' }
     ]);
   });

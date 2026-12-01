@@ -66,10 +66,11 @@ export interface UnitCheckInput {
  * save or the coding.
  * - warning: nothing fails, but the unit is not finished or most likely not what was meant: it has no
  *   content yet, has answers but no scheme, or a coding the coding gets through but whose result is
- *   unlikely to be the one meant -- a sum of one source, a copy of several.
- * - hint: worth knowing, nothing that has to be done: a unit key in an older format, which the forms
- *   deliberately let through (#1842), a unit without its editor or schemer, an update to a newer module
- *   that is recommended (#2199), or what could not be checked -- not known is not failing.
+ *   unlikely to be the one meant -- a sum of one source, a copy of several. Or it cannot be edited: its
+ *   editor or schemer, or what the editor needs, is missing (#2265).
+ * - hint: worth knowing, nothing in the unit has to be changed: a unit key in an older format, which the
+ *   forms deliberately let through (#1842), an update to a newer module that is recommended (#2199), or
+ *   what could not be checked -- not known is not failing.
  */
 export type UnitCheckLevel = 'warning' | 'hint';
 
@@ -215,10 +216,10 @@ function checkProperties(input: UnitCheckInput): UnitCheckFinding[] {
     .filter(moduleType => moduleType === 'player' ||
       (isTabShown(input.hiddenRoutes, moduleType) && (moduleType !== 'schemer' || codingNeeded)))
     .flatMap((moduleType): UnitCheckFinding[] => {
-      // Without its editor or its schemer the unit or its coding cannot be edited, but it is previewed,
-      // exported, tested and coded all the same: the coding does without the schemer, and the testcenter
-      // does not read it (#1990). Without its player nothing is shown.
-      const level: Pick<UnitCheckFinding, 'level'> = moduleType === 'player' ? {} : { level: 'hint' };
+      // Without its editor or its schemer the unit or its coding cannot be edited -- a warning (#2265) --, but
+      // it is previewed, exported, tested and coded all the same: the coding does without the schemer, and
+      // the testcenter does not read it (#1990). Without its player nothing is shown.
+      const level: Pick<UnitCheckFinding, 'level'> = moduleType === 'player' ? {} : { level: 'warning' };
       const key = modules[moduleType];
       // unit-check.no-editor, unit-check.no-player, unit-check.no-schemer
       if (!key) return [{ key: `unit-check.no-${moduleType}`, ...level }];

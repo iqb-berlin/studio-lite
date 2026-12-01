@@ -755,6 +755,16 @@
       "warning": "Warnung",
       "hint": "Hinweis"
     },
+    "legend": {
+      "error": "beheben",
+      "warning": "prüfen",
+      "hint": "zur Kenntnis"
+    },
+    "level-explained": {
+      "error": "So funktioniert die Aufgabe nicht: Speichern, Vorschau, Export, Testcenter oder Kodierung scheitern. Beheben.",
+      "warning": "Die Aufgabe läuft, ist aber wohl unfertig oder inhaltlich nicht so gemeint, oder sie lässt sich nicht bearbeiten. Prüfen.",
+      "hint": "Zur Kenntnis. An der Aufgabe muss nichts geändert werden."
+    },
     "scheme-problem-detail": {
       "SOURCE_MISSING_ELEMENT": "„{{variable}}“ kodiert ein Element, das es in der Aufgabe nicht mehr gibt. In der Kodierung die Variable löschen.",
       "SOURCE_MISSING_NONE": "Für „{{variable}}“ ist keine Quellvariable ausgewählt. In der Kodierung bei „{{variable}}“ die Quellvariablen auswählen oder die Variable löschen.",
