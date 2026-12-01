@@ -158,7 +158,8 @@
     },
     "eslint-plugin-sonarjs": {
       "minimatch": "^11.0.4"
-    }
+    },
+    "websocket-driver": "^0.8.3"
   },
   "devDependencies": {
     "@angular-builders/custom-webpack": "^21.1.0",
