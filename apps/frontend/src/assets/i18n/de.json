@@ -410,7 +410,7 @@
     "global-tags-preview": "Allgemeine Kategorien für Begleitmaterial",
     "settings-not-loaded": "Die Einstellungen der Bereichsgruppe konnten nicht geladen werden.",
     "resource-packages": "Pakete",
-    "resource-packages-hint": "Welches Paket diese Bereichsgruppe bekommt, wo mehrere Pakete für einen Paketnamen stehen. „Standard“ folgt der Festlegung in der Administration.",
+    "resource-packages-hint": "Für diese Pakete sind mehrere Versionen installiert. Hier wird festgelegt, welche Version die Aufgaben dieser Bereichsgruppe nutzen. Mit „Standard“ wird die Version genutzt, die in der Systemverwaltung als Standard markiert ist.",
     "resource-package-default": "Standard (zurzeit {{name}})",
     "resource-package-default-none": "Standard (zurzeit keins)"
   },
