@@ -372,40 +372,46 @@ describe('UnitJsonDownloadClass', () => {
       }]);
     });
 
-    it('should set id and basedOn for derived variables, exclude BASE entries', () => {
+    it('exports technical base IDs transitively in source order while keeping the derived export names (#2398)', () => {
       const result = unitDownloadClass.buildVariablesJSON(
-        { definition: '', variables: [] } as unknown as UnitDefinitionDto,
+        { variables: [{ id: 'a', alias: 'A', type: 'string' }, { id: 'b', type: 'integer' }] } as UnitDefinitionDto,
         {
           scheme: JSON.stringify({
             variableCodings: [
-              { id: 'b1', sourceType: 'BASE', alias: 'b1' },
               {
-                id: 'd1', sourceType: 'SUM_CODE', alias: 'd1_alias', deriveSources: ['b1', 'b2']
-              }
+                id: 'd2', alias: 'Total', sourceType: 'SUM_SCORE', deriveSources: ['b', 'Part', 'b']
+              },
+              {
+                id: 'd1', alias: 'Part', sourceType: 'COPY_VALUE', deriveSources: ['A']
+              },
+              { id: 'a', alias: 'A', sourceType: 'BASE' }
             ]
-          }),
-          schemeType: 'test'
-        } as unknown as UnitSchemeDto
+          })
+        } as UnitSchemeDto
       );
-      expect(result).not.toBeNull();
-      expect(result.derivedVariables).toHaveLength(1);
-      expect(result.derivedVariables[0]).toEqual({ id: 'd1_alias', basedOn: ['b1', 'b2'] });
+      expect(result.derivedVariables).toEqual([
+        { id: 'Total', basedOn: ['b', 'a'] }, { id: 'Part', basedOn: ['a'] }
+      ]);
     });
 
-    it('should use empty array for basedOn when deriveSources is absent', () => {
+    it('omits incomplete mappings and their dependents and keeps a valid empty basis', () => {
       const result = unitDownloadClass.buildVariablesJSON(
-        { definition: '', variables: [] } as unknown as UnitDefinitionDto,
+        { variables: [{ id: 'state', type: 'no-value' }] } as UnitDefinitionDto,
         {
           scheme: JSON.stringify({
             variableCodings: [
-              { id: 'd1', sourceType: 'CONCAT_CODE' }
+              { id: 'orphan', sourceType: 'BASE' },
+              { id: 'stale', sourceType: 'COPY_VALUE', deriveSources: ['orphan'] },
+              { id: 'partial', sourceType: 'SUM_CODE', deriveSources: ['state', 'stale'] },
+              { id: 'cycle', sourceType: 'COPY_VALUE', deriveSources: ['cycle'] },
+              { id: 'unknown', sourceType: 'COPY_VALUE', deriveSources: ['missing'] },
+              { id: 'absent', sourceType: 'COPY_VALUE' },
+              { id: 'valid', sourceType: 'COPY_VALUE', deriveSources: ['state'] }
             ]
-          }),
-          schemeType: 'test'
-        } as unknown as UnitSchemeDto
+          })
+        } as UnitSchemeDto
       );
-      expect(result).not.toBeNull();
-      expect(result.derivedVariables[0]).toEqual({ id: 'd1', basedOn: [] });
+      expect(result.derivedVariables).toEqual([{ id: 'valid', basedOn: [] }]);
     });
   });
 

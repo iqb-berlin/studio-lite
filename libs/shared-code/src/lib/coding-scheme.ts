@@ -12,13 +12,7 @@ export function hasCodingScheme(scheme?: string | null): boolean {
   return !!scheme;
 }
 
-/**
- * The codings of a scheme that derive a variable rather than code one the player reports -- what
- * both export formats list as derived variables. A missing or unreadable scheme derives nothing,
- * and neither does an entry that is no coding: the export check asks this of every unit of a
- * workspace, and one broken scheme must not fail it for all of them (#2135).
- */
-export function parseDerivedCodings(scheme: string | null | undefined): VariableCodingData[] {
+function parseCodings(scheme: string | null | undefined): VariableCodingData[] {
   if (!scheme) return [];
   let codingScheme: Partial<CodingSchemeData> | null;
   try {
@@ -28,11 +22,21 @@ export function parseDerivedCodings(scheme: string | null | undefined): Variable
   }
   const codings: unknown = codingScheme?.variableCodings;
   if (!Array.isArray(codings)) return [];
-  return codings.filter((coding: unknown): coding is VariableCodingData => (
-    !!coding && typeof coding === 'object' &&
-    (coding as VariableCodingData).sourceType !== 'BASE' &&
-    (coding as VariableCodingData).sourceType !== 'BASE_NO_VALUE'
-  ));
+  return codings.filter((coding: unknown): coding is VariableCodingData => !!coding && typeof coding === 'object');
+}
+
+function isDerived(coding: VariableCodingData): boolean {
+  return coding.sourceType !== 'BASE' && coding.sourceType !== 'BASE_NO_VALUE';
+}
+
+/**
+ * The codings of a scheme that derive a variable rather than code one the player reports -- what
+ * the XML export and the unit check list as derived variables. An unreadable scheme derives nothing,
+ * and neither does an entry that is no coding: the export check asks this of every unit of a
+ * workspace, and one broken scheme must not fail it for all of them (#2135).
+ */
+export function parseDerivedCodings(scheme: string | null | undefined): VariableCodingData[] {
+  return parseCodings(scheme).filter(isDerived);
 }
 
 /**
@@ -41,6 +45,97 @@ export function parseDerivedCodings(scheme: string | null | undefined): Variable
  */
 export function derivedVariableId(coding: Pick<VariableCodingData, 'id' | 'alias'>): string {
   return coding.alias || coding.id;
+}
+
+/**
+ * Resolve technical base IDs against the saved definition. A coding can outlive its base variable.
+ * Publish a derived entry only after all of its sources resolve, so cycles and incomplete chains
+ * cannot contribute partial lists. The queue also handles deep imported schemes without recursion.
+ */
+export function exportedDerivedVariables(
+  scheme: string | null | undefined,
+  variables: readonly { id: string; alias?: string; type: string }[],
+  onUnresolved?: (id: string) => void
+): { id: string; basedOn: string[] }[] {
+  const codings = parseCodings(scheme).filter(c => typeof c.id === 'string' && c.id && c.sourceType);
+  // The definition may have changed since the scheme was saved. Include uncoded elements,
+  // and keep orphaned codings in the index so their IDs cannot resolve to somebody else's alias.
+  const bases = new Map<string, typeof variables[number] | null>();
+  variables.forEach(variable => {
+    if (variable?.id) bases.set(variable.id, bases.has(variable.id) ? null : variable);
+  });
+  const codedIds = new Set(codings.map(c => c.id));
+  bases.forEach((base, id) => {
+    if (!codedIds.has(id)) codings.push({ id, alias: base?.alias, sourceType: 'BASE' });
+  });
+
+  interface SourceNode {
+    coding: VariableCodingData;
+    sources: SourceNode[];
+    dependents: SourceNode[];
+    remaining: number;
+    basedOn: string[];
+  }
+  const nodes: SourceNode[] = codings.map(coding => ({
+    coding, sources: [], dependents: [], remaining: 0, basedOn: []
+  }));
+  function indexBy(key: 'id' | 'alias') {
+    const index = new Map<string, SourceNode | null>();
+    nodes.forEach(node => {
+      const { coding } = node;
+      const name = key === 'alias' && !isDerived(coding) ?
+        bases.get(coding.id)?.alias || coding.alias : coding[key];
+      if (name) index.set(name, index.has(name) ? null : node);
+    });
+    return index;
+  }
+  const ids = indexBy('id');
+  const aliases = indexBy('alias');
+  const ready: SourceNode[] = [];
+  nodes.forEach(node => {
+    const { coding } = node;
+    if (ids.get(coding.id) !== node) return;
+    if (!isDerived(coding)) {
+      const base = bases.get(coding.id);
+      if (base) {
+        if (coding.sourceType === 'BASE' && base.type !== 'no-value' && base.type !== 'NO_VALUE') {
+          node.basedOn.push(coding.id);
+        }
+        ready.push(node);
+      }
+    } else if (!bases.has(coding.id) && Array.isArray(coding.deriveSources) && coding.deriveSources.length) {
+      // Missing or ambiguous sources never decrement this count. Their dependents stay unresolved.
+      node.remaining = coding.deriveSources.length;
+      coding.deriveSources.forEach(ref => {
+        if (typeof ref !== 'string' || !ref) return;
+        const source = ids.has(ref) ? ids.get(ref) : aliases.get(ref);
+        if (source) {
+          node.sources.push(source);
+          source.dependents.push(node);
+        }
+      });
+    }
+  });
+  const complete = new Set<SourceNode>();
+  for (let i = 0; i < ready.length; i++) {
+    ready[i].dependents.forEach(dependent => {
+      dependent.remaining -= 1;
+      if (dependent.remaining === 0) {
+        const ordered = new Set<string>();
+        dependent.sources.forEach(source => source.basedOn.forEach(id => ordered.add(id)));
+        dependent.basedOn = Array.from(ordered);
+        complete.add(dependent);
+        ready.push(dependent);
+      }
+    });
+  }
+  return nodes.flatMap(node => {
+    if (!isDerived(node.coding)) return [];
+    const id = derivedVariableId(node.coding);
+    if (complete.has(node)) return [{ id, basedOn: node.basedOn }];
+    onUnresolved?.(id);
+    return [];
+  });
 }
 
 /**

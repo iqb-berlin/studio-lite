@@ -10,7 +10,7 @@ import {
 } from '@studio-lite-lib/api-dto';
 import type AdmZip from 'adm-zip';
 import {
-  derivedVariableId, hasCodingScheme, HIDDEN_PROFILE_ORDER, parseDerivedCodings, toVariableInfoListV1
+  exportedDerivedVariables, hasCodingScheme, HIDDEN_PROFILE_ORDER, toVariableInfoListV1
 } from '@studio-lite/shared-code';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import { UnitService } from '../services/unit.service';
@@ -317,7 +317,8 @@ export class UnitJsonDownloadClass {
       UnitJsonDownloadClass.addItemsJSON(unitMetadata, index, zip, exportReport);
     }
 
-    const variables = UnitJsonDownloadClass.buildVariablesJSON(definitionData, schemeData);
+    const variablesScope = new ExportReportScope(key, `${key}.vova.json`, exportReport);
+    const variables = UnitJsonDownloadClass.buildVariablesJSON(definitionData, schemeData, variablesScope);
     if (variables) {
       zip.addFile(`${key}.vova.json`, Buffer.from(JSON.stringify(variables, null, 2)));
       index.variables = {
@@ -387,15 +388,14 @@ export class UnitJsonDownloadClass {
 
   static buildVariablesJSON(
     definitionData: UnitDefinitionDto,
-    schemeData: UnitSchemeDto
+    schemeData: UnitSchemeDto,
+    scope?: ExportReportScope
   ): { baseVariables: VariableInfo[]; derivedVariables: { id: string; basedOn: string[] }[] } | null {
     // exported in the VariableInfo 1.x spelling, as the unit XML is (#1708)
     const baseVariables: VariableInfo[] = toVariableInfoListV1(definitionData?.variables);
-    const derivedVariables: { id: string; basedOn: string[] }[] = parseDerivedCodings(schemeData?.scheme)
-      .map(coding => ({
-        id: derivedVariableId(coding),
-        basedOn: coding.deriveSources ?? []
-      }));
+    const derivedVariables = exportedDerivedVariables(schemeData?.scheme, baseVariables, id => {
+      scope?.report('dropped-content.derived-variable-not-exported', { id });
+    });
 
     if (baseVariables.length === 0 && derivedVariables.length === 0) return null;
     return { baseVariables, derivedVariables };

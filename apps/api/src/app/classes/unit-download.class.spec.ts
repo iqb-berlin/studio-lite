@@ -908,7 +908,20 @@ describe('UnitDownloadClass', () => {
         definition: '<content/>', variables: [{ id: 'v1', type: 'string' }]
       } as unknown as UnitDefinitionDto);
       unitDefinitionServiceMock.findOnesScheme.mockResolvedValue({
-        scheme: JSON.stringify({ variableCodings: [] }), schemeType: 'iqb-coding-scheme'
+        scheme: JSON.stringify({
+          variableCodings: [
+            {
+              id: 'd1', alias: 'D1', sourceType: 'COPY_VALUE', deriveSources: ['v1']
+            },
+            {
+              id: 'd2', alias: 'D2', sourceType: 'SUM_SCORE', deriveSources: ['d1', 'v1']
+            },
+            {
+              id: 'missing', alias: 'Incomplete', sourceType: 'COPY_VALUE', deriveSources: ['gone']
+            }
+          ]
+        }),
+        schemeType: 'iqb-coding-scheme'
       } as unknown as UnitSchemeDto);
       unitCommentServiceMock.findOnesComments.mockResolvedValue([{ id: 1 }] as unknown as UnitCommentDto[]);
       unitRichNoteServiceMock.findNotes.mockResolvedValue({
@@ -951,6 +964,17 @@ describe('UnitDownloadClass', () => {
       expect(parsed.richNotes).toEqual({ id: 'U4.vorn.json', type: 'iqb-unit-rich-notes' });
       expect(parsed.metadata).toMatchObject({ id: 'U4.vomd.json', type: 'unit-metadata@0.1' });
       expect(parsed.variables).toMatchObject({ id: 'U4.vova.json', type: 'unit-variables' });
+      const variablesFile = mockZip.addFile.mock.calls.find(([name]) => name === parsed.variables.id);
+      expect(JSON.parse(variablesFile[1].toString()).derivedVariables).toEqual([
+        { id: 'D1', basedOn: ['v1'] }, { id: 'D2', basedOn: ['v1'] }
+      ]);
+      const report = mockZip.addFile.mock.calls.find(([name]) => name === '_export-report.json');
+      expect(JSON.parse(report[1].toString()).messages).toContainEqual({
+        unitKey: 'U4',
+        objectKey: 'U4.vova.json',
+        messageKey: 'dropped-content.derived-variable-not-exported',
+        details: { id: 'Incomplete' }
+      });
     });
 
     it('should write voco.json in the unit-comments spec shape and drop non-spec fields', async () => {
