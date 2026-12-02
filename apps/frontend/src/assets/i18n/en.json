@@ -410,7 +410,7 @@
     "global-tags-preview": "General categories for supplementary material",
     "settings-not-loaded": "The settings of the workspace group could not be loaded.",
     "resource-packages": "Resource packages",
-    "resource-packages-hint": "Which resource package this workspace group gets where several stand in for one package name. \"Default\" follows the setting in the administration.",
+    "resource-packages-hint": "Several versions of these resource packages are installed. This sets which version the units of this workspace group use. With \"Default\" they use the version marked as default in the administration.",
     "resource-package-default": "Default (currently {{name}})",
     "resource-package-default-none": "Default (currently none)"
   },

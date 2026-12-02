@@ -42,8 +42,16 @@ describe('Versions of a resource package in the administration (#1358)', () => {
     cy.get('[data-cy="resource-package-dialog-confirm"]').click();
 
     cy.get('[data-cy="admin-packages-package-name-TestPackage-2.0"]').should('have.text', 'TestPackage');
-    cy.get('[data-cy="admin-packages-default-TestPackage-1.0"]').should('exist');
-    cy.get('[data-cy="admin-packages-set-default-TestPackage-2.0"]').should('exist');
+    // the filled star of the default stands where the empty one of the other package does (#2276)
+    const centreX = (element: JQuery<HTMLElement>) => {
+      const { left, width } = element[0].getBoundingClientRect();
+      return left + width / 2;
+    };
+    cy.get('[data-cy="admin-packages-default-TestPackage-1.0"]').then(filled => {
+      cy.get('[data-cy="admin-packages-set-default-TestPackage-2.0"] mat-icon').then(empty => {
+        expect(centreX(filled)).to.be.closeTo(centreX(empty), 1);
+      });
+    });
   });
 
   it('sets the default once the groups that switch are named', () => {

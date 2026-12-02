@@ -55,7 +55,9 @@
   margin-left: 4px;
 }
 
+// The filled star stands where the empty ones do inside their icon buttons: the buttons' margin plus the
+// space around a 24px icon in a button of the theme's size (#2276).
 .default-icon {
-  margin-left: 12px;
+  margin-left: calc(4px + (var(--mat-icon-button-state-layer-size, 48px) - 24px) / 2);
   color: #006064;
 }
