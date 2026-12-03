@@ -86,31 +86,22 @@ export class WorkspaceService {
       })
       );
     }
-    const workspaces: Workspace[] = await this.workspacesRepository.find();
+    const workspaces: Workspace[] = (await this.workspacesRepository.find())
+      .filter(w => !userId || validWorkspaces.find(validWorkspace => validWorkspace.id === w.id));
     workspaces.sort(byText(workspace => workspace.name));
-    return Promise.all(
-      workspaces
-        .filter(
-          w => !userId ||
-            validWorkspaces.find(validWorkspace => validWorkspace.id === w.id)
-        )
-        .map(async workspace => ({
-          id: workspace.id,
-          name: workspace.name,
-          userAccessLevel:
-            validWorkspaces.find(
-              validWorkspace => validWorkspace.id === workspace.id
-            )?.accessLevel || 0,
-          groupId: workspace.groupId,
-          dropBoxId: workspace.dropBoxId,
-          settings: workspace.settings,
-          unitsCount: (
-            await this.unitsRepository.find({
-              where: { workspaceId: workspace.id }
-            })
-          ).length
-        }))
-    );
+    const unitsCounts = await this.unitService.countByWorkspace(workspaces.map(workspace => workspace.id));
+    return workspaces.map(workspace => ({
+      id: workspace.id,
+      name: workspace.name,
+      userAccessLevel:
+        validWorkspaces.find(
+          validWorkspace => validWorkspace.id === workspace.id
+        )?.accessLevel || 0,
+      groupId: workspace.groupId,
+      dropBoxId: workspace.dropBoxId,
+      settings: workspace.settings,
+      unitsCount: unitsCounts.get(workspace.id) ?? 0
+    }));
   }
 
   async setWorkspacesByUser(
@@ -212,20 +203,15 @@ export class WorkspaceService {
       where: { groupId: workspaceGroupId }
     });
     workspaces.sort(byText(workspace => workspace.name));
-    return Promise.all(
-      workspaces.map(async workspace => ({
-        id: workspace.id,
-        name: workspace.name,
-        groupId: workspaceGroupId,
-        dropBoxId: workspace.dropBoxId,
-        settings: workspace.settings,
-        unitsCount: (
-          await this.unitsRepository.find({
-            where: { workspaceId: workspace.id }
-          })
-        ).length
-      }))
-    );
+    const unitsCounts = await this.unitService.countByWorkspace(workspaces.map(workspace => workspace.id));
+    return workspaces.map(workspace => ({
+      id: workspace.id,
+      name: workspace.name,
+      groupId: workspaceGroupId,
+      dropBoxId: workspace.dropBoxId,
+      settings: workspace.settings,
+      unitsCount: unitsCounts.get(workspace.id) ?? 0
+    }));
   }
 
   /**

@@ -77,6 +77,7 @@ describe('WorkspaceService', () => {
     unitService = module.get<UnitService>(UnitService);
     unitMetadataService = module.get<UnitMetadataService>(UnitMetadataService);
     unitUserService = module.get<UnitUserService>(UnitUserService);
+    (unitService.countByWorkspace as jest.Mock).mockResolvedValue(new Map());
   });
 
   afterEach(() => {
@@ -88,14 +89,28 @@ describe('WorkspaceService', () => {
       const userId = 1;
       const wsUser = [{ workspaceId: 1, accessLevel: 1 }];
       const workspaces = [{ id: 1, name: 'w1' }];
-      const units = [];
 
       (workspaceUsersRepository.find as jest.Mock).mockResolvedValueOnce(wsUser);
       (workspaceRepository.find as jest.Mock).mockResolvedValueOnce(workspaces);
-      (unitsRepository.find as jest.Mock).mockResolvedValue(units);
 
       const result = await service.findAll(userId);
       expect(result).toHaveLength(1);
+    });
+
+    // The units were loaded in full to be counted, on every start of the studio (#2288).
+    it('should have the units of the user\'s workspaces counted, and none for a workspace without', async () => {
+      (workspaceUsersRepository.find as jest.Mock).mockResolvedValueOnce([
+        { workspaceId: 1, accessLevel: 1 }, { workspaceId: 3, accessLevel: 2 }
+      ]);
+      (workspaceRepository.find as jest.Mock)
+        .mockResolvedValueOnce([{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }]);
+      (unitService.countByWorkspace as jest.Mock).mockResolvedValue(new Map([[1, 5]]));
+
+      const result = await service.findAll(9);
+
+      expect(unitService.countByWorkspace).toHaveBeenCalledWith([1, 3]);
+      expect(result.map(({ id, unitsCount }) => ({ id, unitsCount })))
+        .toEqual([{ id: 1, unitsCount: 5 }, { id: 3, unitsCount: 0 }]);
     });
   });
 
@@ -154,7 +169,6 @@ describe('WorkspaceService', () => {
     it('should list every group with every workspace when asked without a user', async () => {
       (workspaceGroupRepository.find as jest.Mock).mockResolvedValue([{ id: 1, name: 'g1' }, { id: 2, name: 'g2' }]);
       (workspaceRepository.find as jest.Mock).mockResolvedValue([{ id: 10, groupId: 1 }, { id: 20, groupId: 1 }]);
-      (unitsRepository.find as jest.Mock).mockResolvedValue([]);
 
       const groups = await service.findAllGroupwise();
 
@@ -169,7 +183,6 @@ describe('WorkspaceService', () => {
       (workspaceRepository.find as jest.Mock).mockResolvedValue([
         { id: 10, groupId: 2, name: 'Klasse 10' }, { id: 20, groupId: 2, name: 'klasse 9' }
       ]);
-      (unitsRepository.find as jest.Mock).mockResolvedValue([]);
 
       const groups = await service.findAllGroupwise();
 
@@ -287,7 +300,6 @@ describe('WorkspaceService', () => {
     it('should sort the workspaces of the group as a dictionary does (#1872)', async () => {
       (workspaceRepository.find as jest.Mock)
         .mockResolvedValue([{ id: 1, name: 'b' }, { id: 2, name: 'A 10' }, { id: 3, name: 'a 2' }]);
-      (unitsRepository.find as jest.Mock).mockResolvedValue([]);
 
       const workspaces = await service.findAllByGroup(7);
 

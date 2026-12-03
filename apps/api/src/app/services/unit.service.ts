@@ -54,6 +54,16 @@ const PROPERTY_COLUMNS = {
   lastChangedSchemeUser: true
 } as const;
 
+/** The units of a workspace in the numbers of the workspace report (#2288). */
+export interface WorkspaceUnitSummary {
+  unitCount: number;
+  /** the newest of the three change dates over all units */
+  lastChange: Date | null;
+  editors: Record<string, number>;
+  players: Record<string, number>;
+  schemers: Record<string, number>;
+}
+
 /**
  * The units and their properties -- plus creating and copying a unit, moving it to another
  * workspace, and submitting it to a drop box. What a unit is made of has services of its own:
@@ -127,6 +137,75 @@ export class UnitService {
         select: { id: true }
       });
     return units.map(unit => unit.id);
+  }
+
+  /**
+   * How many units each of the workspaces holds, counted by the database (#2288). The count used to
+   * load every unit of each workspace in full, on every start of the studio. A workspace without
+   * units is absent.
+   */
+  async countByWorkspace(workspaceIds: number[]): Promise<Map<number, number>> {
+    if (!workspaceIds.length) return new Map();
+    const rows = await this.unitsRepository
+      .createQueryBuilder('unit')
+      .select('unit.workspaceId', 'workspaceId')
+      .addSelect('COUNT(*)', 'count')
+      .where('unit.workspaceId = ANY(:workspaceIds)', { workspaceIds })
+      .groupBy('unit.workspaceId')
+      .getRawMany<{ workspaceId: number; count: string }>();
+    return new Map(rows.map(row => [row.workspaceId, Number(row.count)]));
+  }
+
+  /**
+   * Per workspace its units, their newest change and how many of them use which editor, player and
+   * schemer, counted by the database: the workspace report took the units of the whole installation
+   * into memory for these few numbers (#2288). A unit without a module counts under '', whether the
+   * module is empty or missing. A workspace without units is absent.
+   */
+  async summarizeByWorkspace(workspaceIds: number[]): Promise<Map<number, WorkspaceUnitSummary>> {
+    if (!workspaceIds.length) return new Map();
+    const totals = await this.unitsRepository
+      .createQueryBuilder('unit')
+      .select('unit.workspaceId', 'workspaceId')
+      .addSelect('COUNT(*)', 'count')
+      // GREATEST and MAX pass over a missing date, as long as there is another
+      .addSelect(
+        'MAX(GREATEST(unit.lastChangedMetadata, unit.lastChangedDefinition, unit.lastChangedScheme))',
+        'lastChange'
+      )
+      .where('unit.workspaceId = ANY(:workspaceIds)', { workspaceIds })
+      .groupBy('unit.workspaceId')
+      .getRawMany<{ workspaceId: number; count: string; lastChange: Date | null }>();
+    const [editors, players, schemers] = await Promise.all(
+      (['editor', 'player', 'schemer'] as const).map(column => this.countModules(workspaceIds, column))
+    );
+    return new Map(totals.map(row => [row.workspaceId, {
+      unitCount: Number(row.count),
+      lastChange: row.lastChange,
+      editors: editors.get(row.workspaceId) ?? {},
+      players: players.get(row.workspaceId) ?? {},
+      schemers: schemers.get(row.workspaceId) ?? {}
+    }]));
+  }
+
+  private async countModules(
+    workspaceIds: number[],
+    column: 'editor' | 'player' | 'schemer'
+  ): Promise<Map<number, Record<string, number>>> {
+    const moduleKey = `COALESCE(unit.${column}, '')`;
+    const rows = await this.unitsRepository
+      .createQueryBuilder('unit')
+      .select('unit.workspaceId', 'workspaceId')
+      .addSelect(moduleKey, 'module')
+      .addSelect('COUNT(*)', 'count')
+      .where('unit.workspaceId = ANY(:workspaceIds)', { workspaceIds })
+      .groupBy('unit.workspaceId')
+      .addGroupBy(moduleKey)
+      .getRawMany<{ workspaceId: number; module: string; count: string }>();
+    return rows.reduce((counts, row) => {
+      counts.set(row.workspaceId, { ...counts.get(row.workspaceId), [row.module]: Number(row.count) });
+      return counts;
+    }, new Map<number, Record<string, number>>());
   }
 
   async getAllUnits(): Promise<UnitInViewDto[]> {

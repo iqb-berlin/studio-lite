@@ -1,4 +1,6 @@
-import type { UnitInViewDto, WorkspaceReportDto } from '@studio-lite-lib/api-dto';
+import type {
+  UnitInViewDto, UnitPropertiesDto, WorkspaceInListDto, WorkspaceReportDto
+} from '@studio-lite-lib/api-dto';
 import {
   groupVera,
   group2,
@@ -87,6 +89,7 @@ describe('Unit API tests part II', () => {
   });
 
   describe('77. GET /api/workspace-groups/{workspace_group_id}/report', () => {
+    // The database counts the units since #2288; the numbers are those of the units themselves.
     it('200 positive test: should count the units of each workspace of the group', () => {
       const token = Cypress.expose(`token_${Cypress.expose('username')}`);
       cy.getGroupReportAPI(Cypress.expose(groupVera.id), token).then(resp => {
@@ -95,10 +98,39 @@ describe('Unit API tests part II', () => {
         expect(report).to.have.length.greaterThan(0);
         expect(report.every(row => row.groupId === Number(Cypress.expose(groupVera.id)))).to.equal(true);
         const row = report.find(workspace => workspace.workspaceId === Number(Cypress.expose(ws1.id)));
-        cy.getUnitsByWsAPI(Cypress.expose(ws1.id), token).then(units => {
-          expect(row?.unitCount).to.equal(units.body.length);
-          const editorCounts = Object.values(row?.editors ?? {});
-          expect(editorCounts.reduce((sum, count) => sum + count, 0)).to.equal(units.body.length);
+        cy.generateMetadataReportAPI(Cypress.expose(ws1.id), token).then(unitsResp => {
+          const units = unitsResp.body as UnitPropertiesDto[];
+          expect(units, 'units of ws1').to.have.length.greaterThan(0);
+          expect(row?.unitCount).to.equal(units.length);
+          // a unit without a module counts under ''
+          const countBy = (moduleOf: (unit: UnitPropertiesDto) => string | undefined) => units
+            .reduce<Record<string, number>>((counts, unit) => {
+              const module = moduleOf(unit) || '';
+              return { ...counts, [module]: (counts[module] ?? 0) + 1 };
+            }, {});
+          expect(row?.editors, 'editors').to.deep.equal(countBy(unit => unit.editor));
+          expect(row?.players, 'players').to.deep.equal(countBy(unit => unit.player));
+          expect(row?.schemers, 'schemers').to.deep.equal(countBy(unit => unit.schemer));
+          // the newest of the three changes over all units, not the change of the last one (#1983)
+          const changes = units
+            .flatMap(unit => [unit.lastChangedMetadata, unit.lastChangedDefinition, unit.lastChangedScheme])
+            .filter(changed => !!changed)
+            .map(changed => new Date(changed as Date).getTime());
+          expect(row?.lastChange).to.equal(changes.length ? new Date(Math.max(...changes)).toISOString() : null);
+        });
+      });
+    });
+
+    it('200 positive test: should list the workspaces of the group with the number of their units', () => {
+      const token = Cypress.expose(`token_${Cypress.expose('username')}`);
+      cy.getWsByGroupAPI(Cypress.expose(groupVera.id), token).then(resp => {
+        expect(resp.status).to.equal(200);
+        const workspaces = resp.body as WorkspaceInListDto[];
+        expect(workspaces).to.have.length.greaterThan(0);
+        workspaces.forEach(workspace => {
+          cy.getUnitsByWsAPI(String(workspace.id), token).then(units => {
+            expect(workspace.unitsCount, workspace.name).to.equal(units.body.length);
+          });
         });
       });
     });
