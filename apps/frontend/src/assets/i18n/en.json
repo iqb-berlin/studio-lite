@@ -410,9 +410,12 @@
     "global-tags-preview": "General categories for supplementary material",
     "settings-not-loaded": "The settings of the workspace group could not be loaded.",
     "resource-packages": "Resource packages",
-    "resource-packages-hint": "Several versions of these resource packages are installed. This sets which version the units of this workspace group use. With \"Default\" they use the version marked as default in the administration.",
-    "resource-package-default": "Default (currently {{name}})",
-    "resource-package-default-none": "Default (currently none)"
+    "resource-packages-hint": "Several versions of these resource packages are installed. This sets which version the units of this workspace group use. There are two options:",
+    "resource-packages-hint-default": "Default: the version marked as default in the administration is used. If another one is marked there, this workspace group switches with it.",
+    "resource-packages-hint-fixed": "Fixed version: the workspace group keeps the selected version, even if another one is marked as default in the administration.",
+    "resource-package-default": "Always use the default (currently {{name}})",
+    "resource-package-default-none": "Always use the default (currently none)",
+    "resource-package-fixed": "Fixed version"
   },
   "settings": {
     "texts": "Texts",
