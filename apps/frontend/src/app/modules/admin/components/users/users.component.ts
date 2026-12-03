@@ -2,7 +2,6 @@ import {
   MatTable, MatColumnDef, MatHeaderCellDef,
   MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow
 } from '@angular/material/table';
-import { DatePipe } from '@angular/common';
 import {
   ViewChild, Component, OnInit, OnDestroy, computed, inject, signal
 } from '@angular/core';
@@ -39,7 +38,7 @@ import { AppService } from '../../../../services/app.service';
 import { HeartbeatService } from '../../../../services/heartbeat.service';
 import { DeleteDialogComponent } from '../../../../components/delete-dialog/delete-dialog.component';
 import { CountSessionsWithStatusPipe } from '../../../../pipes/count-sessions-with-status.pipe';
-import { PassiveSessionSummaryPipe } from '../../../../pipes/passive-session-summary.pipe';
+import { SessionSummaryPipe } from '../../../../pipes/session-summary.pipe';
 import { ChangeResultService } from '../../../../services/change-result.service';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { UserFullNamePipe } from '../../../../pipes/user-full-name.pipe';
@@ -61,7 +60,7 @@ import { sortNameColumnAsShown } from '../../../../utils/user-name-sort.utils';
     UsersMenuComponent, SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell,
     MatCheckbox, MatCellDef, MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatTooltip,
     FormsModule, TranslateModule, IsSelectedIdPipe, MatFabButton, MatIconButton, MatIcon, EntriesDividerComponent,
-    DatePipe, CountSessionsWithStatusPipe, PassiveSessionSummaryPipe, UserFullNamePipe
+    CountSessionsWithStatusPipe, SessionSummaryPipe, UserFullNamePipe
   ]
 })
 export class UsersComponent implements OnInit, OnDestroy {

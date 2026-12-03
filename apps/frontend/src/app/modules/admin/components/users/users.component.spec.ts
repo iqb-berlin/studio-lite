@@ -702,6 +702,33 @@ describe('UsersComponent', () => {
     expect(cell.querySelector('.passive-count')?.textContent?.trim()).toBe('3');
   });
 
+  it('should draw the active sessions of an account as one dot with their count, like the passive ones (#2282)', () => {
+    const users = [
+      {
+        id: 1,
+        name: 'r',
+        activityStatus: 'active',
+        isLoggedIn: true,
+        sessions: [
+          { sessionId: 'a1', activityStatus: 'active', lastActivity: new Date() },
+          { sessionId: 'p1', activityStatus: 'passive', lastActivity: new Date(2026, 10, 9, 9, 30) },
+          { sessionId: 'a2', activityStatus: 'active', lastActivity: new Date() },
+          { sessionId: 'p2', activityStatus: 'passive', lastActivity: new Date(2026, 10, 10, 9, 30) }
+        ]
+      }
+    ] as UserFullDto[];
+
+    (mockBackendService.getUsersFullWithActivity as jest.Mock).mockReturnValue(of(users));
+    component.updateUserList();
+    fixture.detectChanges();
+
+    const cell: HTMLElement = fixture.nativeElement.querySelector('mat-cell.mat-column-active');
+    const marks = ['active-dot', 'active-count', 'passive-dot', 'passive-count', 'orphaned-dot'];
+    expect(Array.from(cell.children).map(child => marks.find(mark => child.classList.contains(mark))))
+      .toEqual(['active-dot', 'active-count', 'passive-dot', 'passive-count']);
+    expect(cell.querySelector('.active-count')?.textContent?.trim()).toBe('2');
+  });
+
   it('should not treat logged-in users as logged-out when activityStatus is missing', () => {
     const users = [
       {
