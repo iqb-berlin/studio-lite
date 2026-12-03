@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { UnitMetadataToDeleteService } from './unit-metadata-to-delete.service';
 import UnitMetadataToDelete from '../entities/unit-metadata-to-delete.entity';
 
@@ -57,7 +57,8 @@ describe('UnitMetadataToDeleteService', () => {
 
       const result = await service.findMarkedUnitIds([1, 2]);
 
-      expect(repository.find).toHaveBeenCalledWith({ where: { unitId: In([1, 2]) }, select: { unitId: true } });
+      // the ids as one array parameter, however many there are (#2288)
+      expect(mockRepository.find.mock.lastCall[0].where.unitId.objectLiteralParameters).toEqual({ unitIds: [1, 2] });
       expect(result).toEqual(new Set([2]));
     });
 

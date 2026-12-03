@@ -1,9 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { UnitItemMetadataDto } from '@studio-lite-lib/api-dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
-import { HIDDEN_PROFILE_ORDER } from '@studio-lite/shared-code';
+import { EntityManager, Raw, Repository } from 'typeorm';
+import { HIDDEN_PROFILE_ORDER, orderFromCurrent, profileIdsMatch } from '@studio-lite/shared-code';
 import UnitItemMetadata from '../entities/unit-item-metadata.entity';
+import { idsByProfile } from '../utils/ids-by-profile';
 
 /**
  * The metadata rows of items -- the same CRUD as {@link UnitMetadataService} one level down, over
@@ -25,6 +26,35 @@ export class UnitItemMetadataService {
 
   async getAllByItemId(unitItemUuid: string, manager?: EntityManager): Promise<UnitItemMetadataDto[]> {
     return this.repo(manager).findBy({ unitItemUuid: unitItemUuid });
+  }
+
+  /**
+   * The metadata rows of all the given items, in one query where {@link getAllByItemId} asks once
+   * per item (#2288). The uuids go as one array: a workspace can have more items than a query
+   * takes parameters.
+   */
+  async getAllByItemIds(unitItemUuids: string[]): Promise<UnitItemMetadataDto[]> {
+    if (!unitItemUuids.length) return [];
+    return this.unitItemMetadataRepository.findBy({
+      unitItemUuid: Raw(uuid => `${uuid} = ANY(:unitItemUuids)`, { unitItemUuids })
+    });
+  }
+
+  /**
+   * Marks which profile of the items' metadata is the current one, the rows of each profile in one
+   * statement -- see `UnitMetadataService.patchMetadataCurrentProfile` (#2288).
+   */
+  async patchCurrentProfile(unitItemUuids: string[], itemProfile: string): Promise<void> {
+    if (!unitItemUuids.length) return;
+    const profiles = await this.unitItemMetadataRepository.find({
+      where: { unitItemUuid: Raw(uuid => `${uuid} = ANY(:unitItemUuids)`, { unitItemUuids }) },
+      select: { id: true, profileId: true }
+    });
+    const changedAt = new Date();
+    await Promise.all(idsByProfile(profiles).map(({ profileId, ids }) => this.unitItemMetadataRepository.update(
+      { id: Raw(id => `${id} = ANY(:ids)`, { ids }) },
+      { profileId, order: orderFromCurrent(profileIdsMatch(profileId, itemProfile)), changedAt }
+    )));
   }
 
   /** Whether the metadata row is one of the item's -- false as well for a row that does not exist. */

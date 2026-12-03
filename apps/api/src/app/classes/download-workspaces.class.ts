@@ -23,8 +23,7 @@ export class DownloadWorkspacesClass {
     contentSetting: CodeBookContentSetting,
     unitList: number[]
   ): Promise<Buffer> {
-    const units = await unitService.findAllWithProperties(workspaceId);
-    const selectedUnits = units.filter(unit => unitList.includes(unit.id));
+    const selectedUnits = await unitService.findAllForCoding(workspaceId, unitList);
     const profiles = await settingsService.findMissingsProfiles();
     const missings = profiles.length ?
       this.getProfileMissings(profiles, contentSetting.missingsProfile) :
@@ -43,7 +42,7 @@ export class DownloadWorkspacesClass {
         name: unit.name,
         scheme: unit.scheme || undefined,
         metadata: {
-          items: (unit.metadata?.items || []).filter(item => item.id && item.variableId)
+          items: unit.items.filter(item => item.id && item.variableId)
             .map(item => ({ id: item.id, variableId: aliases.get(item.variableId) || item.variableId }))
         }
       };

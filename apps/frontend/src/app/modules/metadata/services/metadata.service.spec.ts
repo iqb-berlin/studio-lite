@@ -206,12 +206,15 @@ describe('MetadataService', () => {
   });
 
   describe('createMetadataReport', () => {
-    it('should return false on error', () => {
-      service.createMetadataReport().subscribe(result => {
+    // Only the chosen units are asked for (#2288).
+    it('should ask for the chosen units and return false on error', () => {
+      service.createMetadataReport([3, 7]).subscribe(result => {
         expect(result).toBe(false);
       });
 
-      const req = httpMock.expectOne(`${serverUrl}workspaces/123/units/properties`);
+      const req = httpMock.expectOne(`${serverUrl}workspaces/123/units/metadata`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual([3, 7]);
       req.error(new ErrorEvent('Network error'));
     });
   });

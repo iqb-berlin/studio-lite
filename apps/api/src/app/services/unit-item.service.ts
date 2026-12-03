@@ -3,10 +3,12 @@ import {
   UnitItemDto, UnitItemInViewDto, UnitItemMetadataDto, UnitItemWithMetadataDto
 } from '@studio-lite-lib/api-dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import {
+  EntityManager, Raw, Repository, SelectQueryBuilder
+} from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
-  byText, orderFromCurrent, profileIdsMatch, reconcileProfilesByProfileId
+  byText, reconcileProfilesByProfileId
 } from '@studio-lite/shared-code';
 import UnitItem from '../entities/unit-item.entity';
 import { UnitItemMetadataService } from './unit-item-metadata.service';
@@ -42,22 +44,31 @@ export class UnitItemService {
    * (#1698).
    */
   async getAll(): Promise<UnitItemInViewDto[]> {
-    return this.unitItemRepository.find({
-      relations: { unit: { workspace: true } }
-    }).then(items => items.map(UnitItemService.inView));
+    return (await this.itemsInView().getMany()).map(UnitItemService.inView);
   }
 
   async findAllForGroup(workspaceGroupId: number): Promise<UnitItemInViewDto[]> {
-    return this.unitItemRepository.find({
-      relations: { unit: { workspace: true } },
-      where: { unit: { workspaceId: In(await this.getWorkspaceIds(workspaceGroupId)) } }
-    }).then(items => items.map(UnitItemService.inView));
+    return (await this.itemsInView()
+      .where('workspace.groupId = :workspaceGroupId', { workspaceGroupId })
+      .getMany()
+    ).map(UnitItemService.inView);
+  }
+
+  /**
+   * The items with of their unit only what {@link inView} reads. Loaded as a relation, each unit
+   * came with its coding scheme, variables and metadata, and all of them at once (#2288).
+   */
+  private itemsInView(): SelectQueryBuilder<UnitItem> {
+    return this.unitItemRepository.createQueryBuilder('item')
+      .leftJoin('item.unit', 'unit')
+      .addSelect(['unit.id', 'unit.key', 'unit.name', 'unit.workspaceId'])
+      .leftJoin('unit.workspace', 'workspace')
+      .addSelect(['workspace.id', 'workspace.name']);
   }
 
   /**
    * An item as the admin and the group admin views show it: with the key and name of its unit and
-   * the id and name of its workspace. The loaded unit itself is left out -- it would bring its
-   * metadata, variables and coding scheme along with every single item, and neither view reads it.
+   * the id and name of its workspace. The loaded unit itself is left out: neither view reads it.
    */
   private static inView({ unit, ...item }: UnitItem): UnitItemInViewDto {
     return {
@@ -67,13 +78,6 @@ export class UnitItemService {
       workspaceId: unit?.workspaceId || 0,
       workspaceName: unit?.workspace?.name || ''
     };
-  }
-
-  private async getWorkspaceIds(workspaceGroupId: number): Promise<number[]> {
-    return this.unitItemRepository.manager.getRepository('Workspace').find({
-      where: { groupId: workspaceGroupId },
-      select: { id: true }
-    }).then(workspaces => workspaces.map(w => w.id));
   }
 
   /**
@@ -97,7 +101,21 @@ export class UnitItemService {
   /** The items of all the given units, without their metadata, in one query. */
   async getAllByUnitIds(unitIds: number[]): Promise<UnitItemDto[]> {
     if (!unitIds.length) return [];
-    return this.repo().find({ where: { unitId: In(unitIds) } });
+    return this.repo().find({ where: { unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds }) } });
+  }
+
+  /**
+   * The items of all the given units with their metadata, sorted by `id` as {@link getAllByUnitId}
+   * sorts them. Two queries, where {@link getAllByUnitIdWithMetadata} asks once per item (#2288).
+   */
+  async getAllByUnitIdsWithMetadata(unitIds: number[]): Promise<UnitItemWithMetadataDto[]> {
+    const items = (await this.getAllByUnitIds(unitIds)).sort(byText(item => item.id, true));
+    const profiles = await this.unitItemMetadataService.getAllByItemIds(items.map(item => item.uuid));
+    const profilesOf = new Map<string, UnitItemMetadataDto[]>();
+    profiles.forEach(profile => profilesOf.set(
+      profile.unitItemUuid, [...(profilesOf.get(profile.unitItemUuid) ?? []), profile]
+    ));
+    return items.map(item => ({ ...item, profiles: profilesOf.get(item.uuid) ?? [] }));
   }
 
   async getAllByUnitIdWithMetadata(unitId: number, manager?: EntityManager): Promise<UnitItemWithMetadataDto[]> {
@@ -182,13 +200,10 @@ export class UnitItemService {
     });
   }
 
-  async patchItemMetadataCurrentProfile(unitId: number, itemProfile: string): Promise<void> {
-    const itemsToUpdate: UnitItemWithMetadataDto[] = await this.getAllByUnitIdWithMetadata(unitId);
-    const profiles = itemsToUpdate.flatMap(metadata => metadata.profiles);
-    await Promise.all(profiles.map(metadata => {
-      metadata.order = orderFromCurrent(profileIdsMatch(metadata.profileId, itemProfile));
-      return this.unitItemMetadataService.updateItemMetadata(metadata.id, metadata);
-    }));
+  /** Marks which profile of the metadata of the units' items is the current one (#2288). */
+  async patchItemMetadataCurrentProfile(unitIds: number[], itemProfile: string): Promise<void> {
+    const items = await this.getAllByUnitIds(unitIds);
+    await this.unitItemMetadataService.patchCurrentProfile(items.map(item => item.uuid), itemProfile);
   }
 
   async addItem(unitId: number, item: UnitItemWithMetadataDto, manager?: EntityManager): Promise<string> {

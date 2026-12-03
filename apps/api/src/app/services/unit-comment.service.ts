@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  Repository, Not, In, FindOptionsWhere, IsNull
+  Repository, In, IsNull
 } from 'typeorm';
 import {
   UnitCommentDto, CreateUnitCommentDto, UpdateUnitCommentDto, UpdateUnitCommentVisibilityDto,
@@ -118,20 +118,20 @@ export class UnitCommentService {
     return new Set(comments.map(comment => comment.unitId));
   }
 
-  async findOnesLastChangedComment(unitId: number, excludeUserId?: number): Promise<UnitCommentDto | null> {
-    const whereClause: FindOptionsWhere<UnitComment> = { unitId: unitId };
-    if (excludeUserId) {
-      whereClause.userId = Not(excludeUserId);
-    }
-    const comments = await this.unitCommentsRepository
-      .find({
-        where: whereClause,
-        order: { changedAt: 'DESC' }
-      });
-    if (comments && comments.length) {
-      return comments[0];
-    }
-    return null;
+  /**
+   * When the newest comment that is not the user's changed, for each of the units that has one. One
+   * query for all units, where each unit read all its comments, images and all (#2288).
+   */
+  async findLastChangedByUnit(unitIds: number[], excludeUserId: number): Promise<Map<number, Date>> {
+    if (!unitIds.length) return new Map();
+    const rows = await this.unitCommentsRepository.createQueryBuilder('comment')
+      .select('comment.unitId', 'unitId')
+      .addSelect('MAX(comment.changedAt)', 'changedAt')
+      .where('comment.unitId = ANY(:unitIds)', { unitIds })
+      .andWhere('comment.userId != :excludeUserId', { excludeUserId })
+      .groupBy('comment.unitId')
+      .getRawMany<{ unitId: number; changedAt: Date }>();
+    return new Map(rows.map(row => [row.unitId, row.changedAt]));
   }
 
   /**

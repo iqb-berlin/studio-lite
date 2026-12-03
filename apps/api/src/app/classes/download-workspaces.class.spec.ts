@@ -2,11 +2,8 @@ import { createMock } from '@golevelup/ts-jest';
 import AdmZip from 'adm-zip';
 import { load } from 'cheerio';
 import { BadRequestException } from '@nestjs/common';
-import {
-  UnitPropertiesDto,
-  CodeBookContentSetting
-} from '@studio-lite-lib/api-dto';
-import type { UnitService } from '../services/unit.service';
+import { CodeBookContentSetting } from '@studio-lite-lib/api-dto';
+import type { UnitForCoding, UnitService } from '../services/unit.service';
 import type { SettingService } from '../services/setting.service';
 import { DownloadWorkspacesClass } from './download-workspaces.class';
 
@@ -42,9 +39,9 @@ describe('DownloadWorkspacesClass', () => {
 
     it('uses the corrected common selection and resolves Studio profiles by label', async () => {
       const units = createMock<UnitService>(); const settings = createMock<SettingService>();
-      units.findAllWithProperties.mockResolvedValue([{
-        id: 1, key: 'U', name: 'Unit', scheme, metadata: { items: [] }
-      }] as UnitPropertiesDto[]);
+      units.findAllForCoding.mockResolvedValue([{
+        id: 1, key: 'U', name: 'Unit', scheme, items: []
+      }] as UnitForCoding[]);
       settings.findMissingsProfiles.mockResolvedValue([{
         id: 8, label: 'Profil', missings: JSON.stringify([{ code: 0, label: 'Missing', description: 'Leer' }])
       }]);
@@ -66,9 +63,9 @@ describe('DownloadWorkspacesClass', () => {
           alias: 'TRAIN',
           processing: ['CODER_TRAINING_REQUIRED']
         });
-        units.findAllWithProperties.mockResolvedValue([{
-          id: 1, key: 'U', name: 'Unit', scheme: JSON.stringify(parsed), metadata: { items: [] }
-        }] as UnitPropertiesDto[]);
+        units.findAllForCoding.mockResolvedValue([{
+          id: 1, key: 'U', name: 'Unit', scheme: JSON.stringify(parsed), items: []
+        }] as UnitForCoding[]);
         settings.findMissingsProfiles.mockResolvedValue([]);
         const result = await DownloadWorkspacesClass.getWorkspaceCodingBook(
           1,
@@ -103,9 +100,9 @@ describe('DownloadWorkspacesClass', () => {
       parsed.variableCodings[0].codes = [{
         ...parsed.variableCodings[0].codes[0], manualInstruction: instruction, ruleSets
       }];
-      units.findAllWithProperties.mockResolvedValue([{
-        id: 1, key: 'U', name: 'Unit', scheme: JSON.stringify(parsed), metadata: { items: [] }
-      }] as UnitPropertiesDto[]);
+      units.findAllForCoding.mockResolvedValue([{
+        id: 1, key: 'U', name: 'Unit', scheme: JSON.stringify(parsed), items: []
+      }] as UnitForCoding[]);
       settings.findMissingsProfiles.mockResolvedValue([]);
       const result = await DownloadWorkspacesClass.getWorkspaceCodingBook(
         1, units, settings, { ...options, exportFormat: 'docx', hasClosedVars: true }, [1]
@@ -126,9 +123,9 @@ describe('DownloadWorkspacesClass', () => {
       const parsed = JSON.parse(scheme);
       parsed.variableCodings[0].manualInstruction = instruction;
       parsed.variableCodings[0].codes[0].manualInstruction = instruction;
-      units.findAllWithProperties.mockResolvedValue([{
-        id: 1, key: 'U', name: 'Unit', scheme: JSON.stringify(parsed), metadata: { items: [] }
-      }] as UnitPropertiesDto[]);
+      units.findAllForCoding.mockResolvedValue([{
+        id: 1, key: 'U', name: 'Unit', scheme: JSON.stringify(parsed), items: []
+      }] as UnitForCoding[]);
       settings.findMissingsProfiles.mockResolvedValue([]);
       const result = await DownloadWorkspacesClass.getWorkspaceCodingBook(
         1, units, settings, { ...options, exportFormat: 'docx', showScore }, [1]
@@ -152,15 +149,13 @@ describe('DownloadWorkspacesClass', () => {
       const settings = createMock<SettingService>();
       const parsed = JSON.parse(scheme);
       parsed.variableCodings[0].alias = 'A';
-      units.findAllWithProperties.mockResolvedValue([{
+      units.findAllForCoding.mockResolvedValue([{
         id: 1,
         key: 'U',
         name: 'Unit',
         scheme: JSON.stringify(parsed),
-        metadata: {
-          items: [{ id: 'I1', variableId: 'V' }, { id: '', variableId: 'V' }, { id: 'I3' }]
-        }
-      }] as UnitPropertiesDto[]);
+        items: [{ id: 'I1', variableId: 'V' }, { id: '', variableId: 'V' }, { id: 'I3' }]
+      }] as UnitForCoding[]);
       settings.findMissingsProfiles.mockResolvedValue([]);
 
       const result = await DownloadWorkspacesClass.getWorkspaceCodingBook(
@@ -176,9 +171,9 @@ describe('DownloadWorkspacesClass', () => {
     it('refuses a unit whose scheme cannot be read, naming the unit', async () => {
       const units = createMock<UnitService>();
       const settings = createMock<SettingService>();
-      units.findAllWithProperties.mockResolvedValue([{
-        id: 1, key: 'KAPUTT', name: 'Unit', scheme: '{kein json', metadata: { items: [] }
-      }] as UnitPropertiesDto[]);
+      units.findAllForCoding.mockResolvedValue([{
+        id: 1, key: 'KAPUTT', name: 'Unit', scheme: '{kein json', items: []
+      }] as UnitForCoding[]);
       settings.findMissingsProfiles.mockResolvedValue([]);
 
       const codebook = DownloadWorkspacesClass.getWorkspaceCodingBook(1, units, settings, options, [1]);
@@ -193,9 +188,9 @@ describe('DownloadWorkspacesClass', () => {
     ])('writes no missings for %s', async (_, profile) => {
       const units = createMock<UnitService>();
       const settings = createMock<SettingService>();
-      units.findAllWithProperties.mockResolvedValue([{
-        id: 1, key: 'U', name: 'Unit', scheme, metadata: { items: [] }
-      }] as UnitPropertiesDto[]);
+      units.findAllForCoding.mockResolvedValue([{
+        id: 1, key: 'U', name: 'Unit', scheme, items: []
+      }] as UnitForCoding[]);
       settings.findMissingsProfiles.mockResolvedValue([{ id: 8, ...profile }]);
 
       const result = await DownloadWorkspacesClass.getWorkspaceCodingBook(1, units, settings, options, [1]);
@@ -205,7 +200,7 @@ describe('DownloadWorkspacesClass', () => {
 
     it('returns a real DOCX for an empty selection', async () => {
       const units = createMock<UnitService>(); const settings = createMock<SettingService>();
-      units.findAllWithProperties.mockResolvedValue([]); settings.findMissingsProfiles.mockResolvedValue([]);
+      units.findAllForCoding.mockResolvedValue([]); settings.findMissingsProfiles.mockResolvedValue([]);
       const result = await DownloadWorkspacesClass.getWorkspaceCodingBook(
         1,
         units,

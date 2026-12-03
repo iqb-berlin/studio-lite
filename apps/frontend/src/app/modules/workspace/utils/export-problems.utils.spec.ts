@@ -17,6 +17,7 @@ describe('exportProblems', () => {
     schemeProblems: UnitExportContentsDto['schemeProblems'] = []
   ): UnitExportContentsDto => ({
     unitId,
+    player: null,
     metadata: false,
     items: false,
     codingScheme: true,

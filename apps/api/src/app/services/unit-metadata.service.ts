@@ -8,7 +8,9 @@ import {
   UnitMetadataValues
 } from '@studio-lite-lib/api-dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import {
+  EntityManager, Raw, Repository
+} from 'typeorm';
 import {
   HIDDEN_PROFILE_ORDER, orderFromCurrent, profileIdsMatch, reconcileProfilesByProfileId, toW3idProfileId
 } from '@studio-lite/shared-code';
@@ -21,6 +23,8 @@ import { UnitMetadataToDeleteService } from './unit-metadata-to-delete.service';
 import { UnitNotFoundException } from '../exceptions/unit-not-found.exception';
 import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
 import { ensureValueAsText } from '../utils/metadata-value-as-text';
+import { groupedByUnit } from '../utils/grouped-by-unit';
+import { idsByProfile } from '../utils/ids-by-profile';
 import {
   StoredProfile, fieldTextsOf, profilesOf, vocabularyUrlsInUse, withTermLabels
 } from '../utils/metadata-field-texts';
@@ -93,7 +97,7 @@ export class UnitMetadataService {
   /** The unit-level profiles of all the given units, in one query. */
   async getAllByUnitIds(unitIds: number[]): Promise<UnitMetadataDto[]> {
     if (!unitIds.length) return [];
-    return this.unitMetadataRepository.findBy({ unitId: In(unitIds) });
+    return this.unitMetadataRepository.findBy({ unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds }) });
   }
 
   async addMetadata(unitId: number, metadata: UnitMetadataDto, manager?: EntityManager): Promise<number> {
@@ -171,26 +175,49 @@ export class UnitMetadataService {
     return this.findOnesCurrentMetadata(unitId, workspaceId);
   }
 
-  /**
-   * From the tables once the unit carries the marker, else from its column with the workspace's current
-   * profiles marked and the texts of the values resolved.
-   */
+  /** The current metadata of one unit, as {@link findAllCurrentMetadata} gives them. */
   private async currentMetadata(
-    unit: Unit,
+    unit: Pick<Unit, 'id' | 'metadata'>,
     workspace: Workspace | null,
     cache: MetadataReadCache = newMetadataReadCache()
   ): Promise<UnitMetadataValues> {
-    const unitMetadataToDelete = await this.unitMetadataToDeleteService.getOneByUnit(unit.id);
-    // findOnesMetadata already backfills valueAsText.
-    if (unitMetadataToDelete) return await this.findOnesMetadata(unit.id, cache) as unknown as UnitMetadataValues;
-    return this.resolveValueAsText(
-      UnitMetadataService.setCurrentProfiles(
-        workspace?.settings?.unitMDProfile,
-        workspace?.settings?.itemMDProfile,
-        unit.metadata
-      ),
-      cache
-    );
+    return (await this.findAllCurrentMetadata([unit], workspace, cache)).get(unit.id);
+  }
+
+  /**
+   * The current metadata of units of one workspace: from the tables once a unit carries the marker,
+   * its items sorted by `id`; else from its column with the workspace's current profiles marked. The
+   * texts of the values are resolved in both. Four queries for all the units, where each unit used
+   * to ask for its marker, its profiles, its items and every item's profiles (#2288).
+   */
+  async findAllCurrentMetadata(
+    units: Pick<Unit, 'id' | 'metadata'>[],
+    workspace: Workspace | null,
+    cache: MetadataReadCache = newMetadataReadCache()
+  ): Promise<Map<number, UnitMetadataValues>> {
+    const marked = await this.unitMetadataToDeleteService.findMarkedUnitIds(units.map(unit => unit.id));
+    const [profiles, items] = await Promise.all([
+      this.getAllByUnitIds([...marked]),
+      this.unitItemService.getAllByUnitIdsWithMetadata([...marked])
+    ]);
+    const profilesByUnit = groupedByUnit(profiles);
+    const itemsByUnit = groupedByUnit(items);
+    return new Map(await Promise.all(units.map(async unit => [
+      unit.id,
+      await this.resolveValueAsText(
+        marked.has(unit.id) ?
+          {
+            profiles: profilesByUnit.get(unit.id) ?? [],
+            items: (itemsByUnit.get(unit.id) ?? []) as unknown as UnitMetadataValues['items']
+          } :
+          UnitMetadataService.setCurrentProfiles(
+            workspace?.settings?.unitMDProfile,
+            workspace?.settings?.itemMDProfile,
+            unit.metadata as UnitMetadataValues
+          ),
+        cache
+      )
+    ] as const)));
   }
 
   static setCurrentProfiles(
@@ -398,17 +425,28 @@ export class UnitMetadataService {
     });
   }
 
-  async patchMetadataCurrentProfile(unitId: number, unitProfile: string = '', itemProfile: string = ''): Promise<void> {
-    await this.patchUnitMetadataCurrentProfile(unitId, unitProfile);
-    await this.unitItemService.patchItemMetadataCurrentProfile(unitId, itemProfile);
-  }
-
-  private async patchUnitMetadataCurrentProfile(unitId: number, unitProfile: string): Promise<void> {
-    const profilesToUpdate: UnitMetadataDto[] = await this.getAllByUnitId(unitId);
-    await Promise.all(profilesToUpdate.map(metadata => {
-      metadata.order = orderFromCurrent(profileIdsMatch(metadata.profileId, unitProfile));
-      return this.updateMetadata(metadata.id, metadata);
-    }));
+  /**
+   * Marks in the tables which profile of the units' metadata, and of their items' metadata, is the
+   * current one. The rows of one profile are written together, with the profile id in its w3id
+   * spelling and the time of the change, as the update of each single row wrote them (#2288).
+   * Matched with `profileIdsMatch` and not in the query: a profile can be stored in either spelling.
+   */
+  async patchMetadataCurrentProfile(
+    unitIds: number[],
+    unitProfile: string = '',
+    itemProfile: string = ''
+  ): Promise<void> {
+    if (!unitIds.length) return;
+    const profiles = await this.unitMetadataRepository.find({
+      where: { unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds }) },
+      select: { id: true, profileId: true }
+    });
+    const changedAt = new Date();
+    await Promise.all(idsByProfile(profiles).map(({ profileId, ids }) => this.unitMetadataRepository.update(
+      { id: Raw(id => `${id} = ANY(:ids)`, { ids }) },
+      { profileId, order: orderFromCurrent(profileIdsMatch(profileId, unitProfile)), changedAt }
+    )));
+    await this.unitItemService.patchItemMetadataCurrentProfile(unitIds, itemProfile);
   }
 
   async getMetadataOfUnit(unit: Unit, createFrom: number): Promise<UnitMetadataValues> {

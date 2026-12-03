@@ -1,8 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import {
+  In, Not, Raw, Repository
+} from 'typeorm';
 import UnitUser from '../entities/unit-user.entity';
 import Unit from '../entities/unit.entity';
+import { inChunks } from '../utils/in-chunks';
 
 /**
  * What each user has already seen of each unit -- the timestamp behind the "new comments" marking
@@ -43,6 +46,19 @@ export class UnitUserService {
     return unitUser ? unitUser.lastSeenCommentChangedAt : new Date(2022, 6);
   }
 
+  /**
+   * What the user has seen of the comments of each of the units that has a row. One query for all
+   * units, where each unit asked for its own (#2288).
+   */
+  async findLastSeenByUnit(userId: number, unitIds: number[]): Promise<Map<number, Date>> {
+    if (!unitIds.length) return new Map();
+    const unitUsers = await this.unitUserRepository.find({
+      where: { userId: userId, unitId: UnitUserService.anyOf(unitIds) },
+      select: { unitId: true, lastSeenCommentChangedAt: true }
+    });
+    return new Map(unitUsers.map(unitUser => [unitUser.unitId, unitUser.lastSeenCommentChangedAt]));
+  }
+
   /** Sets what the user has seen of the unit's comments. The user is the caller's, never a body's (#1776). */
   async patchUnitUserCommentsLastSeen(
     unitId: number,
@@ -58,22 +74,60 @@ export class UnitUserService {
     }
   }
 
-  async deleteUnitUsersByWorkspaceId(workspaceId: number, userId: number) {
-    const units = await this.unitRepository.find({ where: { workspaceId: workspaceId } });
-    await Promise.all(units.map(async unit => {
-      const existingUnitUser = await this.unitUserRepository.findOne({
-        where: {
-          userId: userId,
-          unitId: unit.id
-        }
-      });
-      if (existingUnitUser) {
-        await this.unitUserRepository.delete(existingUnitUser);
-      }
-    }));
+  /**
+   * Forgets what the user has seen of the units of the workspaces. One query for the units and one
+   * for the rows, where each unit used to be loaded in full and asked for its row (#2288).
+   */
+  async deleteUnitUsers(workspaceIds: number[], userId: number): Promise<void> {
+    const unitIds = await this.unitIdsOf(workspaceIds);
+    if (!unitIds.length) return;
+    await this.unitUserRepository.delete({ userId: userId, unitId: UnitUserService.anyOf(unitIds) });
   }
 
-  async findByUnitId(unitId: number): Promise<UnitUser[]> {
-    return this.unitUserRepository.find({ where: { unitId: unitId } });
+  /** Forgets what everyone but the users has seen of the units of the workspace (#2288). */
+  async deleteUnitUsersExcept(workspaceId: number, userIds: number[]): Promise<void> {
+    const unitIds = await this.unitIdsOf([workspaceId]);
+    if (!unitIds.length) return;
+    await this.unitUserRepository.delete({
+      unitId: UnitUserService.anyOf(unitIds),
+      ...(userIds.length ? { userId: Not(In(userIds)) } : {})
+    });
+  }
+
+  /**
+   * Gives each of the users a row for every unit of the workspaces they have none for, with nothing
+   * seen yet, as {@link createUnitUser} does for one: every comment on the unit counts as new. A row
+   * that is there stays as it is. Written in packages, where each row was written on its own (#2288).
+   */
+  async addUnitUsers(workspaceIds: number[], userIds: number[]): Promise<void> {
+    const unitIds = await this.unitIdsOf(workspaceIds);
+    const rows = [...new Set(userIds)].flatMap(userId => unitIds.map(unitId => ({
+      unitId, userId, lastSeenCommentChangedAt: new Date(2022, 6)
+    })));
+    await inChunks(rows, 1000).reduce(
+      (written, chunk) => written.then(() => this.unitUserRepository.createQueryBuilder()
+        .insert()
+        .into(UnitUser)
+        .values(chunk)
+        .orIgnore()
+        .execute()
+        .then(() => undefined)),
+      Promise.resolve()
+    );
+  }
+
+  /** The units of the workspaces, each once. */
+  private async unitIdsOf(workspaceIds: number[]): Promise<number[]> {
+    if (!workspaceIds.length) return [];
+    const units = await this.unitRepository.find({
+      where: { workspaceId: UnitUserService.anyOf([...new Set(workspaceIds)]) },
+      select: { id: true }
+    });
+    return units.map(unit => unit.id);
+  }
+
+  // One array parameter, however many ids: `In` takes one parameter per id, and a statement no more than 65,535.
+  private static anyOf(ids: number[]) {
+    return Raw(column => `${column} = ANY(:ids)`, { ids });
   }
 }

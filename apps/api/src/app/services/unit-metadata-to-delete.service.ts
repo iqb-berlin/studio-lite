@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, Raw, Repository } from 'typeorm';
 import UnitMetadataToDelete from '../entities/unit-metadata-to-delete.entity';
 
 /**
@@ -34,7 +34,7 @@ export class UnitMetadataToDeleteService {
   async findMarkedUnitIds(unitIds: number[]): Promise<Set<number>> {
     if (!unitIds.length) return new Set();
     const markers = await this.unitMetadataToDeleteRepository.find({
-      where: { unitId: In(unitIds) },
+      where: { unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds }) },
       select: { unitId: true }
     });
     return new Set(markers.map(marker => marker.unitId));

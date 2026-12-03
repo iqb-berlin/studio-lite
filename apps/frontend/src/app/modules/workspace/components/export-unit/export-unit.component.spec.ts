@@ -324,6 +324,7 @@ describe('ExportUnitComponent', () => {
   describe('ids the export would carry twice (#2119)', () => {
     const conflictIn = (unitId: number): UnitExportContentsDto => ({
       unitId,
+      player: null,
       metadata: false,
       items: false,
       codingScheme: true,

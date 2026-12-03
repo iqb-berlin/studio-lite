@@ -11,7 +11,7 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MDProfileGroup } from '@iqbspecs/metadata-profile';
-import { ItemsMetadataValues, MetadataValuesEntry, UnitPropertiesDto } from '@studio-lite-lib/api-dto';
+import { ItemsMetadataValues, MetadataValuesEntry, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import { saveAs } from 'file-saver-es';
 import { TableViewComponent } from './table-view.component';
 import { MetadataService } from '../../services/metadata.service';
@@ -82,7 +82,7 @@ describe('TableViewComponent', () => {
   });
 
   it('should initialize data source on ngOnInit', () => {
-    component.data = { units: [{ id: 1, key: 'K1' } as unknown as UnitPropertiesDto], warning: '' };
+    component.data = { units: [{ id: 1, key: 'K1' } as unknown as UnitMetadataReportDto], warning: '' };
     component.ngOnInit();
     expect(component.unitRows.data.length).toBe(1);
   });
@@ -171,7 +171,7 @@ describe('TableViewComponent', () => {
           }]
         }]
       }
-    } as unknown as UnitPropertiesDto;
+    } as unknown as UnitMetadataReportDto;
     mockLanguageService.active.code = 'en';
     const english = TestBed.createComponent(TableViewComponent).componentInstance;
 
@@ -261,7 +261,7 @@ describe('TableViewComponent', () => {
     // The unit cell holds its link as HTML, and the filter searched it: every unit had "a" in "#/a/" (#2195).
     it('should filter by what the table shows, not by the address of the unit link (#2195)', () => {
       component.data = {
-        units: [{ id: 1, key: 'A1' }, { id: 2, key: 'B1' }],
+        units: [{ id: 1, key: 'A1', metadata: {} }, { id: 2, key: 'B1', metadata: {} }],
         warning: ''
       };
       component.ngOnInit();
@@ -279,7 +279,9 @@ describe('TableViewComponent', () => {
     it('should sort the units by their key, not by the address of their link (#1872)', () => {
       // loaded in the order of the keys; sorted by the link, unit 100 came first and 9 last
       component.data = {
-        units: [{ id: 100, key: 'Aa' }, { id: 9, key: 'ab' }, { id: 12, key: 'Zz' }],
+        units: [
+          { id: 100, key: 'Aa', metadata: {} }, { id: 9, key: 'ab', metadata: {} }, { id: 12, key: 'Zz', metadata: {} }
+        ],
         warning: ''
       };
       component.ngOnInit();
@@ -323,7 +325,7 @@ describe('TableViewComponent', () => {
       mockMetadataService.unitProfileColumns = [group('Zeit')];
       mockMetadataService.itemProfileColumns = group('Schwierigkeit');
       component.data = {
-        units: [{ id: 1, key: 'K1' }, { id: 2, key: 'K2' }],
+        units: [{ id: 1, key: 'K1', metadata: {} }, { id: 2, key: 'K2', metadata: {} }],
         warning: ''
       };
       component.ngOnInit();

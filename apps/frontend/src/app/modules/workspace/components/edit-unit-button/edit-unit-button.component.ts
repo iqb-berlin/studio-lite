@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { RequestReportDto, UnitDownloadSettingsDto, UnitPropertiesDto } from '@studio-lite-lib/api-dto';
+import { RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import { format } from 'date-fns';
 import { saveAs } from 'file-saver-es';
 import { MessageDialogComponent, MessageDialogData, MessageType } from '@studio-lite-lib/iqb-components';
@@ -355,17 +355,15 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
           const settings = this.workspaceService.workspaceSettings;
           this.metadataService
             .loadProfileColumns(settings?.unitMDProfile, settings?.itemMDProfile)
-            .then(failedProfileUrls => this.metadataService.createMetadataReport()
-              .subscribe((units: UnitPropertiesDto[] | boolean) => {
-                // a failed report is false, and filtering it threw; the interceptor reports the failure (#1994)
+            .then(failedProfileUrls => this.metadataService.createMetadataReport(res.selectedUnits)
+              .subscribe((units: UnitMetadataReportDto[] | boolean) => {
+                // a failed report is false; the interceptor reports the failure (#1994)
                 if (!Array.isArray(units)) return;
-                const selectedUnits = units
-                  .filter((unit: UnitPropertiesDto) => res.selectedUnits.includes(unit.id));
                 this.showMetadataDialog.open(TableViewComponent, {
                   width: '80%',
                   height: '80%',
                   data: {
-                    units: selectedUnits,
+                    units,
                     // the report lacks the columns of these profiles (#2002)
                     warning: failedProfileUrls
                       .map(profileUrl => this.translateService.instant('workspace.profile-not-loaded', { profileUrl }))

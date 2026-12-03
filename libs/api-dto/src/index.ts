@@ -40,6 +40,7 @@ export { UnitDefinitionDto } from './lib/dtos/unit/unit-definition.dto';
 export { UnitDefinitionSummaryDto } from './lib/dtos/unit/unit-definition-summary.dto';
 export { UnitDependencyDto } from './lib/dtos/unit/unit-dependency.dto';
 export { UnitPropertiesDto } from './lib/dtos/unit/unit-properties.dto';
+export { UnitMetadataReportDto } from './lib/dtos/unit/unit-metadata-report.dto';
 export { WorkspaceSettingsDto } from './lib/dtos/workspace/workspace-settings.dto';
 export { CreateUnitDto } from './lib/dtos/unit/create-unit.dto';
 export { UnitInListDto } from './lib/dtos/unit/unit-in-list.dto';

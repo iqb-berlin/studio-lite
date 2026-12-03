@@ -88,14 +88,6 @@ export class WorkspaceBackendService {
       );
   }
 
-  getUnitListWithProperties(workspaceId: number): Observable <UnitPropertiesDto[]> {
-    return this.http
-      .get<UnitPropertiesDto[]>(`${this.serverUrl}workspaces/${workspaceId}/units/properties`)
-      .pipe(
-        catchError(() => of([]))
-      );
-  }
-
   /** Which optional export files each unit would fill; null when the question cannot be answered. */
   getUnitExportContents(workspaceId: number): Observable<UnitExportContentsDto[] | null> {
     return this.http

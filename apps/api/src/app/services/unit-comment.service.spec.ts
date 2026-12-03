@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
-  Repository, Not, In, IsNull
+  Repository, In, IsNull
 } from 'typeorm';
 import { UnitCommentDto, UpdateUnitCommentDto, UpdateUnitCommentVisibilityDto } from '@studio-lite-lib/api-dto';
 import { createMock } from '@golevelup/ts-jest';
@@ -136,40 +136,10 @@ describe('UnitCommentService', () => {
     });
   });
 
-  describe('findOnesLastChangedComment', () => {
-    it('should return last changed comment', async () => {
-      const unitId = 1;
-      const comments = [{ id: 1, changedAt: new Date() }] as UnitComment[];
-      mockRepository.find.mockResolvedValue(comments);
-
-      const result = await service.findOnesLastChangedComment(unitId);
-
-      expect(repository.find).toHaveBeenCalledWith({
-        where: { unitId },
-        order: { changedAt: 'DESC' }
-      });
-      expect(result).toEqual(comments[0]);
-    });
-
-    it('should return null if no comments', async () => {
-      mockRepository.find.mockResolvedValue([]);
-      const result = await service.findOnesLastChangedComment(1);
-      expect(result).toBeNull();
-    });
-
-    it('should exclude user if excludeUserId is provided', async () => {
-      const unitId = 1;
-      const excludeUserId = 2;
-      const comments = [{ id: 1, changedAt: new Date() }] as UnitComment[];
-      mockRepository.find.mockResolvedValue(comments);
-
-      const result = await service.findOnesLastChangedComment(unitId, excludeUserId);
-
-      expect(repository.find).toHaveBeenCalledWith({
-        where: { unitId, userId: Not(excludeUserId) },
-        order: { changedAt: 'DESC' }
-      });
-      expect(result).toEqual(comments[0]);
+  describe('findLastChangedByUnit', () => {
+    it('should ask nothing for no units', async () => {
+      expect(await service.findLastChangedByUnit([], 2)).toEqual(new Map());
+      expect(repository.createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 
