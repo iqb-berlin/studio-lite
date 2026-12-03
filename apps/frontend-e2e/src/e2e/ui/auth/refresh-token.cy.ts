@@ -154,6 +154,7 @@ describe('Token Refresh UI Logic', () => {
     const now = new Date().getTime();
     // ACTIVE_THRESHOLD_MS is 30 min. We set active to 5 min ago.
     const activeDate = new Date(now - (5 * 60 * 1000)).toISOString();
+    const olderActiveDate = new Date(now - (20 * 60 * 1000)).toISOString();
     // PASSIVE_THRESHOLD_MS is 7 days. We set passive to 4 hours ago.
     const passiveDate = new Date(now - (4 * 60 * 60 * 1000)).toISOString();
     const olderPassiveDate = new Date(now - (2 * 24 * 60 * 60 * 1000)).toISOString();
@@ -224,7 +225,8 @@ describe('Token Refresh UI Logic', () => {
             { sessionId: 's4', lastActivity: passiveDate, activityStatus: 'passive' },
             { sessionId: 's5', lastActivity: activeDate, activityStatus: 'active' },
             { sessionId: 's6', lastActivity: olderPassiveDate, activityStatus: 'passive' },
-            { sessionId: 's7', lastActivity: oldestPassiveDate, activityStatus: 'passive' }
+            { sessionId: 's7', lastActivity: oldestPassiveDate, activityStatus: 'passive' },
+            { sessionId: 's8', lastActivity: olderActiveDate, activityStatus: 'active' }
           ]
         },
         {
@@ -307,6 +309,29 @@ describe('Token Refresh UI Logic', () => {
         .should('contain', json.user['passive-sessions'].replace('{{count}}', '3'))
         .then(text => {
           expect(text.match(/\d{2}\.\d{2}\., \d{2}:\d{2}/g)).to.have.length(3);
+        });
+    });
+    cy.get('mat-row').contains('mat-cell', 'manySessionsUser')
+      .parent()
+      .find('.passive-dot')
+      .trigger('mouseleave');
+    cy.get('.mat-mdc-tooltip').should('not.exist');
+
+    // The active sessions of an account are one dot with their count as well (#2282)
+    cy.get('mat-row').contains('mat-cell', 'manySessionsUser')
+      .parent()
+      .find('.active-count')
+      .should('have.text', '2');
+    cy.get('mat-row').contains('mat-cell', 'manySessionsUser')
+      .parent()
+      .find('.active-dot')
+      .trigger('mouseenter');
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('.mat-mdc-tooltip')
+        .invoke('text')
+        .should('contain', json.user['active-sessions'].replace('{{count}}', '2'))
+        .then(text => {
+          expect(text.match(/\d{2}\.\d{2}\., \d{2}:\d{2}/g)).to.have.length(2);
         });
     });
   });

@@ -207,7 +207,8 @@
     "inactive": "Inactive or offline",
     "passive": "Passive (logged in, but inactive)",
     "passive-sessions": "{{count}} passive sessions (logged in, but inactive), last activity:",
-    "passive-sessions-more": "and {{count}} more",
+    "active-sessions": "{{count}} active sessions, last activity:",
+    "sessions-more": "and {{count}} more",
     "activity-remaining": "Remaining active time (the session is extended by working)",
     "passive-remaining": "Passive phase (automatic logout when it runs out)"
   },

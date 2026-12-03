@@ -40,18 +40,22 @@
           @if ((element.sessions | countSessionsWithStatus: 'active' : 'passive') === 0) {
             <span class="inactive-dot" [matTooltip]="'user.inactive' | translate"></span>
           } @else {
-            @for (session of element.sessions; track session.sessionId) {
-              @if (session.activityStatus === 'active') {
-                <span class="active-dot" [matTooltip]="('user.active' | translate) + (session.lastActivity ? ' (' + (session.lastActivity | date: 'dd.MM., HH:mm') + ')' : '')"></span>
-              }
+            @let active = element.sessions | sessionSummary: 'active';
+            @if (active.count === 1) {
+              <span class="active-dot" [matTooltip]="('user.active' | translate) + (active.times ? ' (' + active.times + ')' : '')"></span>
+            } @else if (active.count > 1) {
+              <span class="active-dot"
+                    matTooltipClass="mat-tooltip-linebreaks"
+                    [matTooltip]="('user.active-sessions' | translate: { count: active.count }) + '\n' + active.times + (active.more ? '\n' + ('user.sessions-more' | translate: { count: active.more }) : '')"></span>
+              <span class="active-count">{{ active.count }}</span>
             }
-            @let passive = element.sessions | passiveSessionSummary;
+            @let passive = element.sessions | sessionSummary: 'passive';
             @if (passive.count === 1) {
               <span class="passive-dot" [matTooltip]="('user.passive' | translate) + (passive.times ? ' (' + passive.times + ')' : '')"></span>
             } @else if (passive.count > 1) {
               <span class="passive-dot"
                     matTooltipClass="mat-tooltip-linebreaks"
-                    [matTooltip]="('user.passive-sessions' | translate: { count: passive.count }) + '\n' + passive.times + (passive.more ? '\n' + ('user.passive-sessions-more' | translate: { count: passive.more }) : '')"></span>
+                    [matTooltip]="('user.passive-sessions' | translate: { count: passive.count }) + '\n' + passive.times + (passive.more ? '\n' + ('user.sessions-more' | translate: { count: passive.more }) : '')"></span>
               <span class="passive-count">{{ passive.count }}</span>
             }
           }

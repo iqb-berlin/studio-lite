@@ -3,14 +3,18 @@
   overflow-y: auto;
 }
 
-// Room for two active dots, the passive dot with a two-digit count and an orphaned dot. With an equal share of
-// the table the dots were squeezed into slivers (#2150). Header and cells alike, or the rows would not line up.
+// Room for the active and the passive dot, each with a two-digit count, and an orphaned dot. With an equal share
+// of the table the dots were squeezed into slivers (#2150). Header and cells alike, or the rows would not line up.
+// What does not fit moves to a second line instead of shrinking (#2282): orphaned sessions keep a dot each.
 .mat-column-active {
   flex: 0 0 120px;
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 .active-dot, .inactive-dot, .passive-dot, .orphaned-dot {
   display: inline-block;
+  flex-shrink: 0;
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -32,7 +36,8 @@
   box-shadow: 0 0 5px #6aa2a4;
 }
 
-.passive-count {
+.active-count, .passive-count {
+  flex-shrink: 0;
   margin: 0 8px 0 -2px;
   font-size: 12px;
   color: gray;
