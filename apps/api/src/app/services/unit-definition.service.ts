@@ -23,6 +23,14 @@ interface DefinitionSummaryRow {
 }
 
 /**
+ * The size of a stored definition in bytes (UTF-8), for the unit check and the admin's unit list alike
+ * (#2197, #2285). PostgreSQL reads it from the stored value's header, so no definition is unpacked:
+ * `length(data)` would unpack every one of them, and count characters rather than bytes. For a query
+ * whose alias is `definition`.
+ */
+const DEFINITION_SIZE = 'octet_length(definition.data)';
+
+/**
  * What a unit is played and coded from: its definition, written by the editor, and its coding
  * scheme, written by the schemer -- read for the modules and the export, saved from the modules,
  * the import and a unit copy.
@@ -73,7 +81,7 @@ export class UnitDefinitionService {
     const definition = await this.unitDefinitionsRepository
       .createQueryBuilder('definition')
       .select('definition.type', 'type')
-      .addSelect('octet_length(definition.data)', 'size')
+      .addSelect(DEFINITION_SIZE, 'size')
       .addSelect('definition.dependenciesToPlay', 'toPlay')
       .addSelect('definition.dependenciesToEdit', 'toEdit')
       .where('definition.unitId = :unitId', { unitId })
@@ -86,6 +94,16 @@ export class UnitDefinitionService {
       dependenciesToPlay: definition?.toPlay ?? [],
       dependenciesToEdit: definition?.toEdit ?? []
     };
+  }
+
+  /** The size of every stored definition by its unit's id, without the definitions (#2285). */
+  async findAllDefinitionSizes(): Promise<Map<number, number>> {
+    const rows = await this.unitDefinitionsRepository
+      .createQueryBuilder('definition')
+      .select('definition.unitId', 'unitId')
+      .addSelect(DEFINITION_SIZE, 'size')
+      .getRawMany<{ unitId: number, size: number }>();
+    return new Map(rows.map(row => [row.unitId, row.size]));
   }
 
   /** Only the dependency lists, without the definition they belong to -- for the export's packages (#1602). */

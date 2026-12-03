@@ -1599,6 +1599,7 @@
     "workspaceName": "Arbeitsbereichsname",
     "lastChangedDefinition": "Änderungsdatum (Definition)",
     "lastChangedDefinitionUser": "Bearbeiter:in (Definition)",
+    "definitionSize": "Größe (Definition)",
     "lastChangedMetadata": "Änderungsdatum (Eigenschaften)",
     "lastChangedMetadataUser": "Bearbeiter:in (Eigenschaften)",
     "lastChangedScheme": "Änderungsdatum (Kodierschema)",

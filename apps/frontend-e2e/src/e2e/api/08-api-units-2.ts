@@ -1,4 +1,4 @@
-import type { WorkspaceReportDto } from '@studio-lite-lib/api-dto';
+import type { UnitInViewDto, WorkspaceReportDto } from '@studio-lite-lib/api-dto';
 import {
   groupVera,
   group2,
@@ -1037,6 +1037,27 @@ describe('Unit API tests part II', () => {
             expect(workspace.body.name, `name of workspace ${unit.workspaceId}`).to.be.a('string').and.not.equal('');
             expect(unit.workspaceName, `workspace of unit ${unit.workspaceId}`).to.equal(workspace.body.name);
           });
+        });
+      });
+    });
+
+    // The list shows the size of each definition, counted in bytes by the database (#2285)
+    it('200 positive test: gives the size of each unit\'s definition, and none without one', () => {
+      const adminToken = Cypress.expose(`token_${Cypress.expose('username')}`);
+      // section 84 imported M6_AK0011, which brings a definition, and M6_AK0014, which brings none, into ws1 and ws2
+      cy.getAdminUnitsAPI(adminToken).then(resp => {
+        expect(resp.status).to.equal(200);
+        const units = resp.body as UnitInViewDto[];
+        const withDefinition = units.filter(unit => unit.key === 'M6_AK0011');
+        const withoutDefinition = units.filter(unit => unit.key === 'M6_AK0014');
+        expect(withDefinition, 'M6_AK0011').to.have.length(2);
+        expect(withoutDefinition, 'M6_AK0014').to.have.length(2);
+        const [first] = withDefinition;
+        cy.getUnitDefinitionAPI(String(first.id), String(first.workspaceId), adminToken).then(definition => {
+          const bytes = new Blob([definition.body.definition]).size;
+          expect(bytes, 'bytes of the definition').to.be.greaterThan(0);
+          expect(withDefinition.map(unit => unit.definitionSize)).to.deep.equal([bytes, bytes]);
+          expect(withoutDefinition.map(unit => unit.definitionSize)).to.deep.equal([null, null]);
         });
       });
     });

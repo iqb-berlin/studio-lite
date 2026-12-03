@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { saveAs } from 'file-saver-es';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
@@ -35,6 +36,8 @@ describe('UnitsComponent', () => {
       ],
       providers: [
         provideHttpClient(),
+        // for the link of each row to its unit
+        provideRouter([]),
         {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
@@ -65,7 +68,8 @@ describe('UnitsComponent', () => {
       "key": "M1", "name": "Mathe, Teil 1", "groupName": null, "id": 4, "workspaceId": 2, "workspaceName": "WS",
       "lastChangedDefinition": "2026-10-01T10:00:00.000Z", "lastChangedDefinitionUser": "anna",
       "lastChangedMetadata": null, "lastChangedMetadataUser": null,
-      "lastChangedScheme": "2026-10-02T10:00:00.000Z", "lastChangedSchemeUser": "bert"
+      "lastChangedScheme": "2026-10-02T10:00:00.000Z", "lastChangedSchemeUser": "bert",
+      "definitionSize": 2048
     }`);
     backendService.getAllUnits.mockReturnValue(of([unit]));
 
@@ -75,11 +79,28 @@ describe('UnitsComponent', () => {
     blob.mockRestore();
 
     expect(saveAs).toHaveBeenCalledWith(file, expect.any(String));
+    // the size of the definition in bytes, last, so that the other columns keep their place (#2285)
     expect(csv.split('\r\n')).toEqual([
       'key,name,groupName,id,workspaceName,workspaceId,lastChangedDefinition,lastChangedMetadata,' +
-        'lastChangedScheme,lastChangedDefinitionUser,lastChangedMetadataUser,lastChangedSchemeUser',
-      '"M1","Mathe, Teil 1","",4,"WS",2,"2026-10-01T10:00:00.000Z","","2026-10-02T10:00:00.000Z","anna","","bert"'
+        'lastChangedScheme,lastChangedDefinitionUser,lastChangedMetadataUser,lastChangedSchemeUser,definitionSize',
+      '"M1","Mathe, Teil 1","",4,"WS",2,"2026-10-01T10:00:00.000Z","","2026-10-02T10:00:00.000Z","anna","","bert",2048'
     ]);
+  });
+
+  // in the unit check's words, and a dash for a unit without a definition (#2285)
+  it('should show the size of each definition', () => {
+    component.dataSource.data = [
+      {
+        id: 1, key: 'M1', workspaceId: 2, definitionSize: 1258291
+      },
+      {
+        id: 2, key: 'M2', workspaceId: 2, definitionSize: null
+      }
+    ];
+    fixture.detectChanges();
+
+    const cells: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('td.cdk-column-definitionSize'));
+    expect(cells.map(cell => cell.textContent?.trim())).toEqual(['1.2 MB', '-']);
   });
 
   // Without units the header of the CSV could not be read, and the spinner stayed (#2106)

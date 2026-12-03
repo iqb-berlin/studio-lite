@@ -1595,6 +1595,7 @@
     "workspaceName": "Workspace name",
     "lastChangedDefinition": "Date of change (definition)",
     "lastChangedDefinitionUser": "Changed by (definition)",
+    "definitionSize": "Size (definition)",
     "lastChangedMetadata": "Date of change (properties)",
     "lastChangedMetadataUser": "Changed by (properties)",
     "lastChangedScheme": "Date of change (coding scheme)",
