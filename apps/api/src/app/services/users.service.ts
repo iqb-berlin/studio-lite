@@ -49,7 +49,6 @@ export class UsersService {
     private workspaceGroupAdminRepository: Repository<WorkspaceGroupAdmin>,
     @InjectRepository(Workspace)
     private workspaceRepository: Repository<Workspace>,
-    private unitService: UnitService,
     private unitUserService: UnitUserService,
     @InjectRepository(UserSession)
     private userSessionRepository: Repository<UserSession>,
@@ -460,54 +459,17 @@ export class UsersService {
   async setUsersByWorkspace(workspaceId: number, users: UserWorkspaceAccessDto[]) {
     this.logger.log(`Adding users for workspaceId: ${workspaceId}`);
 
-    // Remove all existing workspace users
     await this.workspaceUsersRepository.delete({ workspaceId: workspaceId });
-
-    // Get all units and create workspace users in parallel
-    const [units, workspaceUsers] = await Promise.all([
-      this.unitService.findAllForWorkspace(workspaceId),
-      Promise.all(users.map(user => this.workspaceUsersRepository
-        .create({
-          userId: user.id,
-          workspaceId: workspaceId,
-          accessLevel: user.accessLevel
-        })
-      ))
-    ]);
-
-    // Save all workspace users at once
-    await this.workspaceUsersRepository.save(workspaceUsers);
-
-    const newUserIds = users.map(u => u.id);
-
-    // Get all existing unit users to determine global users to remove
-    const allUnitUsers = await Promise.all(
-      units.map(unit => this.unitUserService.findByUnitId(unit.id))
-    );
-    const allExistingUserIds = [...new Set(allUnitUsers.flat().map(uu => uu.userId))];
-    const globalUsersToRemove = allExistingUserIds.filter(userId => !newUserIds.includes(userId));
-
-    // Remove users from all units once (outside the unit loop)
-    if (globalUsersToRemove.length > 0) {
-      await Promise.all(
-        globalUsersToRemove.map(userId => this.unitUserService
-          .deleteUnitUsersByWorkspaceId(workspaceId, userId)
-        )
-      );
-    }
-
-    // Process unit access - only additions now
-    await Promise.all(units.map(async unit => {
-      const existingUnitUsers = await this.unitUserService.findByUnitId(unit.id);
-      const existingUnitUserIds = existingUnitUsers.map(uu => uu.userId);
-
-      const usersToAdd = newUserIds.filter(userId => !existingUnitUserIds.includes(userId));
-
-      // Only execute additions
-      await Promise.all(
-        usersToAdd.map(userId => this.unitUserService.createUnitUser(userId, unit.id))
-      );
-    }));
+    await this.workspaceUsersRepository.save(users.map(user => this.workspaceUsersRepository.create({
+      userId: user.id,
+      workspaceId: workspaceId,
+      accessLevel: user.accessLevel
+    })));
+    // What each user has seen of the units: forgotten for whoever left the workspace, nothing yet for
+    // a unit a user has no row for, kept for the rest. For all units at once (#2288).
+    const userIds = users.map(user => user.id);
+    await this.unitUserService.deleteUnitUsersExcept(workspaceId, userIds);
+    await this.unitUserService.addUnitUsers([workspaceId], userIds);
   }
 
   // TODO: mit Dtos

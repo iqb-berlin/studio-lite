@@ -86,31 +86,22 @@ export class WorkspaceService {
       })
       );
     }
-    const workspaces: Workspace[] = await this.workspacesRepository.find();
+    const workspaces: Workspace[] = (await this.workspacesRepository.find())
+      .filter(w => !userId || validWorkspaces.find(validWorkspace => validWorkspace.id === w.id));
     workspaces.sort(byText(workspace => workspace.name));
-    return Promise.all(
-      workspaces
-        .filter(
-          w => !userId ||
-            validWorkspaces.find(validWorkspace => validWorkspace.id === w.id)
-        )
-        .map(async workspace => ({
-          id: workspace.id,
-          name: workspace.name,
-          userAccessLevel:
-            validWorkspaces.find(
-              validWorkspace => validWorkspace.id === workspace.id
-            )?.accessLevel || 0,
-          groupId: workspace.groupId,
-          dropBoxId: workspace.dropBoxId,
-          settings: workspace.settings,
-          unitsCount: (
-            await this.unitsRepository.find({
-              where: { workspaceId: workspace.id }
-            })
-          ).length
-        }))
-    );
+    const unitsCounts = await this.unitService.countByWorkspace(workspaces.map(workspace => workspace.id));
+    return workspaces.map(workspace => ({
+      id: workspace.id,
+      name: workspace.name,
+      userAccessLevel:
+        validWorkspaces.find(
+          validWorkspace => validWorkspace.id === workspace.id
+        )?.accessLevel || 0,
+      groupId: workspace.groupId,
+      dropBoxId: workspace.dropBoxId,
+      settings: workspace.settings,
+      unitsCount: unitsCounts.get(workspace.id) ?? 0
+    }));
   }
 
   async setWorkspacesByUser(
@@ -119,32 +110,16 @@ export class WorkspaceService {
     workspaces: UserWorkspaceAccessDto[]
   ) {
     this.logger.log(`Set workspace for userId: ${userId}.`);
-    return this.workspaceUserService
-      .deleteAllByWorkspaceGroup(workspaceGroupId, userId)
-      .then(async () => {
-        await Promise.all(
-          workspaces.map(async workspace => {
-            const newWorkspaceUser = this.workspaceUsersRepository.create(<
-              WorkspaceUser
-            >{
-              userId: userId,
-              workspaceId: workspace.id,
-              accessLevel: workspace.accessLevel
-            });
-            await this.workspaceUsersRepository.save(newWorkspaceUser);
-
-            const units = await this.unitService.findAllForWorkspace(
-              workspace.id
-            );
-            this.logger.log(`Found units: ${units.length}.`);
-            await Promise.all(
-              units.map(async unit => {
-                await this.unitUserService.createUnitUser(userId, unit.id);
-              })
-            );
-          })
-        );
-      });
+    await this.workspaceUserService.deleteAllByWorkspaceGroup(workspaceGroupId, userId);
+    await Promise.all(workspaces.map(workspace => this.workspaceUsersRepository.save(
+      this.workspaceUsersRepository.create(<WorkspaceUser>{
+        userId: userId,
+        workspaceId: workspace.id,
+        accessLevel: workspace.accessLevel
+      })
+    )));
+    // the rows of the group were deleted just now: every unit of these workspaces starts as not seen yet
+    await this.unitUserService.addUnitUsers(workspaces.map(workspace => workspace.id), [userId]);
   }
 
   /**
@@ -212,20 +187,15 @@ export class WorkspaceService {
       where: { groupId: workspaceGroupId }
     });
     workspaces.sort(byText(workspace => workspace.name));
-    return Promise.all(
-      workspaces.map(async workspace => ({
-        id: workspace.id,
-        name: workspace.name,
-        groupId: workspaceGroupId,
-        dropBoxId: workspace.dropBoxId,
-        settings: workspace.settings,
-        unitsCount: (
-          await this.unitsRepository.find({
-            where: { workspaceId: workspace.id }
-          })
-        ).length
-      }))
-    );
+    const unitsCounts = await this.unitService.countByWorkspace(workspaces.map(workspace => workspace.id));
+    return workspaces.map(workspace => ({
+      id: workspace.id,
+      name: workspace.name,
+      groupId: workspaceGroupId,
+      dropBoxId: workspace.dropBoxId,
+      settings: workspace.settings,
+      unitsCount: unitsCounts.get(workspace.id) ?? 0
+    }));
   }
 
   /**
@@ -379,11 +349,7 @@ export class WorkspaceService {
    * for what the rows say.
    */
   async getCodingReport(id: number): Promise<CodingReportDto[]> {
-    const unitListWithMetadata = await this.unitService.findAllWithProperties(
-      id
-    );
-    if (!unitListWithMetadata) return [];
-    return CodingReportClass.build(id, unitListWithMetadata);
+    return CodingReportClass.build(id, await this.unitService.findAllForCoding(id));
   }
 
   /**
@@ -628,12 +594,10 @@ export class WorkspaceService {
     // settings save with no error path at all — a failure mid-way meant settings
     // on the new profile, part of the units still classified under the old one,
     // and an unhandled rejection as the only trace (#1576).
-    await Promise.all(
-      unitIds.map(unitId => this.unitMetadataService.patchMetadataCurrentProfile(
-        unitId,
-        newSettings?.unitMDProfile,
-        newSettings?.itemMDProfile
-      ))
+    await this.unitMetadataService.patchMetadataCurrentProfile(
+      unitIds,
+      newSettings?.unitMDProfile,
+      newSettings?.itemMDProfile
     );
   }
 }

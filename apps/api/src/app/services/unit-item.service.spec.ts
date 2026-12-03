@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { UnitItemMetadataDto, UnitItemWithMetadataDto } from '@studio-lite-lib/api-dto';
 import { UnitItemService } from './unit-item.service';
 import UnitItem from '../entities/unit-item.entity';
@@ -12,7 +12,15 @@ describe('UnitItemService', () => {
   let repository: Repository<UnitItem>;
   let unitItemMetadataService: UnitItemMetadataService;
 
+  // the items of the admin views are read with a query builder (#2288)
+  const itemsQuery = {
+    leftJoin: jest.fn(),
+    addSelect: jest.fn(),
+    where: jest.fn(),
+    getMany: jest.fn()
+  };
   const mockRepository = {
+    createQueryBuilder: jest.fn(() => itemsQuery),
     find: jest.fn(),
     findOne: jest.fn(),
     findOneBy: jest.fn(),
@@ -32,6 +40,8 @@ describe('UnitItemService', () => {
 
   const mockUnitItemMetadataService = {
     getAllByItemId: jest.fn(),
+    getAllByItemIds: jest.fn(),
+    patchCurrentProfile: jest.fn(),
     updateItemMetadata: jest.fn(),
     removeItemMetadata: jest.fn(),
     addItemMetadata: jest.fn()
@@ -70,6 +80,12 @@ describe('UnitItemService', () => {
   });
 
   describe('getAll', () => {
+    beforeEach(() => {
+      itemsQuery.leftJoin.mockReturnValue(itemsQuery);
+      itemsQuery.addSelect.mockReturnValue(itemsQuery);
+      itemsQuery.where.mockReturnValue(itemsQuery);
+    });
+
     // The admin view links each item to its unit, and a unit's address is /a/<workspace>/<unit>;
     // without the workspace the link used the unit id in its place (#1698).
     it('should return every item with its unit and workspace', async () => {
@@ -83,11 +99,10 @@ describe('UnitItemService', () => {
           workspace: { name: 'Mathematik' }
         }
       }] as unknown as UnitItem[];
-      mockRepository.find.mockResolvedValue(items);
+      itemsQuery.getMany.mockResolvedValue(items);
 
       const result = await service.getAll();
 
-      expect(repository.find).toHaveBeenCalledWith({ relations: { unit: { workspace: true } } });
       expect(result).toEqual([{
         uuid: 'u1',
         unitId: 136421,
@@ -98,10 +113,8 @@ describe('UnitItemService', () => {
       }]);
     });
 
-    // The unit is loaded only for its key, name and workspace. Handing it on would attach its
-    // metadata, variables and coding scheme to every single item of every workspace.
     it('should not hand on the loaded unit itself', async () => {
-      mockRepository.find.mockResolvedValue([{
+      itemsQuery.getMany.mockResolvedValue([{
         uuid: 'u1',
         unit: { key: 'M1', scheme: '{"variableCodings":[]}', workspace: { name: 'W' } }
       }] as unknown as UnitItem[]);
@@ -112,7 +125,7 @@ describe('UnitItemService', () => {
     });
 
     it('should fall back to empty values for an item without a unit', async () => {
-      mockRepository.find.mockResolvedValue([{ uuid: 'u2' }] as UnitItem[]);
+      itemsQuery.getMany.mockResolvedValue([{ uuid: 'u2' }] as UnitItem[]);
 
       const [result] = await service.getAll();
 
@@ -132,7 +145,8 @@ describe('UnitItemService', () => {
 
       const result = await service.getAllByUnitIds([2, 3]);
 
-      expect(repository.find).toHaveBeenCalledWith({ where: { unitId: In([2, 3]) } });
+      // the ids as one array parameter, however many there are (#2288)
+      expect(mockRepository.find.mock.lastCall[0].where.unitId.objectLiteralParameters).toEqual({ unitIds: [2, 3] });
       expect(result).toEqual(items);
       expect(unitItemMetadataService.getAllByItemId).not.toHaveBeenCalled();
     });
@@ -180,6 +194,27 @@ describe('UnitItemService', () => {
       const result = await service.getAllByUnitIdWithMetadata(unitId);
 
       expect(result[0].profiles).toEqual(metadata);
+    });
+  });
+
+  // Two queries for the items of many units and their profiles, where each item asked for its own (#2288).
+  describe('getAllByUnitIdsWithMetadata', () => {
+    it('should give each item its own profiles, the items sorted by id', async () => {
+      mockRepository.find.mockResolvedValue([
+        { uuid: 'u10', id: '10', unitId: 1 }, { uuid: 'u9', id: '9', unitId: 1 }, { uuid: 'u2', id: 'x', unitId: 2 }
+      ] as UnitItem[]);
+      mockUnitItemMetadataService.getAllByItemIds.mockResolvedValue([
+        { id: 1, unitItemUuid: 'u10' }, { id: 2, unitItemUuid: 'u9' }, { id: 3, unitItemUuid: 'u10' }
+      ] as UnitItemMetadataDto[]);
+
+      const items = await service.getAllByUnitIdsWithMetadata([1, 2]);
+
+      expect(items.map(({ uuid, profiles }) => ({ uuid, profiles: profiles.map(profile => profile.id) }))).toEqual([
+        { uuid: 'u9', profiles: [2] },
+        { uuid: 'u10', profiles: [1, 3] },
+        { uuid: 'u2', profiles: [] }
+      ]);
+      expect(mockUnitItemMetadataService.getAllByItemIds).toHaveBeenCalledWith(['u9', 'u10', 'u2']);
     });
   });
 
@@ -265,18 +300,12 @@ describe('UnitItemService', () => {
   });
 
   describe('patchItemMetadataCurrentProfile', () => {
-    it('should update current profile', async () => {
-      const unitId = 1;
-      const itemProfile = 'p1';
-      const items = [{ uuid: 'u1' }] as UnitItem[];
-      const metadata = [{ id: 1, profileId: 'p1' }, { id: 2, profileId: 'p2' }] as UnitItemMetadataDto[];
+    it('should mark the current profile in the metadata of all items of the units', async () => {
+      mockRepository.find.mockResolvedValue([{ uuid: 'u1' }, { uuid: 'u2' }] as UnitItem[]);
 
-      mockRepository.find.mockResolvedValue(items);
-      mockUnitItemMetadataService.getAllByItemId.mockResolvedValue(metadata);
+      await service.patchItemMetadataCurrentProfile([1, 2], 'p1');
 
-      await service.patchItemMetadataCurrentProfile(unitId, itemProfile);
-
-      expect(unitItemMetadataService.updateItemMetadata).toHaveBeenCalledTimes(2);
+      expect(unitItemMetadataService.patchCurrentProfile).toHaveBeenCalledWith(['u1', 'u2'], 'p1');
     });
   });
 

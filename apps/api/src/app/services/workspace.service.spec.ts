@@ -6,7 +6,7 @@ import {
   EntityManager, In, Repository, UpdateResult
 } from 'typeorm';
 import {
-  CodingReportDto, CreateWorkspaceDto, UnitPropertiesDto, UsersWorkspaceInListDto,
+  CodingReportDto, CreateWorkspaceDto, UsersWorkspaceInListDto,
   WorkspaceSettingsDto, RenameGroupNameDto
 } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from './workspace.service';
@@ -18,7 +18,7 @@ import WorkspaceGroupAdmin from '../entities/workspace-group-admin.entity';
 import Unit from '../entities/unit.entity';
 import { WorkspaceUserService } from './workspace-user.service';
 import { UsersService } from './users.service';
-import { UnitService } from './unit.service';
+import { UnitForCoding, UnitService } from './unit.service';
 import { UnitMetadataService } from './unit-metadata.service';
 import { UnitUserService } from './unit-user.service';
 import { AdminWorkspaceNotFoundException } from '../exceptions/admin-workspace-not-found.exception';
@@ -77,6 +77,7 @@ describe('WorkspaceService', () => {
     unitService = module.get<UnitService>(UnitService);
     unitMetadataService = module.get<UnitMetadataService>(UnitMetadataService);
     unitUserService = module.get<UnitUserService>(UnitUserService);
+    (unitService.countByWorkspace as jest.Mock).mockResolvedValue(new Map());
   });
 
   afterEach(() => {
@@ -88,14 +89,28 @@ describe('WorkspaceService', () => {
       const userId = 1;
       const wsUser = [{ workspaceId: 1, accessLevel: 1 }];
       const workspaces = [{ id: 1, name: 'w1' }];
-      const units = [];
 
       (workspaceUsersRepository.find as jest.Mock).mockResolvedValueOnce(wsUser);
       (workspaceRepository.find as jest.Mock).mockResolvedValueOnce(workspaces);
-      (unitsRepository.find as jest.Mock).mockResolvedValue(units);
 
       const result = await service.findAll(userId);
       expect(result).toHaveLength(1);
+    });
+
+    // The units were loaded in full to be counted, on every start of the studio (#2288).
+    it('should have the units of the user\'s workspaces counted, and none for a workspace without', async () => {
+      (workspaceUsersRepository.find as jest.Mock).mockResolvedValueOnce([
+        { workspaceId: 1, accessLevel: 1 }, { workspaceId: 3, accessLevel: 2 }
+      ]);
+      (workspaceRepository.find as jest.Mock)
+        .mockResolvedValueOnce([{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }]);
+      (unitService.countByWorkspace as jest.Mock).mockResolvedValue(new Map([[1, 5]]));
+
+      const result = await service.findAll(9);
+
+      expect(unitService.countByWorkspace).toHaveBeenCalledWith([1, 3]);
+      expect(result.map(({ id, unitsCount }) => ({ id, unitsCount })))
+        .toEqual([{ id: 1, unitsCount: 5 }, { id: 3, unitsCount: 0 }]);
     });
   });
 
@@ -123,8 +138,6 @@ describe('WorkspaceService', () => {
       const saveRow = workspaceUsersRepository.save as jest.Mock;
       deleteRows.mockResolvedValue(null);
       (workspaceUsersRepository.create as jest.Mock).mockImplementation(row => row);
-      (unitService.findAllForWorkspace as jest.Mock)
-        .mockImplementation(async (workspaceId: number) => (workspaceId === 4 ? [{ id: 40 }] : []));
 
       await service.setWorkspacesByUser(7, 2, [{ id: 1, accessLevel: 1 }, { id: 4, accessLevel: 3 }]);
 
@@ -134,7 +147,7 @@ describe('WorkspaceService', () => {
       expect(saveRow).toHaveBeenCalledTimes(2);
       expect(saveRow).toHaveBeenCalledWith({ userId: 7, workspaceId: 1, accessLevel: 1 });
       expect(saveRow).toHaveBeenCalledWith({ userId: 7, workspaceId: 4, accessLevel: 3 });
-      expect(unitUserService.createUnitUser).toHaveBeenCalledWith(7, 40);
+      expect(unitUserService.addUnitUsers).toHaveBeenCalledWith([1, 4], [7]);
     });
   });
 
@@ -154,7 +167,6 @@ describe('WorkspaceService', () => {
     it('should list every group with every workspace when asked without a user', async () => {
       (workspaceGroupRepository.find as jest.Mock).mockResolvedValue([{ id: 1, name: 'g1' }, { id: 2, name: 'g2' }]);
       (workspaceRepository.find as jest.Mock).mockResolvedValue([{ id: 10, groupId: 1 }, { id: 20, groupId: 1 }]);
-      (unitsRepository.find as jest.Mock).mockResolvedValue([]);
 
       const groups = await service.findAllGroupwise();
 
@@ -169,7 +181,6 @@ describe('WorkspaceService', () => {
       (workspaceRepository.find as jest.Mock).mockResolvedValue([
         { id: 10, groupId: 2, name: 'Klasse 10' }, { id: 20, groupId: 2, name: 'klasse 9' }
       ]);
-      (unitsRepository.find as jest.Mock).mockResolvedValue([]);
 
       const groups = await service.findAllGroupwise();
 
@@ -287,7 +298,6 @@ describe('WorkspaceService', () => {
     it('should sort the workspaces of the group as a dictionary does (#1872)', async () => {
       (workspaceRepository.find as jest.Mock)
         .mockResolvedValue([{ id: 1, name: 'b' }, { id: 2, name: 'A 10' }, { id: 3, name: 'a 2' }]);
-      (unitsRepository.find as jest.Mock).mockResolvedValue([]);
 
       const workspaces = await service.findAllByGroup(7);
 
@@ -730,7 +740,7 @@ describe('WorkspaceService', () => {
         } as WorkspaceSettingsDto);
 
         expect(ws.settings.unitMDProfile).toBe('');
-        expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledWith(7, '', '');
+        expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledWith([7], '', '');
       });
 
       it('does not reclassify when the same profile arrives in the retired spelling', async () => {
@@ -763,12 +773,11 @@ describe('WorkspaceService', () => {
 
         await service.patchSettings(1, { unitMDProfile: newUnitProfile } as WorkspaceSettingsDto);
 
-        expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledTimes(2);
-        // The item profile was not part of the request: the kept value is passed
-        // on, so the unchanged side is not reclassified against ''.
-        expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledWith(7, newUnitProfile, itemProfile);
-        expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledWith(8, newUnitProfile, itemProfile);
-        expect(calls).toEqual(['reclassify', 'reclassify', 'save']);
+        // all units at once (#2288). The item profile was not part of the request: the kept value is
+        // passed on, so the unchanged side is not reclassified against ''.
+        expect(unitMetadataService.patchMetadataCurrentProfile)
+          .toHaveBeenCalledWith([7, 8], newUnitProfile, itemProfile);
+        expect(calls).toEqual(['reclassify', 'save']);
       });
 
       it('fails the request and does not save the settings when a reclassification fails', async () => {
@@ -776,7 +785,6 @@ describe('WorkspaceService', () => {
         (workspaceRepository.findOne as jest.Mock).mockResolvedValue(ws);
         (unitService.getUnitIdsByWorkspaceId as jest.Mock).mockResolvedValue([7, 8]);
         (unitMetadataService.patchMetadataCurrentProfile as jest.Mock)
-          .mockResolvedValueOnce(undefined)
           .mockRejectedValueOnce(new Error('db gone'));
 
         await expect(service.patchSettings(1, {
@@ -792,14 +800,14 @@ describe('WorkspaceService', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it('builds the report with CodingReportClass from the units of the workspace', async () => {
-      const units = [{ id: 10, key: 'DLB007' }] as UnitPropertiesDto[];
+      const units = [{ id: 10, key: 'DLB007' }] as UnitForCoding[];
       const rows = [{ unit: 'DLB007' }] as CodingReportDto[];
-      (unitService.findAllWithProperties as jest.Mock).mockResolvedValue(units);
+      (unitService.findAllForCoding as jest.Mock).mockResolvedValue(units);
       const build = jest.spyOn(CodingReportClass, 'build').mockReturnValue(rows);
 
       const result = await service.getCodingReport(1);
 
-      expect(unitService.findAllWithProperties).toHaveBeenCalledWith(1);
+      expect(unitService.findAllForCoding).toHaveBeenCalledWith(1);
       expect(build).toHaveBeenCalledWith(1, units);
       expect(result).toBe(rows);
     });

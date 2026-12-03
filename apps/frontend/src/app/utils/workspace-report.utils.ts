@@ -1,4 +1,5 @@
 import { WorkspaceReportDto } from '@studio-lite-lib/api-dto';
+import { compareText } from '@studio-lite/shared-code';
 import {
   buildXlsxFile, XlsxColumn, xlsxDateFormat, xlsxDay, XlsxRow
 } from './xlsx-file.utils';
@@ -11,10 +12,16 @@ const MODULE_KINDS: { kind: ModuleKind; none: string }[] = [
   { kind: 'schemers', none: 'workspace-report.no-schemer' }
 ];
 
+/** Modules by name; '' -- the units without one -- after them. */
+function byModule(a: string, b: string): number {
+  return !a || !b ? Number(!a) - Number(!b) : compareText(a, b);
+}
+
 /**
  * The report over workspaces as a sheet: a row per workspace, and after the fixed columns one column
- * per module in use, in the order they first appear. A unit without a module is counted under
- * "no editor" (player, schemer); a module a workspace does not use leaves its cell empty.
+ * per module in use, by name within each kind (#2288). A unit without a module is counted under
+ * "no editor" (player, schemer), the last column of its kind; a module a workspace does not use
+ * leaves its cell empty.
  */
 export function workspaceReportSheet(
   report: WorkspaceReportDto[],
@@ -23,7 +30,7 @@ export function workspaceReportSheet(
 ): { columns: XlsxColumn[]; rows: XlsxRow[] } {
   const moduleColumns = MODULE_KINDS.flatMap(({ kind, none }) => [
     ...new Set(report.flatMap(workspace => Object.keys(workspace[kind])))
-  ].map(module => ({ kind, module, header: module || translate(none) })));
+  ].sort(byModule).map(module => ({ kind, module, header: module || translate(none) })));
   const columns: XlsxColumn[] = [
     { header: translate('workspace-report.group-name'), key: 'groupName' },
     { header: translate('workspace-report.group-id'), key: 'groupId' },

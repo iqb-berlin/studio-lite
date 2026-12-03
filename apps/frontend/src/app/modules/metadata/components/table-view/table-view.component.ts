@@ -14,7 +14,7 @@ import {
   MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef,
   MatHeaderRow, MatRowDef, MatRow, MatTableDataSource
 } from '@angular/material/table';
-import { ItemsMetadataValues, MetadataValuesEntry, UnitPropertiesDto } from '@studio-lite-lib/api-dto';
+import { ItemsMetadataValues, MetadataValuesEntry, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import { isCurrentFromOrder } from '@studio-lite/shared-code';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -79,7 +79,7 @@ export class TableViewComponent implements OnInit {
     private workspaceService: WorkspaceService,
     private translateService: TranslateService,
     @Inject(MAT_DIALOG_DATA)
-    public data: { units: UnitPropertiesDto[]; warning: string },
+    public data: { units: UnitMetadataReportDto[]; warning: string },
     private i18nService: I18nService,
     private languageService: LanguageService
   ) {}
@@ -133,7 +133,7 @@ export class TableViewComponent implements OnInit {
     return tab === 'units' ? this.unitRows : this.itemRows;
   }
 
-  private getItemRows(units: UnitPropertiesDto[]): ColumnValues[] {
+  private getItemRows(units: UnitMetadataReportDto[]): ColumnValues[] {
     const allUnits: ColumnValues[][] = [];
     units.forEach(unit => {
       const totalValues: ColumnValues[] = [];
@@ -170,7 +170,7 @@ export class TableViewComponent implements OnInit {
   private setItemColumnValues(
     values: ColumnValues,
     item: ItemsMetadataValues,
-    unit: UnitPropertiesDto,
+    unit: UnitMetadataReportDto,
     addKey: boolean
   ): ColumnValues {
     this.displayedColumns.forEach(column => {
@@ -194,7 +194,7 @@ export class TableViewComponent implements OnInit {
     return values;
   }
 
-  private getUnitRows(units: UnitPropertiesDto[]): ColumnValues[] {
+  private getUnitRows(units: UnitMetadataReportDto[]): ColumnValues[] {
     const totalValues: ColumnValues[] = [];
     units.forEach(unit => {
       const activeProfile =
@@ -219,7 +219,7 @@ export class TableViewComponent implements OnInit {
    * Gives a row the key of its unit: as the link its cell shows, and as plain text beside the row,
    * which is what the column is sorted by.
    */
-  private withUnitKey(values: ColumnValues, unit: UnitPropertiesDto): ColumnValues {
+  private withUnitKey(values: ColumnValues, unit: UnitMetadataReportDto): ColumnValues {
     values.key = `<a href=#/a/${this.workspaceId}/${unit.id}>${unit.key}</a>`;
     this.unitKeys.set(values, unit.key || '');
     return values;

@@ -109,7 +109,9 @@ describe('WorkspaceUnitController', () => {
       .toEqual([JwtAuthGuard, WorkspaceGuard, AppVersionGuard, WorkspaceAccessGuard]);
   });
 
-  it.each(['getCodingReport', 'downloadCodingBook', 'findAllWithProperties', 'findExportContents'] as const)(
+  it.each([
+    'getCodingReport', 'downloadCodingBook', 'findAllWithProperties', 'findMetadataReport', 'findExportContents'
+  ] as const)(
     'should let only who has access to the workspace reach %s',
     method => {
       expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype[method]))
@@ -214,10 +216,10 @@ describe('WorkspaceUnitController', () => {
     it('should answer for every unit of the workspace which optional export files it fills', async () => {
       jest.spyOn(unitService, 'findAllExportSources').mockResolvedValue([
         {
-          id: 1, metadata: { profiles: [], items: [{ id: 'item1' }] }, scheme: '{}', variables: []
+          id: 1, player: 'p@1', metadata: { profiles: [], items: [{ id: 'item1' }] }, scheme: '{}', variables: []
         },
         {
-          id: 2, metadata: null, scheme: '', variables: []
+          id: 2, player: null, metadata: null, scheme: '', variables: []
         }
       ]);
       jest.spyOn(unitCommentService, 'findUnitIdsWithComments').mockResolvedValue(new Set([2]));
@@ -226,6 +228,7 @@ describe('WorkspaceUnitController', () => {
       expect(await controller.findExportContents(7)).toEqual([
         {
           unitId: 1,
+          player: 'p@1',
           metadata: false,
           items: true,
           codingScheme: true,
@@ -236,6 +239,7 @@ describe('WorkspaceUnitController', () => {
         },
         {
           unitId: 2,
+          player: null,
           metadata: false,
           items: false,
           codingScheme: false,

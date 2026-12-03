@@ -101,7 +101,7 @@ describe('Metadata outside the form in the English interface', () => {
   });
 
   it('lists the terms in English in the metadata report', () => {
-    cy.intercept('GET', `/api/workspaces/${wsId}/units/properties`).as('loadReport');
+    cy.intercept('POST', `/api/workspaces/${wsId}/units/metadata`).as('loadReport');
     cy.intercept('GET', '**/workspaces/*/units*').as('loadUnits');
     cy.visit(`/index.html#/en/a/${wsId}`);
     // the menu opens the report only once the workspace has its units, and shows its entries by the

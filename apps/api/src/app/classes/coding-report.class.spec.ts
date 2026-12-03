@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { createMock } from '@golevelup/ts-jest';
-import { CodingReportValidationProblemDto, UnitPropertiesDto } from '@studio-lite-lib/api-dto';
+import { CodingReportValidationProblemDto } from '@studio-lite-lib/api-dto';
 import { VariableCodingData } from '@iqbspecs/coding-scheme/coding-scheme.interface';
 import { CodingSchemeProblem } from '@iqb/responses';
+import type { UnitForCoding } from '../services/unit.service';
 import { CodingReportClass } from './coding-report.class';
 
 describe('CodingReportClass', () => {
@@ -22,7 +23,7 @@ describe('CodingReportClass', () => {
           { id: 'id04', type: 'string' },
           { id: '02', type: 'string' }
         ],
-        metadata: { items: [] },
+        items: [],
         scheme: JSON.stringify({
           version: '2.5',
           variableCodings: [{
@@ -47,7 +48,7 @@ describe('CodingReportClass', () => {
             id: '02', alias: '05', sourceType: 'BASE', codes: []
           }]
         })
-      }] as unknown as UnitPropertiesDto[];
+      }] as unknown as UnitForCoding[];
 
       const result = CodingReportClass.build(1, units);
 
@@ -67,7 +68,7 @@ describe('CodingReportClass', () => {
           { id: 'panel', type: 'NO_VALUE' },
           { id: 'count', type: 'NUMBER' }
         ],
-        metadata: { items: [] },
+        items: [],
         scheme: JSON.stringify({
           version: '2.5',
           variableCodings: [{
@@ -87,7 +88,7 @@ describe('CodingReportClass', () => {
             }]
           }]
         })
-      }] as unknown as UnitPropertiesDto[];
+      }] as unknown as UnitForCoding[];
 
       const result = CodingReportClass.build(1, units);
 
@@ -96,7 +97,7 @@ describe('CodingReportClass', () => {
 
     // A scheme whose codes carry no rule sets of their own failed the whole report (#1873).
     it('reports a unit whose codes have no rule sets without adding validation problems (#1873)', () => {
-      const units = [createMock<UnitPropertiesDto>({
+      const units = [createMock<UnitForCoding>({
         id: 13,
         key: 'UNIT1',
         name: '',
@@ -105,7 +106,7 @@ describe('CodingReportClass', () => {
           { id: 'auto_1', type: 'string' },
           { id: 'manual_1', type: 'string' }
         ],
-        metadata: { items: [] },
+        items: [],
         scheme: JSON.stringify({
           version: '3.0',
           variableCodings: [{
@@ -151,7 +152,7 @@ describe('CodingReportClass', () => {
     it('reports a unit whose scheme cannot be used with one row', () => {
       const units = [{
         id: 12, key: 'OLD', name: 'Alt', schemer: 'schemer@1.4.0', scheme: '{}'
-      }] as UnitPropertiesDto[];
+      }] as UnitForCoding[];
 
       expect(CodingReportClass.build(3, units)).toEqual([{
         unit: '<a href=#/a/3/12>OLD: Alt</a>',
@@ -169,7 +170,7 @@ describe('CodingReportClass', () => {
     it.each([undefined, ''])('reports a unit with the scheme %p with one row', scheme => {
       const rows = CodingReportClass.build(3, [{
         id: 12, key: 'K', name: '', schemer: '', scheme
-      }] as UnitPropertiesDto[]);
+      }] as UnitForCoding[]);
 
       expect(rows.map(row => row.validation)).toEqual(['SCHEME_MISSING_OR_TOO_OLD']);
     });
@@ -182,9 +183,9 @@ describe('CodingReportClass', () => {
         name: '',
         schemer: '',
         variables: [{ id: 'v1', type: 'string' }],
-        metadata: { items: [{ id: 'I1', variableId: 'v1' }] },
+        items: [{ id: 'I1', variableId: 'v1' }],
         scheme: JSON.stringify({ version: '3.0', variableCodings: [{ id: 'v1', sourceType: 'BASE', codes: [] }] })
-      }] as unknown as UnitPropertiesDto[];
+      }] as unknown as UnitForCoding[];
 
       expect(CodingReportClass.build(3, units)).toEqual([
         expect.objectContaining({ variable: 'v1', item: 'I1' })
@@ -204,13 +205,13 @@ describe('CodingReportClass', () => {
         codingType: '',
         trainingEffort: ''
       });
-      const unit = (id: number, key: string, scheme: string) => createMock<UnitPropertiesDto>({
+      const unit = (id: number, key: string, scheme: string) => createMock<UnitForCoding>({
         id,
         key,
         name: '',
         schemer: '',
         variables: [{ id: 'v1', type: 'string' }, { id: 'v2', type: 'string' }],
-        metadata: { items: [] },
+        items: [],
         scheme
       });
       const codedVariable = (id: string) => ({

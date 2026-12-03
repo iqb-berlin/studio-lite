@@ -77,7 +77,11 @@ describe('unit export contents', () => {
       const unitRichNoteService = createMock<UnitRichNoteService>();
       unitService.findAllExportSources.mockResolvedValue([
         {
-          id: 3, metadata: { profiles: [{ profileId: 'p', entries: [entry('x')] }] }, scheme: '', variables: []
+          id: 3,
+          player: 'iqb-player-aspect@2.9',
+          metadata: { profiles: [{ profileId: 'p', entries: [entry('x')] }] },
+          scheme: '',
+          variables: []
         }
       ]);
       unitCommentService.findUnitIdsWithComments.mockResolvedValue(new Set([3]));
@@ -87,6 +91,7 @@ describe('unit export contents', () => {
 
       expect(contents).toEqual([{
         unitId: 3,
+        player: 'iqb-player-aspect@2.9',
         metadata: true,
         items: false,
         codingScheme: false,
@@ -104,6 +109,7 @@ describe('unit export contents', () => {
       const unitRichNoteService = createMock<UnitRichNoteService>();
       unitService.findAllExportSources.mockResolvedValue([{
         id: 3,
+        player: null,
         metadata: null,
         scheme: JSON.stringify({ variableCodings: [{ id: 'd_1', alias: '05', sourceType: 'MANUAL' }] }),
         variables: [variable('05', '_00a', 'string')]
@@ -123,6 +129,7 @@ describe('unit export contents', () => {
       const unitRichNoteService = createMock<UnitRichNoteService>();
       unitService.findAllExportSources.mockResolvedValue([{
         id: 3,
+        player: null,
         metadata: null,
         scheme: JSON.stringify({
           version: '3.0',
@@ -157,13 +164,21 @@ describe('unit export contents', () => {
       const unitRichNoteService = createMock<UnitRichNoteService>();
       unitService.findAllExportSources.mockResolvedValue([
         {
-          id: 3, metadata: null, scheme: JSON.stringify({ version: '3.0', variableCodings: [null] }), variables: []
+          id: 3,
+          player: null,
+          metadata: null,
+          scheme: JSON.stringify({ version: '3.0', variableCodings: [null] }),
+          variables: []
         },
         {
-          id: 4, metadata: null, scheme: JSON.stringify({ version: '3.0', variableCodings: {} }), variables: []
+          id: 4,
+          player: null,
+          metadata: null,
+          scheme: JSON.stringify({ version: '3.0', variableCodings: {} }),
+          variables: []
         },
         {
-          id: 5, metadata: null, scheme: '', variables: JSON.parse('[null]')
+          id: 5, player: null, metadata: null, scheme: '', variables: JSON.parse('[null]')
         }
       ]);
       unitCommentService.findUnitIdsWithComments.mockResolvedValue(new Set());

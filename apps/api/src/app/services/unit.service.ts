@@ -1,13 +1,14 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  In, Not, QueryFailedError, Repository
+  In, Not, QueryFailedError, Raw, Repository
 } from 'typeorm';
 import {
   CreateUnitDto,
   RequestReportDto,
   UnitInViewDto,
   UnitInListDto,
+  UnitMetadataReportDto,
   UnitMetadataValues,
   UnitPropertiesDto
 } from '@studio-lite-lib/api-dto';
@@ -22,12 +23,13 @@ import { UnitUserService } from './unit-user.service';
 import { UnitCommentService } from './unit-comment.service';
 import User from '../entities/user.entity';
 import UnitDropBoxHistory from '../entities/unit-drop-box-history.entity';
-import { UnitMetadataService, newMetadataReadCache } from './unit-metadata.service';
+import { UnitMetadataService } from './unit-metadata.service';
 import { UnitDefinitionService } from './unit-definition.service';
 import { UnitItemService } from './unit-item.service';
 import { UnitMetadataToDeleteService } from './unit-metadata-to-delete.service';
 import { UnitNotFoundException } from '../exceptions/unit-not-found.exception';
 import { UnitKeyExistsException } from '../exceptions/unit-key-exists.exception';
+import { groupedByUnit } from '../utils/grouped-by-unit';
 import { assertFitsColumn } from '../utils/column-length';
 import { shownSubmission } from '../utils/shown-submission';
 
@@ -53,6 +55,30 @@ const PROPERTY_COLUMNS = {
   lastChangedDefinitionUser: true,
   lastChangedSchemeUser: true
 } as const;
+
+/** The units of a workspace in the numbers of the workspace report (#2288). */
+export interface WorkspaceUnitSummary {
+  unitCount: number;
+  /** the newest of the three change dates over all units */
+  lastChange: Date | null;
+  editors: Record<string, number>;
+  players: Record<string, number>;
+  schemers: Record<string, number>;
+}
+
+/**
+ * A unit as the coding report and the codebook read it: its coding scheme and variables, and which
+ * variable each of its items codes (#2288).
+ */
+export interface UnitForCoding {
+  id: number;
+  key: string;
+  name: string;
+  schemer: string;
+  scheme: string;
+  variables: VariableInfo[];
+  items: { id?: string; variableId?: string | null }[];
+}
 
 /**
  * The units and their properties -- plus creating and copying a unit, moving it to another
@@ -127,6 +153,75 @@ export class UnitService {
         select: { id: true }
       });
     return units.map(unit => unit.id);
+  }
+
+  /**
+   * How many units each of the workspaces holds, counted by the database (#2288). The count used to
+   * load every unit of each workspace in full, on every start of the studio. A workspace without
+   * units is absent.
+   */
+  async countByWorkspace(workspaceIds: number[]): Promise<Map<number, number>> {
+    if (!workspaceIds.length) return new Map();
+    const rows = await this.unitsRepository
+      .createQueryBuilder('unit')
+      .select('unit.workspaceId', 'workspaceId')
+      .addSelect('COUNT(*)', 'count')
+      .where('unit.workspaceId = ANY(:workspaceIds)', { workspaceIds })
+      .groupBy('unit.workspaceId')
+      .getRawMany<{ workspaceId: number; count: string }>();
+    return new Map(rows.map(row => [row.workspaceId, Number(row.count)]));
+  }
+
+  /**
+   * Per workspace its units, their newest change and how many of them use which editor, player and
+   * schemer, counted by the database: the workspace report took the units of the whole installation
+   * into memory for these few numbers (#2288). A unit without a module counts under '', whether the
+   * module is empty or missing. A workspace without units is absent.
+   */
+  async summarizeByWorkspace(workspaceIds: number[]): Promise<Map<number, WorkspaceUnitSummary>> {
+    if (!workspaceIds.length) return new Map();
+    const totals = await this.unitsRepository
+      .createQueryBuilder('unit')
+      .select('unit.workspaceId', 'workspaceId')
+      .addSelect('COUNT(*)', 'count')
+      // GREATEST and MAX pass over a missing date, as long as there is another
+      .addSelect(
+        'MAX(GREATEST(unit.lastChangedMetadata, unit.lastChangedDefinition, unit.lastChangedScheme))',
+        'lastChange'
+      )
+      .where('unit.workspaceId = ANY(:workspaceIds)', { workspaceIds })
+      .groupBy('unit.workspaceId')
+      .getRawMany<{ workspaceId: number; count: string; lastChange: Date | null }>();
+    const [editors, players, schemers] = await Promise.all(
+      (['editor', 'player', 'schemer'] as const).map(column => this.countModules(workspaceIds, column))
+    );
+    return new Map(totals.map(row => [row.workspaceId, {
+      unitCount: Number(row.count),
+      lastChange: row.lastChange,
+      editors: editors.get(row.workspaceId) ?? {},
+      players: players.get(row.workspaceId) ?? {},
+      schemers: schemers.get(row.workspaceId) ?? {}
+    }]));
+  }
+
+  private async countModules(
+    workspaceIds: number[],
+    column: 'editor' | 'player' | 'schemer'
+  ): Promise<Map<number, Record<string, number>>> {
+    const moduleKey = `COALESCE(unit.${column}, '')`;
+    const rows = await this.unitsRepository
+      .createQueryBuilder('unit')
+      .select('unit.workspaceId', 'workspaceId')
+      .addSelect(moduleKey, 'module')
+      .addSelect('COUNT(*)', 'count')
+      .where('unit.workspaceId = ANY(:workspaceIds)', { workspaceIds })
+      .groupBy('unit.workspaceId')
+      .addGroupBy(moduleKey)
+      .getRawMany<{ workspaceId: number; module: string; count: string }>();
+    return rows.reduce((counts, row) => {
+      counts.set(row.workspaceId, { ...counts.get(row.workspaceId), [row.module]: Number(row.count) });
+      return counts;
+    }, new Map<number, Record<string, number>>());
   }
 
   async getAllUnits(): Promise<UnitInViewDto[]> {
@@ -215,15 +310,16 @@ export class UnitService {
     }) as UnitInListDto[];
     units.sort(byText(unit => unit.key));
     if (userId && withLastSeenCommentTimeStamp) {
-      units = await Promise.all(units.map(async unit => {
-        const comment = await this.unitCommentService.findOnesLastChangedComment(unit.id, userId);
-        return {
-          ...unit,
-          lastCommentChangedAt:
-            comment ? comment.changedAt : new Date(0),
-          lastSeenCommentChangedAt:
-            await this.unitUserService.findLastSeenCommentTimestamp(userId, unit.id)
-        };
+      const unitIds = units.map(unit => unit.id);
+      const [lastChanged, lastSeen] = await Promise.all([
+        this.unitCommentService.findLastChangedByUnit(unitIds, userId),
+        this.unitUserService.findLastSeenByUnit(userId, unitIds)
+      ]);
+      // without a comment of someone else, and without a row of what the user has seen, as before
+      units = units.map(unit => ({
+        ...unit,
+        lastCommentChangedAt: lastChanged.get(unit.id) ?? new Date(0),
+        lastSeenCommentChangedAt: lastSeen.has(unit.id) ? lastSeen.get(unit.id) : new Date(2022, 6)
       }));
     }
     if (targetWorkspaceId) {
@@ -499,9 +595,56 @@ export class UnitService {
       }
     });
     units.sort(byText(unit => unit.key));
-    const cache = newMetadataReadCache();
-    return Promise.all(units.map(async unit => this.unitMetadataService
-      .getModifiedMetadataForUnit(unit, workspace, cache)));
+    const metadata = await this.unitMetadataService.findAllCurrentMetadata(units, workspace);
+    return units.map(unit => ({ ...unit, metadata: metadata.get(unit.id) }));
+  }
+
+  /**
+   * The current metadata of the chosen units of a workspace, sorted by key: what the metadata report
+   * shows. A unit of another workspace is left out. The report used to load every unit of the
+   * workspace with its coding scheme and variables and pick the chosen ones in the interface (#2288).
+   */
+  async findMetadataReport(workspaceId: number, unitIds: number[]): Promise<UnitMetadataReportDto[]> {
+    const [workspace, units] = await Promise.all([
+      this.workspaceRepository.findOne({ where: { id: workspaceId } }),
+      this.unitsRepository.find({
+        where: { workspaceId: workspaceId, id: Raw(id => `${id} = ANY(:unitIds)`, { unitIds }) },
+        select: { id: true, key: true, metadata: true }
+      })
+    ]);
+    units.sort(byText(unit => unit.key));
+    const metadata = await this.unitMetadataService.findAllCurrentMetadata(units, workspace);
+    return units.map(unit => ({ id: unit.id, key: unit.key, metadata: metadata.get(unit.id) }));
+  }
+
+  /**
+   * The units of a workspace for the coding report and the codebook, sorted by key; `unitIds` limits
+   * them to those. Their items come from the metadata column, or from the items table once a unit
+   * carries the marker, sorted by `id` there as everywhere. Three queries: neither the profiles nor
+   * the texts of their values are read, which the report and the codebook do not show (#2288).
+   */
+  async findAllForCoding(workspaceId: number, unitIds?: number[]): Promise<UnitForCoding[]> {
+    const units = await this.unitsRepository.find({
+      where: {
+        workspaceId: workspaceId,
+        ...(unitIds && { id: Raw(id => `${id} = ANY(:unitIds)`, { unitIds }) })
+      },
+      select: {
+        id: true, key: true, name: true, schemer: true, scheme: true, variables: true, metadata: true
+      }
+    });
+    const marked = await this.unitMetadataToDeleteService.findMarkedUnitIds(units.map(unit => unit.id));
+    const itemsOf = groupedByUnit(
+      (await this.unitItemService.getAllByUnitIds([...marked])).sort(byText(item => item.id, true))
+    );
+    return units
+      .sort(byText(unit => unit.key))
+      .map(({ metadata, ...unit }) => {
+        const items: UnitForCoding['items'] = (marked.has(unit.id) ?
+          itemsOf.get(unit.id) :
+          (metadata as UnitMetadataValues)?.items) ?? [];
+        return { ...unit, items: items.map(({ id, variableId }) => ({ id, variableId })) };
+      });
   }
 
   /**
@@ -517,12 +660,12 @@ export class UnitService {
   async findAllExportSources(
     workspaceId: number
   ): Promise<{
-    id: number; metadata: UnitMetadataValues; scheme: string; variables: VariableInfo[]
+    id: number; player: string | null; metadata: UnitMetadataValues; scheme: string; variables: VariableInfo[]
   }[]> {
     const units = await this.unitsRepository.find({
       where: { workspaceId: workspaceId },
       select: {
-        id: true, metadata: true, scheme: true, variables: true
+        id: true, player: true, metadata: true, scheme: true, variables: true
       }
     });
     const markedUnitIds = await this.unitMetadataToDeleteService
@@ -534,6 +677,7 @@ export class UnitService {
     ]);
     return units.map(unit => ({
       id: unit.id,
+      player: unit.player,
       metadata: markedUnitIds.has(unit.id) ?
         {
           profiles: profiles.filter(profile => profile.unitId === unit.id),
@@ -737,7 +881,7 @@ export class UnitService {
       }
 
       await this.unitMetadataService.patchMetadataCurrentProfile(
-        unit.id, newWorkspace.settings?.unitMDProfile, newWorkspace.settings?.itemMDProfile
+        [unit.id], newWorkspace.settings?.unitMDProfile, newWorkspace.settings?.itemMDProfile
       );
       await this.unitsRepository.save(unit);
       return <RequestReportDto>{

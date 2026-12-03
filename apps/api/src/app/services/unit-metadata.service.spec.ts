@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { EntityManager, In, Repository } from 'typeorm';
+import {
+  EntityManager, FindOperator, Repository
+} from 'typeorm';
 import { UnitItemWithMetadataDto, UnitMetadataDto, UnitMetadataValues } from '@studio-lite-lib/api-dto';
 import { UnitMetadataService, newMetadataReadCache } from './unit-metadata.service';
 import UnitMetadata from '../entities/unit-metadata.entity';
@@ -91,7 +93,8 @@ describe('UnitMetadataService', () => {
 
       const result = await service.getAllByUnitIds([2, 3]);
 
-      expect(repository.findBy).toHaveBeenCalledWith({ unitId: In([2, 3]) });
+      // the ids as one array parameter, however many there are (#2288)
+      expect(mockRepository.findBy.mock.lastCall[0].unitId.objectLiteralParameters).toEqual({ unitIds: [2, 3] });
       expect(result).toEqual(mockData);
     });
 
@@ -458,12 +461,13 @@ describe('UnitMetadataService', () => {
       metadataVocabularyService.getStoredMetadataVocabularyFromDb.mockResolvedValue(createMock<MetadataVocabulary>({
         hasTopConcept: [{ id: `${url}3`, prefLabel: { de: 'Umfragedaten', en: 'Survey data' } as never, narrower: [] }]
       }));
-      unitMetadataToDeleteService.getOneByUnit.mockResolvedValue(createMock<UnitMetadataToDelete>({ unitId: 1 }));
-      mockRepository.findBy.mockResolvedValue([{
+      unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set([1, 2]));
+      mockRepository.findBy.mockResolvedValue([1, 2].map(unitId => ({
+        unitId,
         profileId: 'p1',
         entries: [{ id: 'data', value: [{ id: `${url}3`, label: [{ lang: 'de', value: 'Umfragedaten' }] }] }]
-      } as UnitMetadataDto]);
-      unitItemService.getAllByUnitIdWithMetadata.mockResolvedValue([]);
+      } as UnitMetadataDto)));
+      unitItemService.getAllByUnitIdsWithMetadata.mockResolvedValue([]);
       const cache = newMetadataReadCache();
 
       const units = await Promise.all([1, 2].map(id => service
@@ -486,13 +490,14 @@ describe('UnitMetadataService', () => {
     } as unknown as UnitMetadataValues;
 
     beforeEach(() => {
-      mockRepository.findBy.mockResolvedValue([{ profileId: 'from-table', entries: [] } as UnitMetadataDto]);
+      mockRepository.findBy.mockResolvedValue([{ unitId: 1, profileId: 'from-table', entries: [] } as UnitMetadataDto]);
       unitItemService.getAllByUnitIdWithMetadata.mockResolvedValue([]);
+      unitItemService.getAllByUnitIdsWithMetadata.mockResolvedValue([]);
       metadataProfileService.getStoredMetadataProfileFromDb.mockResolvedValue(null);
     });
 
     it('should read a unit with the marker from the tables', async () => {
-      unitMetadataToDeleteService.getOneByUnit.mockResolvedValue(createMock<UnitMetadataToDelete>({ unitId: 1 }));
+      unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set([1]));
 
       const unit = await service.getModifiedMetadataForUnit({ id: 1, metadata: column } as Unit, {} as Workspace);
 
@@ -500,7 +505,7 @@ describe('UnitMetadataService', () => {
     });
 
     it('should read a unit without the marker from its column, with the current profile flagged', async () => {
-      unitMetadataToDeleteService.getOneByUnit.mockResolvedValue(null);
+      unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set());
       const workspace = { settings: { unitMDProfile: 'p-b' } } as Workspace;
 
       const unit = await service.getModifiedMetadataForUnit({ id: 1, metadata: column } as Unit, workspace);
@@ -514,7 +519,7 @@ describe('UnitMetadataService', () => {
     // The metadata route read the tables alone and answered nothing for such a unit; the tab of its own
     // would have shown none, and its next save written over them (#2200).
     it('should answer the metadata route of a unit without the marker from its column', async () => {
-      unitMetadataToDeleteService.getOneByUnit.mockResolvedValue(null);
+      unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set());
       unitsRepository.findOne.mockResolvedValue({ id: 1, metadata: column } as Unit);
       workspaceRepository.findOne.mockResolvedValue({ settings: { unitMDProfile: 'p-b' } } as Workspace);
 
@@ -528,12 +533,38 @@ describe('UnitMetadataService', () => {
     });
 
     it('should answer the metadata route of a unit with the marker from the tables', async () => {
-      unitMetadataToDeleteService.getOneByUnit.mockResolvedValue(createMock<UnitMetadataToDelete>({ unitId: 1 }));
+      unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set([1]));
       unitsRepository.findOne.mockResolvedValue({ id: 1, metadata: column } as Unit);
 
       const metadata = await service.findOnesCurrentMetadata(1, 3) as unknown as UnitMetadataValues;
 
       expect(metadata.profiles.map(profile => profile.profileId)).toEqual(['from-table']);
+    });
+
+    // Four queries for all the units, where each unit asked for its own (#2288).
+    it('should read the metadata of many units at once, each from where it keeps them', async () => {
+      unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set([2]));
+      mockRepository.findBy.mockResolvedValue([{ unitId: 2, profileId: 'from-table', entries: [] } as UnitMetadataDto]);
+      unitItemService.getAllByUnitIdsWithMetadata.mockResolvedValue([
+        {
+          unitId: 2, id: 'I1', uuid: 'u1', profiles: []
+        }
+      ] as UnitItemWithMetadataDto[]);
+      const workspace = { settings: { unitMDProfile: 'p-b' } } as Workspace;
+
+      const metadata = await service.findAllCurrentMetadata(
+        [{ id: 1, metadata: column }, { id: 2, metadata: column }],
+        workspace
+      );
+
+      expect(metadata.get(1).profiles.map(({ profileId, order }) => ({ profileId, order }))).toEqual([
+        { profileId: 'p-a', order: -1 }, { profileId: 'p-b', order: 0 }
+      ]);
+      expect(metadata.get(2).profiles.map(profile => profile.profileId)).toEqual(['from-table']);
+      expect(metadata.get(2).items.map(item => item.id)).toEqual(['I1']);
+      expect(unitMetadataToDeleteService.findMarkedUnitIds).toHaveBeenCalledWith([1, 2]);
+      expect(unitItemService.getAllByUnitIdsWithMetadata).toHaveBeenCalledWith([2]);
+      expect(unitItemService.getAllByUnitIdWithMetadata).not.toHaveBeenCalled();
     });
 
     it('should refuse the metadata of a unit the workspace does not hold', async () => {
@@ -553,6 +584,32 @@ describe('UnitMetadataService', () => {
 
       expect(unitMetadataToDeleteService.getOneByUnit).toHaveBeenCalledWith(7);
       expect(metadata.profiles.map(profile => profile.profileId)).toEqual(profileIds);
+    });
+  });
+
+  // A change of the workspace's profile writes the rows of each profile together, not row by row (#2288).
+  describe('patchMetadataCurrentProfile', () => {
+    it('should mark the rows of the current profile as current, whatever the spelling of its id', async () => {
+      const p11 = 'https://w3id.org/iqb/p11/unit/';
+      mockRepository.find.mockResolvedValue([
+        { id: 1, profileId: p11 }, { id: 2, profileId: 'https://w3id.org/iqb/p12/unit/' }, { id: 3, profileId: p11 }
+      ]);
+
+      await service.patchMetadataCurrentProfile(
+        [5, 6],
+        'https://raw.githubusercontent.com/iqb-vocabs/p11/master/unit.json',
+        'item-profile'
+      );
+
+      expect(mockRepository.update.mock.calls.map(([criteria, values]) => ({
+        ids: (criteria.id as FindOperator<number>).objectLiteralParameters.ids,
+        profileId: values.profileId,
+        order: values.order
+      }))).toEqual([
+        { ids: [1, 3], profileId: p11, order: 0 },
+        { ids: [2], profileId: 'https://w3id.org/iqb/p12/unit/', order: -1 }
+      ]);
+      expect(unitItemService.patchItemMetadataCurrentProfile).toHaveBeenCalledWith([5, 6], 'item-profile');
     });
   });
 

@@ -120,8 +120,8 @@ describe('Workspace Unit Export & Reports', () => {
     cy.clickDataCyWithResponseCheck(
       '[data-cy="workspace-show-metadata-display"]',
       [200, 304],
-      '/api/workspaces/*/units/properties',
-      'GET',
+      '/api/workspaces/*/units/metadata',
+      'POST',
       'summaryMetadata');
     cy.get('[data-cy="metadata-table-view-download"]').should('be.visible');
     cy.get('[data-cy="metadata-table-view-close"]').should('be.visible').click();

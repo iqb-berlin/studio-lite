@@ -1,0 +1,244 @@
+import type {
+  UnitExportContentsDto, UnitInListDto, UnitMetadataReportDto, UnitPropertiesDto
+} from '@studio-lite-lib/api-dto';
+import {
+  AccessLevel, AccessUser, secondaryUser, standardUser, UnitData
+} from '../../support/testData';
+import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
+
+// What the reports, the export dialog and the unit list read of the units of a workspace. They ask
+// for all the units at once, where they asked for each unit on its own (#2288). The base: the
+// first user, an admin in both workspaces of the group; a developer in both; a user in neither.
+describe('What the reports and the unit list read of the units of a workspace', () => {
+  const unitA: UnitData = {
+    shortname: 'R2288A', name: 'Erste', group: '', player: 'iqb-player-aspect@2.4'
+  };
+  const unitB: UnitData = { shortname: 'R2288B', name: 'Zweite', group: '' };
+  const unitC: UnitData = { shortname: 'R2288C', name: 'Dritte', group: '' };
+  const unitD: UnitData = { shortname: 'R2288D', name: 'Im zweiten Bereich', group: '' };
+  const ids = { wsId: '', secondaryWsId: '' };
+  const unitIds: Record<string, string> = {};
+  const tokens = { admin: '', developer: '', outsider: '' };
+  const userIds = { admin: '', developer: '' };
+  const unitPath = (unit: UnitData) => `${ids.wsId}/units/${unitIds[unit.shortname]}`;
+
+  const createUnit = (wsId: string, unit: UnitData) => cy.createUnitAPI(wsId, unit, tokens.admin).then(resp => {
+    expect(resp.status, unit.shortname).to.equal(201);
+    unitIds[unit.shortname] = String(resp.body);
+  });
+  const titleEntry = (value: string) => ({
+    id: 'title', label: [{ lang: 'de', value: 'Titel' }], value: [{ lang: 'de', value }]
+  });
+  const patchMetadata = (unit: UnitData, metadata: object) => cy
+    .requestWorkspaceAPI('PATCH', `${unitPath(unit)}/metadata`, tokens.admin, metadata)
+    .its('status').should('equal', 200);
+  const patchProfiles = (unitMDProfile: string, itemMDProfile: string) => cy
+    .requestWorkspaceAPI('PATCH', `${ids.wsId}/settings`, tokens.admin, { unitMDProfile, itemMDProfile })
+    .its('status').should('equal', 200);
+
+  before(() => {
+    createGroupAdminBaseAPI({
+      users: [{ user: standardUser, access: AccessLevel.Developer }, { user: secondaryUser }],
+      firstUserAccess: AccessLevel.Admin
+    }).then(base => {
+      tokens.admin = base.token;
+      ids.wsId = base.wsId;
+      ids.secondaryWsId = base.secondaryWsId;
+    });
+    cy.then(() => {
+      [unitA, unitB, unitC].forEach(unit => createUnit(ids.wsId, unit));
+      createUnit(ids.secondaryWsId, unitD);
+      cy.getUserIdAPI(tokens.admin).then(authData => {
+        expect(authData.status, 'id of the first user').to.equal(200);
+        userIds.admin = String(authData.body.userId);
+      });
+      [[standardUser, 'developer'], [secondaryUser, 'outsider']].forEach(([user, key]) => {
+        const { username, password } = user as typeof standardUser;
+        cy.loginAPI(username, password).then(resp => {
+          expect(resp.status, `login of ${username}`).to.equal(201);
+          tokens[key as 'developer' | 'outsider'] = resp.body.accessToken;
+        });
+      });
+    });
+    cy.then(() => {
+      cy.getUserIdAPI(tokens.developer).then(authData => {
+        expect(authData.status, 'id of the developer').to.equal(200);
+        userIds.developer = String(authData.body.userId);
+      });
+    });
+  });
+
+  describe('POST /api/workspaces/{workspace_id}/units/metadata', () => {
+    // a POST, as the ids of a large workspace do not fit into the request line, and answered with 200
+    const reportOf = (chosen: number[], token: string) => cy
+      .requestWorkspaceAPI('POST', `${ids.wsId}/units/metadata`, token, chosen);
+
+    before(() => {
+      patchMetadata(unitB, {
+        profiles: [{ profileId: 'unit-2288', entries: [titleEntry('Zweite')] }],
+        items: [{ id: 'item_10', profiles: [] }, { id: 'item_2', profiles: [] }]
+      });
+      patchMetadata(unitA, { profiles: [{ profileId: 'unit-2288', entries: [titleEntry('Erste')] }], items: [] });
+    });
+
+    it('200 positive test: should give the metadata of the chosen units of the workspace, sorted by key', () => {
+      const chosen = [unitB, unitD, unitA].map(unit => Number(unitIds[unit.shortname]));
+      reportOf(chosen, tokens.developer).then(resp => {
+        expect(resp.status).to.equal(200);
+        const report = resp.body as UnitMetadataReportDto[];
+        // the unit of the other workspace is left out
+        expect(report.map(({ id, key }) => `${id} ${key}`)).to.deep.equal([
+          `${unitIds[unitA.shortname]} ${unitA.shortname}`,
+          `${unitIds[unitB.shortname]} ${unitB.shortname}`
+        ]);
+        expect(report.map(({ metadata }) => metadata.profiles?.map(profile => ({
+          profileId: profile.profileId,
+          values: profile.entries?.map(entry => entry.value)
+        })))).to.deep.equal([
+          [{ profileId: 'unit-2288', values: [[{ lang: 'de', value: 'Erste' }]] }],
+          [{ profileId: 'unit-2288', values: [[{ lang: 'de', value: 'Zweite' }]] }]
+        ]);
+        expect(report[1].metadata.items?.map(item => item.id)).to.deep.equal(['item_2', 'item_10']);
+      });
+    });
+
+    it('403 negative test: should keep them from a user who is not in the workspace', () => {
+      reportOf([Number(unitIds[unitA.shortname])], tokens.outsider).its('status').should('equal', 403);
+    });
+  });
+
+  describe('GET /api/workspaces/{workspace_id}/units/export-contents', () => {
+    it('200 positive test: should name the player of each unit, as its properties do', () => {
+      cy.requestWorkspaceAPI('GET', `${ids.wsId}/units/properties`, tokens.developer).then(properties => {
+        expect(properties.status).to.equal(200);
+        const playerOf = new Map((properties.body as UnitPropertiesDto[]).map(unit => [unit.id, unit.player]));
+        cy.requestWorkspaceAPI('GET', `${ids.wsId}/units/export-contents`, tokens.developer).then(resp => {
+          expect(resp.status).to.equal(200);
+          const contents = resp.body as UnitExportContentsDto[];
+          expect(contents).to.have.length(3);
+          contents.forEach(unit => expect(unit.player, `player of ${unit.unitId}`).to.equal(playerOf.get(unit.unitId)));
+          expect(contents.find(unit => String(unit.unitId) === unitIds[unitA.shortname])?.player)
+            .to.equal(unitA.player);
+        });
+      });
+    });
+  });
+
+  describe('GET /api/workspaces/{workspace_id}/units/coding-book', () => {
+    it('200 positive test: should hold the chosen units of the workspace, and no other', () => {
+      const settings = [
+        'onlyManual', 'hasOnlyVarsWithCodes', 'generalInstructions', 'derived', 'closed', 'showScore',
+        'hideItemVarRelation', 'codeLabelToUpper'
+      ].map(setting => `${setting}=false`).join('&');
+      const chosen = [unitC, unitD, unitA].map(unit => unitIds[unit.shortname]).join(',');
+      cy.requestWorkspaceAPI(
+        'GET',
+        `${ids.wsId}/units/coding-book?format=json&missingsProfile=&${settings}&id=${chosen}`,
+        tokens.developer
+      ).then(resp => {
+        expect(resp.status).to.equal(200);
+        // sent as a docx whatever the format, so not taken for JSON on the way
+        const book = (typeof resp.body === 'string' ? JSON.parse(resp.body) : resp.body) as { key: string }[];
+        expect(book.map(({ key }) => key)).to.deep.equal([unitA.shortname, unitC.shortname]);
+      });
+    });
+  });
+
+  describe('GET /api/workspaces/{workspace_id}/units with the timestamps of the comments', () => {
+    it('200 positive test: should date the last comment of someone else on each unit, and not one\'s own', () => {
+      const byAdmin = '<p>Vom Admin (#2288)</p>';
+      cy.postCommentAPI(ids.wsId, unitIds[unitA.shortname], { body: byAdmin, userName: 'Admin' }, tokens.admin)
+        .its('status').should('equal', 201);
+      // one's own comments come later, and on a unit without any other
+      const ownComment = { body: '<p>Eigener</p>', userName: 'Dev' };
+      [unitA, unitB].forEach(unit => {
+        cy.postCommentAPI(ids.wsId, unitIds[unit.shortname], ownComment, tokens.developer)
+          .its('status').should('equal', 201);
+      });
+      cy.requestWorkspaceAPI('GET', `${unitPath(unitA)}/comments`, tokens.developer).then(comments => {
+        expect(comments.status).to.equal(200);
+        const adminComment = (comments.body as { body: string, changedAt: string }[])
+          .find(comment => comment.body === byAdmin);
+        expect(adminComment, 'comment of the admin').not.to.equal(undefined);
+        cy.requestWorkspaceAPI('GET', `${ids.wsId}/units?withLastSeenCommentTimeStamp=true`, tokens.developer)
+          .then(resp => {
+            expect(resp.status).to.equal(200);
+            const lastChanged = (resp.body as UnitInListDto[])
+              .map(unit => `${unit.key} ${unit.lastCommentChangedAt}`);
+            const none = new Date(0).toISOString();
+            expect(lastChanged).to.deep.equal([
+              `${unitA.shortname} ${adminComment?.changedAt}`,
+              `${unitB.shortname} ${none}`,
+              `${unitC.shortname} ${none}`
+            ]);
+          });
+      });
+    });
+  });
+
+  // After the reads, as it changes the profiles of the workspace
+  describe('PATCH /api/workspaces/{workspace_id}/settings with other metadata profiles', () => {
+    const ordersOf = (unit: UnitData) => cy
+      .requestWorkspaceAPI('GET', `${unitPath(unit)}/metadata`, tokens.developer)
+      .then(resp => {
+        expect(resp.status).to.equal(200);
+        const metadata = resp.body as {
+          profiles: { profileId: string, order: number }[],
+          items: { profiles: { profileId: string, order: number }[] }[]
+        };
+        return [
+          ...metadata.profiles.map(({ profileId, order }) => `${profileId} ${order}`),
+          ...metadata.items[0].profiles.map(({ profileId, order }) => `${profileId} ${order}`)
+        ];
+      });
+
+    before(() => {
+      patchProfiles('unit-2288-a', 'item-2288-a');
+      patchMetadata(unitC, {
+        profiles: [{ profileId: 'unit-2288-a', entries: [] }, { profileId: 'unit-2288-b', entries: [] }],
+        items: [{
+          id: 'item_1',
+          profiles: [{ profileId: 'item-2288-a', entries: [] }, { profileId: 'item-2288-b', entries: [] }]
+        }]
+      });
+    });
+
+    it('200 positive test: should make the new profiles the current ones of the stored metadata', () => {
+      ordersOf(unitC).should('deep.equal', ['unit-2288-a 0', 'unit-2288-b -1', 'item-2288-a 0', 'item-2288-b -1']);
+      patchProfiles('unit-2288-b', 'item-2288-b');
+      ordersOf(unitC).should('deep.equal', ['unit-2288-a -1', 'unit-2288-b 0', 'item-2288-a -1', 'item-2288-b 0']);
+    });
+  });
+
+  // Last, as it changes who is in the workspace
+  describe('PATCH /api/workspaces/{workspace_id}/access', () => {
+    const seen = '2026-03-03T10:00:00.000Z';
+    const access = (withDeveloper: boolean): AccessUser[] => [
+      { id: userIds.admin, access: AccessLevel.Admin },
+      ...(withDeveloper ? [{ id: userIds.developer, access: AccessLevel.Developer }] : [])
+    ];
+    const lastSeenOfDeveloper = () => cy
+      .requestWorkspaceAPI('GET', `${unitPath(unitA)}/comments/last-seen`, tokens.developer);
+
+    it('200 positive test: should keep what a user who stays has seen of the comments', () => {
+      cy.requestWorkspaceAPI(
+        'PATCH',
+        `${unitPath(unitA)}/comments`,
+        tokens.developer,
+        { userId: Number(userIds.developer), lastSeenCommentChangedAt: seen }
+      ).its('status').should('equal', 200);
+      lastSeenOfDeveloper().its('body').should('equal', seen);
+      cy.setUsersOfWsAPI(ids.wsId, access(true), tokens.admin).its('status').should('equal', 200);
+      lastSeenOfDeveloper().its('body').should('equal', seen);
+    });
+
+    it('200 positive test: should forget it for a user who is taken out and comes back', () => {
+      cy.setUsersOfWsAPI(ids.wsId, access(false), tokens.admin).its('status').should('equal', 200);
+      cy.setUsersOfWsAPI(ids.wsId, access(true), tokens.admin).its('status').should('equal', 200);
+      lastSeenOfDeveloper().then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body).not.to.equal(seen);
+      });
+    });
+  });
+});

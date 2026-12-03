@@ -10,6 +10,10 @@ export class UnitExportContentsDto {
   @ApiProperty()
   unitId!: number;
 
+  /** The unit's player: the dialog names the units it could not add a player for (#2288) */
+  @ApiProperty({ type: String, nullable: true })
+  player!: string | null;
+
   @ApiProperty()
   metadata!: boolean;
 

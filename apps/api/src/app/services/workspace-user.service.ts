@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import Workspace from '../entities/workspace.entity';
 import WorkspaceUser from '../entities/workspace-user.entity';
 import User from '../entities/user.entity';
@@ -74,12 +74,10 @@ export class WorkspaceUserService {
       where: { groupId: workspaceGroupId },
       select: { id: true }
     });
-    await Promise.all(workspaces.map(async workspaceData => {
-      await this.workspaceUserRepository.delete({
-        userId: userId, workspaceId: workspaceData.id
-      });
-      await this.unitUserService.deleteUnitUsersByWorkspaceId(workspaceData.id, userId);
-    }));
+    const workspaceIds = workspaces.map(workspace => workspace.id);
+    if (!workspaceIds.length) return;
+    await this.workspaceUserRepository.delete({ userId: userId, workspaceId: In(workspaceIds) });
+    await this.unitUserService.deleteUnitUsers(workspaceIds, userId);
   }
 
   async hasAccess(userId: number, workspaceId: number) {

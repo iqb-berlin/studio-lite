@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InsertQueryBuilder, Repository, SelectQueryBuilder } from 'typeorm';
 import { createMock } from '@golevelup/ts-jest';
 import { UnitUserService } from './unit-user.service';
 import UnitUser from '../entities/unit-user.entity';
@@ -9,7 +9,6 @@ import Unit from '../entities/unit.entity';
 describe('UnitUserService', () => {
   let service: UnitUserService;
   let unitUserRepository: Repository<UnitUser>;
-  let unitRepository: Repository<Unit>;
 
   const mockUnitUserRepository = createMock<Repository<UnitUser>>();
   const mockUnitRepository = createMock<Repository<Unit>>();
@@ -31,7 +30,6 @@ describe('UnitUserService', () => {
 
     service = module.get<UnitUserService>(UnitUserService);
     unitUserRepository = module.get<Repository<UnitUser>>(getRepositoryToken(UnitUser));
-    unitRepository = module.get<Repository<Unit>>(getRepositoryToken(Unit));
   });
 
   afterEach(() => {
@@ -119,25 +117,49 @@ describe('UnitUserService', () => {
     });
   });
 
-  describe('deleteUnitUsersByWorkspaceId', () => {
-    it('should delete unit users for all units in workspace', async () => {
-      const workspaceId = 1;
-      const userId = 10;
-      const units = [{ id: 101 }, { id: 102 }] as Unit[];
-      const unitUser1 = { userId, unitId: 101 } as UnitUser;
+  // What users have seen is written and deleted for all units at once (#2288).
+  describe('in batches', () => {
+    const insert = createMock<InsertQueryBuilder<UnitUser>>();
 
-      mockUnitRepository.find.mockResolvedValue(units);
-      mockUnitUserRepository.findOne
-        .mockResolvedValueOnce(unitUser1) // Found for unit 101
-        .mockResolvedValueOnce(null); // Not found for unit 102
+    beforeEach(() => {
+      insert.insert.mockReturnValue(insert);
+      insert.into.mockReturnValue(insert);
+      insert.values.mockReturnValue(insert);
+      insert.orIgnore.mockReturnValue(insert);
+      insert.execute.mockResolvedValue({ identifiers: [], generatedMaps: [], raw: [] });
+      mockUnitUserRepository.createQueryBuilder
+        .mockReturnValue(insert as unknown as SelectQueryBuilder<UnitUser>);
+    });
 
-      mockUnitUserRepository.delete.mockResolvedValue({ affected: 1, raw: [] });
+    it('should give each user a row with nothing seen for every unit, in packages of 1000', async () => {
+      mockUnitRepository.find.mockResolvedValue(Array.from({ length: 1001 }, (_, index) => ({ id: index } as Unit)));
 
-      await service.deleteUnitUsersByWorkspaceId(workspaceId, userId);
+      await service.addUnitUsers([4, 4], [7, 7]);
 
-      expect(unitRepository.find).toHaveBeenCalledWith({ where: { workspaceId } });
-      expect(unitUserRepository.delete).toHaveBeenCalledWith(unitUser1);
-      expect(unitUserRepository.delete).toHaveBeenCalledTimes(1);
+      const packages = insert.values.mock.calls.map(([rows]) => rows as UnitUser[]);
+      expect(packages.map(rows => rows.length)).toEqual([1000, 1]);
+      expect(packages[1]).toEqual([{ unitId: 1000, userId: 7, lastSeenCommentChangedAt: new Date(2022, 6) }]);
+      // a row that is there stays
+      expect(insert.orIgnore).toHaveBeenCalledTimes(2);
+    });
+
+    it('should write nothing for workspaces without units', async () => {
+      mockUnitRepository.find.mockResolvedValue([]);
+
+      await service.addUnitUsers([4], [7]);
+      await service.deleteUnitUsers([4], 7);
+      await service.deleteUnitUsersExcept(4, [7]);
+
+      expect(insert.execute).not.toHaveBeenCalled();
+      expect(unitUserRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('should forget what everyone has seen when no user is left', async () => {
+      mockUnitRepository.find.mockResolvedValue([{ id: 1 } as Unit]);
+
+      await service.deleteUnitUsersExcept(4, []);
+
+      expect(unitUserRepository.delete).toHaveBeenCalledWith({ unitId: expect.anything() });
     });
   });
 });

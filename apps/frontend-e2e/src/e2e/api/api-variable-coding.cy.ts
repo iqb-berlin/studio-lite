@@ -139,8 +139,8 @@ describe('API variable coherence in Scheme, Aspect and Metadata', () => {
     cy.clickDataCyWithResponseCheck(
       '[data-cy="workspace-show-metadata-display"]',
       [200, 304],
-      '/api/workspaces/*/units/properties',
-      'GET',
+      '/api/workspaces/*/units/metadata',
+      'POST',
       'summaryMetadata'
     );
     cy.translate(Cypress.expose('locale')).then(json => {

@@ -7,7 +7,6 @@ import {
 } from 'typeorm';
 import {
   CreateUnitDto,
-  UnitCommentDto,
   UnitItemDto,
   UnitMetadataDto,
   UnitPropertiesDto,
@@ -189,30 +188,47 @@ describe('UnitService', () => {
     });
 
     it('should sort the units with their properties', async () => {
-      unitMetadataService.getModifiedMetadataForUnit.mockImplementation(async unit => unit);
+      unitMetadataService.findAllCurrentMetadata.mockResolvedValue(new Map());
 
       expect(keysOf(await service.findAllWithProperties(1))).toEqual(['a2', 'A10', 'B', 'b1']);
+    });
+
+    it('should sort the units for the coding report', async () => {
+      unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set());
+      unitItemService.getAllByUnitIds.mockResolvedValue([]);
+
+      expect(keysOf(await service.findAllForCoding(1))).toEqual(['a2', 'A10', 'B', 'b1']);
     });
   });
 
   describe('findAllForWorkspace', () => {
-    it('should return units for workspace', async () => {
-      unitsRepository.find.mockResolvedValue([{ id: 1 } as Unit]);
-      unitCommentService.findOnesLastChangedComment.mockResolvedValue(null);
-      unitUserService.findLastSeenCommentTimestamp.mockResolvedValue(new Date(0));
+    // Asked for all units at once, where each unit asked twice (#2288).
+    beforeEach(() => {
+      unitCommentService.findLastChangedByUnit.mockResolvedValue(new Map());
+      unitUserService.findLastSeenByUnit.mockResolvedValue(new Map());
+    });
 
-      const result = await service.findAllForWorkspace(1, 1, true);
-      expect(unitCommentService.findOnesLastChangedComment).toHaveBeenCalledWith(1, 1);
-      expect(result[0].lastSeenCommentChangedAt).toEqual(new Date(0));
+    it.each([
+      ['the time it was last seen', new Map([[1, new Date(0)]]), new Date(0)],
+      ['July 2022 when it was never seen', new Map(), new Date(2022, 6)]
+    ])('should give a unit %s', async (_, lastSeen, expected) => {
+      unitsRepository.find.mockResolvedValue([{ id: 1 }, { id: 2 }] as Unit[]);
+      unitUserService.findLastSeenByUnit.mockResolvedValue(lastSeen);
+
+      const [unit] = await service.findAllForWorkspace(1, 3, true);
+
+      expect(unit.lastSeenCommentChangedAt).toEqual(expected);
+      expect(unitUserService.findLastSeenByUnit).toHaveBeenCalledWith(3, [1, 2]);
+      expect(unitCommentService.findLastChangedByUnit).toHaveBeenCalledWith([1, 2], 3);
     });
 
     // Compared with the time the user last looked, this decides whether the unit shows new comments.
     it.each([
-      ['the time of its last changed comment', { changedAt: new Date(2024, 0, 1) }, new Date(2024, 0, 1)],
-      ['the epoch without a comment', null, new Date(0)]
-    ])('should give a unit %s', async (_, comment, expected) => {
+      ['the time of its last changed comment', new Map([[1, new Date(2024, 0, 1)]]), new Date(2024, 0, 1)],
+      ['the epoch without a comment', new Map(), new Date(0)]
+    ])('should give a unit %s', async (_, lastChanged, expected) => {
       unitsRepository.find.mockResolvedValue([{ id: 1 } as Unit]);
-      unitCommentService.findOnesLastChangedComment.mockResolvedValue(comment as UnitCommentDto);
+      unitCommentService.findLastChangedByUnit.mockResolvedValue(lastChanged);
 
       const [unit] = await service.findAllForWorkspace(1, 1, true);
 
@@ -228,7 +244,7 @@ describe('UnitService', () => {
       const [unit] = await service.findAllForWorkspace(1, userId, withComments);
 
       expect(unit).not.toHaveProperty('lastCommentChangedAt');
-      expect(unitCommentService.findOnesLastChangedComment).not.toHaveBeenCalled();
+      expect(unitCommentService.findLastChangedByUnit).not.toHaveBeenCalled();
     });
 
     describe('with the drop box history', () => {
@@ -527,7 +543,7 @@ describe('UnitService', () => {
       const metadata = { profiles: [{ profileId: 'p', entries: [] }], items: [] };
       const variables = [{ id: '05', alias: '_00a' }];
       unitsRepository.find.mockResolvedValue([{
-        id: 1, metadata, scheme: '{}', variables
+        id: 1, player: 'iqb-player-aspect@2.9', metadata, scheme: '{}', variables
       } as unknown as Unit]);
       unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set());
       unitMetadataService.getAllByUnitIds.mockResolvedValue([]);
@@ -536,12 +552,12 @@ describe('UnitService', () => {
       const result = await service.findAllExportSources(4);
 
       expect(result).toEqual([{
-        id: 1, metadata, scheme: '{}', variables
+        id: 1, player: 'iqb-player-aspect@2.9', metadata, scheme: '{}', variables
       }]);
       expect(unitsRepository.find).toHaveBeenCalledWith({
         where: { workspaceId: 4 },
         select: {
-          id: true, metadata: true, scheme: true, variables: true
+          id: true, player: true, metadata: true, scheme: true, variables: true
         }
       });
       expect(unitMetadataService.buildHideNumberingMap).not.toHaveBeenCalled();
@@ -581,6 +597,53 @@ describe('UnitService', () => {
       expect(unitItemService.getAllByUnitIds).toHaveBeenCalledWith([2, 3]);
       expect(unitMetadataToDeleteService.getOneByUnit).not.toHaveBeenCalled();
       expect(unitItemService.getAllByUnitIdWithMetadata).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findMetadataReport', () => {
+    it('should give the chosen units sorted by key, each with its current metadata', async () => {
+      const metadataOf = new Map([[1, { profiles: [] }], [2, { items: [] }]]);
+      workspaceRepository.findOne.mockResolvedValue({ id: 4 } as Workspace);
+      unitsRepository.find.mockResolvedValue([{ id: 1, key: 'b' }, { id: 2, key: 'A' }] as Unit[]);
+      unitMetadataService.findAllCurrentMetadata.mockResolvedValue(metadataOf);
+
+      expect(await service.findMetadataReport(4, [1, 2])).toEqual([
+        { id: 2, key: 'A', metadata: { items: [] } },
+        { id: 1, key: 'b', metadata: { profiles: [] } }
+      ]);
+    });
+  });
+
+  describe('findAllForCoding', () => {
+    // The items of a marked unit are in its table, those of another in its column (#2288).
+    it('should read which variable each item codes from where the metadata of the unit are', async () => {
+      unitsRepository.find.mockResolvedValue([
+        {
+          id: 1,
+          key: 'U1',
+          metadata: { items: [{ id: 'z', variableId: 'v1', profiles: [] }, { id: 'a' }] }
+        },
+        { id: 2, key: 'U2', metadata: { items: [{ id: 'stale', variableId: 'old' }] } },
+        { id: 3, key: 'U3', metadata: {} }
+      ] as unknown as Unit[]);
+      unitMetadataToDeleteService.findMarkedUnitIds.mockResolvedValue(new Set([2]));
+      unitItemService.getAllByUnitIds.mockResolvedValue([
+        {
+          unitId: 2, id: 'I10', variableId: 'v10', uuid: 'u10'
+        },
+        {
+          unitId: 2, id: 'I2', variableId: 'v2', uuid: 'u2'
+        }
+      ] as UnitItemDto[]);
+
+      const units = await service.findAllForCoding(4);
+
+      expect(units.map(({ id, items }) => ({ id, items }))).toEqual([
+        { id: 1, items: [{ id: 'z', variableId: 'v1' }, { id: 'a' }] },
+        { id: 2, items: [{ id: 'I2', variableId: 'v2' }, { id: 'I10', variableId: 'v10' }] },
+        { id: 3, items: [] }
+      ]);
+      expect(unitItemService.getAllByUnitIds).toHaveBeenCalledWith([2]);
     });
   });
 
@@ -780,7 +843,7 @@ describe('UnitService', () => {
       workspaceRepository.findOne.mockResolvedValue({ id: 2 } as Workspace);
 
       await service.patchDropBoxHistory([1], 2, 1, { id: 1 } as User);
-      expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledWith(1, undefined, undefined);
+      expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledWith([1], undefined, undefined);
       expect(unitsRepository.save).toHaveBeenCalled();
     });
   });

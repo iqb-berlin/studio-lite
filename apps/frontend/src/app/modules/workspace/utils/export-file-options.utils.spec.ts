@@ -5,6 +5,7 @@ import {
 
 const unit = (unitId: number, contents: Partial<UnitExportContentsDto> = {}): UnitExportContentsDto => ({
   unitId,
+  player: null,
   metadata: false,
   items: false,
   codingScheme: false,

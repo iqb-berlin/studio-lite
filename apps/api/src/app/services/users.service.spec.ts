@@ -20,9 +20,7 @@ import Workspace from '../entities/workspace.entity';
 import UserSession from '../entities/user-session.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { ACTIVE_THRESHOLD_MS, PASSIVE_THRESHOLD_MS } from '../app.constants';
-import Unit from '../entities/unit.entity';
 import { AdminUserNotFoundException } from '../exceptions/admin-user-not-found.exception';
-import { UnitService } from './unit.service';
 import { UnitUserService } from './unit-user.service';
 
 // ESM module namespaces are frozen, so `jest.spyOn(bcrypt, …)` cannot replace an export after
@@ -93,13 +91,9 @@ describe('UsersService', () => {
     delete: jest.fn()
   });
 
-  const mockUnitService = {
-    findAllForWorkspace: jest.fn()
-  };
-
   const mockUnitUserService = {
-    findByUnitId: jest.fn(),
-    deleteUnitUsersByWorkspaceId: jest.fn(),
+    deleteUnitUsersExcept: jest.fn(),
+    addUnitUsers: jest.fn(),
     createUnitUser: jest.fn()
   };
 
@@ -113,7 +107,6 @@ describe('UsersService', () => {
         { provide: getRepositoryToken(Workspace), useFactory: mockRepository },
         { provide: getRepositoryToken(UserSession), useFactory: mockRepository },
         { provide: getRepositoryToken(RefreshToken), useFactory: mockRepository },
-        { provide: UnitService, useValue: mockUnitService },
         { provide: UnitUserService, useValue: mockUnitUserService }
       ]
     }).compile();
@@ -582,11 +575,7 @@ describe('UsersService', () => {
     it('should update workspace users', async () => {
       const workspaceId = 1;
       const startUsers: UserWorkspaceAccessDto[] = [{ id: 1, accessLevel: 1 }];
-      const units: Unit[] = [{ id: 10 } as Unit];
-      const unitUsers = [{ userId: 1, unitId: 10 }];
 
-      mockUnitService.findAllForWorkspace.mockResolvedValue(units);
-      mockUnitUserService.findByUnitId.mockResolvedValue(unitUsers);
       jest.spyOn(workspaceUsersRepository, 'delete').mockResolvedValue({ affected: 1 } as DeleteResult);
       jest.spyOn(workspaceUsersRepository, 'save').mockResolvedValue([] as unknown as WorkspaceUser);
 
@@ -597,13 +586,10 @@ describe('UsersService', () => {
     });
 
     it('should take the units from users who left the workspace and give them to those who joined', async () => {
-      mockUnitService.findAllForWorkspace.mockResolvedValue([{ id: 10 } as Unit]);
-      mockUnitUserService.findByUnitId.mockResolvedValue([{ userId: 1, unitId: 10 }, { userId: 2, unitId: 10 }]);
-
       await service.setUsersByWorkspace(1, [{ id: 1, accessLevel: 1 }, { id: 3, accessLevel: 1 }]);
 
-      expect(mockUnitUserService.deleteUnitUsersByWorkspaceId.mock.calls).toEqual([[1, 2]]);
-      expect(mockUnitUserService.createUnitUser.mock.calls).toEqual([[3, 10]]);
+      expect(mockUnitUserService.deleteUnitUsersExcept).toHaveBeenCalledWith(1, [1, 3]);
+      expect(mockUnitUserService.addUnitUsers).toHaveBeenCalledWith([1], [1, 3]);
     });
   });
 

@@ -11,7 +11,7 @@ import { MatDialogModule } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { UnitExportContentsDto, UnitPropertiesDto } from '@studio-lite-lib/api-dto';
+import { UnitExportContentsDto } from '@studio-lite-lib/api-dto';
 import { createMock } from '@golevelup/ts-jest';
 import { environment } from '../../../../../environments/environment';
 import { ExportUnitFileConfigComponent } from './export-unit-file-config.component';
@@ -31,6 +31,7 @@ class MockModuleService {
 
 const unitWithComments: UnitExportContentsDto = {
   unitId: 1,
+  player: null,
   metadata: false,
   items: false,
   codingScheme: false,
@@ -42,11 +43,6 @@ const unitWithComments: UnitExportContentsDto = {
 
 class MockWorkspaceBackendService {
   exportContents: Observable<UnitExportContentsDto[] | null> = of([unitWithComments]);
-
-  // eslint-disable-next-line class-methods-use-this
-  getUnitListWithProperties() {
-    return of([]);
-  }
 
   getUnitExportContents() {
     return this.exportContents;
@@ -217,9 +213,10 @@ describe('ExportUnitFileConfigComponent', () => {
   describe('players', () => {
     const createWithPlayers = async (players: (string | undefined)[]): Promise<void> => {
       TestBed.inject(ModuleService).players = { 'iqb-player@1.0': createMock<VeronaModuleClass>() };
-      jest.spyOn(TestBed.inject(WorkspaceBackendService), 'getUnitListWithProperties').mockReturnValue(of(
-        players.map((player, index) => createMock<UnitPropertiesDto>({ id: index + 1, player }))
-      ));
+      // the players come with the export contents (#2288)
+      backendService.exportContents = of(
+        players.map((player, index) => ({ ...unitWithComments, unitId: index + 1, player: player ?? null }))
+      );
       create([1]);
       // ngModel takes [disabled] over in a promise of its own, out of reach of fakeAsync
       await fixture.whenStable();

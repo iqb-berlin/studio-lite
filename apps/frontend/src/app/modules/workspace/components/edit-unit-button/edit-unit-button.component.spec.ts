@@ -14,7 +14,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
-  RequestReportDto, UnitDownloadSettingsDto, UnitPropertiesDto, UsersInWorkspaceDto, WorkspaceSettingsDto
+  RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto, UsersInWorkspaceDto, WorkspaceSettingsDto
 } from '@studio-lite-lib/api-dto';
 import { MessageDialogComponent } from '@studio-lite-lib/iqb-components';
 import {
@@ -549,19 +549,21 @@ describe('EditUnitButtonComponent', () => {
       });
     });
 
-    it('should report the metadata of the selected units only', fakeAsync(() => {
-      const unitProperties = (id: number): UnitPropertiesDto => ({ id, key: `U${id}` });
+    // The report asks for the selected units only, rather than for all and filtering them (#2288).
+    it('should report the metadata of the selected units', fakeAsync(() => {
+      const units: UnitMetadataReportDto[] = [{ id: 2, key: 'U2', metadata: {} }];
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
         afterClosed: () => of({ selectedUnits: [2] })
       }));
       mockMetadataService.loadProfileColumns.mockResolvedValue([]);
-      mockMetadataService.createMetadataReport.mockReturnValue(of([unitProperties(1), unitProperties(2)]));
+      mockMetadataService.createMetadataReport.mockReturnValue(of(units));
 
       component.showMetadata();
       flush();
 
+      expect(mockMetadataService.createMetadataReport).toHaveBeenCalledWith([2]);
       expect(mockDialog.open).toHaveBeenLastCalledWith(TableViewComponent, expect.objectContaining({
-        data: { units: [unitProperties(2)], warning: '' }
+        data: { units, warning: '' }
       }));
     }));
 
@@ -587,7 +589,7 @@ describe('EditUnitButtonComponent', () => {
       }));
     }));
 
-    // A failed report came as false, and filtering it threw (#1994).
+    // A failed report comes as false, and filtering it threw (#1994).
     it('should open no report when the report cannot be loaded', fakeAsync(() => {
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
         afterClosed: () => of({ selectedUnits: [2] })

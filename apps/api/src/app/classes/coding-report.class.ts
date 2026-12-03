@@ -4,9 +4,7 @@ import {
   CodingReportTrainingEffort,
   CodingReportValidationProblemDto,
   CodingReportValidationStatus,
-  CodingReportVariableType,
-  ItemsMetadataValues,
-  UnitPropertiesDto
+  CodingReportVariableType
 } from '@studio-lite-lib/api-dto';
 import {
   CodeData,
@@ -16,6 +14,7 @@ import {
 } from '@iqbspecs/coding-scheme/coding-scheme.interface';
 import { Logger } from '@nestjs/common';
 import { CodingSchemeFactory, CodingSchemeProblem } from '@iqb/responses';
+import type { UnitForCoding } from '../services/unit.service';
 
 /**
  * The coding report of a workspace: one row per coding variable of its units, built from the units
@@ -32,15 +31,15 @@ export class CodingReportClass {
    * still gets a row, so the report shows the gap instead of leaving the unit out. A scheme that
    * codes no variables gives no rows: there is nothing in it to report.
    */
-  static build(workspaceId: number, unitListWithMetadata: UnitPropertiesDto[]): CodingReportDto[] {
-    return unitListWithMetadata.flatMap(unit => CodingReportClass.buildUnitRows(workspaceId, unit));
+  static build(workspaceId: number, units: UnitForCoding[]): CodingReportDto[] {
+    return units.flatMap(unit => CodingReportClass.buildUnitRows(workspaceId, unit));
   }
 
   /**
    * The rows of one unit. Whatever its scheme throws stays with this unit: it gets a single row
    * saying so, and the other units of the workspace are reported as before (#1873).
    */
-  private static buildUnitRows(workspaceId: number, unit: UnitPropertiesDto): CodingReportDto[] {
+  private static buildUnitRows(workspaceId: number, unit: UnitForCoding): CodingReportDto[] {
     if (!CodingReportClass.isValidScheme(unit.scheme, unit.schemer)) {
       return [CodingReportClass.invalidSchemeRow(unit, workspaceId, 'SCHEME_MISSING_OR_TOO_OLD')];
     }
@@ -86,7 +85,7 @@ export class CodingReportClass {
   static processVariableCodings(
     parsedUnitScheme: CodingSchemeData,
     validationResults: CodingSchemeProblem[],
-    unit: UnitPropertiesDto,
+    unit: UnitForCoding,
     workspaceId: number,
     unitDataRows: CodingReportDto[]
   ): void {
@@ -203,16 +202,16 @@ export class CodingReportClass {
   }
 
   static findMatchingItem(
-    unit: UnitPropertiesDto,
+    unit: UnitForCoding,
     codingVariable: VariableCodingData
-  ): ItemsMetadataValues {
+  ): UnitForCoding['items'][number] | undefined {
     const codingVariableId = codingVariable.alias || codingVariable.id;
-    return unit.metadata.items?.find(
+    return unit.items.find(
       item => item.variableId === codingVariableId
     );
   }
 
-  static generateUnitLink(id: number, unit: UnitPropertiesDto): string {
+  static generateUnitLink(id: number, unit: UnitForCoding): string {
     return (
       `<a href=#/a/${id}/${unit.id}>${unit.key}${unit.name ? ': ' : ''}${
         unit.name
@@ -221,7 +220,7 @@ export class CodingReportClass {
   }
 
   private static invalidSchemeRow(
-    unit: UnitPropertiesDto,
+    unit: UnitForCoding,
     id: number,
     validation: CodingReportValidationStatus
   ): CodingReportDto {

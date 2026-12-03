@@ -59,23 +59,11 @@ export class ExportUnitFileConfigComponent implements OnInit, OnChanges, OnDestr
   ) {}
 
   ngOnInit(): void {
-    this.backendService.getUnitListWithProperties(
-      this.workspaceService.selectedWorkspaceId
-    ).pipe(takeUntil(this.ngUnsubscribe)).subscribe(unitsWithMetadata => {
-      unitsWithMetadata.forEach(umd => {
-        if (umd.player) {
-          const validPlayerId = VeronaModuleFactory.isValid(umd.player, Object.keys(this.moduleService.players));
-          if (!validPlayerId) this.unitsWithOutPlayer.push(umd.id);
-        } else {
-          this.unitsWithOutPlayer.push(umd.id);
-        }
-      });
-      this.enablePlayerOption = this.unitsWithOutPlayer.length < unitsWithMetadata.length;
-    });
     this.backendService.getUnitExportContents(
       this.workspaceService.selectedWorkspaceId
     ).pipe(takeUntil(this.ngUnsubscribe)).subscribe(exportContents => {
       this.exportContents = exportContents;
+      this.checkPlayers(exportContents ?? []);
       this.exportProblemsChange.emit(exportContents
         ?.filter(contents => !!contents.variableIdConflicts?.length || !!contents.schemeProblems?.length) ?? null);
       this.updateFileStates();
@@ -95,6 +83,16 @@ export class ExportUnitFileConfigComponent implements OnInit, OnChanges, OnDestr
   ngOnDestroy(): void {
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
+  }
+
+  // A unit is without player when it names none or one that is not installed. Read with the export
+  // contents: a request of its own loaded every unit of the workspace in full for it (#2288).
+  private checkPlayers(units: UnitExportContentsDto[]): void {
+    const installed = Object.keys(this.moduleService.players);
+    this.unitsWithOutPlayer = units
+      .filter(unit => !unit.player || !VeronaModuleFactory.isValid(unit.player, installed))
+      .map(unit => unit.unitId);
+    this.enablePlayerOption = this.unitsWithOutPlayer.length < units.length;
   }
 
   // Until the contents are known no box is offered and nothing is emitted, so the settings keep

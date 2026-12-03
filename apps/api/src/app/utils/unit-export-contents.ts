@@ -49,10 +49,10 @@ export function hasItems(metadata?: UnitMetadataValues | null): boolean {
 }
 
 /**
- * For every unit of the workspace, which optional export files it would fill. Metadata, items and
- * the coding scheme are read from the unit itself; comments and rich notes are asked for all units
- * at once. With them come the ids the export would write twice and what the schemer finds that makes
- * the coding fail, which the dialog warns about (#2119, #2135).
+ * For every unit of the workspace, which optional export files it would fill, and its player.
+ * Metadata, items and the coding scheme are read from the unit itself; comments and rich notes are
+ * asked for all units at once. With them come the ids the export would write twice and what the
+ * schemer finds that makes the coding fail, which the dialog warns about (#2119, #2135).
  */
 export async function findUnitExportContents(
   workspaceId: number,
@@ -68,6 +68,7 @@ export async function findUnitExportContents(
   ]);
   return units.map(unit => ({
     unitId: unit.id,
+    player: unit.player,
     metadata: hasMetadataContent(unit.metadata),
     items: hasItems(unit.metadata),
     codingScheme: hasCodingScheme(unit.scheme),

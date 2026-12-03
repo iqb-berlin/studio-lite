@@ -1,9 +1,9 @@
 import { Inject, Injectable, signal } from '@angular/core';
 import { MDProfile, MDProfileGroup, ProfileEntryParametersVocabulary } from '@iqbspecs/metadata-profile';
 import { Observable, of, firstValueFrom } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError } from 'rxjs/operators';
 import { HttpClient } from '@angular/common/http';
-import { TopConcept, UnitPropertiesDto } from '@studio-lite-lib/api-dto';
+import { TopConcept, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import { VocabularyProvider, Vocab, VocabularyEntry } from '@iqb/metadata-components';
 import { MetadataBackendService } from './metadata-backend.service';
 import { WorkspaceService } from '../../workspace/services/workspace.service';
@@ -176,13 +176,14 @@ export class MetadataService implements VocabularyProvider {
     return this.idLabelDictionary;
   }
 
-  createMetadataReport(): Observable<boolean | UnitPropertiesDto[]> {
+  /** The units of the report with their current metadata, sorted by key; false if the request fails. */
+  createMetadataReport(unitIds: number[]): Observable<boolean | UnitMetadataReportDto[]> {
     return this.http
-      .get<UnitPropertiesDto[]>(
-        `${this.serverUrl}workspaces/${this.workspaceService.selectedWorkspaceId}/units/properties`
+      .post<UnitMetadataReportDto[]>(
+        `${this.serverUrl}workspaces/${this.workspaceService.selectedWorkspaceId}/units/metadata`,
+        unitIds
       )
       .pipe(
-        map(report => report),
         catchError(() => of(false))
       );
   }

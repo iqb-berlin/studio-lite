@@ -16,26 +16,27 @@ describe('workspaceReportSheet', () => {
     ...changes
   });
 
-  // A column per module in use, in the order of first appearance; a unit without one is counted
-  // under "no editor", and a module a workspace does not use leaves its cell empty.
+  // A column per module in use, by name within each kind, and the units without one counted under
+  // "no editor" in the last column of the kind (#2288); a module a workspace does not use leaves its
+  // cell empty.
   it('should give every module in use a column and every workspace a row', () => {
     const { columns, rows } = workspaceReportSheet([
       workspace(10, {
-        unitCount: 3, editors: { E: 2, '': 1 }, players: { P: 3 }, schemers: { S: 3 }
+        unitCount: 3, editors: { '': 1, F: 2 }, players: { P: 3 }, schemers: { S: 3 }
       }),
       workspace(11, {
-        unitCount: 1, editors: { F: 1 }, players: { P: 1 }, schemers: { '': 1 }
+        unitCount: 2, editors: { e: 1, F: 1 }, players: { P: 2 }, schemers: { '': 2 }
       })
     ], translate, 'dd.MM.yyyy');
 
     expect(columns.map(column => column.header)).toEqual([
       '[workspace-report.group-name]', '[workspace-report.group-id]', '[workspace-report.workspace-name]',
       '[workspace-report.workspace-id]', '[workspace-report.last-change]', '[workspace-report.unit-count]',
-      'E', '[workspace-report.no-editor]', 'F', 'P', 'S', '[workspace-report.no-schemer]'
+      'e', 'F', '[workspace-report.no-editor]', 'P', 'S', '[workspace-report.no-schemer]'
     ]);
     expect(rows.map(row => columns.map(column => row[column.key]))).toEqual([
-      ['G1', 1, 'WS10', 10, null, 3, 2, 1, undefined, 3, 3, undefined],
-      ['G1', 1, 'WS11', 11, null, 1, undefined, undefined, 1, 1, undefined, 1]
+      ['G1', 1, 'WS10', 10, null, 3, undefined, 2, 1, 3, 3, undefined],
+      ['G1', 1, 'WS11', 11, null, 2, 1, 1, undefined, 2, undefined, 2]
     ]);
   });
 

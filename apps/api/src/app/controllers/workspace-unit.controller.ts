@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get, Header,
+  HttpCode,
   Param,
   ParseArrayPipe,
   ParseBoolPipe,
@@ -17,6 +18,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiCreatedResponse, ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -38,6 +40,7 @@ import {
   UnitFullMetadataDto,
   UnitInListDto,
   UnitExportContentsDto,
+  UnitMetadataReportDto,
   UnitMetadataValues,
   UnitPropertiesDto,
   UnitSchemeDto
@@ -239,6 +242,29 @@ export class WorkspaceUnitController {
   @ApiTags('workspace unit')
   async findAllWithProperties(@WorkspaceId() workspaceId: number): Promise<UnitPropertiesDto[]> {
     return this.unitService.findAllWithProperties(workspaceId);
+  }
+
+  /**
+   * The current metadata of the chosen units, for the metadata report: key and metadata of each,
+   * sorted by key. Ids of units in another workspace are dropped, as `coding-book` drops them. The
+   * interface builds the report from them in its own language (#2181, #2288).
+   * A POST that changes nothing: the ids of a large workspace do not fit into the request line,
+   * which Node limits to 16 KB with the headers, so they come as the body.
+   */
+  @Post('metadata')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, WorkspaceAccessGuard)
+  @ApiBearerAuth()
+  @ApiParam({ name: 'workspace_id', type: Number })
+  @ApiBody({ description: 'The ids of the units', type: [Number] })
+  @ApiOkResponse({ type: [UnitMetadataReportDto] })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
+  @ApiTags('workspace unit')
+  async findMetadataReport(
+    @WorkspaceId() workspaceId: number,
+    @Body(new ParseArrayPipe({ items: Number })) ids: number[]
+  ): Promise<UnitMetadataReportDto[]> {
+    return this.unitService.findMetadataReport(workspaceId, ids);
   }
 
   /**

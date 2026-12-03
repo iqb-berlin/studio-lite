@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ADMIN_IMPLICIT_ACCESS_LEVEL, WorkspaceUserService } from './workspace-user.service';
 import Workspace from '../entities/workspace.entity';
 import WorkspaceUser from '../entities/workspace-user.entity';
@@ -26,7 +26,7 @@ describe('WorkspaceUserService', () => {
   };
 
   const mockUnitUserService = {
-    deleteUnitUsersByWorkspaceId: jest.fn()
+    deleteUnitUsers: jest.fn()
   };
 
   beforeEach(async () => {
@@ -67,7 +67,7 @@ describe('WorkspaceUserService', () => {
     it('should delete workspace users for all workspaces in group', async () => {
       const workspaceGroupId = 1;
       const userId = 2;
-      const workspaces = [{ id: 10 }] as Workspace[];
+      const workspaces = [{ id: 10 }, { id: 11 }] as Workspace[];
 
       mockRepository.find.mockResolvedValue(workspaces);
 
@@ -76,8 +76,8 @@ describe('WorkspaceUserService', () => {
       expect(workspaceRepository.find).toHaveBeenCalledWith({
         where: { groupId: workspaceGroupId }, select: { id: true }
       });
-      expect(workspaceUserRepository.delete).toHaveBeenCalledWith({ userId, workspaceId: 10 });
-      expect(unitUserService.deleteUnitUsersByWorkspaceId).toHaveBeenCalledWith(10, userId);
+      expect(workspaceUserRepository.delete).toHaveBeenCalledWith({ userId, workspaceId: In([10, 11]) });
+      expect(unitUserService.deleteUnitUsers).toHaveBeenCalledWith([10, 11], userId);
     });
   });
 
