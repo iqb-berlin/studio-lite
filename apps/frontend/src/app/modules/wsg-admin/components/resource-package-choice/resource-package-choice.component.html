@@ -5,6 +5,10 @@
     </mat-card-header>
     <mat-card-content class="card-content-padding">
       <p class="hint">{{ 'wsg-settings.resource-packages-hint' | translate }}</p>
+      <ul class="hint">
+        <li>{{ 'wsg-settings.resource-packages-hint-default' | translate }}</li>
+        <li>{{ 'wsg-settings.resource-packages-hint-fixed' | translate }}</li>
+      </ul>
       @for (entry of entries(); track entry.packageName) {
         <mat-form-field class="package-select">
           <mat-label>{{ entry.packageName }}</mat-label>
@@ -18,9 +22,11 @@
                 {{ 'wsg-settings.resource-package-default-none' | translate }}
               }
             </mat-option>
-            @for (name of entry.names; track name) {
-              <mat-option [value]="name">{{ name }}</mat-option>
-            }
+            <mat-optgroup class="fixed-versions" [label]="'wsg-settings.resource-package-fixed' | translate">
+              @for (name of entry.names; track name) {
+                <mat-option [value]="name">{{ name }}</mat-option>
+              }
+            </mat-optgroup>
           </mat-select>
         </mat-form-field>
       }

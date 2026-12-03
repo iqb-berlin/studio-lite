@@ -7,7 +7,7 @@ import {
   MatCard, MatCardContent, MatCardHeader, MatCardTitle
 } from '@angular/material/card';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
-import { MatOption, MatSelect } from '@angular/material/select';
+import { MatOptgroup, MatOption, MatSelect } from '@angular/material/select';
 import { ResourcePackageDto } from '@studio-lite-lib/api-dto';
 import {
   compareText, ResourcePackageChoice, resolveResourcePackage, withChosenResourcePackage
@@ -35,7 +35,7 @@ interface PackageNameEntry {
   templateUrl: './resource-package-choice.component.html',
   styleUrls: ['./resource-package-choice.component.scss'],
   imports: [
-    MatCard, MatCardHeader, MatCardTitle, MatCardContent, MatFormField, MatLabel, MatSelect, MatOption,
+    MatCard, MatCardHeader, MatCardTitle, MatCardContent, MatFormField, MatLabel, MatSelect, MatOption, MatOptgroup,
     TranslateModule
   ]
 })

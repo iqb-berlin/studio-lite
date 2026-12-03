@@ -10,3 +10,8 @@
 .package-select {
   width: 100%;
 }
+
+// the heading of the fixed versions in grey, set apart from the options below it (#2281)
+.fixed-versions {
+  --mat-optgroup-label-text-color: #666;
+}
