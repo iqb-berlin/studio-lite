@@ -124,6 +124,11 @@ describe('UnitService', () => {
   });
 
   describe('getAllUnits', () => {
+    beforeEach(() => {
+      workspaceRepository.find.mockResolvedValue([]);
+      unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map());
+    });
+
     // The CSV of the admin's unit list has a column for it, which stayed empty (#2012).
     it('should name the workspace of each unit', async () => {
       unitsRepository.find.mockResolvedValue([
@@ -138,6 +143,16 @@ describe('UnitService', () => {
       const result = await service.getAllUnits();
 
       expect(result.map(unit => unit.workspaceName)).toEqual(['ws2', 'ws1']);
+    });
+
+    // The admin's unit list shows it, and an empty definition counts as none, as in the unit check (#2285).
+    it('should give each unit the size of its own definition, and none for an empty or missing one', async () => {
+      unitsRepository.find.mockResolvedValue([1, 2, 3].map(id => ({ id, workspaceId: 1 } as Unit)));
+      unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map([[3, 0], [1, 2048], [9, 512]]));
+
+      const result = await service.getAllUnits();
+
+      expect(result.map(unit => unit.definitionSize)).toEqual([2048, null, null]);
     });
   });
 

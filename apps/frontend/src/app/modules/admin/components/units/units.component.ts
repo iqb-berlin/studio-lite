@@ -17,6 +17,7 @@ import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { MatPaginator } from '@angular/material/paginator';
 import { saveAs } from 'file-saver-es';
+import { BytesPipe } from '@studio-lite-lib/iqb-components';
 import { BackendService } from '../../services/backend.service';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { I18nService } from '../../../../services/i18n.service';
@@ -32,7 +33,7 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   imports: [
     MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatSortHeader,
     MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, FormsModule, TranslateModule, SearchFilterComponent, RouterLink,
-    DatePipe, MatPaginator, UnitsMenuComponent
+    DatePipe, MatPaginator, UnitsMenuComponent, BytesPipe
   ]
 })
 
@@ -45,6 +46,7 @@ export class UnitsComponent implements OnInit, AfterViewInit {
     'workspaceId',
     'lastChangedDefinition',
     'lastChangedDefinitionUser',
+    'definitionSize',
     'lastChangedMetadata',
     'lastChangedMetadataUser',
     'lastChangedScheme',
@@ -92,7 +94,9 @@ export class UnitsComponent implements OnInit, AfterViewInit {
       lastChangedScheme: unit.lastChangedScheme,
       lastChangedDefinitionUser: unit.lastChangedDefinitionUser,
       lastChangedMetadataUser: unit.lastChangedMetadataUser,
-      lastChangedSchemeUser: unit.lastChangedSchemeUser
+      lastChangedSchemeUser: unit.lastChangedSchemeUser,
+      // in bytes, and last, so that the columns before it keep their place (#2285)
+      definitionSize: unit.definitionSize
     }));
   }
 

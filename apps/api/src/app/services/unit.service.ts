@@ -152,9 +152,12 @@ export class UnitService {
     // The admin's unit list exports it in its CSV (#2012).
     const workspaces = await this.workspaceRepository.find({ select: { id: true, name: true } });
     const workspaceNames = new Map(workspaces.map(workspace => [workspace.id, workspace.name]));
+    const definitionSizes = await this.unitDefinitionService.findAllDefinitionSizes();
     return units.map(unit => ({
       ...unit,
-      workspaceName: workspaceNames.get(unit.workspaceId) || ''
+      workspaceName: workspaceNames.get(unit.workspaceId) || '',
+      // an empty definition is none, as for the unit check (#2285)
+      definitionSize: definitionSizes.get(unit.id) || null
     }));
   }
 
