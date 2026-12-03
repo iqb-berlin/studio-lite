@@ -293,6 +293,24 @@ describe('Admin Settings Tab Configuration', () => {
     // the retired registry and undo the 19.0.0 migration (#1570). Spelled without
     // the `www.` alias, which is the one form the 19.0.0 changesets write.
     const originalUrl = 'https://w3id.org/iqb/metadata-registry';
+    // The group dialog shows one checkbox per profile of the registry (#1549). The registries are
+    // live files that iqb-vocabs edits on its own, so the expected count is not written down here
+    // (#2292). It is taken from the answer the dialog itself got, not from the file: the API serves
+    // its cached copy of the file and leaves out an entry whose profile it could not fetch.
+    const expectOneCheckboxPerProfile = () => {
+      cy.intercept('GET', '/api/metadata/registry').as('registry');
+      cy.get('mat-table').contains(baseGroup).click();
+      cy.get('[data-cy="workspaces-groups-menu-edit"]').click();
+      cy.wait('@registry')
+        .its('response.body')
+        .then((registry: unknown[]) => {
+          const profiles = registry.filter(Boolean).length;
+          expect(profiles, 'profiles the registry served').to.be.greaterThan(0);
+          cy.get('studio-lite-profiles')
+            .find('[data-cy="shared-profiles-select-profile"]')
+            .should('have.length', profiles);
+        });
+    };
     it('clears the profiles registry URL', () => {
       goToSettings();
       clearFormControl('csvUrl');
@@ -315,17 +333,11 @@ describe('Admin Settings Tab Configuration', () => {
       );
     });
 
-    it('checks that the we have only 23 registry stores with the test registry', () => {
+    it('shows one checkbox per profile of the test registry', () => {
       // create a group workspace
       createGroup(baseGroup);
 
-      // checks that we have only 23 profiles
-      cy.get('mat-table').contains(baseGroup).click();
-      cy.get('[data-cy="workspaces-groups-menu-edit"]').click();
-      // One checkbox per registry entry, now that an entry no longer gets a panel (#1549)
-      cy.get('studio-lite-profiles')
-        .find('[data-cy="shared-profiles-select-profile"]')
-        .should('have.length', 23);
+      expectOneCheckboxPerProfile();
       cy.translate(Cypress.expose('locale')).then(json => {
         cy.contains('button', json.cancel).click();
       });
@@ -341,13 +353,8 @@ describe('Admin Settings Tab Configuration', () => {
         5
       );
 
-      // checks that we have only 33 profiles
       clickIndexTabAdmin('workspace-groups');
-      cy.get('mat-table').contains(baseGroup).click();
-      cy.get('[data-cy="workspaces-groups-menu-edit"]').click();
-      cy.get('studio-lite-profiles')
-        .find('[data-cy="shared-profiles-select-profile"]')
-        .should('have.length', 33);
+      expectOneCheckboxPerProfile();
       cy.translate(Cypress.expose('locale')).then(json => {
         cy.contains('button', json.cancel).click();
       });
