@@ -2212,12 +2212,8 @@ Cypress.Commands.add('updateWsByUserAPI', (userId:string, groupId: string,
       'app-version': Cypress.expose('version'),
       authorization
     },
-    body: [
-      {
-        accessLevel: levels[0],
-        id: wsIds[0]
-      }
-    ],
+    // one entry per workspace, with the level at the same index
+    body: wsIds.map((id, i) => ({ accessLevel: levels[i], id })),
     failOnStatusCode: false
   });
 });

@@ -141,7 +141,8 @@ describe('WorkspaceService', () => {
 
       await service.setWorkspacesByUser(7, 2, [{ id: 1, accessLevel: 1 }, { id: 4, accessLevel: 3 }]);
 
-      expect(deleteRows).toHaveBeenCalledWith(2, 7);
+      // what the user has seen stays in the workspaces of the new list (#2290)
+      expect(deleteRows).toHaveBeenCalledWith(2, 7, [1, 4]);
       // the old rows go first: deleted afterwards, they would take the new ones with them
       expect(deleteRows.mock.invocationCallOrder[0]).toBeLessThan(saveRow.mock.invocationCallOrder[0]);
       expect(saveRow).toHaveBeenCalledTimes(2);

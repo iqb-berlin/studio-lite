@@ -68,8 +68,13 @@ export class WorkspaceUserService {
     return this.usersRepository.exists({ where: { id: userId, isAdmin: true } });
   }
 
-  async deleteAllByWorkspaceGroup(workspaceGroupId: number, userId: number) {
-    this.logger.log(`Deleting workspace groups with workspaceGroupId ${workspaceGroupId}`);
+  /**
+   * Takes the user out of every workspace of the group. What they have seen of the units is forgotten
+   * only in the workspaces not among `keptWorkspaceIds`. It used to be forgotten in all of them, and
+   * every comment in the group counted as new again after any change to their workspaces (#2290).
+   */
+  async deleteAllByWorkspaceGroup(workspaceGroupId: number, userId: number, keptWorkspaceIds: number[]) {
+    this.logger.log(`Removing user ${userId} from the workspaces of group ${workspaceGroupId}`);
     const workspaces = await this.workspaceRepository.find({
       where: { groupId: workspaceGroupId },
       select: { id: true }
@@ -77,7 +82,10 @@ export class WorkspaceUserService {
     const workspaceIds = workspaces.map(workspace => workspace.id);
     if (!workspaceIds.length) return;
     await this.workspaceUserRepository.delete({ userId: userId, workspaceId: In(workspaceIds) });
-    await this.unitUserService.deleteUnitUsers(workspaceIds, userId);
+    await this.unitUserService.deleteUnitUsers(
+      workspaceIds.filter(workspaceId => !keptWorkspaceIds.includes(workspaceId)),
+      userId
+    );
   }
 
   async hasAccess(userId: number, workspaceId: number) {

@@ -110,7 +110,10 @@ export class WorkspaceService {
     workspaces: UserWorkspaceAccessDto[]
   ) {
     this.logger.log(`Set workspace for userId: ${userId}.`);
-    await this.workspaceUserService.deleteAllByWorkspaceGroup(workspaceGroupId, userId);
+    // Nothing validates the body: an id sent as a string would never equal a stored one, and what the
+    // user has seen would be forgotten in the workspaces they keep
+    const workspaceIds = workspaces.map(workspace => Number(workspace.id));
+    await this.workspaceUserService.deleteAllByWorkspaceGroup(workspaceGroupId, userId, workspaceIds);
     await Promise.all(workspaces.map(workspace => this.workspaceUsersRepository.save(
       this.workspaceUsersRepository.create(<WorkspaceUser>{
         userId: userId,
@@ -118,8 +121,9 @@ export class WorkspaceService {
         accessLevel: workspace.accessLevel
       })
     )));
-    // the rows of the group were deleted just now: every unit of these workspaces starts as not seen yet
-    await this.unitUserService.addUnitUsers(workspaces.map(workspace => workspace.id), [userId]);
+    // What the user has seen of the units stays in the workspaces they keep; in those they join,
+    // every unit starts as not seen yet (#2290)
+    await this.unitUserService.addUnitUsers(workspaceIds, [userId]);
   }
 
   /**
