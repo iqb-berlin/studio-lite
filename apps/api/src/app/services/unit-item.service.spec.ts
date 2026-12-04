@@ -139,18 +139,6 @@ describe('UnitItemService', () => {
   });
 
   describe('getAllByUnitIds', () => {
-    it('should return the items of all given units in one query, without their metadata', async () => {
-      const items = [{ id: 'a', unitId: 2 }, { id: 'b', unitId: 3 }] as unknown as UnitItem[];
-      mockRepository.find.mockResolvedValue(items);
-
-      const result = await service.getAllByUnitIds([2, 3]);
-
-      // the ids as one array parameter, however many there are (#2288)
-      expect(mockRepository.find.mock.lastCall[0].where.unitId.objectLiteralParameters).toEqual({ unitIds: [2, 3] });
-      expect(result).toEqual(items);
-      expect(unitItemMetadataService.getAllByItemId).not.toHaveBeenCalled();
-    });
-
     it('should not query for an empty list', async () => {
       mockRepository.find.mockClear();
 

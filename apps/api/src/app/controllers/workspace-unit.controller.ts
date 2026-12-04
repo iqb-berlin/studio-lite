@@ -229,8 +229,9 @@ export class WorkspaceUnitController {
   }
 
   /**
-   * The properties of the workspace's units. The metadata report over them is built by the interface
-   * from its table, in its own language (#2181).
+   * The properties of the workspace's units, with their metadata. The interface no longer asks for
+   * them (#2288): the metadata report reads `POST units/metadata`, the export dialog
+   * `units/export-contents`. The route stays for clients of the API outside the interface.
    */
   @Get('properties')
   @UseGuards(JwtAuthGuard, WorkspaceGuard, WorkspaceAccessGuard)

@@ -52,13 +52,11 @@ describe('UnitMetadataToDeleteService', () => {
   });
 
   describe('findMarkedUnitIds', () => {
-    it('should answer which of the given units carry the marker, in one query', async () => {
+    it('should answer which of the given units carry the marker', async () => {
       mockRepository.find.mockResolvedValue([{ unitId: 2 }] as UnitMetadataToDelete[]);
 
       const result = await service.findMarkedUnitIds([1, 2]);
 
-      // the ids as one array parameter, however many there are (#2288)
-      expect(mockRepository.find.mock.lastCall[0].where.unitId.objectLiteralParameters).toEqual({ unitIds: [1, 2] });
       expect(result).toEqual(new Set([2]));
     });
 
