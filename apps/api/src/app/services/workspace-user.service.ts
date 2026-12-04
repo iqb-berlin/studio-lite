@@ -70,11 +70,11 @@ export class WorkspaceUserService {
 
   /**
    * Takes the user out of every workspace of the group. What they have seen of the units is forgotten
-   * only in the workspaces not among `keptWorkspaceIds`: forgotten everywhere, every comment in the
-   * group counted as new again after any change to their workspaces (#2290).
+   * only in the workspaces not among `keptWorkspaceIds`. It used to be forgotten in all of them, and
+   * every comment in the group counted as new again after any change to their workspaces (#2290).
    */
   async deleteAllByWorkspaceGroup(workspaceGroupId: number, userId: number, keptWorkspaceIds: number[]) {
-    this.logger.log(`Deleting workspace groups with workspaceGroupId ${workspaceGroupId}`);
+    this.logger.log(`Removing user ${userId} from the workspaces of group ${workspaceGroupId}`);
     const workspaces = await this.workspaceRepository.find({
       where: { groupId: workspaceGroupId },
       select: { id: true }
