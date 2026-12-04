@@ -29,6 +29,9 @@
                [value]="typed()[0]"
                (input)="setValue(0, $event)"
                data-cy="metadata-filter-value">
+        @if (duration()) {
+          <mat-hint>{{ 'metadata.filter.duration-hint' | translate }}</mat-hint>
+        }
       </mat-form-field>
     }
     @case ('two') {
@@ -36,15 +39,18 @@
         <mat-form-field class="filter-input">
           <mat-label>{{ 'metadata.filter.from' | translate }}</mat-label>
           <input matInput
-                 type="number"
+                 [type]="numeric() ? 'number' : 'text'"
                  [value]="typed()[0]"
                  (input)="setValue(0, $event)"
                  data-cy="metadata-filter-from">
+          @if (duration()) {
+            <mat-hint>{{ 'metadata.filter.duration-hint' | translate }}</mat-hint>
+          }
         </mat-form-field>
         <mat-form-field class="filter-input">
           <mat-label>{{ 'metadata.filter.to' | translate }}</mat-label>
           <input matInput
-                 type="number"
+                 [type]="numeric() ? 'number' : 'text'"
                  [value]="typed()[1]"
                  (input)="setValue(1, $event)"
                  data-cy="metadata-filter-to">

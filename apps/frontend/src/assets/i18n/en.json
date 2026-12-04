@@ -409,9 +409,13 @@
       "reset": "Reset all filters",
       "and": "AND",
       "count-units": "{{shown}} of {{total}} units",
+      "count-units-one": "{{shown}} of {{total}} unit",
       "count-items": "{{shown}} of {{total}} items",
+      "count-items-one": "{{shown}} of {{total}} item",
       "download-all": "Download all selected",
       "download-filtered": "Download {{shown}} filtered results",
+      "download-filtered-one": "Download {{shown}} filtered result",
+      "duration-hint": "Minutes:seconds, e.g. 1:30; a number alone counts as seconds",
       "conditions": {
         "contains": "contains",
         "not-contains": "does not contain",

@@ -1,7 +1,10 @@
 import { compareText } from '@studio-lite/shared-code';
 
-/** How a column of the metadata report is filtered: by the type of its profile field. */
-export type MetadataFilterKind = 'text' | 'number' | 'boolean' | 'vocabulary';
+/**
+ * How a column of the metadata report is filtered: by the type of its profile field. A duration is a
+ * number field that counts seconds; its cells show minutes and seconds.
+ */
+export type MetadataFilterKind = 'text' | 'number' | 'duration' | 'boolean' | 'vocabulary';
 
 export type MetadataFilterCondition =
   'contains' | 'not-contains' | 'is' | 'is-not' |
@@ -29,7 +32,8 @@ export const FILTER_CONDITIONS: Record<MetadataFilterKind, MetadataFilterConditi
   text: ['contains', 'not-contains', 'is', 'is-not', 'empty', 'not-empty'],
   vocabulary: ['one-of', 'empty', 'not-empty'],
   boolean: ['one-of', 'empty', 'not-empty'],
-  number: ['equal', 'greater', 'less', 'between', 'empty', 'not-empty']
+  number: ['equal', 'greater', 'less', 'between', 'empty', 'not-empty'],
+  duration: ['equal', 'greater', 'less', 'between', 'empty', 'not-empty']
 };
 
 /** How many values a condition is given: one typed in, two bounds, any number chosen, or none. */
@@ -44,13 +48,27 @@ export function valuesOf(condition: MetadataFilterCondition): 'one' | 'two' | 'c
  * The kind of filter a profile field gets by its type. The type is compared in any case: the profile
  * schema spells it in upper case, but its type in the package is a plain string (#1580).
  */
-export function filterKind(type: string | undefined): MetadataFilterKind {
+export function filterKind(type: string | undefined, isPeriodSeconds = false): MetadataFilterKind {
   switch (type?.toUpperCase()) {
-    case 'NUMBER': return 'number';
+    case 'NUMBER': return isPeriodSeconds ? 'duration' : 'number';
     case 'BOOLEAN': return 'boolean';
     case 'VOCABULARY': return 'vocabulary';
     default: return 'text';
   }
+}
+
+/** Elements whose content the browser shows on lines of their own. */
+const BLOCKS = 'p, div, li, tr, h1, h2, h3, h4, h5, h6, blockquote, pre';
+
+/**
+ * The text of a field that holds HTML, as the table shows it: without its markup, with a line per
+ * paragraph, list item or line break, so that its words do not run together.
+ */
+export function shownText(html: string): string {
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  body.querySelectorAll('br').forEach(lineBreak => lineBreak.replaceWith('\n'));
+  body.querySelectorAll(BLOCKS).forEach(block => block.append('\n'));
+  return (body.textContent ?? '').trim();
 }
 
 /** The values a cell shows, one per line, without the empty ones. */
@@ -63,9 +81,14 @@ export function distinctValues(cells: string[][]): string[] {
   return [...new Set(cells.flat())].sort(compareText);
 }
 
-/** A number as a person writes it, with a point or a comma; anything else is no number. */
+/**
+ * A number as a person writes it, with a point or a comma, or a duration as minutes and seconds
+ * (`1:30`, as the metadata form stores it), which counts in seconds. Anything else is no number.
+ */
 function asNumber(value: string | undefined): number | undefined {
   const text = value?.trim() ?? '';
+  const duration = /^(\d+):([0-5]?\d)$/.exec(text);
+  if (duration) return Number(duration[1]) * 60 + Number(duration[2]);
   return /^-?\d+([.,]\d+)?$/.test(text) ? Number(text.replace(',', '.')) : undefined;
 }
 

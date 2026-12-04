@@ -1,5 +1,5 @@
 import {
-  Component,
+  Component, computed,
   Inject, OnInit, signal, ViewChild, WritableSignal
 } from '@angular/core';
 import {
@@ -15,7 +15,9 @@ import {
   MatHeaderRow, MatRowDef, MatRow, MatTableDataSource
 } from '@angular/material/table';
 import { ItemsMetadataValues, MetadataValuesEntry, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
-import { MDProfileEntry, ProfileEntryParametersBoolean } from '@iqbspecs/metadata-profile';
+import {
+  MDProfileEntry, ProfileEntryParametersBoolean, ProfileEntryParametersNumber, ProfileEntryParametersText
+} from '@iqbspecs/metadata-profile';
 import { isCurrentFromOrder } from '@studio-lite/shared-code';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -29,11 +31,18 @@ import { buildXlsxFile } from '../../../../utils/xlsx-file.utils';
 import { LanguageService } from '../../../../services/language.service';
 import { textIn, valueTextsIn } from '../../../../utils/metadata-language.utils';
 import {
-  cellValues, distinctValues, filterKind, matchesFilters, MetadataFilter, MetadataFilterField
+  cellValues, distinctValues, filterKind, matchesFilters, MetadataFilter, MetadataFilterField, MetadataFilterKind,
+  shownText
 } from '../../../../utils/metadata-filter.utils';
 import { MetadataFiltersComponent } from '../metadata-filters/metadata-filters.component';
 
 type Tab = 'units' | 'items';
+/** How a profile field is filtered, whether it holds HTML, and what its filter offers to choose. */
+interface FieldType {
+  kind: MetadataFilterKind;
+  html: boolean;
+  options: string[];
+}
 
 interface ColumnValues {
   key?: string;
@@ -111,16 +120,16 @@ export class TableViewComponent implements OnInit {
   /** The name a profile field's column shows, by field id, in the language of the interface (#2207). */
   fieldNames: Record<string, string> = {};
   /**
-   * The type of each profile field, by table and field id, and the names of yes and no for a yes/no
+   * How each profile field is filtered, by table and field id, and the names of yes and no for a yes/no
    * field. By table: the unit and the item profile may use the same id for different fields.
    */
-  private readonly fieldTypes: Record<Tab, Record<string, { type: string; options: string[] }>> = {
+  private readonly fieldTypes: Record<Tab, Record<string, FieldType>> = {
     units: {}, items: {}
   };
 
   /** The columns of each table as its column filters offer them (#677). */
-  unitFilterFields: MetadataFilterField[] = [];
-  itemFilterFields: MetadataFilterField[] = [];
+  readonly unitFilterFields = signal<MetadataFilterField[]>([]);
+  readonly itemFilterFields = signal<MetadataFilterField[]>([]);
   /**
    * What each table is filtered by: the text searched in all its columns, and its column filters (#677).
    * Each table keeps its own, also when the tabs are switched.
@@ -134,8 +143,22 @@ export class TableViewComponent implements OnInit {
     items: { shown: 0, total: 0 }
   });
 
+  /** The keys of the texts with a count, by table: in the singular for one unit, item or result. */
+  readonly countTexts = computed(() => {
+    const texts = (tab: Tab) => {
+      const { shown, total } = this.counts()[tab];
+      return {
+        count: `metadata.filter.count-${tab}${total === 1 ? '-one' : ''}`,
+        download: `metadata.filter.download-filtered${shown === 1 ? '-one' : ''}`
+      };
+    };
+    return { units: texts('units'), items: texts('items') };
+  });
+
   /** The key of the unit a row belongs to; the row itself holds it as a link, which is no text to sort by. */
   private readonly unitKeys = new WeakMap<ColumnValues, string>();
+  /** The text a field that holds HTML shows, by row and column, as it is read once. */
+  private readonly shownTexts = new WeakMap<ColumnValues, Map<string, string>>();
   displayedColumns: string[] = [
     'key',
     'id',
@@ -148,8 +171,8 @@ export class TableViewComponent implements OnInit {
     this.itemColumns = this.getTableItemsColumnsDefinitions();
     this.unitRows = this.createDataSource(this.getUnitRows(this.data.units), this.unitColumns, this.unitSort, 'units');
     this.itemRows = this.createDataSource(this.getItemRows(this.data.units), this.itemColumns, this.itemSort, 'items');
-    this.unitFilterFields = this.filterFields('units', this.unitColumns, this.unitRows);
-    this.itemFilterFields = this.filterFields('items', this.itemColumns, this.itemRows);
+    this.unitFilterFields.set(this.filterFields('units', this.unitColumns, this.unitRows));
+    this.itemFilterFields.set(this.filterFields('items', this.itemColumns, this.itemRows));
     this.countRows();
   }
 
@@ -288,14 +311,25 @@ export class TableViewComponent implements OnInit {
   /** What the item id column shows for an item without an id. */
   private static readonly noItemId = '–';
 
-  /** What a cell shows: the key of the unit rather than its link, a line per value rather than `<br>`. */
-  private cellText(row: ColumnValues, column: string): string {
-    return column === 'key' ? this.unitKeys.get(row) ?? '' : (row[column] ?? '').replace(/<br>/g, '\n');
+  /**
+   * What a cell shows: the key of the unit rather than its link, a line per value rather than `<br>`,
+   * and the text of a field that holds HTML rather than its markup. Only such a field is parsed, and
+   * once per cell: the search reads every cell on every key typed. Any other text is no markup, even
+   * where it holds a `<`.
+   */
+  private cellText(tab: Tab, row: ColumnValues, column: string): string {
+    if (column === 'key') return this.unitKeys.get(row) ?? '';
+    const value = row[column] ?? '';
+    if (!this.fieldTypes[tab][column]?.html) return value.replace(/<br>/g, '\n');
+    const shown = this.shownTexts.get(row) ?? new Map<string, string>();
+    this.shownTexts.set(row, shown);
+    if (!shown.has(column)) shown.set(column, shownText(value));
+    return shown.get(column) ?? '';
   }
 
   /** The values a column filter sees in a cell: an item without an id has none, whatever its cell shows. */
-  private filterValues(row: ColumnValues, column: string): string[] {
-    const values = cellValues(this.cellText(row, column));
+  private filterValues(tab: Tab, row: ColumnValues, column: string): string[] {
+    const values = cellValues(this.cellText(tab, row, column));
     return column === 'id' && values[0] === TableViewComponent.noItemId ? [] : values;
   }
 
@@ -321,11 +355,11 @@ export class TableViewComponent implements OnInit {
     const dataSource = new TextSortTableDataSource(rows);
     dataSource.sort = sort;
     dataSource.filterPredicate = row => columns
-      .map(column => this.cellText(row, column))
+      .map(column => this.cellText(tab, row, column))
       .join(' ')
       .toLowerCase()
       .includes(this.searchTexts[tab]) &&
-      matchesFilters(column => this.filterValues(row, column), this.filtersOf(tab)());
+      matchesFilters(column => this.filterValues(tab, row, column), this.filtersOf(tab)());
     const numberColumns = new Map<string, boolean>();
     const holdsNumbers = (column: string): boolean => {
       if (!numberColumns.has(column)) {
@@ -361,9 +395,12 @@ export class TableViewComponent implements OnInit {
   private fieldColumns(tab: Tab, entries: MDProfileEntry[]): string[] {
     return entries.map(entry => {
       this.fieldNames[entry.id] = textIn(entry.label, this.language);
-      const answers = filterKind(entry.type) === 'boolean' ? entry.parameters as ProfileEntryParametersBoolean : null;
+      const kind = filterKind(entry.type, !!(entry.parameters as ProfileEntryParametersNumber | null)?.isPeriodSeconds);
+      const answers = kind === 'boolean' ? entry.parameters as ProfileEntryParametersBoolean : null;
       this.fieldTypes[tab][entry.id] = {
-        type: entry.type,
+        kind,
+        html: kind === 'text' &&
+          (entry.parameters as ProfileEntryParametersText | null)?.format?.toUpperCase() === 'HTML',
         // a profile without the names of yes and no offers nothing to choose rather than empty boxes
         options: answers ?
           [textIn(answers.trueLabel, this.language), textIn(answers.falseLabel, this.language)].filter(Boolean) :
@@ -375,7 +412,8 @@ export class TableViewComponent implements OnInit {
 
   /**
    * The columns of a table for its column filters (#677): the fixed ones as text, a profile field by its
-   * type. A vocabulary field offers the terms its column holds, a yes/no field the names of yes and no.
+   * type. A vocabulary field offers the terms its column holds, a yes/no field the names of yes and no
+   * and whatever else its cells show.
    */
   private filterFields(
     tab: Tab,
@@ -389,14 +427,18 @@ export class TableViewComponent implements OnInit {
         };
       }
       const fieldType = this.fieldTypes[tab][column];
-      const kind = filterKind(fieldType?.type);
+      const kind = fieldType?.kind ?? 'text';
+      const inCells = distinctValues(rows.data.map(row => this.filterValues(tab, row, column)));
+      let options: string[] = [];
+      if (kind === 'vocabulary') options = inCells;
+      // Where the profile does not name yes or no, or did not when a unit was saved, its cell shows
+      // true or false. Those are offered after the names.
+      if (kind === 'boolean') {
+        const named = fieldType?.options ?? [];
+        options = [...named, ...inCells.filter(value => !named.includes(value))];
+      }
       return {
-        id: column,
-        name: this.fieldNames[column],
-        kind,
-        options: kind === 'vocabulary' ?
-          distinctValues(rows.data.map(row => this.filterValues(row, column))) :
-          fieldType?.options ?? []
+        id: column, name: this.fieldNames[column], kind, options
       };
     });
   }
@@ -424,7 +466,7 @@ export class TableViewComponent implements OnInit {
         key: column,
         width: 30
       })),
-      rows.map(row => Object.fromEntries(columns.map(column => [column, this.cellText(row, column)])))
+      rows.map(row => Object.fromEntries(columns.map(column => [column, this.cellText(this.viewMode, row, column)])))
     );
     const datePipe = new DatePipe(this.i18nService.fullLocale);
     const thisDate = datePipe.transform(new Date(), this.i18nService.fileDateFormat);

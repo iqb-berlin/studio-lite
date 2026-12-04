@@ -5,7 +5,7 @@ import {
   MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle
 } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatInput } from '@angular/material/input';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -29,7 +29,7 @@ export interface MetadataFilterDialogData {
   templateUrl: './metadata-filter-dialog.component.html',
   styleUrls: ['./metadata-filter-dialog.component.scss'],
   imports: [
-    MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, MatFormField, MatLabel,
+    MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatButton, MatFormField, MatHint, MatLabel,
     MatSelect, MatOption, MatInput, MatCheckbox, TranslateModule
   ]
 })
@@ -50,6 +50,8 @@ export class MetadataFilterDialogComponent {
   readonly conditions = computed(() => this.conditionsOf(this.column()));
   readonly valueInput = computed(() => valuesOf(this.condition()));
   readonly numeric = computed(() => this.field()?.kind === 'number');
+  /** A duration is typed as minutes and seconds, which a number input does not take. */
+  readonly duration = computed(() => this.field()?.kind === 'duration');
   /** The values that can be chosen, each with whether it is. */
   readonly options = computed(() => (this.field()?.options ?? []).map(option => ({
     value: option,
