@@ -357,7 +357,7 @@ describe('TableViewComponent', () => {
         warning: ''
       };
       component.ngOnInit();
-      component.applyFilter('units', { target: { value: 'raum' } } as unknown as Event);
+      component.applyFilter('units', createMock<Event>({ target: createMock<HTMLInputElement>({ value: 'raum' }) }));
       component.unitRows.sort = TestBed.runInInjectionContext(() => new MatSort());
       component.unitRows.sort.active = 'key';
       component.unitRows.sort.direction = 'desc';
@@ -416,7 +416,7 @@ describe('TableViewComponent', () => {
     });
 
     it('offers each column by the type of its field', () => {
-      expect(component.unitFilterFields).toEqual([
+      expect(component.unitFilterFields()).toEqual([
         {
           id: 'key', name: 'metadata.key', kind: 'text', options: []
         },
@@ -470,8 +470,8 @@ describe('TableViewComponent', () => {
 
       component.ngOnInit();
 
-      expect(component.unitFilterFields.find(field => field.id === 'subject')?.kind).toBe('vocabulary');
-      expect(component.itemFilterFields.find(field => field.id === 'subject')?.kind).toBe('number');
+      expect(component.unitFilterFields().find(field => field.id === 'subject')?.kind).toBe('vocabulary');
+      expect(component.itemFilterFields().find(field => field.id === 'subject')?.kind).toBe('number');
     });
 
     // The cell of an item without an id and without a profile shows a dash, which is no id.
@@ -485,6 +485,88 @@ describe('TableViewComponent', () => {
       component.setColumnFilters('items', [{ column: 'id', condition: 'empty', values: [] }]);
 
       expect(component.itemRows.filteredData.map(row => row.variableId)).toEqual(['v2']);
+    });
+
+    describe('fields whose cells show other than their type suggests', () => {
+      beforeEach(() => {
+        mockMetadataService.unitProfileColumns = [{
+          label: [],
+          entries: [
+            {
+              id: 'time', label: text('Bearbeitungszeit'), type: 'NUMBER', parameters: { isPeriodSeconds: true }
+            },
+            {
+              id: 'done', label: text('Fertig'), type: 'BOOLEAN', parameters: { trueLabel: text('Ja'), falseLabel: [] }
+            },
+            {
+              id: 'note', label: text('Hinweis'), type: 'TEXT', parameters: { format: 'HTML' }
+            },
+            {
+              id: 'remark', label: text('Bemerkung'), type: 'TEXT', parameters: { format: 'SINGLE' }
+            }
+          ]
+        }] as unknown as MDProfileGroup[];
+        component.data = {
+          units: [
+            unit(1, 'U_1', value('time', '01:30'), value('done', 'Ja'), value('note', '<p>Lesen</p><p>Schreiben</p>')),
+            unit(
+              2,
+              'U_2',
+              value('time', '00:45'),
+              value('done', 'false'),
+              value('note', '<p></p>'),
+              value('remark', 'Antwort<Distraktor')
+            )
+          ],
+          warning: ''
+        };
+        component.ngOnInit();
+      });
+
+      // the metadata form stores a duration as minutes and seconds (#677)
+      it('compares a duration in seconds', () => {
+        expect(component.unitFilterFields().find(field => field.id === 'time')?.kind).toBe('duration');
+
+        component.setColumnFilters('units', [{ column: 'time', condition: 'greater', values: ['60'] }]);
+
+        expect(keys(component.unitRows)).toEqual(['U_1']);
+      });
+
+      // where the profile does not name yes or no, the form stores true or false as the text of the cell
+      it('offers the names of yes and no of a yes/no field, and what else its cells show', () => {
+        expect(component.unitFilterFields().find(field => field.id === 'done')?.options).toEqual(['Ja', 'false']);
+
+        component.setColumnFilters('units', [{ column: 'done', condition: 'one-of', values: ['false'] }]);
+
+        expect(keys(component.unitRows)).toEqual(['U_2']);
+      });
+
+      it('filters a field that holds HTML by the text it shows, a line per paragraph', () => {
+        component.setColumnFilters('units', [{ column: 'note', condition: 'is', values: ['Lesen\nSchreiben'] }]);
+        expect(keys(component.unitRows)).toEqual(['U_1']);
+
+        component.setColumnFilters('units', [{ column: 'note', condition: 'empty', values: [] }]);
+        expect(keys(component.unitRows)).toEqual(['U_2']);
+      });
+
+      it('takes the text of any other field as it is, also where it holds a "<"', () => {
+        component.setColumnFilters('units', [{ column: 'remark', condition: 'contains', values: ['distraktor'] }]);
+
+        expect(keys(component.unitRows)).toEqual(['U_2']);
+      });
+    });
+
+    it('counts in the singular for one unit and one result', () => {
+      expect(component.countTexts().units).toEqual({
+        count: 'metadata.filter.count-units', download: 'metadata.filter.download-filtered'
+      });
+
+      component.setColumnFilters('units', [{ column: 'grade', condition: 'less', values: ['8'] }]);
+      expect(component.countTexts().units.download).toBe('metadata.filter.download-filtered-one');
+
+      component.data = { units: [unit(1, 'MATH_1', value('grade', '8'))], warning: '' };
+      component.ngOnInit();
+      expect(component.countTexts().units.count).toBe('metadata.filter.count-units-one');
     });
 
     it.each([[true, ['MATH_1', 'DEU_1', 'DEU_2', 'NAT_1']], [false, ['DEU_2']]])(

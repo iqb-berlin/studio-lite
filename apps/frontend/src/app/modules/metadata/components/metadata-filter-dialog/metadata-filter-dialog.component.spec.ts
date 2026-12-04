@@ -75,6 +75,21 @@ describe('MetadataFilterDialogComponent (#677)', () => {
     expect(dialog.result()).toEqual({ column: 'grade', condition: 'between', values: ['5', '8'] });
   });
 
+  // a number input does not take the minutes and seconds a duration is shown in (#677)
+  it('takes a duration as minutes and seconds, in a text input', () => {
+    const time: MetadataFilterField = {
+      id: 'time', name: 'Bearbeitungszeit', kind: 'duration', options: []
+    };
+    const { dialog, fixture } = create({ fields: [time] });
+
+    dialog.setValue(0, typed('1:30'));
+    fixture.detectChanges();
+
+    expect(dialog.result()).toEqual({ column: 'time', condition: 'equal', values: ['1:30'] });
+    expect((fixture.nativeElement.querySelector('[data-cy="metadata-filter-value"]') as HTMLInputElement).type)
+      .toBe('text');
+  });
+
   it('needs no value to filter for an empty cell', () => {
     const { dialog } = create({ fields: [note] });
 

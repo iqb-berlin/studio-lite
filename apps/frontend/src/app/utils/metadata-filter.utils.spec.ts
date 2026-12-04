@@ -1,6 +1,6 @@
 import {
   cellValues, distinctValues, filterKind, isComplete, matchesFilter, matchesFilters, MetadataFilter,
-  MetadataFilterCondition
+  MetadataFilterCondition, shownText
 } from './metadata-filter.utils';
 
 const filter = (condition: MetadataFilterCondition, ...values: string[]): MetadataFilter => ({
@@ -42,7 +42,12 @@ describe('metadata filters (#677)', () => {
     ['between', ['5', '8'], '8', true],
     ['between', ['5', '8'], '9', false],
     ['greater', ['8'], 'zehn', false],
-    ['less', ['8'], '', false]
+    ['less', ['8'], '', false],
+    // a duration as the metadata form stores it, in minutes and seconds
+    ['greater', ['60'], '01:30', true],
+    ['equal', ['1:30'], '01:30', true],
+    ['between', ['1:00', '2:00'], '02:01', false],
+    ['less', ['1:00'], '00:45', true]
   ])('compares %s %j with the cell "%s" as numbers: %s', (condition, values, cell, passes) => {
     expect(matchesFilter(cellValues(cell), filter(condition, ...values))).toBe(passes);
   });
@@ -71,6 +76,22 @@ describe('metadata filters (#677)', () => {
     expect(filterKind(type)).toBe(kind);
   });
 
+  it('filters a number field that counts seconds as a duration', () => {
+    expect(filterKind('NUMBER', true)).toBe('duration');
+  });
+
+  it.each([
+    ['<p>Lesen</p>', 'Lesen'],
+    ['<p></p>', ''],
+    ['Zahlen<br>Raum', 'Zahlen\nRaum'],
+    ['<b>A</b> &amp; B<br/>C', 'A & B\nC'],
+    ['<p>Erster Satz.</p><p>Zweiter Satz.</p>', 'Erster Satz.\nZweiter Satz.'],
+    ['<ul><li>eins</li><li>zwei</li></ul>', 'eins\nzwei'],
+    ['plain text', 'plain text']
+  ])('reads the cell %j as the text it shows: %j', (html, text) => {
+    expect(shownText(html)).toBe(text);
+  });
+
   it.each<[MetadataFilter, boolean]>([
     [filter('contains', ' '), false],
     [filter('contains', 'a'), true],
@@ -79,6 +100,8 @@ describe('metadata filters (#677)', () => {
     [filter('between', '5'), false],
     [filter('between', '5', '8'), true],
     [filter('between', '8', '5'), false],
+    [filter('greater', '1:30'), true],
+    [filter('greater', '1:75'), false],
     [filter('one-of'), false],
     [filter('one-of', 'Deutsch'), true],
     [filter('empty'), true]

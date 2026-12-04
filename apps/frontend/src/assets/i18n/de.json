@@ -409,9 +409,13 @@
       "reset": "Alle Filter zurücksetzen",
       "and": "UND",
       "count-units": "{{shown}} von {{total}} Aufgaben",
+      "count-units-one": "{{shown}} von {{total}} Aufgabe",
       "count-items": "{{shown}} von {{total}} Items",
+      "count-items-one": "{{shown}} von {{total}} Item",
       "download-all": "Alle ausgewählten herunterladen",
       "download-filtered": "{{shown}} gefilterte Ergebnisse herunterladen",
+      "download-filtered-one": "{{shown}} gefiltertes Ergebnis herunterladen",
+      "duration-hint": "Minuten:Sekunden, z. B. 1:30; eine Zahl allein zählt als Sekunden",
       "conditions": {
         "contains": "enthält",
         "not-contains": "enthält nicht",
