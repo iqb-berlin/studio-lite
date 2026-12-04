@@ -5,6 +5,9 @@ import {
   QueryList,
   ViewChildren
 } from '@angular/core';
+import {
+  HttpContext, HttpErrorResponse, HttpStatusCode
+} from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
@@ -15,6 +18,7 @@ import { BackendService } from '../services/backend.service';
 import { VeronaModulesTableComponent } from '../components/verona-modules-table/verona-modules-table.component';
 import { VeronaModuleClass } from '../../../models/verona-module.class';
 import { ModuleSelectionChange } from '../models/module-selection-change.interface';
+import { ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
 
 /**
  * What the two module pages share: the upload, the selection over the tables, and deleting what is
@@ -27,6 +31,17 @@ export abstract class ModulesDirective implements OnInit {
   selectedModules: VeronaModuleClass[] = [];
   uploadUrl = '';
   token: string | undefined;
+
+  // A file older than the installed version stays in its row with a note, not in the error box (#2268)
+  readonly uploadContext = new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [HttpStatusCode.Conflict]);
+
+  /** The note for an upload the API held back because a newer version of the module is installed. */
+  readonly describeUploadError = (error: HttpErrorResponse): string | undefined => {
+    const body = error.error as { custom?: { installedVersion?: string } } | null;
+    const installedVersion = body?.custom?.installedVersion;
+    if (error.status !== HttpStatusCode.Conflict || !installedVersion) return undefined;
+    return this.translateService.instant('modules.newer-installed', { version: installedVersion });
+  };
 
   protected abstract readonly pageTitleKey: string;
   protected abstract readonly uploadPath: string;

@@ -11,6 +11,8 @@ import { VeronaModuleKeyCollection, compareText, veronaModuleTypesMatch } from '
 import type { Response } from 'express';
 import VeronaModule from '../entities/verona-module.entity';
 import { AdminVeronaModulesNotFoundException } from '../exceptions/admin-verona-modules-not-found.exception';
+import { VeronaModuleNewerInstalledException } from '../exceptions/verona-module-newer-installed.exception';
+import { isLowerVersion } from '../utils/module-version';
 
 /**
  * The installed Verona modules: listing them by type, handing out a module's file, and taking a
@@ -19,7 +21,7 @@ import { AdminVeronaModulesNotFoundException } from '../exceptions/admin-verona-
  * An upload is an HTML file carrying its own metadata as JSON-LD, so the upload path reads the
  * document (cheerio) for the module's key and type rather than believing the caller. The types the
  * caller names are only the set the module's own type has to fall into; a module that declares
- * something else is refused with 406.
+ * something else is refused with 406, and one older than the version installed under its key with 409.
  */
 @Injectable()
 export class VeronaModulesService {
@@ -89,12 +91,15 @@ export class VeronaModulesService {
 
   async upload(fileData: Buffer, allowedTypes?: VeronaModuleType[]) {
     const fileAsString = fileData.toString('utf8');
-    const htmlDocument = cheerio.load(fileAsString);
+    // htmlparser2 instead of cheerio's default parse5: it finds the same script, but builds a 4 MB module in
+    // about 20 ms instead of 300 to 500, time in which the API answers nobody else (#2268). text() reads the
+    // script as it stands, as contents().toString() did before, without rendering it back to HTML.
+    const htmlDocument = cheerio.load(fileAsString, { xml: { xmlMode: false } });
     const firstScriptElement = htmlDocument('script[type="application/ld+json"]').first();
     // cheerio's first() is an object also when there is no such script, and a script may hold no JSON:
     // both are invalid metadata, not a server error (#1985)
     const scriptContentAsJson = firstScriptElement.length > 0 ?
-      VeronaModulesService.parseJson(firstScriptElement.contents().toString()) :
+      VeronaModulesService.parseJson(firstScriptElement.text()) :
       undefined;
     if (scriptContentAsJson && typeof scriptContentAsJson === 'object') {
       const veronaModuleMetadata = VeronaModuleMetadataDto.getFromJsonLd(
@@ -105,30 +110,51 @@ export class VeronaModulesService {
           !allowedTypes.some(t => veronaModuleTypesMatch(t, veronaModuleMetadata.type))) {
           throw new NotAcceptableException('verona module type not accepted');
         }
-        const moduleKey = VeronaModuleMetadataDto.getKey(veronaModuleMetadata);
-        const existingModule = await this.veronaModulesRepository.findOne({
-          where: { key: moduleKey },
-          select: { key: true }
-        });
-        if (existingModule) {
-          existingModule.metadata = veronaModuleMetadata;
-          existingModule.file = fileData as unknown as Uint8Array;
-          existingModule.fileDateTime = new Date();
-          existingModule.fileSize = fileAsString.length;
-          await this.veronaModulesRepository.save(existingModule);
-        } else {
-          const newFile = this.veronaModulesRepository.create({
-            key: moduleKey,
-            metadata: veronaModuleMetadata,
-            file: fileData as unknown as Uint8Array,
-            fileSize: fileAsString.length
-          });
-          await this.veronaModulesRepository.save(newFile);
-        }
+        await this.install(
+          VeronaModuleMetadataDto.getKey(veronaModuleMetadata),
+          veronaModuleMetadata,
+          fileData,
+          fileAsString.length
+        );
         return;
       }
     }
     throw new NotAcceptableException('verona module metadata invalid');
+  }
+
+  /**
+   * Stores a module under its key unless a higher version is installed there: every patch version of a
+   * minor version shares one key, and the highest of them stays, in whatever order the files arrive (#2268).
+   *
+   * Uploads of the same key wait for each other on a lock held to the end of the transaction, so that the
+   * version read here is still the installed one when the file is written. A lock on the row would not do:
+   * two first uploads of a key both find no row, and the second failed on the primary key with a 500.
+   * TypeORM offers no advisory lock, hence the one raw statement.
+   */
+  private async install(
+    key: string,
+    metadata: VeronaModuleMetadataDto,
+    fileData: Buffer,
+    fileSize: number
+  ): Promise<void> {
+    await this.veronaModulesRepository.manager.transaction(async manager => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+      const installed = await manager.findOne(VeronaModule, {
+        where: { key },
+        select: { key: true, metadata: true }
+      });
+      const installedVersion = installed?.metadata?.version;
+      if (isLowerVersion(metadata.version, installedVersion)) {
+        throw new VeronaModuleNewerInstalledException(key, metadata.version, installedVersion);
+      }
+      await manager.upsert(VeronaModule, {
+        key,
+        metadata,
+        file: fileData as unknown as Uint8Array,
+        fileSize,
+        fileDateTime: new Date()
+      }, ['key']);
+    });
   }
 
   private static parseJson(text: string): unknown {

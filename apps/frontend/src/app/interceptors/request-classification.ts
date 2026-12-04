@@ -22,6 +22,13 @@ import { HttpContext, HttpContextToken } from '@angular/common/http';
 export const IS_BACKGROUND_REQUEST = new HttpContextToken<boolean>(() => false);
 
 /**
+ * Error statuses the caller shows itself, where the user is looking, so they do not also go into the
+ * error messages. The module upload says in the row of a file that a newer version is installed (409):
+ * a selection of many patch versions would otherwise fill the error box with one message per file (#2268).
+ */
+export const ERRORS_SHOWN_BY_CALLER = new HttpContextToken<number[]>(() => []);
+
+/**
  * A request that must not trigger the 401 token-refresh dance. Either it *is* the refresh, or it is
  * an auth call whose 401 is a legitimate answer (wrong password, gone session) rather than an
  * expired access token.

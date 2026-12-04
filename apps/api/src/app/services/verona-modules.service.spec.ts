@@ -1,21 +1,26 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { NotAcceptableException, StreamableFile } from '@nestjs/common';
+import { ConflictException, NotAcceptableException, StreamableFile } from '@nestjs/common';
 import { Response } from 'express';
 import { VeronaModulesService } from './verona-modules.service';
 import VeronaModule from '../entities/verona-module.entity';
 
 describe('VeronaModulesService', () => {
   let service: VeronaModulesService;
-  let repository: Repository<VeronaModule>;
+
+  const mockManager = {
+    query: jest.fn(),
+    findOne: jest.fn(),
+    upsert: jest.fn()
+  };
 
   const mockRepository = {
     find: jest.fn(),
     findOne: jest.fn(),
-    save: jest.fn(),
-    create: jest.fn(),
-    delete: jest.fn()
+    delete: jest.fn(),
+    manager: {
+      transaction: jest.fn(work => work(mockManager))
+    }
   };
 
   beforeEach(async () => {
@@ -30,7 +35,6 @@ describe('VeronaModulesService', () => {
     }).compile();
 
     service = module.get<VeronaModulesService>(VeronaModulesService);
-    repository = module.get<Repository<VeronaModule>>(getRepositoryToken(VeronaModule));
   });
 
   afterEach(() => {
@@ -133,12 +137,12 @@ describe('VeronaModulesService', () => {
   });
 
   describe('upload', () => {
-    const buildModuleBuffer = (type: string): Buffer => {
+    const buildModuleBuffer = (type: string, version = '1.0.3'): Buffer => {
       const jsonLd = JSON.stringify({
         type,
         model: 'm',
         id: 'mod',
-        version: '1.0.0',
+        version,
         specVersion: '5.0',
         name: [{ lang: 'de', value: 'Name' }]
       });
@@ -146,30 +150,60 @@ describe('VeronaModulesService', () => {
         `<html><head><script type="application/ld+json">${jsonLd}</script></head></html>`
       );
     };
+    const installed = (version?: string) => ({ key: 'mod@1.0', metadata: { version } } as VeronaModule);
 
     it('accepts an upper-case metadata type against a legacy lower-case allowedTypes filter', async () => {
-      mockRepository.findOne.mockResolvedValue(null);
-      mockRepository.create.mockImplementation(m => m);
+      mockManager.findOne.mockResolvedValue(null);
 
       await expect(service.upload(buildModuleBuffer('EDITOR'), ['editor'])).resolves.toBeUndefined();
-      expect(repository.save).toHaveBeenCalled();
+      expect(mockManager.upsert).toHaveBeenCalled();
     });
 
-    it('should replace the module of the same key instead of adding one', async () => {
-      const existing = { key: 'mod@1.0' } as VeronaModule;
-      mockRepository.findOne.mockResolvedValueOnce(existing);
+    it('should store a module under its key with its file', async () => {
+      mockManager.findOne.mockResolvedValue(null);
       const file = buildModuleBuffer('EDITOR');
 
       await service.upload(file, ['EDITOR']);
 
-      expect(mockRepository.create).not.toHaveBeenCalled();
-      expect(repository.save).toHaveBeenCalledWith(existing);
-      expect(existing).toEqual(expect.objectContaining({ file, fileSize: file.length }));
+      expect(mockManager.upsert).toHaveBeenCalledWith(
+        VeronaModule,
+        expect.objectContaining({
+          key: 'mod@1.0',
+          metadata: expect.objectContaining({ id: 'mod', version: '1.0.3' }),
+          file,
+          fileSize: file.length
+        }),
+        ['key']
+      );
+    });
+
+    // Every patch version of a minor version shares the key; the highest of them stays (#2268).
+    it.each([
+      ['the same version', '1.0.3'],
+      ['a lower version', '1.0.2'],
+      ['a pre-release of it', '1.0.3-RC1'],
+      ['a version that does not read as one', undefined]
+    ])('should replace the installed module when that has %s', async (_, installedVersion) => {
+      mockManager.findOne.mockResolvedValue(installed(installedVersion));
+
+      await service.upload(buildModuleBuffer('EDITOR'), ['EDITOR']);
+
+      expect(mockManager.upsert).toHaveBeenCalled();
+    });
+
+    it('should keep a higher installed version and name it in the answer (#2268)', async () => {
+      mockManager.findOne.mockResolvedValue(installed('1.0.10'));
+
+      const refusal = service.upload(buildModuleBuffer('EDITOR', '1.0.9'), ['EDITOR']);
+
+      await expect(refusal).rejects.toThrow(ConflictException);
+      await expect(refusal).rejects.toMatchObject({ response: { installedVersion: '1.0.10' } });
+      expect(mockManager.upsert).not.toHaveBeenCalled();
     });
 
     it('rejects a metadata type that is not in allowedTypes', async () => {
       await expect(service.upload(buildModuleBuffer('EDITOR'), ['player'])).rejects.toThrow();
-      expect(repository.save).not.toHaveBeenCalled();
+      expect(mockManager.upsert).not.toHaveBeenCalled();
     });
 
     // A file without readable metadata ended in a SyntaxError and a 500 (#1985).
@@ -179,7 +213,7 @@ describe('VeronaModulesService', () => {
       ['metadata that are null', '<html><head><script type="application/ld+json">null</script></head></html>']
     ])('rejects a file with %s as invalid metadata', async (_, html) => {
       await expect(service.upload(Buffer.from(html))).rejects.toThrow(NotAcceptableException);
-      expect(repository.save).not.toHaveBeenCalled();
+      expect(mockManager.upsert).not.toHaveBeenCalled();
     });
   });
 });

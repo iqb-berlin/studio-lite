@@ -1,7 +1,9 @@
 import {
   Component, EventEmitter, OnDestroy, QueryList, ViewChildren, Input, Output
 } from '@angular/core';
-import { HttpHeaders, HttpParams } from '@angular/common/http';
+import {
+  HttpContext, HttpErrorResponse, HttpHeaders, HttpParams
+} from '@angular/common/http';
 import { MatButton } from '@angular/material/button';
 import { IqbFilesUploadComponent } from '../iqb-files-upload/iqb-files-upload.component';
 import { UploadStatus } from '../../enums/upload-status.enum';
@@ -39,6 +41,14 @@ export class IqbFilesUploadQueueComponent implements OnDestroy {
 
   @Input()
   fileAlias: string | undefined;
+
+  /** Handed to every upload; see {@link IqbFilesUploadComponent.httpContext}. */
+  @Input()
+  httpContext: HttpContext | undefined;
+
+  /** Handed to every upload; see {@link IqbFilesUploadComponent.describeError}. */
+  @Input()
+  describeError: ((error: HttpErrorResponse) => string | undefined) | undefined;
 
   @Input()
   tokenName: string | undefined;

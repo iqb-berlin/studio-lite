@@ -1,6 +1,8 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpEventType, HttpProgressEvent, provideHttpClient } from '@angular/common/http';
+import {
+  HttpContext, HttpContextToken, HttpErrorResponse, HttpEventType, HttpProgressEvent, provideHttpClient
+} from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { IqbFilesUploadComponent } from './iqb-files-upload.component';
 import { UploadStatus } from '../../enums/upload-status.enum';
@@ -109,5 +111,37 @@ describe('IqbFilesUploadComponent', () => {
 
     expect(component.status).toBe(UploadStatus.error);
     expect(component.statustext).toContain('Fehler:');
+  });
+
+  // The module upload says that a newer version is installed, and keeps it out of the error box (#2268)
+  it('should send the context of the caller and show its text for an error it knows', () => {
+    const marker = new HttpContextToken<string>(() => '');
+    createComponent();
+    component.httpUrl = '/upload';
+    component.file = new File(['abc'], 'test.html', { type: 'text/html' });
+    component.httpContext = new HttpContext().set(marker, 'from the caller');
+    component.describeError = (error: HttpErrorResponse) => (error.status === 409 ? 'newer installed' : undefined);
+
+    fixture.detectChanges();
+
+    const req = httpMock.expectOne('/upload');
+    expect(req.request.context.get(marker)).toBe('from the caller');
+    req.flush({ statusCode: 409, message: 'Conflict' }, { status: 409, statusText: 'Conflict' });
+
+    expect(component.status).toBe(UploadStatus.error);
+    expect(component.statustext).toBe('newer installed');
+  });
+
+  it('should keep the generic text for an error the caller leaves to it', () => {
+    createComponent();
+    component.httpUrl = '/upload';
+    component.file = new File(['abc'], 'test.html', { type: 'text/html' });
+    component.describeError = () => undefined;
+
+    fixture.detectChanges();
+
+    httpMock.expectOne('/upload').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(component.statustext).toContain('Zugriff verweigert');
   });
 });

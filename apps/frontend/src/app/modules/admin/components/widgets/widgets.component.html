@@ -27,6 +27,8 @@
       <iqb-files-upload-queue #fileUploadQueue
                               [httpUrl]="uploadUrl"
                               [fileAlias]="'file'"
+                              [httpContext]="uploadContext"
+                              [describeError]="describeUploadError"
                               [tokenName]="'file'"
                               [token]="token"
                               [folderName]="'i'"

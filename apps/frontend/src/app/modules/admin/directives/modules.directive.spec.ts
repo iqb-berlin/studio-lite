@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
@@ -157,5 +158,28 @@ describe('ModulesDirective', () => {
     expect(deleteConfirmDialog.open).toHaveBeenCalledWith(ConfirmDialogComponent, expect.objectContaining({
       data: expect.objectContaining({ content })
     }));
+  });
+
+  // A file older than the installed version is noted in its row, not in the error box (#2268)
+  describe('upload of a file the API holds back', () => {
+    it('names the installed version in the row of the file', () => {
+      const { directive, translateService } = createDirective();
+      const refusal = new HttpErrorResponse({
+        status: 409,
+        error: { statusCode: 409, custom: { installedVersion: '3.1.9' } }
+      });
+
+      expect(directive.describeUploadError(refusal)).toBe('modules.newer-installed');
+      expect(translateService.instant).toHaveBeenCalledWith('modules.newer-installed', { version: '3.1.9' });
+    });
+
+    it.each([
+      ['another error', 406, { statusCode: 406, message: 'verona module type not accepted' }],
+      ['a conflict without a version', 409, { statusCode: 409 }]
+    ])('leaves %s to the generic text', (_, status, error) => {
+      const { directive } = createDirective();
+
+      expect(directive.describeUploadError(new HttpErrorResponse({ status, error }))).toBeUndefined();
+    });
   });
 });

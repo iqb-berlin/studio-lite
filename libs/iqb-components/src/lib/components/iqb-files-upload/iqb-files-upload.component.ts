@@ -2,7 +2,7 @@ import {
   Component, EventEmitter, Input, OnInit, Output, HostBinding
 } from '@angular/core';
 import {
-  HttpClient, HttpEventType, HttpHeaders, HttpParams, HttpErrorResponse, HttpEvent
+  HttpClient, HttpContext, HttpEventType, HttpHeaders, HttpParams, HttpErrorResponse, HttpEvent
 } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { MatIcon } from '@angular/material/icon';
@@ -78,6 +78,17 @@ export class IqbFilesUploadComponent implements OnInit {
   @Input()
   fileAlias: string | undefined = 'file';
 
+  /** Goes with the request, e.g. to tell an interceptor which errors this upload shows itself. */
+  @Input()
+  httpContext: HttpContext | undefined;
+
+  /**
+   * The text for an error the caller knows how to put, in place of the generic one: undefined leaves it
+   * to the generic one.
+   */
+  @Input()
+  describeError: ((error: HttpErrorResponse) => string | undefined) | undefined;
+
   @Input()
   tokenName: string | undefined = '';
 
@@ -147,6 +158,7 @@ export class IqbFilesUploadComponent implements OnInit {
         this.fileUploadSubscription = this.myHttpClient.post(this.httpUrl, formData, {
           // headers: this.httpRequestHeaders,
           observe: 'events',
+          context: this.httpContext,
           params: this.httpRequestParams,
           reportProgress: true,
           responseType: 'json'
@@ -173,7 +185,10 @@ export class IqbFilesUploadComponent implements OnInit {
           }
 
           this.status = UploadStatus.error;
-          if (errorObj.status === 401) {
+          const describedError = this.describeError?.(errorObj);
+          if (describedError) {
+            this.requestResponseText = describedError;
+          } else if (errorObj.status === 401) {
             this.requestResponseText = 'Fehler: Zugriff verweigert - bitte (neu) anmelden!';
           } else if (errorObj.status === 503) {
             this.requestResponseText = 'Fehler: Server meldet Problem mit Datenbank oder Datei zu groß.';
