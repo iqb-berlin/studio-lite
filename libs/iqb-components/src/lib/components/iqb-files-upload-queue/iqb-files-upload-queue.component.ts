@@ -1,5 +1,5 @@
 import {
-  Component, EventEmitter, OnDestroy, QueryList, ViewChildren, Input, Output
+  Component, EventEmitter, OnDestroy, QueryList, ViewChildren, Input, Output, computed, input
 } from '@angular/core';
 import {
   HttpContext, HttpErrorResponse, HttpHeaders, HttpParams
@@ -7,6 +7,7 @@ import {
 import { MatButton } from '@angular/material/button';
 import { IqbFilesUploadComponent } from '../iqb-files-upload/iqb-files-upload.component';
 import { UploadStatus } from '../../enums/upload-status.enum';
+import { UploadSlots } from '../../utils/upload-slots';
 
 /**
  * A queue of files to upload, one {@link IqbFilesUploadComponent} per file. It holds the request
@@ -49,6 +50,15 @@ export class IqbFilesUploadQueueComponent implements OnDestroy {
   /** Handed to every upload; see {@link IqbFilesUploadComponent.describeError}. */
   @Input()
   describeError: ((error: HttpErrorResponse) => string | undefined) | undefined;
+
+  /** At most this many files are sent at once, the others wait in their order; without, all are sent at once. */
+  readonly maxParallelUploads = input<number>();
+
+  /** Shared by all uploads of the queue. */
+  readonly uploadSlots = computed(() => {
+    const size = this.maxParallelUploads();
+    return size ? new UploadSlots(size) : undefined;
+  });
 
   @Input()
   tokenName: string | undefined;

@@ -129,7 +129,9 @@ export class VeronaModulesService {
    * Uploads of the same key wait for each other on a lock held to the end of the transaction, so that the
    * version read here is still the installed one when the file is written. A lock on the row would not do:
    * two first uploads of a key both find no row, and the second failed on the primary key with a 500.
-   * TypeORM offers no advisory lock, hence the one raw statement.
+   * TypeORM offers no advisory lock, hence the one raw statement. An upload waiting for the lock holds a
+   * connection of the pool; the upload pages send at most six files at once (`ModulesDirective`), fewer than
+   * the pool has.
    */
   private async install(
     key: string,

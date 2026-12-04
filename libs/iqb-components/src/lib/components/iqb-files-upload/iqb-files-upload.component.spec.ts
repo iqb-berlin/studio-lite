@@ -1,11 +1,14 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture, TestBed, fakeAsync, flushMicrotasks
+} from '@angular/core/testing';
 import {
   HttpContext, HttpContextToken, HttpErrorResponse, HttpEventType, HttpProgressEvent, provideHttpClient
 } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { IqbFilesUploadComponent } from './iqb-files-upload.component';
 import { UploadStatus } from '../../enums/upload-status.enum';
+import { UploadSlots } from '../../utils/upload-slots';
 
 describe('IqbFilesUploadComponent', () => {
   let fixture: ComponentFixture<IqbFilesUploadComponent>;
@@ -17,11 +20,12 @@ describe('IqbFilesUploadComponent', () => {
     component = fixture.componentInstance;
   };
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  // Not async: set up in an async beforeEach, what the component defers escapes fakeAsync
+  beforeEach(() => {
+    TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
       schemas: [CUSTOM_ELEMENTS_SCHEMA]
-    }).compileComponents();
+    });
 
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -144,4 +148,28 @@ describe('IqbFilesUploadComponent', () => {
 
     expect(component.statustext).toContain('Zugriff verweigert');
   });
+
+  // The module pages send only a few files at once (#2268); a cancelled file must not keep its slot
+  it('should give its slot on when cancelled, and never send a file cancelled while it waits', fakeAsync(() => {
+    const slots = new UploadSlots(1);
+    const [sending, waiting] = ['sending.html', 'waiting.html', 'next.html'].map(name => {
+      createComponent();
+      component.httpUrl = '/upload';
+      component.file = new File([name], name, { type: 'text/html' });
+      fixture.componentRef.setInput('uploadSlots', slots);
+      fixture.detectChanges();
+      return component;
+    });
+    flushMicrotasks();
+    const first = httpMock.expectOne('/upload');
+
+    waiting.remove();
+    sending.remove();
+    flushMicrotasks();
+
+    expect(first.cancelled).toBe(true);
+    const next = httpMock.expectOne('/upload');
+    expect((next.request.body as FormData).get('file')).toEqual(expect.objectContaining({ name: 'next.html' }));
+    next.flush(null);
+  }));
 });

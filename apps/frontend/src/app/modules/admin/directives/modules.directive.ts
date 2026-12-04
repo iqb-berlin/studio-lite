@@ -32,6 +32,11 @@ export abstract class ModulesDirective implements OnInit {
   uploadUrl = '';
   token: string | undefined;
 
+  // Sent all at once, 90 modules held up every other request to the API for up to 3 s, 180 for up to 6.5 s; six
+  // at a time, no longer than 0.3 s, measured with four cores (#2268). Six are also fewer than the API's ten
+  // database connections, which uploads of the same module hold while they wait for each other.
+  readonly maxParallelUploads = 6;
+
   // A file older than the installed version stays in its row with a note, not in the error box (#2268)
   readonly uploadContext = new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [HttpStatusCode.Conflict]);
 
