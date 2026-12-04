@@ -379,8 +379,9 @@ describe('TableViewComponent', () => {
     const unit = (id: number, key: string, ...entries: MetadataValuesEntry[]): UnitMetadataReportDto => ({
       id, key, metadata: { profiles: [{ order: 0, entries }] }
     } as unknown as UnitMetadataReportDto);
+    // the text of the link the key cell holds
     const keys = (rows: MatTableDataSource<ColumnValues>) => rows.filteredData
-      .map(row => row.key?.replace(/<[^>]*>/g, ''));
+      .map(row => new DOMParser().parseFromString(row.key ?? '', 'text/html').body.textContent);
     const search = (typed: string) => createMock<Event>({ target: createMock<HTMLInputElement>({ value: typed }) });
     const openTab = (index: number) => component.tabChanged(createMock<MatTabChangeEvent>({ index }));
 
