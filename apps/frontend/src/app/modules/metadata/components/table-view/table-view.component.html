@@ -14,6 +14,14 @@
               <mat-label>{{'filter-by' | translate}}</mat-label>
               <input matInput (keyup)="applyFilter('units', $event)" #input>
             </mat-form-field>
+            <studio-lite-metadata-filters class="column-filters"
+                                          [fields]="unitFilterFields"
+                                          [filters]="unitFilters()"
+                                          (filtersChange)="setColumnFilters('units', $event)">
+            </studio-lite-metadata-filters>
+            <p class="count" data-cy="metadata-table-view-count-units">
+              {{ 'metadata.filter.count-units' | translate: counts().units }}
+            </p>
           </div>
           <div class="table-container">
             <table mat-table [dataSource]="unitRows" matSort #unitSort="matSort">
@@ -38,6 +46,14 @@
               <mat-label>{{'filter-by' | translate}}</mat-label>
               <input matInput (keyup)="applyFilter('items', $event)" #input>
             </mat-form-field>
+            <studio-lite-metadata-filters class="column-filters"
+                                          [fields]="itemFilterFields"
+                                          [filters]="itemFilters()"
+                                          (filtersChange)="setColumnFilters('items', $event)">
+            </studio-lite-metadata-filters>
+            <p class="count" data-cy="metadata-table-view-count-items">
+              {{ 'metadata.filter.count-items' | translate: counts().items }}
+            </p>
           </div>
           <div class="table-container">
             <table mat-table [dataSource]="itemRows" matSort #itemSort="matSort">
@@ -60,9 +76,14 @@
     </mat-dialog-content>
     <mat-dialog-actions align="end" >
       <button mat-raised-button
-              (click)="downloadMetadata()"
+              (click)="downloadMetadata(true)"
               data-cy="metadata-table-view-download">
-        {{'download' | translate}}
+        {{'metadata.filter.download-all' | translate}}
+      </button>
+      <button mat-raised-button
+              (click)="downloadMetadata()"
+              data-cy="metadata-table-view-download-filtered">
+        {{'metadata.filter.download-filtered' | translate: counts()[viewMode] }}
       </button>
       <button mat-raised-button
               color="primary"

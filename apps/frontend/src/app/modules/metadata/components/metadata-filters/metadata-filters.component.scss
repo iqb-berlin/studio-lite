@@ -1,0 +1,27 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.filter-chips {
+  flex: 0 1 auto;
+}
+
+.filter-and {
+  margin: 0 4px;
+  padding: 2px 6px;
+  border: 1px solid rgb(0 0 0 / 20%);
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.chip-edit-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
