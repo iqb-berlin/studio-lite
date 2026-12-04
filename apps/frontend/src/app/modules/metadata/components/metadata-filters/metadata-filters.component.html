@@ -1,0 +1,36 @@
+<div class="filters">
+  <button mat-stroked-button
+          class="add-filter-button"
+          [disabled]="!unfiltered().length"
+          (click)="add()"
+          data-cy="metadata-filters-add">
+    <mat-icon>add</mat-icon>
+    {{ 'metadata.filter.add' | translate }}
+  </button>
+  @if (chips().length) {
+    <mat-chip-set class="filter-chips">
+      @for (chip of chips(); track chip.filter.column; let first = $first) {
+        @if (!first) {
+          <span class="filter-and">{{ 'metadata.filter.and' | translate }}</span>
+        }
+        <mat-chip (removed)="remove(chip.filter)" data-cy="metadata-filters-chip">
+          <button class="chip-edit-button"
+                  type="button"
+                  (click)="edit(chip.filter)"
+                  data-cy="metadata-filters-edit">{{ chip.label }}</button>
+          <button matChipRemove
+                  [attr.aria-label]="'metadata.filter.remove' | translate"
+                  data-cy="metadata-filters-remove">
+            <mat-icon>cancel</mat-icon>
+          </button>
+        </mat-chip>
+      }
+    </mat-chip-set>
+    <button mat-button
+            class="reset-filters-button"
+            (click)="reset()"
+            data-cy="metadata-filters-reset">
+      {{ 'metadata.filter.reset' | translate }}
+    </button>
+  }
+</div>
