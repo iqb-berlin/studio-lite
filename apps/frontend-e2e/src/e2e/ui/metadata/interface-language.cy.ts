@@ -52,6 +52,8 @@ describe('The metadata form in the English interface', () => {
 
     // the field name stays German: the profile brings no other
     cy.contains('mat-form-field', 'Art der Daten').find('input').click();
+    // headed by the field it was opened from, not by the title of its vocabulary
+    cy.get('mat-dialog-container h1').should('have.text', 'Art der Daten');
     cy.get('mat-tree-node>div>span').contains('Survey Data').prev().click();
     cy.get('mat-tree-node').should('not.contain', 'Umfrage- und Aggregatedaten');
     cy.get('[data-cy="metadata-nested-tree-confirm-button"]').click();
