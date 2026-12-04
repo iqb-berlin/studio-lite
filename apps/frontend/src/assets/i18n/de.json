@@ -385,7 +385,7 @@
     "unused-item-profile": "{{name}} (bei {{count}} Items)",
     "unused-item-profile-one": "{{name}} (bei 1 Item)",
     "id": "Item-Id",
-    "key": "Aufgabe",
+    "key": "Aufgaben Kurzname",
     "variableId": "Variable",
     "unitMetadataReportFileName": "{{date}} Bericht Aufgaben Metadaten",
     "itemsMetadataReportFileName": "{{date}} Bericht Items Metadaten",
