@@ -71,13 +71,22 @@ describe('WorkspaceUserService', () => {
 
       mockRepository.find.mockResolvedValue(workspaces);
 
-      await service.deleteAllByWorkspaceGroup(workspaceGroupId, userId);
+      await service.deleteAllByWorkspaceGroup(workspaceGroupId, userId, []);
 
       expect(workspaceRepository.find).toHaveBeenCalledWith({
         where: { groupId: workspaceGroupId }, select: { id: true }
       });
       expect(workspaceUserRepository.delete).toHaveBeenCalledWith({ userId, workspaceId: In([10, 11]) });
       expect(unitUserService.deleteUnitUsers).toHaveBeenCalledWith([10, 11], userId);
+    });
+
+    it('should keep what the user has seen in the workspaces they keep (#2290)', async () => {
+      mockRepository.find.mockResolvedValue([{ id: 10 }, { id: 11 }, { id: 12 }] as Workspace[]);
+
+      await service.deleteAllByWorkspaceGroup(1, 2, [10, 12]);
+
+      expect(workspaceUserRepository.delete).toHaveBeenCalledWith({ userId: 2, workspaceId: In([10, 11, 12]) });
+      expect(unitUserService.deleteUnitUsers).toHaveBeenCalledWith([11], 2);
     });
   });
 

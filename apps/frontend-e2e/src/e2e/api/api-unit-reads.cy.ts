@@ -210,6 +210,53 @@ describe('What the reports and the unit list read of the units of a workspace', 
     });
   });
 
+  // The same from the user's side: the group administration saves all workspaces of a user in the
+  // group at once. It forgot what the user had seen in every one of them (#2290). Changes who is in
+  // the workspaces and ends with the developer back in both, as the block after it expects.
+  describe('PATCH /api/workspace-groups/{workspace_group_id}/users/{user_id}/workspaces', () => {
+    const seen = '2026-03-04T10:00:00.000Z';
+    let groupId = '';
+    const setWorkspacesOfDeveloper = (wsIds: string[]) => cy.updateWsByUserAPI(
+      userIds.developer,
+      groupId,
+      wsIds.map(() => AccessLevel.Developer),
+      wsIds,
+      tokens.admin
+    ).its('status').should('equal', 200);
+    const lastSeenOfDeveloper = () => cy
+      .requestWorkspaceAPI('GET', `${unitPath(unitA)}/comments/last-seen`, tokens.developer);
+
+    before(() => {
+      cy.requestWorkspaceAPI('GET', ids.wsId, tokens.admin).then(resp => {
+        expect(resp.status, 'group of the workspace').to.equal(200);
+        groupId = String(resp.body.groupId);
+      });
+    });
+
+    it('200 positive test: should keep what a user has seen in a workspace they keep', () => {
+      cy.requestWorkspaceAPI(
+        'PATCH',
+        `${unitPath(unitA)}/comments`,
+        tokens.developer,
+        { userId: Number(userIds.developer), lastSeenCommentChangedAt: seen }
+      ).its('status').should('equal', 200);
+      lastSeenOfDeveloper().its('body').should('equal', seen);
+      setWorkspacesOfDeveloper([ids.wsId]);
+      lastSeenOfDeveloper().its('body').should('equal', seen);
+      setWorkspacesOfDeveloper([ids.wsId, ids.secondaryWsId]);
+      lastSeenOfDeveloper().its('body').should('equal', seen);
+    });
+
+    it('200 positive test: should forget it for a workspace the user leaves and comes back to', () => {
+      setWorkspacesOfDeveloper([ids.secondaryWsId]);
+      setWorkspacesOfDeveloper([ids.wsId, ids.secondaryWsId]);
+      lastSeenOfDeveloper().then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body).not.to.equal(seen);
+      });
+    });
+  });
+
   // Last, as it changes who is in the workspace
   describe('PATCH /api/workspaces/{workspace_id}/access', () => {
     const seen = '2026-03-03T10:00:00.000Z';
