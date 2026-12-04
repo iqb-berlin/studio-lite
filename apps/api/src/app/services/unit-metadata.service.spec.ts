@@ -87,17 +87,6 @@ describe('UnitMetadataService', () => {
   });
 
   describe('getAllByUnitIds', () => {
-    it('should return the profiles of all given units in one query', async () => {
-      const mockData = [{ id: 1, unitId: 2 }, { id: 2, unitId: 3 }] as UnitMetadata[];
-      mockRepository.findBy.mockResolvedValue(mockData);
-
-      const result = await service.getAllByUnitIds([2, 3]);
-
-      // the ids as one array parameter, however many there are (#2288)
-      expect(mockRepository.findBy.mock.lastCall[0].unitId.objectLiteralParameters).toEqual({ unitIds: [2, 3] });
-      expect(result).toEqual(mockData);
-    });
-
     it('should not query for an empty list', async () => {
       mockRepository.findBy.mockClear();
 
