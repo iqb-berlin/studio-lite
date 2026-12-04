@@ -141,9 +141,12 @@ The e2e container drives the frontend inside the Docker network `app-net`, so it
 together with `make dev-up`** — not against the npm servers. A fresh instance is not needed: before
 every spec, the hook in `apps/frontend-e2e/src/support/e2e.ts` empties the database of users,
 workspace groups and resource packages and clears the browser storage, so that no spec depends on
-what the one before left behind (#2028). Verona modules, settings and metadata profiles stay. The
-reset connects to the database itself, as `db` with the credentials of `.env.dev.template`; the
-container is given no others, so credentials changed in `.env.dev` keep it from connecting.
+what the one before left behind (#2028). Verona modules, settings and metadata profiles stay. A
+headless run (`cypress run`) resets once more at its end, so the last spec's data do not stay
+behind either; an interactive one (`cypress open`) does not, so that what a spec left can still be
+looked at. The reset connects to the database itself, as `db` with the credentials of
+`.env.dev.template`; the container is given no others, so credentials changed in `.env.dev` keep it
+from connecting.
 
 ```bash
 make dev-test-build-e2e   # after an nx workspace update
@@ -198,9 +201,9 @@ policy.
 
 The npm e2e scripts bring the frontend up themselves — Nx serves it as their dev server target —
 but not the rest: the API and the database have to be running. The database is reset before every
-spec, as in the container, and the reset looks for it as `db`, which only the Docker network knows.
-Run the scripts with `POSTGRES_HOST=localhost`, and with `POSTGRES_PORT`, `POSTGRES_USER`,
-`POSTGRES_PASSWORD` and `POSTGRES_DB` as well if `.env.dev` changes them
+spec and at the end of the run, as in the container, and the reset looks for it as `db`, which only
+the Docker network knows. Run the scripts with `POSTGRES_HOST=localhost`, and with `POSTGRES_PORT`,
+`POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` as well if `.env.dev` changes them
 (`apps/frontend-e2e/cypress.config.ts`, task `resetDatabase`). The `make dev-test-e2e*` targets are
 the containerised variant of the same suite.
 

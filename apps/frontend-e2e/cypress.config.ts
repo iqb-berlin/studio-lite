@@ -15,6 +15,52 @@ const cypressJsonConfig = {
   specPattern: 'src/e2e/**/*.cy.{js,jsx,ts,tsx}',
   supportFile: 'src/support/e2e.ts'
 };
+
+/**
+ * Empties what a spec builds: users, workspace groups with all they hold, resource packages and the
+ * defaults naming them. Modules, other settings and metadata profiles stay.
+ */
+async function resetDatabase(): Promise<null> {
+  // Destructured instead of accessed: process.env is an index signature,
+  // so tsconfig's noPropertyAccessFromIndexSignature forbids the dot while
+  // eslint's dot-notation forbids the bracket -- destructuring is the one
+  // spelling both accept (#1590).
+  const {
+    DB_HOST, POSTGRES_HOST, DB_PORT, POSTGRES_PORT, DB_USER,
+    POSTGRES_USER, DB_PASSWORD, POSTGRES_PASSWORD, DB_NAME, POSTGRES_DB
+  } = process.env;
+  const client = new Client({
+    host: DB_HOST || POSTGRES_HOST || 'db',
+    port: Number(DB_PORT || POSTGRES_PORT || 5432),
+    user: DB_USER || POSTGRES_USER || 'root',
+    password: DB_PASSWORD || POSTGRES_PASSWORD || 'root-password',
+    database: DB_NAME || POSTGRES_DB || 'studio-lite'
+  });
+
+  await client.connect();
+
+  try {
+    await client.query(
+      'TRUNCATE TABLE  "public"."resource_package" RESTART IDENTITY;'
+    );
+    // The defaults name packages, which are gone now; a setting kept would point at nothing,
+    // or at the package of the same name the next spec installs (#1358).
+    await client.query(
+      'DELETE FROM "public"."setting" WHERE "key" = \'resource-package-defaults\';'
+    );
+    await client.query(
+      'TRUNCATE TABLE  "public"."user" RESTART IDENTITY CASCADE;'
+    );
+    await client.query(
+      'TRUNCATE TABLE  "public"."workspace_group" RESTART IDENTITY CASCADE;'
+    );
+  } finally {
+    await client.end();
+  }
+
+  return null;
+}
+
 export default defineConfig({
   allowCypressEnv: false,
   env: {
@@ -59,47 +105,18 @@ export default defineConfig({
         }
         return launchOptions;
       });
-      on('task', {
-        async resetDatabase() {
-          // Destructured instead of accessed: process.env is an index signature,
-          // so tsconfig's noPropertyAccessFromIndexSignature forbids the dot while
-          // eslint's dot-notation forbids the bracket -- destructuring is the one
-          // spelling both accept (#1590).
-          const {
-            DB_HOST, POSTGRES_HOST, DB_PORT, POSTGRES_PORT, DB_USER,
-            POSTGRES_USER, DB_PASSWORD, POSTGRES_PASSWORD, DB_NAME, POSTGRES_DB
-          } = process.env;
-          const client = new Client({
-            host: DB_HOST || POSTGRES_HOST || 'db',
-            port: Number(DB_PORT || POSTGRES_PORT || 5432),
-            user: DB_USER || POSTGRES_USER || 'root',
-            password: DB_PASSWORD || POSTGRES_PASSWORD || 'root-password',
-            database: DB_NAME || POSTGRES_DB || 'studio-lite'
-          });
-
-          await client.connect();
-
-          try {
-            await client.query(
-              'TRUNCATE TABLE  "public"."resource_package" RESTART IDENTITY;'
-            );
-            // The defaults name packages, which are gone now; a setting kept would point at nothing,
-            // or at the package of the same name the next spec installs (#1358).
-            await client.query(
-              'DELETE FROM "public"."setting" WHERE "key" = \'resource-package-defaults\';'
-            );
-            await client.query(
-              'TRUNCATE TABLE  "public"."user" RESTART IDENTITY CASCADE;'
-            );
-            await client.query(
-              'TRUNCATE TABLE  "public"."workspace_group" RESTART IDENTITY CASCADE;'
-            );
-          } finally {
-            await client.end();
-          }
-
-          return null;
-        }
+      on('task', { resetDatabase });
+      // Before each spec the hook in support/e2e.ts resets (#2028), so the last spec's data would
+      // stay after the run. `cypress open` does not fire this event: there the state stays to be
+      // looked at, and the next spec resets it anyway. A failed reset is only reported, as the tests
+      // have run by then. Cypress keeps one handler per event: a plugin that registers `after:run`
+      // as well replaces this one, or is replaced by it, without a warning.
+      on('after:run', async () => {
+        await resetDatabase().catch(error => {
+          // the plugin process has no other way to the terminal of the run
+          // eslint-disable-next-line no-console
+          console.warn('The database could not be reset after the run:', error);
+        });
       });
 
       return config;
