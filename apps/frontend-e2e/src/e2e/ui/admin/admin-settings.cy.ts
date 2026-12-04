@@ -5,8 +5,6 @@ import {
   setFormControl,
   logout,
   login,
-  createGroup,
-  deleteGroup,
   clickIndexTabAdmin
 } from '../../../support/helpers';
 import { baseGroup } from '../../../support/testData';
@@ -299,6 +297,7 @@ describe('Admin Settings Tab Configuration', () => {
     // its cached copy of the file and leaves out an entry whose profile it could not fetch.
     const expectOneCheckboxPerProfile = () => {
       cy.intercept('GET', '/api/metadata/registry').as('registry');
+      clickIndexTabAdmin('workspace-groups');
       cy.get('mat-table').contains(baseGroup).click();
       cy.get('[data-cy="workspaces-groups-menu-edit"]').click();
       cy.wait('@registry')
@@ -311,6 +310,16 @@ describe('Admin Settings Tab Configuration', () => {
             .should('have.length', profiles);
         });
     };
+
+    // The group is only there for its dialog: creating one through the interface is checked in the
+    // admin specs, and the reset before the next spec removes it (#2295).
+    before(() => {
+      cy.loginAPI(Cypress.expose('username'), Cypress.expose('password')).then(session => {
+        cy.createGroupAPI({ id: '', name: baseGroup }, session.body.accessToken)
+          .its('status').should('equal', 201);
+      });
+    });
+
     it('clears the profiles registry URL', () => {
       goToSettings();
       clearFormControl('csvUrl');
@@ -334,9 +343,6 @@ describe('Admin Settings Tab Configuration', () => {
     });
 
     it('shows one checkbox per profile of the test registry', () => {
-      // create a group workspace
-      createGroup(baseGroup);
-
       expectOneCheckboxPerProfile();
       cy.translate(Cypress.expose('locale')).then(json => {
         cy.contains('button', json.cancel).click();
@@ -353,14 +359,10 @@ describe('Admin Settings Tab Configuration', () => {
         5
       );
 
-      clickIndexTabAdmin('workspace-groups');
       expectOneCheckboxPerProfile();
       cy.translate(Cypress.expose('locale')).then(json => {
         cy.contains('button', json.cancel).click();
       });
-
-      // deletes group
-      deleteGroup(baseGroup);
     });
   });
 
