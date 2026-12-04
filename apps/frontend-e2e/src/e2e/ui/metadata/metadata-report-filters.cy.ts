@@ -92,7 +92,7 @@ describe('Column filters of the metadata report', () => {
     // the unit key is text; the first condition is "contains"
     cy.get(`${table} [data-cy="metadata-filters-add"]`).click();
     cy.get('[data-cy="metadata-filter-column"]').click();
-    cy.contains('mat-option', /^\s*Aufgabe\s*$/).click();
+    cy.contains('mat-option', /^\s*Aufgaben Kurzname\s*$/).click();
     cy.get('[data-cy="metadata-filter-value"]').type('mdf2');
     cy.get('[data-cy="metadata-filter-apply"]').click();
     cy.get(`${table} [data-cy="metadata-filters-chip"]`).should('have.length', 2);

@@ -385,7 +385,7 @@
     "unused-item-profile": "{{name}} (in {{count}} items)",
     "unused-item-profile-one": "{{name}} (in 1 item)",
     "id": "Item ID",
-    "key": "Unit",
+    "key": "Unit key",
     "variableId": "Variable",
     "unitMetadataReportFileName": "{{date}} unit metadata report",
     "itemsMetadataReportFileName": "{{date}} item metadata report",
