@@ -18,5 +18,5 @@
 <br/>
 @if (files.length > 0) {
   <button mat-raised-button color="primary" [disabled]="disableClearButton"
-  (click)="removeAll()">OK</button>
+  (click)="removeAll()">{{ 'files-upload.ok' | translate }}</button>
 }

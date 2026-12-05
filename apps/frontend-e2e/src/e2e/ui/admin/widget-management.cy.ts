@@ -59,6 +59,7 @@ describe('Widget Management', () => {
     cy.translate('en').then(json => {
       const text = json['files-upload'].error.replace('{{message}}', 'verona module type not accepted');
       cy.contains('iqb-files-upload', text).should('be.visible');
+      cy.contains('iqb-files-upload-queue button', json['files-upload'].ok).should('be.visible');
     });
   });
 });
