@@ -13,6 +13,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MDProfileGroup } from '@iqbspecs/metadata-profile';
 import { ItemsMetadataValues, MetadataValuesEntry, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import { saveAs } from 'file-saver-es';
+import { createMock } from '@golevelup/ts-jest';
 import { TableViewComponent } from './table-view.component';
 import { MetadataService } from '../../services/metadata.service';
 import { WorkspaceService } from '../../../workspace/services/workspace.service';
@@ -356,7 +357,7 @@ describe('TableViewComponent', () => {
         warning: ''
       };
       component.ngOnInit();
-      component.unitRows.filter = 'raum';
+      component.applyFilter('units', createMock<Event>({ target: createMock<HTMLInputElement>({ value: 'raum' }) }));
       component.unitRows.sort = TestBed.runInInjectionContext(() => new MatSort());
       component.unitRows.sort.active = 'key';
       component.unitRows.sort.direction = 'desc';
@@ -368,5 +369,217 @@ describe('TableViewComponent', () => {
         { key: 'K1', Themen: 'Zahlen\nRaum' }
       ]);
     });
+  });
+
+  describe('column filters (#677)', () => {
+    const text = (value: string) => [{ lang: 'de', value }];
+    const value = (id: string, ...values: string[]): MetadataValuesEntry => ({
+      id, label: text(id), value: '', valueAsText: values.map(shown => ({ lang: 'de', value: shown }))
+    });
+    const unit = (id: number, key: string, ...entries: MetadataValuesEntry[]): UnitMetadataReportDto => ({
+      id, key, metadata: { profiles: [{ order: 0, entries }] }
+    } as unknown as UnitMetadataReportDto);
+    // the text of the link the key cell holds
+    const keys = (rows: MatTableDataSource<ColumnValues>) => rows.filteredData
+      .map(row => new DOMParser().parseFromString(row.key ?? '', 'text/html').body.textContent);
+    const search = (typed: string) => createMock<Event>({ target: createMock<HTMLInputElement>({ value: typed }) });
+    const openTab = (index: number) => component.tabChanged(createMock<MatTabChangeEvent>({ index }));
+
+    beforeEach(() => {
+      mockMetadataService.unitProfileColumns = [{
+        label: [],
+        entries: [
+          {
+            id: 'subject', label: text('Fach'), type: 'VOCABULARY', parameters: null
+          },
+          {
+            id: 'grade', label: text('Jahrgangsstufe'), type: 'NUMBER', parameters: null
+          },
+          {
+            id: 'open',
+            label: text('Offen'),
+            type: 'BOOLEAN',
+            parameters: { trueLabel: text('Ja'), falseLabel: text('Nein') }
+          }
+        ]
+      }] as unknown as MDProfileGroup[];
+      component.data = {
+        units: [
+          unit(1, 'MATH_1', value('subject', 'Mathematik'), value('grade', '8')),
+          unit(2, 'DEU_1', value('subject', 'Deutsch', 'Englisch'), value('grade', '8')),
+          unit(3, 'DEU_2', value('subject', 'Deutsch'), value('grade', '5')),
+          unit(4, 'NAT_1', value('subject', 'Biologie'), value('grade', '8'))
+        ],
+        warning: ''
+      };
+      component.ngOnInit();
+    });
+
+    it('offers each column by the type of its field', () => {
+      expect(component.unitFilterFields()).toEqual([
+        {
+          id: 'key', name: 'metadata.key', kind: 'text', options: []
+        },
+        {
+          id: 'subject', name: 'Fach', kind: 'vocabulary', options: ['Biologie', 'Deutsch', 'Englisch', 'Mathematik']
+        },
+        {
+          id: 'grade', name: 'Jahrgangsstufe', kind: 'number', options: []
+        },
+        {
+          id: 'open', name: 'Offen', kind: 'boolean', options: ['Ja', 'Nein']
+        }
+      ]);
+    });
+
+    it('joins the values of one column with OR, the columns and the search with AND, and counts the rows', () => {
+      component.setColumnFilters('units', [
+        { column: 'subject', condition: 'one-of', values: ['Mathematik', 'Deutsch'] },
+        { column: 'grade', condition: 'equal', values: ['8'] }
+      ]);
+      expect(keys(component.unitRows)).toEqual(['MATH_1', 'DEU_1']);
+      expect(component.counts().units).toEqual({ shown: 2, total: 4 });
+
+      component.applyFilter('units', search('deu'));
+      expect(keys(component.unitRows)).toEqual(['DEU_1']);
+      expect(component.counts().units).toEqual({ shown: 1, total: 4 });
+
+      component.setColumnFilters('units', []);
+      expect(keys(component.unitRows)).toEqual(['DEU_1', 'DEU_2']);
+    });
+
+    it('keeps the filters of each table to itself, also when the tabs are switched', () => {
+      component.setColumnFilters('units', [{ column: 'grade', condition: 'less', values: ['8'] }]);
+
+      openTab(1);
+      component.setColumnFilters('items', [{ column: 'id', condition: 'empty', values: [] }]);
+      openTab(0);
+
+      expect(component.unitFilters()).toEqual([{ column: 'grade', condition: 'less', values: ['8'] }]);
+      expect(keys(component.unitRows)).toEqual(['DEU_2']);
+    });
+
+    // The unit and the item profile number their fields each on their own: e2 may stand for two fields.
+    it('takes the type of a field from the profile of its own table', () => {
+      mockMetadataService.itemProfileColumns = {
+        label: [],
+        entries: [{
+          id: 'subject', label: text('Punkte'), type: 'NUMBER', parameters: null
+        }]
+      } as unknown as MDProfileGroup;
+
+      component.ngOnInit();
+
+      expect(component.unitFilterFields().find(field => field.id === 'subject')?.kind).toBe('vocabulary');
+      expect(component.itemFilterFields().find(field => field.id === 'subject')?.kind).toBe('number');
+    });
+
+    // The cell of an item without an id and without a profile shows a dash, which is no id.
+    it('finds an item without an id by "is empty"', () => {
+      component.data = {
+        units: [{ id: 1, key: 'K1', metadata: { items: [{ id: 'I1', variableId: 'v1' }, { variableId: 'v2' }] } }],
+        warning: ''
+      };
+      component.ngOnInit();
+
+      component.setColumnFilters('items', [{ column: 'id', condition: 'empty', values: [] }]);
+
+      expect(component.itemRows.filteredData.map(row => row.variableId)).toEqual(['v2']);
+    });
+
+    describe('fields whose cells show other than their type suggests', () => {
+      beforeEach(() => {
+        mockMetadataService.unitProfileColumns = [{
+          label: [],
+          entries: [
+            {
+              id: 'time', label: text('Bearbeitungszeit'), type: 'NUMBER', parameters: { isPeriodSeconds: true }
+            },
+            {
+              id: 'done', label: text('Fertig'), type: 'BOOLEAN', parameters: { trueLabel: text('Ja'), falseLabel: [] }
+            },
+            {
+              id: 'note', label: text('Hinweis'), type: 'TEXT', parameters: { format: 'HTML' }
+            },
+            {
+              id: 'remark', label: text('Bemerkung'), type: 'TEXT', parameters: { format: 'SINGLE' }
+            }
+          ]
+        }] as unknown as MDProfileGroup[];
+        component.data = {
+          units: [
+            unit(1, 'U_1', value('time', '01:30'), value('done', 'Ja'), value('note', '<p>Lesen</p><p>Schreiben</p>')),
+            unit(
+              2,
+              'U_2',
+              value('time', '00:45'),
+              value('done', 'false'),
+              value('note', '<p></p>'),
+              value('remark', 'Antwort<Distraktor')
+            )
+          ],
+          warning: ''
+        };
+        component.ngOnInit();
+      });
+
+      // the metadata form stores a duration as minutes and seconds (#677)
+      it('compares a duration in seconds', () => {
+        expect(component.unitFilterFields().find(field => field.id === 'time')?.kind).toBe('duration');
+
+        component.setColumnFilters('units', [{ column: 'time', condition: 'greater', values: ['60'] }]);
+
+        expect(keys(component.unitRows)).toEqual(['U_1']);
+      });
+
+      // where the profile does not name yes or no, the form stores true or false as the text of the cell
+      it('offers the names of yes and no of a yes/no field, and what else its cells show', () => {
+        expect(component.unitFilterFields().find(field => field.id === 'done')?.options).toEqual(['Ja', 'false']);
+
+        component.setColumnFilters('units', [{ column: 'done', condition: 'one-of', values: ['false'] }]);
+
+        expect(keys(component.unitRows)).toEqual(['U_2']);
+      });
+
+      it('filters a field that holds HTML by the text it shows, a line per paragraph', () => {
+        component.setColumnFilters('units', [{ column: 'note', condition: 'is', values: ['Lesen\nSchreiben'] }]);
+        expect(keys(component.unitRows)).toEqual(['U_1']);
+
+        component.setColumnFilters('units', [{ column: 'note', condition: 'empty', values: [] }]);
+        expect(keys(component.unitRows)).toEqual(['U_2']);
+      });
+
+      it('takes the text of any other field as it is, also where it holds a "<"', () => {
+        component.setColumnFilters('units', [{ column: 'remark', condition: 'contains', values: ['distraktor'] }]);
+
+        expect(keys(component.unitRows)).toEqual(['U_2']);
+      });
+    });
+
+    it('counts in the singular for one unit and one result', () => {
+      expect(component.countTexts().units).toEqual({
+        count: 'metadata.filter.count-units', download: 'metadata.filter.download-filtered'
+      });
+
+      component.setColumnFilters('units', [{ column: 'grade', condition: 'less', values: ['8'] }]);
+      expect(component.countTexts().units.download).toBe('metadata.filter.download-filtered-one');
+
+      component.data = { units: [unit(1, 'MATH_1', value('grade', '8'))], warning: '' };
+      component.ngOnInit();
+      expect(component.countTexts().units.count).toBe('metadata.filter.count-units-one');
+    });
+
+    it.each([[true, ['MATH_1', 'DEU_1', 'DEU_2', 'NAT_1']], [false, ['DEU_2']]])(
+      'writes every selected unit to the file, or only the filtered ones (all: %s)',
+      async (all, written) => {
+        jest.mocked(buildXlsxFile).mockResolvedValue(new Blob());
+        mockI18nService.fullLocale = 'en-US'; // the locale whose data Angular brings along
+        component.setColumnFilters('units', [{ column: 'grade', condition: 'less', values: ['8'] }]);
+
+        await component.downloadMetadata(all);
+
+        expect(jest.mocked(buildXlsxFile).mock.lastCall?.[2].map(({ key }) => key)).toEqual(written);
+      }
+    );
   });
 });
