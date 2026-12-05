@@ -76,13 +76,14 @@ export class SelectModuleComponent implements OnDestroy {
   }
 
   // The workspace's default: offered and marked, even where the workspace allows stable modules only. A
-  // new default changes what is offered, not the version in the form, which may be chosen and not yet saved.
+  // new default changes what is offered, not the version in the form, which may be chosen and not yet saved:
+  // that one stays offered as well.
   private readonly defaultModuleKeyState = signal('');
   readonly defaultModuleKey = this.defaultModuleKeyState.asReadonly();
   @Input()
   set defaultKey(value: string) {
     this.defaultModuleKeyState.set(value || '');
-    this.filterModules();
+    this.filterModules(this.chosenKey());
     this.hasListEntries = this.listedModules().length > 0;
     this.showList();
   }
@@ -119,9 +120,10 @@ export class SelectModuleComponent implements OnDestroy {
     });
   }
 
-  private filterModules(): void {
-    this.listedModules.set(this.allModules.filter(m => m.metadata.isStable ||
-      !this.stableOnly || this.selectedModuleId === m.key || this.defaultModuleKey() === m.key));
+  /** The versions the list may offer: the stable ones or all, and always the unit's, the default and `alsoKeep` */
+  private filterModules(alsoKeep = ''): void {
+    this.listedModules.set(this.allModules.filter(m => m.metadata.isStable || !this.stableOnly ||
+      [this.selectedModuleId, this.defaultModuleKey(), alsoKeep].includes(m.key)));
   }
 
   private showList(): void {
@@ -164,8 +166,8 @@ export class SelectModuleComponent implements OnDestroy {
 
   /**
    * A version chosen is passed on. The entry that shows all versions is no choice: the version before stays
-   * in the form, and the list shows all versions -- opened again once it has closed after the click, or
-   * opened at once where an arrow key reached the entry in the closed list.
+   * in the form, and the list shows all versions -- opened again once it has closed after the click (not
+   * where Tab left the list), or opened at once where an arrow key reached the entry in the closed list.
    */
   private formValueChanged(): void {
     const value = this.moduleForm.get('moduleSelector')?.value;
@@ -194,9 +196,22 @@ export class SelectModuleComponent implements OnDestroy {
     if (open) return;
     if (this.reopening()) {
       this.reopening.set(false);
-      this.select?.open();
+      // Tab picks the entry marked as well, and the list reports closing before the focus moves on. So it
+      // is opened again only in the next frame, still before anything is painted, and only where the
+      // select has kept the focus: after Tab it stays closed.
+      requestAnimationFrame(() => {
+        if (this.select?.focused) {
+          this.select.open();
+        } else {
+          this.resetShowAll();
+        }
+      });
       return;
     }
+    this.resetShowAll();
+  }
+
+  private resetShowAll(): void {
     this.showAllState.set(false);
     this.showList();
   }

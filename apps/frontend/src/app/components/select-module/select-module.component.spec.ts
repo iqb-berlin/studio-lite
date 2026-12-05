@@ -146,12 +146,30 @@ describe('SelectModuleComponent', () => {
       (fixture.debugElement.query(By.css('.mat-mdc-select-trigger')).nativeElement as HTMLElement).click();
       fixture.detectChanges();
     };
+    // The list opens again in the next animation frame. The component's zone is not the test's, so
+    // fakeAsync does not see the frame: the frames are collected here and run by nextFrame().
+    let frames: FrameRequestCallback[] = [];
+    beforeEach(() => {
+      frames = [];
+      jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+    });
+    afterEach(() => jest.restoreAllMocks());
+    const nextFrame = () => {
+      const due = frames;
+      frames = [];
+      due.forEach(callback => callback(0));
+    };
+    const settle = () => {
+      fixture.detectChanges();
+      flush();
+      nextFrame();
+      flush();
+      fixture.detectChanges();
+    };
     const choose = (text: string) => {
       Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-select-panel mat-option'))
         .find(option => option.textContent?.includes(text))?.click();
-      fixture.detectChanges();
-      flush();
-      fixture.detectChanges();
+      settle();
     };
     const showUnit = (modules: Record<string, VeronaModuleClass>, unitKey: string, defaultKey = '') => {
       component.modules = modules;
@@ -220,6 +238,48 @@ describe('SelectModuleComponent', () => {
       open();
       choose('Player 1.0.0');
       expect(offered()).toEqual(['player@1.0', 'player@1.3']);
+    }));
+
+    // Tab picks the entry marked and closes, as a native select does; the focus then moves on
+    it('stays closed and short where Tab picks the entry and the focus moves on', fakeAsync(() => {
+      showUnit(players(0, 1, 2), 'player@1.0');
+      jest.spyOn(component.selectionChanged, 'emit');
+      open();
+      const trigger = fixture.debugElement.query(By.css('mat-select')).nativeElement as HTMLElement;
+      const press = (key: string, keyCode: number) => {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true });
+        Object.defineProperty(event, 'keyCode', { value: keyCode });
+        trigger.dispatchEvent(event);
+        fixture.detectChanges();
+      };
+
+      // from the unit's version past the newest to the entry, then away; jsdom moves no focus on Tab
+      press('ArrowDown', 40);
+      press('ArrowDown', 40);
+      press('Tab', 9);
+      trigger.blur();
+      settle();
+
+      expect(select().panelOpen).toBe(false);
+      expect(offered()).toEqual(['player@1.0', 'player@1.2']);
+      expect(component.moduleForm.get('moduleSelector')?.value).toBe('player@1.0');
+      expect(component.selectionChanged.emit).not.toHaveBeenCalled();
+    }));
+
+    // a new default saved in the settings meanwhile: the version chosen and not yet saved stays offered
+    it('keeps offering the version chosen when the default changes', fakeAsync(() => {
+      component.stableOnly = true;
+      showUnit({
+        ...players(0, 1, 3),
+        'player@1.2.0-beta': createModule('player@1.2.0-beta', 'Player', '1.2.0-beta', false)
+      }, 'player@1.1', 'player@1.2.0-beta');
+      open();
+      choose('Player 1.2.0-beta');
+
+      component.defaultKey = 'player@1.3';
+      fixture.detectChanges();
+
+      expect(offered()).toEqual(['player@1.1', 'player@1.3', 'player@1.2.0-beta']);
     }));
 
     it('is short again for the next unit', fakeAsync(() => {
