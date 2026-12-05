@@ -155,6 +155,62 @@ describe('WorkspaceImportService', () => {
 
         await expect(upload()).rejects.toBe(error);
       });
+
+      // #2299: the units are imported four at a time, and the error must not keep the later ones out
+      it('should import the other units before it fails the upload on such an error', async () => {
+        const error = refusedBy('23503');
+        (unitService.create as jest.Mock).mockImplementation(async (_, unit) => Number(unit.key.substring(1)));
+        (unitService.patchUnitProperties as jest.Mock)
+          .mockImplementation(async id => { if (id === 1) throw error; });
+        const files = [1, 2, 3, 4, 5, 6].map(i => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
+
+        await expect(service.uploadFiles(1, files, user)).rejects.toBe(error);
+        expect(unitService.patchUnitProperties).toHaveBeenCalledTimes(6);
+      });
+    });
+
+    // #2299: all units of an upload at once took every database connection, and others waited
+    it('should import at most four units at the same time', async () => {
+      let running = 0;
+      let most = 0;
+      (unitService.create as jest.Mock).mockImplementation(async () => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise(resolve => { setImmediate(resolve); });
+        running -= 1;
+        return 0;
+      });
+      const files = Array.from({ length: 10 }, (_, i) => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
+
+      await service.uploadFiles(1, files, user);
+
+      expect(unitService.create).toHaveBeenCalledTimes(10);
+      expect(most).toBe(4);
+    });
+
+    // #2299: in packages of four, a unit with a large definition held up the three others of its package
+    it('should begin the next unit as soon as one is done, while a long one still runs', async () => {
+      let releaseLong: () => void = () => undefined;
+      (unitService.create as jest.Mock).mockImplementation(async (_, unit) => {
+        if (unit.key === 'U0') await new Promise<void>(resolve => { releaseLong = resolve; });
+        else await new Promise(resolve => { setImmediate(resolve); });
+        return 0;
+      });
+      const files = Array.from({ length: 8 }, (_, i) => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
+
+      const upload = service.uploadFiles(1, files, user);
+      const started = () => (unitService.create as jest.Mock).mock.calls.length;
+      const turn = () => new Promise<void>(resolve => { setImmediate(resolve); });
+      await Array.from({ length: 100 }).reduce<Promise<void>>(
+        waited => waited.then(() => (started() < 8 ? turn() : undefined)),
+        Promise.resolve()
+      );
+      try {
+        expect(started()).toBe(8);
+      } finally {
+        releaseLong();
+      }
+      await upload;
     });
 
     // Comments and notes on an item follow it to the uuid the import gives it.
@@ -259,6 +315,26 @@ describe('WorkspaceImportService', () => {
             objectKey: 'export.zip/Other.itcr.zip', messageKey: 'unit-upload.api-warning.ignore-file'
           }]);
         });
+      });
+
+      // #2299: unpacking a large zip took seconds in which the API answered no one
+      it('should let the API answer others between two entries', async () => {
+        const zip = new AdmZip();
+        ['U1', 'U2', 'U3'].forEach(key => zip.addFile(`${key}.xml`, Buffer.from(xmlUnit(key))));
+        let uploading = true;
+        let turns = 0;
+        let turnsBeforeImport = -1;
+        const otherRequest = () => { turns += 1; if (uploading) setImmediate(otherRequest); };
+        (unitService.create as jest.Mock).mockImplementation(async () => {
+          if (turnsBeforeImport < 0) turnsBeforeImport = turns;
+          return 0;
+        });
+
+        setImmediate(otherRequest);
+        await service.uploadFiles(1, [zipFile(zip.toBuffer())], user);
+        uploading = false;
+
+        expect(turnsBeforeImport).toBeGreaterThanOrEqual(3);
       });
 
       it('should report a zip that cannot be read', async () => {
