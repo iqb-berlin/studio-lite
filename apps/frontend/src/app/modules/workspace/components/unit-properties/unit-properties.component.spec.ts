@@ -38,6 +38,8 @@ describe('UnitPropertiesComponent', () => {
     @Input() modules!: { [key: string]: VeronaModuleClass };
     @Input() hidden!: boolean;
     @Input() stableOnly!: boolean;
+    @Input() shortList!: boolean;
+    @Input() defaultKey!: string;
     // what the view reads and hears of the real one once a unit is open
     value = '';
     @Output() selectionChanged = new EventEmitter<string>();
@@ -115,6 +117,19 @@ describe('UnitPropertiesComponent', () => {
   it('shows the unit check (#2135) and what can be done with the unit (#2232)', () => {
     expect(fixture.debugElement.query(By.directive(MockUnitCheckComponent))).toBeTruthy();
     expect(fixture.debugElement.query(By.directive(MockUnitActionsComponent))).toBeTruthy();
+  });
+
+  // the module selections offer the newest versions, the unit's and the workspace's default (#2289)
+  it('offers short module lists, with the defaults of the workspace', () => {
+    Object.assign(TestBed.inject(WorkspaceService).workspaceSettings, {
+      defaultEditor: 'aspect-editor@3.1', defaultPlayer: 'aspect-player@3.1', defaultSchemer: 'schemer@2.9'
+    });
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.queryAll(By.directive(MockSelectModuleComponent))
+      .map(list => list.componentInstance as MockSelectModuleComponent)
+      .map(list => [list.shortList, list.defaultKey]))
+      .toEqual([[true, 'aspect-editor@3.1'], [true, 'aspect-player@3.1'], [true, 'schemer@2.9']]);
   });
 
   it('clears deprecated properties when requested', () => {

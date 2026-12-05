@@ -606,6 +606,8 @@
     "not-defined-module-type": "{{ module }} is not defined.",
     "not-valid-module-type": "{{ module }} is not valid.",
     "replaced": "The module with the ID \"{{selectedModuleId}}\" is not available in this system.\n\"{{moduleSubstitute}}\" is used instead.",
+    "show-all-versions": "Show all versions",
+    "is-default": "(default)",
     "calc": "Calculator",
     "periodic-table": "Periodic table",
     "molecule-editor": "Molecule editor"

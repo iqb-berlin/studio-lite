@@ -109,6 +109,9 @@
                                                [modules]="this.moduleService.editors"
                                                [hidden]="unitForm.disabled"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
+                                               [shortList]="true"
+                                               [defaultKey]="workspaceService.workspaceSettings.defaultEditor || ''"
+                                               data-cy="unit-properties-editor"
                                                moduleType="editor"></studio-lite-select-module>
                   </div>
                   <div class="fx-row-space-between-start">
@@ -121,6 +124,9 @@
                                                [modules]="this.moduleService.players"
                                                [hidden]="unitForm.disabled"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
+                                               [shortList]="true"
+                                               [defaultKey]="workspaceService.workspaceSettings.defaultPlayer || ''"
+                                               data-cy="unit-properties-player"
                                                moduleType="player">
                     </studio-lite-select-module>
                   </div>
@@ -134,6 +140,9 @@
                                                [modules]="this.moduleService.schemers"
                                                [hidden]="unitForm.disabled"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
+                                               [shortList]="true"
+                                               [defaultKey]="workspaceService.workspaceSettings.defaultSchemer || ''"
+                                               data-cy="unit-properties-schemer"
                                                moduleType="schemer">
                     </studio-lite-select-module>
                   </div>

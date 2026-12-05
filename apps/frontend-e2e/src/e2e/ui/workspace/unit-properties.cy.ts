@@ -13,15 +13,19 @@ import {
   waitForSuccess
 } from '../../../support/helpers';
 import { addState } from '../../../support/helpers/group-admin';
-import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
+import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
 // ---------------------------------------------------------------------------
 // Suite
 // ---------------------------------------------------------------------------
 
 describe('Unit Properties Panel', () => {
+  let base: TestBase;
+
   before(() => {
-    createTestBaseAPI({ units: [propertiesUnits.propUnit1, propertiesUnits.propUnit2] });
+    createTestBaseAPI({ units: [propertiesUnits.propUnit1, propertiesUnits.propUnit2] }).then(created => {
+      base = created;
+    });
   });
 
   after(() => {
@@ -251,6 +255,61 @@ describe('Unit Properties Panel', () => {
           cy.get('textarea[formControlName="description"]').should('have.value', multiDesc);
         }
       );
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // 9. Modules – the newest versions first, all on request (#2289)
+  // -------------------------------------------------------------------------
+
+  describe('Module selection – short list', () => {
+    const unit = {
+      shortname: 'PROP_MODULES', name: 'Module', group: '', player: 'verona-test-player@2.1'
+    };
+    const player = '[data-cy="unit-properties-player"]';
+    const options = '.mat-mdc-select-panel mat-option';
+    const showAll = '[data-cy="select-module-show-all-versions"]';
+    const expandModules = () => cy.translate(Cypress.expose('locale')).then(json => {
+      cy.contains('mat-expansion-panel-header', json['unit-properties'].modules).click();
+    });
+    const openModules = () => {
+      expandModules();
+      cy.get(player).find('mat-select').click();
+    };
+
+    before(() => {
+      cy.addModuleAPI('verona-test-player-2.0.0.html', base.token).its('status').should('equal', 201);
+      cy.addModuleAPI('verona-test-player-2.1.0.html', base.token).its('status').should('equal', 201);
+      cy.createUnitAPI(base.wsId, unit, base.token).its('status').should('equal', 201);
+      cy.visitWs(primaryWorkspace);
+      openUnitProperties(unit.shortname);
+    });
+
+    it('offers the newest version, shows all on request and saves an older one', () => {
+      openModules();
+      cy.get(options).should('contain.text', 'Verona-Testplayer 2.1.0')
+        .and('not.contain.text', 'Verona-Testplayer 2.0.0');
+
+      // no choice: the list opens again with all versions, and the unit keeps its player
+      cy.get(showAll).click();
+      cy.get(options).should('contain.text', 'Verona-Testplayer 2.0.0');
+      cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.1.0');
+      cy.get('[data-cy="workspace-unit-save-button"]').should('be.disabled');
+
+      cy.contains(options, 'Verona-Testplayer 2.0.0').click();
+      cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.0.0');
+      // the version chosen and the unit's stay offered, so nothing is left out
+      cy.get(player).find('mat-select').click();
+      cy.get(options).should('contain.text', 'Verona-Testplayer 2.0.0')
+        .and('contain.text', 'Verona-Testplayer 2.1.0');
+      cy.get(showAll).should('not.exist');
+      cy.get('.cdk-overlay-transparent-backdrop').click();
+
+      cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
+      clickUnitPropertiesSaveButton();
+      cy.reload();
+      expandModules();
+      cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.0.0');
     });
   });
 });
