@@ -33,6 +33,7 @@ export {
   assertTimeConfig
 } from './lib/time.constants';
 export { SESSION_ENDED_MESSAGE } from './lib/session-ended';
+export { UploadRejection } from './lib/upload-rejection';
 export { compareText, byText } from './lib/compare-text';
 export {
   UNIT_DEPENDENCY_TYPES,

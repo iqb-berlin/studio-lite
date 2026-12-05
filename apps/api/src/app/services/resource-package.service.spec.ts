@@ -329,7 +329,14 @@ describe('ResourcePackageService', () => {
       resourcePackageRepository.findOne.mockResolvedValue(installedPackage(2, 'GeoGebra-5.3'));
       zipOf([]);
 
-      await expect(service.create(upload('GeoGebra-5.3.itcr.zip'))).rejects.toThrow(ConflictException);
+      const refusal = service.create(upload('GeoGebra-5.3.itcr.zip'));
+
+      await expect(refusal).rejects.toThrow(ConflictException);
+      // the upload page names the reason in the language of the interface (#2318)
+      await expect(refusal).rejects.toMatchObject({
+        message: "Resource package 'GeoGebra-5.3' is already installed",
+        response: { reason: 'package-already-installed' }
+      });
       expect(fs.renameSync).not.toHaveBeenCalled();
     });
 
@@ -382,16 +389,24 @@ describe('ResourcePackageService', () => {
       (fs.existsSync as jest.Mock).mockReturnValue(true);
       zipOf([]);
 
-      await Promise.all(['...itcr.zip', '..itcr.zip', '.itcr.zip', '.upload-1.itcr.zip'].map(fileName => expect(
-        service.create(upload(fileName), { packageName: 'GeoGebra', overwrite: true })
-      ).rejects.toThrow(BadRequestException)));
+      await Promise.all(['...itcr.zip', '..itcr.zip', '.itcr.zip', '.upload-1.itcr.zip'].map(async fileName => {
+        const refusal = service.create(upload(fileName), { packageName: 'GeoGebra', overwrite: true });
+        await expect(refusal).rejects.toThrow(BadRequestException);
+        await expect(refusal).rejects.toMatchObject({ response: { reason: 'package-file-name-invalid' } });
+      }));
       expect(AdmZipMock).not.toHaveBeenCalled();
       expect(fs.renameSync).not.toHaveBeenCalled();
     });
 
     it('should throw a bad request if file is not valid resource package', async () => {
       zipOf([]);
-      await expect(service.create(upload('invalid.zip'))).rejects.toThrow(BadRequestException);
+      const refusal = service.create(upload('invalid.zip'));
+
+      await expect(refusal).rejects.toThrow(BadRequestException);
+      await expect(refusal).rejects.toMatchObject({
+        message: "File name 'invalid.zip' does not end with '.itcr.zip'",
+        response: { reason: 'package-file-name-ending' }
+      });
     });
 
     it('should throw an unprocessable entity if the file is not a readable zip', async () => {
@@ -400,7 +415,13 @@ describe('ResourcePackageService', () => {
         throw new Error('Invalid or unsupported zip format. No END header found');
       });
 
-      await expect(service.create(upload('broken.itcr.zip'))).rejects.toThrow(UnprocessableEntityException);
+      const refusal = service.create(upload('broken.itcr.zip'));
+
+      await expect(refusal).rejects.toThrow(UnprocessableEntityException);
+      await expect(refusal).rejects.toMatchObject({
+        message: "File 'broken.itcr.zip' could not be read as a zip archive",
+        response: { reason: 'package-not-zip' }
+      });
     });
   });
 });

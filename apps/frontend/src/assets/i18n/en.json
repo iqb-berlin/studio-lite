@@ -600,6 +600,8 @@
     "deleted": "{{count}} Verona module(s) deleted",
     "not-deleted": "Could not delete Verona module(s)",
     "newer-installed": "Not installed: the newer version {{version}} is already installed.",
+    "type-not-accepted": "Not installed: the file is not a module of the kind this page manages.",
+    "metadata-invalid": "Not installed: the file is not a Verona module.",
     "no-module-type": "No module of type \"{{ module }}\" is available in this system.",
     "not-defined-module-type": "{{ module }} is not defined.",
     "not-valid-module-type": "{{ module }} is not valid.",
@@ -1482,7 +1484,11 @@
     "no-packages": "No resource packages stored.",
     "no-package-selected": "No resource package selected",
     "package-selected": "One resource package selected",
-    "packages-selected": "{{count}} resource packages selected"
+    "packages-selected": "{{count}} resource packages selected",
+    "file-name-ending": "Not installed: the file name does not end with \".itcr.zip\".",
+    "file-name-invalid": "Not installed: this file name is not allowed for a resource package.",
+    "not-zip": "Not installed: the file is not a readable zip archive.",
+    "already-installed": "Not installed: a resource package of this name has been installed in the meantime."
   },
   "app-http-error": {
     "0": "General error (is the server reachable?)",

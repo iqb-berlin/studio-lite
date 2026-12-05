@@ -32,6 +32,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as util from 'util';
 import { ResourcePackageNotFoundException } from '../exceptions/resource-package-not-found.exception';
+import { uploadRejection } from '../exceptions/upload-rejection';
 import ResourcePackage from '../entities/resource-package.entity';
 import Workspace from '../entities/workspace.entity';
 import WorkspaceGroup from '../entities/workspace-group.entity';
@@ -262,9 +263,10 @@ export class ResourcePackageService {
     this.logger.log('Creating resource package');
     const packageNameArray = zippedResourcePackage.originalname.split(RESOURCE_PACKAGE_ENDING);
     if (packageNameArray.length !== 2) {
-      throw new BadRequestException(
+      throw new BadRequestException(uploadRejection(
+        'package-file-name-ending',
         `File name '${zippedResourcePackage.originalname}' does not end with '${RESOURCE_PACKAGE_ENDING}'`
-      );
+      ));
     }
     const name = packageNameArray[0];
     const folder = this.packageFolder(name);
@@ -273,7 +275,9 @@ export class ResourcePackageService {
     );
     const existing = await this.resourcePackageRepository.findOne({ where: { name } });
     if (existing && !options.overwrite) {
-      throw new ConflictException(`Resource package '${name}' is already installed`);
+      throw new ConflictException(
+        uploadRejection('package-already-installed', `Resource package '${name}' is already installed`)
+      );
     }
     const { zip, packageFiles } = this.readZipArchive(zippedResourcePackage);
     await this.unpack(name, folder, zip, zippedResourcePackage);
@@ -299,9 +303,10 @@ export class ResourcePackageService {
     const root = path.resolve(this.resourcePackagesPath);
     const folder = path.resolve(root, name);
     if (name.startsWith('.') || name.includes('/') || !folder.startsWith(`${root}${path.sep}`)) {
-      throw new BadRequestException(
+      throw new BadRequestException(uploadRejection(
+        'package-file-name-invalid',
         `'${name}${RESOURCE_PACKAGE_ENDING}' is no valid file name for a resource package`
-      );
+      ));
     }
     return folder;
   }
@@ -388,9 +393,10 @@ export class ResourcePackageService {
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Reading '${zippedResourcePackage.originalname}' as zip failed: ${reason}`);
-      throw new UnprocessableEntityException(
+      throw new UnprocessableEntityException(uploadRejection(
+        'package-not-zip',
         `File '${zippedResourcePackage.originalname}' could not be read as a zip archive`
-      );
+      ));
     }
   }
 

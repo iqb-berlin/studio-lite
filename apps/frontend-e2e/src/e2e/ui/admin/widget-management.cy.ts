@@ -44,7 +44,8 @@ describe('Widget Management', () => {
     cy.contains('mat-row', widgetToDelete).should('not.exist');
   });
 
-  // The row of a file says in the language of the page why the file was not installed (#2302)
+  // The row of a file says in the language of the page why the file was not installed (#2302, #2318),
+  // and the red error box above does not repeat it
   it('should explain a rejected file in the language of the page', () => {
     cy.visit('/index.html#/en/home');
     cy.get('html').should('have.attr', 'lang', 'en');
@@ -57,9 +58,9 @@ describe('Widget Management', () => {
 
     cy.wait('@uploadWidget');
     cy.translate('en').then(json => {
-      const text = json['files-upload'].error.replace('{{message}}', 'verona module type not accepted');
-      cy.contains('iqb-files-upload', text).should('be.visible');
+      cy.contains('iqb-files-upload', json.modules['type-not-accepted']).should('be.visible');
       cy.contains('iqb-files-upload-queue button', json['files-upload'].ok).should('be.visible');
     });
+    cy.get('.error-container').should('not.exist');
   });
 });
