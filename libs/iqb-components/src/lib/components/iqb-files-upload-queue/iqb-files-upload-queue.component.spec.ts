@@ -4,6 +4,7 @@ import {
 } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { TranslateModule } from '@ngx-translate/core';
 import { IqbFilesUploadQueueComponent } from '@studio-lite-lib/iqb-components';
 import { IqbFilesUploadComponent } from '../iqb-files-upload/iqb-files-upload.component';
 import { UploadStatus } from '../../enums/upload-status.enum';
@@ -16,6 +17,7 @@ describe('IqbFilesUploadQueueComponent', () => {
   // Not async: set up in an async beforeEach, what the uploads defer escapes fakeAsync
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
       providers: [provideHttpClient(), provideHttpClientTesting()]
     });
 
