@@ -23,7 +23,8 @@ export class UnitInViewDto extends UnitLastChangedDto {
   @ApiProperty({
     required: false,
     nullable: true,
-    description: 'Size of the stored definition in bytes; null without one. Only in the list of all units (#2285).'
+    description: 'Size of the stored definition in bytes; null without one. Only in the lists of all units (#2285) ' +
+      'and of the units of a workspace group (#2309).'
   })
   definitionSize?: number | null;
 }

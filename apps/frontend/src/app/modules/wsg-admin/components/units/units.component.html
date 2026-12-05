@@ -31,6 +31,9 @@
               <a [routerLink]="`/a/${unit.workspaceId}`">{{ unit.workspaceId }}</a>
             } @else if (column === 'lastChangedDefinition' || column === 'lastChangedMetadata' || column === 'lastChangedScheme') {
               {{ unit[column] | date : i18nService.dateTimeFormat : i18nService.timeZone }}
+            } @else if (column === 'definitionSize') {
+              <!-- sorted by the bytes it holds; "-" where there is no definition (#2309) -->
+              {{ unit.definitionSize | bytes }}
             } @else if (column !== 'delete') {
               {{ unit[column] }}
             } @else {

@@ -1,4 +1,4 @@
-import type { WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
+import type { UnitInViewDto, WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
 import {
   AccessLevel, baseGroup, groupAdminUser, primaryWorkspace, secondaryWorkspace, standardUser, UnitData
 } from '../../support/testData';
@@ -80,6 +80,9 @@ describe('Units and items of a group and of a workspace', () => {
       });
     });
     cy.then(() => {
+      // the one unit of the group with a definition (#2309)
+      cy.updateUnitDefinitionAPI(unitIds[unitB.shortname], ids.wsId, tokens.admin)
+        .its('status').should('equal', 200);
       createItem(ids.wsId, unitA).then(uuid => {
         ids.itemA = uuid;
         cy.requestWorkspaceAPI(
@@ -112,6 +115,24 @@ describe('Units and items of a group and of a workspace', () => {
           `${unitC.shortname} ${primaryWorkspace}`,
           `${unitD.shortname} ${secondaryWorkspace}`
         ]);
+      });
+    });
+
+    // The group admin's list shows the size of each definition, counted in bytes by the database (#2309)
+    it('200 positive test: should give the size of each unit\'s definition, and none without one', () => {
+      cy.getGroupUnitsAPI(ids.groupId, tokens.groupAdmin).then(resp => {
+        expect(resp.status).to.equal(200);
+        const units = resp.body as UnitInViewDto[];
+        cy.getUnitDefinitionAPI(unitIds[unitB.shortname], ids.wsId, tokens.admin).then(definition => {
+          const bytes = new Blob([definition.body.definition]).size;
+          expect(bytes, 'bytes of the definition').to.be.greaterThan(0);
+          expect(units.map(({ key, definitionSize }) => `${key} ${definitionSize}`)).to.deep.equal([
+            `${unitA.shortname} null`,
+            `${unitB.shortname} ${bytes}`,
+            `${unitC.shortname} null`,
+            `${unitD.shortname} null`
+          ]);
+        });
       });
     });
 

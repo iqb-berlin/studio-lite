@@ -156,6 +156,10 @@ describe('UnitService', () => {
   });
 
   describe('findAllForGroup', () => {
+    beforeEach(() => {
+      unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map());
+    });
+
     it('should return units for group', async () => {
       workspaceRepository.find.mockResolvedValue([{ id: 1, name: 'ws' } as Workspace]);
       unitsRepository.find.mockResolvedValue([{ workspaceId: 1 } as Unit]);
@@ -168,6 +172,19 @@ describe('UnitService', () => {
       workspaceRepository.find.mockResolvedValue([]);
       expect(await service.findAllForGroup(1)).toEqual([]);
     });
+
+    // The group admin's unit list shows it too, read for the group's units alone, and an empty definition
+    // counts as none, as in the admin's list (#2309).
+    it('should give each unit the size of its own definition, read for the units of the group only', async () => {
+      workspaceRepository.find.mockResolvedValue([{ id: 1, name: 'ws' } as Workspace]);
+      unitsRepository.find.mockResolvedValue([1, 2, 3].map(id => ({ id, key: `u${id}`, workspaceId: 1 } as Unit)));
+      unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map([[3, 0], [1, 2048]]));
+
+      const result = await service.findAllForGroup(1);
+
+      expect(unitDefinitionService.findAllDefinitionSizes).toHaveBeenCalledWith([1, 2, 3]);
+      expect(result.map(unit => unit.definitionSize)).toEqual([2048, null, null]);
+    });
   });
 
   // Sorted in the service and not by the query, with the comparison the frontend sorts by (#1872).
@@ -177,6 +194,7 @@ describe('UnitService', () => {
     beforeEach(() => {
       unitsRepository.find.mockResolvedValue(['b1', 'A10', 'a2', 'B'].map(key => ({ key, workspaceId: 1 } as Unit)));
       workspaceRepository.find.mockResolvedValue([{ id: 1, name: 'ws' } as Workspace]);
+      unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map());
     });
 
     it('should sort the units of a group', async () => {

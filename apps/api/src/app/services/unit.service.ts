@@ -279,10 +279,13 @@ export class UnitService {
       }
     }) as UnitInViewDto[];
     units.sort(byText(unit => unit.key));
+    const definitionSizes = await this.unitDefinitionService.findAllDefinitionSizes(units.map(unit => unit.id));
     // add workspace name to units
     return units.map(unit => ({
       ...unit,
-      workspaceName: workspaces.find(w => w.id === unit.workspaceId)?.name || ''
+      workspaceName: workspaces.find(w => w.id === unit.workspaceId)?.name || '',
+      // an empty definition is none, as in the admin's list (#2309)
+      definitionSize: definitionSizes.get(unit.id) || null
     }));
   }
 

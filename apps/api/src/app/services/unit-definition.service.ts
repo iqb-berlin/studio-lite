@@ -23,10 +23,10 @@ interface DefinitionSummaryRow {
 }
 
 /**
- * The size of a stored definition in bytes (UTF-8), for the unit check and the admin's unit list alike
- * (#2197, #2285). PostgreSQL reads it from the stored value's header, so no definition is unpacked:
- * `length(data)` would unpack every one of them, and count characters rather than bytes. For a query
- * whose alias is `definition`.
+ * The size of a stored definition in bytes (UTF-8), for the unit check and the unit lists of the admin and of a
+ * workspace group alike (#2197, #2285, #2309). PostgreSQL reads it from the stored value's header, so no
+ * definition is unpacked: `length(data)` would unpack every one of them, and count characters rather than bytes.
+ * For a query whose alias is `definition`.
  */
 const DEFINITION_SIZE = 'octet_length(definition.data)';
 
@@ -96,13 +96,17 @@ export class UnitDefinitionService {
     };
   }
 
-  /** The size of every stored definition by its unit's id, without the definitions (#2285). */
-  async findAllDefinitionSizes(): Promise<Map<number, number>> {
-    const rows = await this.unitDefinitionsRepository
+  /**
+   * The size of every stored definition by its unit's id, without the definitions (#2285) -- or, given unit ids,
+   * only theirs, as for the units of a workspace group (#2309).
+   */
+  async findAllDefinitionSizes(unitIds?: number[]): Promise<Map<number, number>> {
+    const query = this.unitDefinitionsRepository
       .createQueryBuilder('definition')
       .select('definition.unitId', 'unitId')
-      .addSelect(DEFINITION_SIZE, 'size')
-      .getRawMany<{ unitId: number, size: number }>();
+      .addSelect(DEFINITION_SIZE, 'size');
+    if (unitIds) query.where('definition.unitId = ANY(:unitIds)', { unitIds });
+    const rows = await query.getRawMany<{ unitId: number, size: number }>();
     return new Map(rows.map(row => [row.unitId, row.size]));
   }
 
