@@ -1,8 +1,8 @@
 import {
-  Component, EventEmitter, Input, OnInit, Output, HostBinding
+  Component, EventEmitter, Input, OnInit, Output, HostBinding, input, signal
 } from '@angular/core';
 import {
-  HttpClient, HttpEventType, HttpHeaders, HttpParams, HttpErrorResponse, HttpEvent
+  HttpClient, HttpContext, HttpEventType, HttpHeaders, HttpParams, HttpErrorResponse, HttpEvent
 } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { MatIcon } from '@angular/material/icon';
@@ -11,11 +11,12 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatCard } from '@angular/material/card';
 import { BytesPipe } from '../../pipes/bytes.pipe';
 import { UploadStatus } from '../../enums/upload-status.enum';
+import { UploadSlots } from '../../utils/upload-slots';
 
 /**
  * One file on its way to the server: it holds the request, reports its progress, and shows the
  * outcome. Several of them sit in an {@link IqbFilesUploadQueueComponent}, which is where the
- * request settings come from.
+ * request settings come from, and the slots that limit how many of them are sent at once.
  */
 @Component({
   selector: 'iqb-files-upload',
@@ -78,6 +79,20 @@ export class IqbFilesUploadComponent implements OnInit {
   @Input()
   fileAlias: string | undefined = 'file';
 
+  /** Goes with the request, e.g. to tell an interceptor which errors this upload shows itself. */
+  @Input()
+  httpContext: HttpContext | undefined;
+
+  /**
+   * The text for an error the caller knows how to put, in place of the generic one: undefined leaves it
+   * to the generic one.
+   */
+  @Input()
+  describeError: ((error: HttpErrorResponse) => string | undefined) | undefined;
+
+  /** If given, the file is sent only once it has one of these slots; without, it is sent at once. */
+  readonly uploadSlots = input<UploadSlots>();
+
   @Input()
   tokenName: string | undefined = '';
 
@@ -120,6 +135,8 @@ export class IqbFilesUploadComponent implements OnInit {
   private _filedate!: number;
   private _id: number | undefined;
   private fileUploadSubscription: Subscription | undefined;
+  private readonly giveBackSlot = signal<(() => void) | undefined>(undefined);
+  private readonly removed = signal(false);
 
   ngOnInit() {
     this._status = UploadStatus.ready;
@@ -129,72 +146,106 @@ export class IqbFilesUploadComponent implements OnInit {
 
   // ==================================================================
   upload(): void {
-    if (this.status === UploadStatus.ready && this.fileAlias) {
+    const fileAlias = this.fileAlias;
+    if (this.status === UploadStatus.ready && fileAlias) {
+      // busy already while it waits for a slot: the queue counts it as not yet done
       this.status = UploadStatus.busy;
-      const formData = new FormData();
-      formData.set(this.fileAlias, this._file, this._file.name);
-      if ((typeof this.tokenName !== 'undefined') && (typeof this.token !== 'undefined')) {
-        if (this.tokenName.length > 0) {
-          formData.append(this.tokenName, this.token);
-        }
-      }
-      if ((typeof this.folderName !== 'undefined') && (typeof this.folder !== 'undefined')) {
-        if (this.folderName.length > 0) {
-          formData.append(this.folderName, this.folder);
-        }
-      }
-      if (this.httpUrl) {
-        this.fileUploadSubscription = this.myHttpClient.post(this.httpUrl, formData, {
-          // headers: this.httpRequestHeaders,
-          observe: 'events',
-          params: this.httpRequestParams,
-          reportProgress: true,
-          responseType: 'json'
-        }).subscribe((event: HttpEvent<unknown>) => {
-          if (event.type === HttpEventType.UploadProgress) {
-            this.progressPercentage = event.total ? Math.floor((event.loaded * 100) / event.total) : 0;
-            this.loaded = event.loaded;
-            this.total = event.total ? event.total : 0;
-            this.status = UploadStatus.busy;
-          } else if (event.type === HttpEventType.Response) {
-            this.requestResponseText = event.body as string;
-            if (this.requestResponseText && (this.requestResponseText.length > 5) &&
-              (this.requestResponseText.substr(0, 2) === 'e:')) {
-              this.requestResponseText = this.requestResponseText.substr(2);
-              this.status = UploadStatus.error;
-            } else {
-              this.status = UploadStatus.ok;
-              this.remove();
-            }
-          }
-        }, (errorObj: HttpErrorResponse) => {
-          if (this.fileUploadSubscription) {
-            this.fileUploadSubscription.unsubscribe();
-          }
-
-          this.status = UploadStatus.error;
-          if (errorObj.status === 401) {
-            this.requestResponseText = 'Fehler: Zugriff verweigert - bitte (neu) anmelden!';
-          } else if (errorObj.status === 503) {
-            this.requestResponseText = 'Fehler: Server meldet Problem mit Datenbank oder Datei zu groß.';
-          } else if (errorObj.error instanceof ErrorEvent) {
-            this.requestResponseText = `Fehler: ${(<ErrorEvent>errorObj.error).message}`;
+      const slots = this.uploadSlots();
+      if (slots) {
+        slots.take().then(giveBack => {
+          this.giveBackSlot.set(giveBack);
+          if (this.removed()) {
+            this.releaseSlot();
           } else {
-            // The API reports why an upload was rejected in the response body; prefer that
-            // over Angular's generic "Http failure response for <url>: <status>".
-            const serverMessage = (errorObj.error as { message?: string } | null)?.message;
-            this.requestResponseText = `Fehler: ${serverMessage || errorObj.message}`;
+            this.send(fileAlias);
           }
         });
+      } else {
+        this.send(fileAlias);
       }
     }
   }
 
+  private send(fileAlias: string): void {
+    const formData = new FormData();
+    formData.set(fileAlias, this._file, this._file.name);
+    if ((typeof this.tokenName !== 'undefined') && (typeof this.token !== 'undefined')) {
+      if (this.tokenName.length > 0) {
+        formData.append(this.tokenName, this.token);
+      }
+    }
+    if ((typeof this.folderName !== 'undefined') && (typeof this.folder !== 'undefined')) {
+      if (this.folderName.length > 0) {
+        formData.append(this.folderName, this.folder);
+      }
+    }
+    if (!this.httpUrl) {
+      this.releaseSlot();
+      return;
+    }
+    this.fileUploadSubscription = this.myHttpClient.post(this.httpUrl, formData, {
+      // headers: this.httpRequestHeaders,
+      observe: 'events',
+      context: this.httpContext,
+      params: this.httpRequestParams,
+      reportProgress: true,
+      responseType: 'json'
+    }).subscribe((event: HttpEvent<unknown>) => {
+      if (event.type === HttpEventType.UploadProgress) {
+        this.progressPercentage = event.total ? Math.floor((event.loaded * 100) / event.total) : 0;
+        this.loaded = event.loaded;
+        this.total = event.total ? event.total : 0;
+        this.status = UploadStatus.busy;
+      } else if (event.type === HttpEventType.Response) {
+        this.releaseSlot();
+        this.requestResponseText = event.body as string;
+        if (this.requestResponseText && (this.requestResponseText.length > 5) &&
+          (this.requestResponseText.substr(0, 2) === 'e:')) {
+          this.requestResponseText = this.requestResponseText.substr(2);
+          this.status = UploadStatus.error;
+        } else {
+          this.status = UploadStatus.ok;
+          this.remove();
+        }
+      }
+    }, (errorObj: HttpErrorResponse) => {
+      if (this.fileUploadSubscription) {
+        this.fileUploadSubscription.unsubscribe();
+      }
+      this.releaseSlot();
+
+      this.status = UploadStatus.error;
+      const describedError = this.describeError?.(errorObj);
+      if (describedError) {
+        this.requestResponseText = describedError;
+      } else if (errorObj.status === 401) {
+        this.requestResponseText = 'Fehler: Zugriff verweigert - bitte (neu) anmelden!';
+      } else if (errorObj.status === 503) {
+        this.requestResponseText = 'Fehler: Server meldet Problem mit Datenbank oder Datei zu groß.';
+      } else if (errorObj.error instanceof ErrorEvent) {
+        this.requestResponseText = `Fehler: ${(<ErrorEvent>errorObj.error).message}`;
+      } else {
+        // The API reports why an upload was rejected in the response body; prefer that
+        // over Angular's generic "Http failure response for <url>: <status>".
+        const serverMessage = (errorObj.error as { message?: string } | null)?.message;
+        this.requestResponseText = `Fehler: ${serverMessage || errorObj.message}`;
+      }
+    });
+  }
+
+  private releaseSlot(): void {
+    this.giveBackSlot()?.();
+    this.giveBackSlot.set(undefined);
+  }
+
   // ==================================================================
+  // Also cancels a file that still waits for its slot: it is then never sent.
   remove(): void {
+    this.removed.set(true);
     if (this.fileUploadSubscription) {
       this.fileUploadSubscription.unsubscribe();
     }
+    this.releaseSlot();
     this.removeFileRequestEvent.emit(this);
   }
 }
