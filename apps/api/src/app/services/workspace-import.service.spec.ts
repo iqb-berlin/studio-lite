@@ -12,7 +12,6 @@ import { UnitDefinitionService } from './unit-definition.service';
 import { UnitCommentService } from './unit-comment.service';
 import { UnitRichNoteService } from './unit-rich-note.service';
 import { ResourcePackageService } from './resource-package.service';
-import User from '../entities/user.entity';
 import { FileIo } from '../interfaces/file-io.interface';
 
 describe('WorkspaceImportService', () => {
@@ -55,7 +54,10 @@ describe('WorkspaceImportService', () => {
   });
 
   describe('uploadFiles', () => {
-    const user = { id: 1 } as User;
+    beforeEach(() => {
+      (unitService.userIdsOfWorkspace as jest.Mock).mockResolvedValue([7]);
+    });
+
     const buildFile = (name: string, mime: string, content: string): FileIo => ({
       originalname: name,
       mimetype: mime,
@@ -69,54 +71,54 @@ describe('WorkspaceImportService', () => {
       .stringify({ id: key, userInterface: { player: 'test-player' }, ...extra });
 
     it('should process upload', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       const result = await service.uploadFiles(1, [
         buildFile('test.xml', 'text/xml', xmlUnit('1'))
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(0);
-      expect(unitService.create).toHaveBeenCalled();
+      expect(unitService.createForImport).toHaveBeenCalled();
     });
 
     it('should report a unit whose key the workspace already holds, and import nothing of it', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(0);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(0);
 
-      const result = await service.uploadFiles(1, [buildFile('u1.xml', 'text/xml', xmlUnit('U1'))], user);
+      const result = await service.uploadFiles(1, [buildFile('u1.xml', 'text/xml', xmlUnit('U1'))]);
 
       expect(result.messages).toEqual([{ objectKey: 'u1.xml', messageKey: 'unit-patch.duplicate-unit-id' }]);
-      expect(unitService.patchUnitProperties).not.toHaveBeenCalled();
+      expect(unitService.storeImportedProperties).not.toHaveBeenCalled();
     });
 
     // #2128: the database refused the key, and the error failed the whole upload without its report
     it('should report a unit whose key is longer than 20 characters, and import the others', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       const result = await service.uploadFiles(1, [
         buildFile('long.xml', 'text/xml', xmlUnit('M1_002_ABCDEFGHIJKLMN')),
         buildFile('short.xml', 'text/xml', xmlUnit('M1_002_ABCDEFGHIJKLM'))
-      ], user);
+      ]);
 
       expect(result.messages).toEqual([{ objectKey: 'long.xml', messageKey: 'unit-upload.api-warning.key-too-long' }]);
-      expect(unitService.create).toHaveBeenCalledTimes(1);
-      expect(unitService.create).toHaveBeenCalledWith(
-        1, expect.objectContaining({ key: 'M1_002_ABCDEFGHIJKLM' }), user, true
+      expect(unitService.createForImport).toHaveBeenCalledTimes(1);
+      expect(unitService.createForImport).toHaveBeenCalledWith(
+        1, expect.objectContaining({ key: 'M1_002_ABCDEFGHIJKLM' }), [7]
       );
     });
 
     // #2131: the database refused the name as well; the unit is kept with the name shortened
     it('should create a unit whose name is longer than 100 characters with the name shortened', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
       const xml = `<Unit><Metadata><Id>U1</Id><Label>${'N'.repeat(101)}</Label></Metadata></Unit>`;
 
-      const result = await service.uploadFiles(1, [buildFile('u1.xml', 'text/xml', xml)], user);
+      const result = await service.uploadFiles(1, [buildFile('u1.xml', 'text/xml', xml)]);
 
       expect(result.messages).toEqual([{ objectKey: 'u1.xml', messageKey: 'unit-upload.api-warning.name-too-long' }]);
-      expect(unitService.create).toHaveBeenCalledWith(1, { key: 'U1', name: 'N'.repeat(100) }, user, true);
+      expect(unitService.createForImport).toHaveBeenCalledWith(1, { key: 'U1', name: 'N'.repeat(100) }, [7]);
     });
 
     // #2133: a value of a unit longer than its column -- an item id, a uuid -- failed the whole upload
@@ -129,15 +131,15 @@ describe('WorkspaceImportService', () => {
       const upload = () => service.uploadFiles(1, [
         buildFile('u1.xml', 'text/xml', xmlUnit('U1')),
         buildFile('u2.xml', 'text/xml', xmlUnit('U2'))
-      ], user);
+      ]);
 
       beforeEach(() => {
-        (unitService.create as jest.Mock).mockImplementation(async (_, unit) => (unit.key === 'U1' ? 10 : 11));
+        (unitService.createForImport as jest.Mock).mockImplementation(async (_, unit) => (unit.key === 'U1' ? 10 : 11));
         (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
       });
 
       it('should report the unit with a value too long for its column and import the others', async () => {
-        (unitService.patchUnitProperties as jest.Mock)
+        (unitService.storeImportedProperties as jest.Mock)
           .mockImplementation(async id => { if (id === 10) throw refusedBy('22001'); });
 
         const result = await upload();
@@ -145,21 +147,94 @@ describe('WorkspaceImportService', () => {
         expect(result.messages).toEqual([
           { objectKey: 'u1.xml', messageKey: 'unit-upload.api-warning.value-too-long' }
         ]);
-        expect(unitService.patchUnitProperties).toHaveBeenCalledWith(11, expect.anything(), null);
+        expect(unitService.storeImportedProperties).toHaveBeenCalledWith(11, expect.anything());
       });
 
       it('should still fail the upload on any other database error', async () => {
         const error = refusedBy('23503');
-        (unitService.patchUnitProperties as jest.Mock)
+        (unitService.storeImportedProperties as jest.Mock)
           .mockImplementation(async id => { if (id === 10) throw error; });
 
         await expect(upload()).rejects.toBe(error);
       });
+
+      // #2299: the units are imported four at a time, and the error must not keep the later ones out
+      it('should import the other units before it fails the upload on such an error', async () => {
+        const error = refusedBy('23503');
+        (unitService.createForImport as jest.Mock).mockImplementation(async (_, unit) => Number(unit.key.substring(1)));
+        (unitService.storeImportedProperties as jest.Mock)
+          .mockImplementation(async id => { if (id === 1) throw error; });
+        const files = [1, 2, 3, 4, 5, 6].map(i => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
+
+        await expect(service.uploadFiles(1, files)).rejects.toBe(error);
+        expect(unitService.storeImportedProperties).toHaveBeenCalledTimes(6);
+      });
+    });
+
+    // #2299: all units of an upload at once took every database connection, and others waited
+    it('should import at most four units at the same time', async () => {
+      let running = 0;
+      let most = 0;
+      (unitService.createForImport as jest.Mock).mockImplementation(async () => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise(resolve => { setImmediate(resolve); });
+        running -= 1;
+        return 0;
+      });
+      const files = Array.from({ length: 10 }, (_, i) => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
+
+      await service.uploadFiles(1, files);
+
+      expect(unitService.createForImport).toHaveBeenCalledTimes(10);
+      expect(most).toBe(4);
+    });
+
+    // #2299: in packages of four, a unit with a large definition held up the three others of its package
+    it('should begin the next unit as soon as one is done, while a long one still runs', async () => {
+      let releaseLong: () => void = () => undefined;
+      (unitService.createForImport as jest.Mock).mockImplementation(async (_, unit) => {
+        if (unit.key === 'U0') await new Promise<void>(resolve => { releaseLong = resolve; });
+        else await new Promise(resolve => { setImmediate(resolve); });
+        return 0;
+      });
+      const files = Array.from({ length: 8 }, (_, i) => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
+
+      const upload = service.uploadFiles(1, files);
+      const started = () => (unitService.createForImport as jest.Mock).mock.calls.length;
+      const turn = () => new Promise<void>(resolve => { setImmediate(resolve); });
+      await Array.from({ length: 100 }).reduce<Promise<void>>(
+        waited => waited.then(() => (started() < 8 ? turn() : undefined)),
+        Promise.resolve()
+      );
+      try {
+        expect(started()).toBe(8);
+      } finally {
+        releaseLong();
+      }
+      await upload;
+    });
+
+    // #2299: the workspace was read again for every unit, and who has access to it as well
+    it('should read the workspace and who has access once for all units of the upload', async () => {
+      (unitService.createForImport as jest.Mock).mockImplementation(async (_, unit) => Number(unit.key.substring(1)));
+      (workspaceRepository.findOne as jest.Mock)
+        .mockResolvedValue({ settings: { defaultSchemer: 's@1' } } as Workspace);
+      const files = [1, 2, 3].map(i => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
+
+      await service.uploadFiles(1, files);
+
+      expect(workspaceRepository.findOne).toHaveBeenCalledTimes(1);
+      expect(unitService.userIdsOfWorkspace).toHaveBeenCalledTimes(1);
+      expect((unitService.createForImport as jest.Mock).mock.calls.map(([, , userIds]) => userIds))
+        .toEqual([[7], [7], [7]]);
+      expect((unitService.storeImportedProperties as jest.Mock).mock.calls.map(([, properties]) => properties.schemer))
+        .toEqual(['s@1', 's@1', 's@1']);
     });
 
     // Comments and notes on an item follow it to the uuid the import gives it.
     it('should import the comments and notes of a unit, linked to its imported items', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
       const lookups = [{ oldUuid: 'old', newUuid: 'new' }];
       (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockResolvedValue(lookups);
@@ -171,7 +246,7 @@ describe('WorkspaceImportService', () => {
         buildFile('U1.vomd', 'application/octet-stream', JSON.stringify({ profiles: [], items: [{ uuid: 'old' }] })),
         buildFile('U1.vouc', 'application/octet-stream', JSON.stringify([{ body: 'Kommentar', itemUuids: ['old'] }])),
         buildFile('U1.vorn', 'application/octet-stream', JSON.stringify([{ tagId: 't', content: 'Notiz' }]))
-      ], user);
+      ]);
 
       expect(result.messages).toEqual([]);
       expect(unitCommentService.createComments).toHaveBeenCalledWith(
@@ -192,8 +267,8 @@ describe('WorkspaceImportService', () => {
       });
 
       it('should import the XML and JSON units in it, with the files they refer to', async () => {
-        (unitService.create as jest.Mock).mockImplementation(async (_, unit) => (unit.key === 'U1' ? 10 : 11));
-        (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+        (unitService.createForImport as jest.Mock).mockImplementation(async (_, unit) => (unit.key === 'U1' ? 10 : 11));
+        (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
         const zip = new AdmZip();
         zip.addFile('U1.xml', Buffer.from(
           '<Unit><Metadata><Id>U1</Id></Metadata><DefinitionRef player="p">U1.voud</DefinitionRef></Unit>'
@@ -201,12 +276,13 @@ describe('WorkspaceImportService', () => {
         zip.addFile('U1.voud', Buffer.from('{"definition":1}'));
         zip.addFile('U2.json', Buffer.from(jsonIndex('U2')));
 
-        const result = await service.uploadFiles(1, [zipFile(zip.toBuffer())], user);
+        const result = await service.uploadFiles(1, [zipFile(zip.toBuffer())]);
 
         expect(result.messages).toEqual([]);
-        expect((unitService.create as jest.Mock).mock.calls.map(([, unit]) => unit.key).sort()).toEqual(['U1', 'U2']);
-        expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
-          10, expect.objectContaining({ definition: '{"definition":1}' }), null, undefined
+        expect((unitService.createForImport as jest.Mock).mock.calls.map(([, unit]) => unit.key).sort())
+          .toEqual(['U1', 'U2']);
+        expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(
+          10, expect.objectContaining({ definition: '{"definition":1}' }), undefined
         );
       });
 
@@ -223,28 +299,28 @@ describe('WorkspaceImportService', () => {
         };
 
         beforeEach(() => {
-          (unitService.create as jest.Mock).mockResolvedValue(10);
-          (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+          (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+          (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
         });
 
         it('should take the package as part of the unit when the studio has it, and install nothing', async () => {
           resourcePackageService.isServed.mockResolvedValue(true);
 
-          const result = await service.uploadFiles(1, [exportWithPackage('GeoGebra.itcr.zip')], user);
+          const result = await service.uploadFiles(1, [exportWithPackage('GeoGebra.itcr.zip')]);
 
           expect(result.messages).toEqual([]);
           // whether it is served depends on the target workspace's group (#1358)
           expect(resourcePackageService.isServed).toHaveBeenCalledWith('GeoGebra.itcr.zip', 1);
           expect(resourcePackageService.create).not.toHaveBeenCalled();
-          expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(10, expect.objectContaining({
+          expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(10, expect.objectContaining({
             dependenciesToPlay: [{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }]
-          }), null, undefined);
+          }), undefined);
         });
 
         it('should say when the studio does not have the package, whatever its case', async () => {
           resourcePackageService.isServed.mockResolvedValue(false);
 
-          const result = await service.uploadFiles(1, [exportWithPackage('geogebra.ITCR.zip')], user);
+          const result = await service.uploadFiles(1, [exportWithPackage('geogebra.ITCR.zip')]);
 
           expect(result.messages).toEqual([{
             objectKey: 'export.zip/geogebra.ITCR.zip',
@@ -253,7 +329,7 @@ describe('WorkspaceImportService', () => {
         });
 
         it('should still report a package no unit names as ignored', async () => {
-          const result = await service.uploadFiles(1, [exportWithPackage('Other.itcr.zip')], user);
+          const result = await service.uploadFiles(1, [exportWithPackage('Other.itcr.zip')]);
 
           expect(result.messages).toEqual([{
             objectKey: 'export.zip/Other.itcr.zip', messageKey: 'unit-upload.api-warning.ignore-file'
@@ -261,33 +337,53 @@ describe('WorkspaceImportService', () => {
         });
       });
 
+      // #2299: unpacking a large zip took seconds in which the API answered no one
+      it('should let the API answer others between two entries', async () => {
+        const zip = new AdmZip();
+        ['U1', 'U2', 'U3'].forEach(key => zip.addFile(`${key}.xml`, Buffer.from(xmlUnit(key))));
+        let uploading = true;
+        let turns = 0;
+        let turnsBeforeImport = -1;
+        const otherRequest = () => { turns += 1; if (uploading) setImmediate(otherRequest); };
+        (unitService.createForImport as jest.Mock).mockImplementation(async () => {
+          if (turnsBeforeImport < 0) turnsBeforeImport = turns;
+          return 0;
+        });
+
+        setImmediate(otherRequest);
+        await service.uploadFiles(1, [zipFile(zip.toBuffer())]);
+        uploading = false;
+
+        expect(turnsBeforeImport).toBeGreaterThanOrEqual(3);
+      });
+
       it('should report a zip that cannot be read', async () => {
-        const result = await service.uploadFiles(1, [zipFile(Buffer.from('no zip'))], user);
+        const result = await service.uploadFiles(1, [zipFile(Buffer.from('no zip'))]);
 
         expect(result.messages).toEqual([{ objectKey: 'export.zip', messageKey: 'unit-upload.api-error.zip' }]);
-        expect(unitService.create).not.toHaveBeenCalled();
+        expect(unitService.createForImport).not.toHaveBeenCalled();
       });
     });
 
     it('should prefer JSON over XML for the same unit key', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       const result = await service.uploadFiles(1, [
         buildFile('unit01.xml', 'text/xml', xmlUnit('UNIT01')),
         buildFile('unit01.json', 'application/json', jsonIndex('UNIT01'))
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(0);
-      expect(unitService.create).toHaveBeenCalledTimes(1);
+      expect(unitService.createForImport).toHaveBeenCalledTimes(1);
     });
 
     // An export with test takers carries the Testcenter's booklet and test-taker files. Imported
     // back, the booklet became an empty unit and the test-taker file raised a warning (#1710).
     it('should pass over the booklet and test-taker files of an export', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       const result = await service.uploadFiles(1, [
@@ -302,18 +398,18 @@ describe('WorkspaceImportService', () => {
           'text/xml',
           '<Testtakers><Metadata/><Group id="booklet1_group"/></Testtakers>'
         )
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(0);
-      expect(unitService.create).toHaveBeenCalledTimes(1);
-      expect(unitService.create).toHaveBeenCalledWith(1, { key: 'UNIT01', name: 'L' }, user, true);
+      expect(unitService.createForImport).toHaveBeenCalledTimes(1);
+      expect(unitService.createForImport).toHaveBeenCalledWith(1, { key: 'UNIT01', name: 'L' }, [7]);
     });
 
     // A definition without a file of its own was dropped together with its variables (#1839).
     describe('with an inline definition', () => {
       beforeEach(() => {
-        (unitService.create as jest.Mock).mockResolvedValue(10);
-        (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+        (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+        (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
         (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
       });
 
@@ -323,16 +419,15 @@ describe('WorkspaceImportService', () => {
             '<Definition player="p@1.0">{"content":1}</Definition>' +
             '<BaseVariables><Variable id="v1" type="string" format="" nullable="false" multiple="false"/>' +
             '</BaseVariables></Unit>')
-        ], user);
+        ]);
 
         expect(result.messages).toHaveLength(0);
-        expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
+        expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(
           10,
           expect.objectContaining({
             definition: '{"content":1}',
             variables: [expect.objectContaining({ id: 'v1', type: 'string' })]
           }),
-          null,
           undefined
         );
       });
@@ -343,13 +438,12 @@ describe('WorkspaceImportService', () => {
             id: 'UNIT01',
             userInterface: { player: 'p@1.0', definition: '{"content":1}', isDefinitionInline: true }
           }))
-        ], user);
+        ]);
 
         expect(result.messages).toHaveLength(0);
-        expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
+        expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(
           10,
           expect.objectContaining({ definition: '{"content":1}' }),
-          null,
           undefined
         );
       });
@@ -358,20 +452,20 @@ describe('WorkspaceImportService', () => {
         await service.uploadFiles(1, [
           buildFile('unit01.xml', 'text/xml', '<Unit><Metadata><Id>UNIT01</Id><Label>L</Label></Metadata>' +
             '<Definition player="p@1.0"/></Unit>')
-        ], user);
+        ]);
 
-        expect(unitDefinitionService.patchDefinition).not.toHaveBeenCalled();
+        expect(unitDefinitionService.storeImportedDefinition).not.toHaveBeenCalled();
       });
     });
 
     // A file may name the date of a definition or scheme it does not bring. Set with the properties, it
     // stood beside "no coding scheme" in the unit and went out with every export (#2261).
     describe('the dates of definition and scheme (#2261)', () => {
-      const propertiesOf = (call: number) => (unitService.patchUnitProperties as jest.Mock).mock.calls[call][1];
+      const propertiesOf = (call: number) => (unitService.storeImportedProperties as jest.Mock).mock.calls[call][1];
 
       beforeEach(() => {
-        (unitService.create as jest.Mock).mockResolvedValueOnce(10).mockResolvedValueOnce(11);
-        (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+        (unitService.createForImport as jest.Mock).mockResolvedValueOnce(10).mockResolvedValueOnce(11);
+        (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
         (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
       });
 
@@ -384,14 +478,14 @@ describe('WorkspaceImportService', () => {
             userInterface: { player: 'p@1.0', modifiedAt: '2024-01-22T11:50:50.210Z' },
             codingScheme: { id: 'missing.vocs.json', modifiedAt: '2024-01-22T11:50:50.210Z' }
           }))
-        ], user);
+        ]);
 
         [0, 1].forEach(call => {
           expect(propertiesOf(call)).not.toHaveProperty('lastChangedDefinition');
           expect(propertiesOf(call)).not.toHaveProperty('lastChangedScheme');
         });
-        expect(unitDefinitionService.patchDefinition).not.toHaveBeenCalled();
-        expect(unitDefinitionService.patchScheme).not.toHaveBeenCalled();
+        expect(unitDefinitionService.storeImportedDefinition).not.toHaveBeenCalled();
+        expect(unitDefinitionService.storeImportedScheme).not.toHaveBeenCalled();
       });
 
       it('should store the dates of a definition and scheme the file brings with them', async () => {
@@ -403,18 +497,16 @@ describe('WorkspaceImportService', () => {
             '</Unit>'),
           buildFile('unit01.voud', 'application/octet-stream', '{"content":1}'),
           buildFile('unit01.vocs', 'application/octet-stream', scheme)
-        ], user);
+        ]);
 
-        expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
+        expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(
           10,
           expect.objectContaining({ definition: '{"content":1}' }),
-          null,
           new Date('2025-12-19T19:13:44.574Z')
         );
-        expect(unitDefinitionService.patchScheme).toHaveBeenCalledWith(
+        expect(unitDefinitionService.storeImportedScheme).toHaveBeenCalledWith(
           10,
           expect.objectContaining({ scheme }),
-          null,
           new Date('2024-01-22T11:50:05.750Z')
         );
       });
@@ -423,9 +515,9 @@ describe('WorkspaceImportService', () => {
     it('should still warn about an XML file that is neither a unit nor a Testcenter file', async () => {
       const result = await service.uploadFiles(1, [
         buildFile('other.xml', 'text/xml', '<Something><Metadata><Id>X</Id></Metadata></Something>')
-      ], user);
+      ]);
 
-      expect(unitService.create).not.toHaveBeenCalled();
+      expect(unitService.createForImport).not.toHaveBeenCalled();
       expect(result.messages).toEqual([{
         objectKey: 'other.xml',
         messageKey: 'unit-upload.api-warning.xml-parse'
@@ -435,7 +527,7 @@ describe('WorkspaceImportService', () => {
     it('should report unreferenced JSON that is not a valid unit index as ignored', async () => {
       const result = await service.uploadFiles(1, [
         buildFile('broken.json', 'application/json', JSON.stringify({ notId: 'something' }))
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(1);
       expect(result.messages[0].messageKey).toBe('unit-upload.api-warning.ignore-file');
@@ -444,15 +536,15 @@ describe('WorkspaceImportService', () => {
     it('should not warn for companion JSON files that are not unit indices', async () => {
       const result = await service.uploadFiles(1, [
         buildFile('unit01.vocs.json', 'application/json', JSON.stringify({ something: 'else' }))
-      ], user);
+      ]);
 
       expect(result.messages.every(m => m.messageKey !== 'unit-upload.api-warning.json-parse')).toBe(true);
     });
 
     it('should import companion files with arbitrary names when the index references them', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitDefinitionService.patchScheme as jest.Mock).mockResolvedValue(undefined);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitDefinitionService.storeImportedScheme as jest.Mock).mockResolvedValue(undefined);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       const schemeContent = JSON.stringify({ variableCodings: [] });
@@ -461,22 +553,21 @@ describe('WorkspaceImportService', () => {
           codingScheme: { id: 'scheme.json', type: 'iqb-coding-scheme' }
         })),
         buildFile('scheme.json', 'application/json', schemeContent)
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(0);
-      expect(unitDefinitionService.patchScheme).toHaveBeenCalledWith(
+      expect(unitDefinitionService.storeImportedScheme).toHaveBeenCalledWith(
         10,
         expect.objectContaining({ scheme: schemeContent }),
-        null,
         undefined
       );
     });
 
     // The scheme endpoint refuses such a scheme, and its exception failed the whole upload (#1986).
     it('should report a scheme without a list of codings and import the rest of the unit', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
-      (unitDefinitionService.patchScheme as jest.Mock)
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
+      (unitDefinitionService.storeImportedScheme as jest.Mock)
         .mockRejectedValue(new BadRequestException('The coding scheme has no list of variable codings'));
 
       const result = await service.uploadFiles(1, [
@@ -486,13 +577,13 @@ describe('WorkspaceImportService', () => {
         })),
         buildFile('unit01.voud', 'application/octet-stream', '{"type":"aspect-unit-definition"}'),
         buildFile('unit01.vocs.json', 'application/json', '{"version":"3.0"}')
-      ], user);
+      ]);
 
       expect(result.messages).toEqual([
         { objectKey: 'unit01.vocs.json', messageKey: 'unit-upload.api-warning.coding-scheme' }
       ]);
-      expect(unitDefinitionService.patchScheme).not.toHaveBeenCalled();
-      expect(unitDefinitionService.patchDefinition).toHaveBeenCalled();
+      expect(unitDefinitionService.storeImportedScheme).not.toHaveBeenCalled();
+      expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalled();
     });
 
     // The JSON format names no schemer, and an XML file may leave it out: such a unit gets the default of
@@ -500,13 +591,13 @@ describe('WorkspaceImportService', () => {
     describe('the schemer', () => {
       const xmlWithScheme = (attributes: string) => '<Unit><Metadata><Id>U1</Id><Label>L</Label></Metadata>' +
         `<CodingSchemeRef ${attributes}>U1.vocs</CodingSchemeRef></Unit>`;
-      const importedSchemer = () => (unitService.patchUnitProperties as jest.Mock).mock.calls[0][1].schemer;
+      const importedSchemer = () => (unitService.storeImportedProperties as jest.Mock).mock.calls[0][1].schemer;
       const givenDefault = (defaultSchemer?: string) => (workspaceRepository.findOne as jest.Mock)
         .mockResolvedValue({ settings: { defaultSchemer } } as Workspace);
 
       beforeEach(() => {
-        (unitService.create as jest.Mock).mockResolvedValue(10);
-        (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+        (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+        (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       });
 
       it.each([
@@ -516,7 +607,7 @@ describe('WorkspaceImportService', () => {
       ])('should give %s the default schemer of the workspace', async (_, file) => {
         givenDefault('iqb-schemer@2.9');
 
-        await service.uploadFiles(1, [file], user);
+        await service.uploadFiles(1, [file]);
 
         expect(importedSchemer()).toBe('iqb-schemer@2.9');
       });
@@ -526,7 +617,7 @@ describe('WorkspaceImportService', () => {
 
         const file = buildFile('U1.xml', 'text/xml', xmlWithScheme('schemer="iqb-schemer@1.5"'));
 
-        await service.uploadFiles(1, [file], user);
+        await service.uploadFiles(1, [file]);
 
         expect(importedSchemer()).toBe('iqb-schemer@1.5');
       });
@@ -534,15 +625,15 @@ describe('WorkspaceImportService', () => {
       it('should leave the schemer empty in a workspace without a default', async () => {
         givenDefault(undefined);
 
-        await service.uploadFiles(1, [buildFile('U1.json', 'application/json', jsonIndex('U1'))], user);
+        await service.uploadFiles(1, [buildFile('U1.json', 'application/json', jsonIndex('U1'))]);
 
         expect(importedSchemer()).toBeFalsy();
       });
     });
 
     it('should warn when definition file referenced in index is missing from upload', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       const result = await service.uploadFiles(1, [
@@ -551,7 +642,7 @@ describe('WorkspaceImportService', () => {
           'application/json',
           jsonIndex('UNIT01', { userInterface: { player: 'p', definition: 'unit01.voud' } })
         )
-      ], user);
+      ]);
 
       expect(result.messages.some(m => m.messageKey === 'unit-upload.api-warning.missing-file')).toBe(true);
     });
@@ -566,9 +657,9 @@ describe('WorkspaceImportService', () => {
       }];
       const vovaContent = JSON.stringify({ baseVariables, derivedVariables: [] });
 
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitDefinitionService.patchDefinition as jest.Mock).mockResolvedValue(undefined);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitDefinitionService.storeImportedDefinition as jest.Mock).mockResolvedValue(undefined);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       await service.uploadFiles(1, [
@@ -578,20 +669,19 @@ describe('WorkspaceImportService', () => {
         })),
         buildFile('unit01.voud', 'application/octet-stream', '<definition/>'),
         buildFile('unit01.vova.json', 'application/json', vovaContent)
-      ], user);
+      ]);
 
-      expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
+      expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(
         10,
         expect.objectContaining({ variables: baseVariables }),
-        null,
         undefined
       );
     });
 
     // JSON exports of units the XML import had given the text "false" carry it on (#1987).
     it('should store a valuesComplete from vova.json given as text as a boolean', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
 
       await service.uploadFiles(1, [
         buildFile('unit01.json', 'application/json', jsonIndex('UNIT01', {
@@ -600,20 +690,19 @@ describe('WorkspaceImportService', () => {
         })),
         buildFile('unit01.voud', 'application/octet-stream', '<definition/>'),
         buildFile('unit01.vova.json', 'application/json', '{"baseVariables":[{"id":"V1","valuesComplete":"false"}]}')
-      ], user);
+      ]);
 
-      expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
+      expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(
         10,
         expect.objectContaining({ variables: [{ id: 'V1', valuesComplete: false }] }),
-        null,
         undefined
       );
     });
 
     it('should hand the definition type of the index on with the definition (#1368)', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitDefinitionService.patchDefinition as jest.Mock).mockResolvedValue(undefined);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitDefinitionService.storeImportedDefinition as jest.Mock).mockResolvedValue(undefined);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       await service.uploadFiles(1, [
@@ -621,22 +710,21 @@ describe('WorkspaceImportService', () => {
           userInterface: { player: 'p', definition: 'unit01.voud', type: 'aspect-unit-definition@4.12.0' }
         })),
         buildFile('unit01.voud', 'application/octet-stream', '<definition/>')
-      ], user);
+      ]);
 
-      expect(unitDefinitionService.patchDefinition).toHaveBeenCalledWith(
+      expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(
         10,
         expect.objectContaining({
           definition: '<definition/>',
           definitionType: 'aspect-unit-definition@4.12.0'
         }),
-        null,
         undefined
       );
     });
 
     it('should import vomd (unit-metadata@0.1) and voit (unit-items@0.2) files', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
@@ -666,7 +754,7 @@ describe('WorkspaceImportService', () => {
         })),
         buildFile('unit01.vomd.json', 'application/json', vomdContent),
         buildFile('unit01.voit.json', 'application/json', voitContent)
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(0);
       expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(10, {
@@ -695,8 +783,8 @@ describe('WorkspaceImportService', () => {
     });
 
     it('should still import a legacy raw vomd blob with embedded items', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
@@ -710,7 +798,7 @@ describe('WorkspaceImportService', () => {
           metadata: { id: 'unit01.vomd.json', type: 'metadata-values' }
         })),
         buildFile('unit01.vomd.json', 'application/json', legacyVomd)
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(0);
       expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(10, {
@@ -720,32 +808,32 @@ describe('WorkspaceImportService', () => {
     });
 
     it('should adopt the unit uuid from the index when present', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       await service.uploadFiles(1, [
         buildFile('unit01.json', 'application/json', jsonIndex('UNIT01', { uuid: 'imported-unit-uuid' }))
-      ], user);
+      ]);
 
       expect(unitService.adoptUuidIfFree).toHaveBeenCalledWith(10, 'imported-unit-uuid');
     });
 
     it('should not try to adopt a uuid when the index has none', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       await service.uploadFiles(1, [
         buildFile('unit01.json', 'application/json', jsonIndex('UNIT01'))
-      ], user);
+      ]);
 
       expect(unitService.adoptUuidIfFree).not.toHaveBeenCalled();
     });
 
     it('should warn and continue when a companion JSON file is broken', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
@@ -756,19 +844,19 @@ describe('WorkspaceImportService', () => {
         })),
         buildFile('unit01.vomd.json', 'application/json', '{ "metadata": broken !!!'),
         buildFile('unit01.voit.json', 'application/json', '[{ "id": "X", broken !!!')
-      ], user);
+      ]);
 
       const parseWarnings = result.messages
         .filter(m => m.messageKey === 'unit-upload.api-warning.json-parse')
         .map(m => m.objectKey);
       expect(parseWarnings).toEqual(expect.arrayContaining(['unit01.vomd.json', 'unit01.voit.json']));
-      expect(unitService.create).toHaveBeenCalledTimes(1);
+      expect(unitService.createForImport).toHaveBeenCalledTimes(1);
       expect(unitMetadataService.copyItemsWithMetadata).not.toHaveBeenCalled();
     });
 
     it('should import remaining blocks when only one companion file is broken', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
@@ -780,7 +868,7 @@ describe('WorkspaceImportService', () => {
         })),
         buildFile('unit01.vomd.json', 'application/json', '{ broken'),
         buildFile('unit01.voit.json', 'application/json', voitContent)
-      ], user);
+      ]);
 
       expect(result.messages.map(m => m.objectKey)).toEqual(['unit01.vomd.json']);
       expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(10, expect.objectContaining({
@@ -789,8 +877,8 @@ describe('WorkspaceImportService', () => {
     });
 
     it('should clear legacy items when the items file is legitimately empty', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
@@ -802,7 +890,7 @@ describe('WorkspaceImportService', () => {
         })),
         buildFile('unit01.vomd.json', 'application/json', legacyBlob),
         buildFile('unit01.voit.json', 'application/json', '[]')
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(0);
       expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(10, expect.objectContaining({
@@ -815,22 +903,22 @@ describe('WorkspaceImportService', () => {
         buildFile('_export-report.json', 'application/json', JSON.stringify({
           messages: [{ unitKey: 'U1', messageKey: 'dropped-content.metadata-not-exported' }]
         }))
-      ], user);
+      ]);
 
       expect(result.messages).toHaveLength(0);
-      expect(unitService.create).not.toHaveBeenCalled();
+      expect(unitService.createForImport).not.toHaveBeenCalled();
     });
 
     it('should warn when the items file referenced in the index is missing from the upload', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       const result = await service.uploadFiles(1, [
         buildFile('unit01.json', 'application/json', jsonIndex('UNIT01', {
           items: { id: 'unit01.voit.json', type: 'unit-items@0.2' }
         }))
-      ], user);
+      ]);
 
       expect(result.messages).toEqual([{
         objectKey: 'unit01.voit.json',
@@ -839,8 +927,8 @@ describe('WorkspaceImportService', () => {
     });
 
     it('does not warn when imported vocabulary entries carry an annotation (it is now persisted)', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
@@ -862,7 +950,7 @@ describe('WorkspaceImportService', () => {
           metadata: { id: 'unit01.vomd.json', type: 'unit-metadata@0.1' }
         })),
         buildFile('unit01.vomd.json', 'application/json', vomdContent)
-      ], user);
+      ]);
 
       expect(result.messages.some(
         message => message.messageKey === 'unit-upload.api-warning.annotation-dropped'
@@ -870,15 +958,15 @@ describe('WorkspaceImportService', () => {
     });
 
     it('should warn when coding scheme file referenced in index is missing from upload', async () => {
-      (unitService.create as jest.Mock).mockResolvedValue(10);
-      (unitService.patchUnitProperties as jest.Mock).mockResolvedValue([]);
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
       const result = await service.uploadFiles(1, [
         buildFile('unit01.json', 'application/json', jsonIndex('UNIT01', {
           codingScheme: { id: 'unit01.vocs.json', type: 'iqb-coding-scheme' }
         }))
-      ], user);
+      ]);
 
       expect(result.messages.some(m => m.messageKey === 'unit-upload.api-warning.missing-file')).toBe(true);
     });

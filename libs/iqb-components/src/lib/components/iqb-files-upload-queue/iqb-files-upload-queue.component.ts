@@ -5,6 +5,7 @@ import {
   HttpContext, HttpErrorResponse, HttpHeaders, HttpParams
 } from '@angular/common/http';
 import { MatButton } from '@angular/material/button';
+import { TranslateModule } from '@ngx-translate/core';
 import { IqbFilesUploadComponent } from '../iqb-files-upload/iqb-files-upload.component';
 import { UploadStatus } from '../../enums/upload-status.enum';
 import { UploadSlots } from '../../utils/upload-slots';
@@ -18,7 +19,7 @@ import { UploadSlots } from '../../utils/upload-slots';
   selector: 'iqb-files-upload-queue',
   templateUrl: 'iqb-files-upload-queue.component.html',
   exportAs: 'iqbFilesUploadQueue',
-  imports: [IqbFilesUploadComponent, MatButton]
+  imports: [IqbFilesUploadComponent, MatButton, TranslateModule]
 })
 export class IqbFilesUploadQueueComponent implements OnDestroy {
   @ViewChildren(IqbFilesUploadComponent) fileUploads: QueryList<IqbFilesUploadComponent> | undefined;

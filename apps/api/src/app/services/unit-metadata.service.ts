@@ -101,21 +101,25 @@ export class UnitMetadataService {
   }
 
   async addMetadata(unitId: number, metadata: UnitMetadataDto, manager?: EntityManager): Promise<number> {
-    metadata.unitId = unitId;
+    const newMetadata = this.repo(manager).create(UnitMetadataService.newRow(unitId, metadata, new Date()));
+    await this.repo(manager).save(newMetadata);
+    return newMetadata.id;
+  }
+
+  /**
+   * A new metadata row of the unit. created_at and changed_at are NOT NULL columns without a DB default and the
+   * client cannot supply them (the profile form re-emits without them), so they are set here -- otherwise the
+   * INSERT violates NOT NULL. `order` defaults to -1 (hidden) when the client omits it.
+   */
+  private static newRow(unitId: number, metadata: UnitMetadataDto, now: Date): Omit<UnitMetadataDto, 'id'> {
     const { id, ...metadataWithoutId } = metadata;
-    // created_at and changed_at are NOT NULL columns without a DB default and the
-    // client cannot supply them (the profile form re-emits without them), so they
-    // are set here — otherwise the INSERT violates NOT NULL. `order` defaults to
-    // -1 (hidden) when the client omits it.
-    const now = new Date();
-    const newItemMetadata = this.repo(manager).create({
+    return {
       ...metadataWithoutId,
+      unitId,
       order: metadataWithoutId.order ?? HIDDEN_PROFILE_ORDER,
       createdAt: metadataWithoutId.createdAt ?? now,
       changedAt: now
-    });
-    await this.repo(manager).save(newItemMetadata);
-    return newItemMetadata.id;
+    };
   }
 
   /**
@@ -376,23 +380,25 @@ export class UnitMetadataService {
     ]);
   }
 
-  // Takes the internal write shape: id and unitItemUuid do not exist yet —
-  // addItem/addItemMetadata generate or discard them — hence the casts at the
-  // DTO boundary below.
+  /**
+   * The whole metadata of a unit just created, by the import or as a copy: its profiles, its items and their
+   * profiles, each with one statement, one after the other, and last the marker that the tables hold it (#2299).
+   * Each was written on its own before, every one in a transaction of its own. The items get new uuids; the
+   * lookup says which old one became which, for the comments and notes that name them.
+   *
+   * Takes the internal write shape: the ids and uuids it carries are replaced -- hence the casts at the DTO
+   * boundary below.
+   */
   async copyItemsWithMetadata(
     unitId: number,
     metadata: UnitMetadataValues
   ): Promise<ItemUuidLookup[]> {
-    const profiles = metadata.profiles || [];
-    await Promise.all(profiles
-      .map(profile => this.addMetadata(unitId, profile as UnitMetadataDto)));
-    const items = metadata.items || [];
-    const itemUuids = await Promise.all(items
-      .map(async item => ({
-        newUuid: await this.unitItemService
-          .addItem(unitId, item as unknown as UnitItemWithMetadataDto),
-        oldUuid: item.uuid
-      })));
+    const now = new Date();
+    const profiles = (metadata.profiles || []).map(profile => this.unitMetadataRepository
+      .create(UnitMetadataService.newRow(unitId, profile as UnitMetadataDto, now)));
+    if (profiles.length) await this.unitMetadataRepository.insert(profiles);
+    const itemUuids = await this.unitItemService
+      .addItemsOfNewUnit(unitId, (metadata.items || []) as unknown as UnitItemWithMetadataDto[]);
     await this.unitMetadataToDeleteService.upsertOneForUnit(unitId);
     return itemUuids;
   }

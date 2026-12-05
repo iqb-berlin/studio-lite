@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { InsertQueryBuilder, Repository, SelectQueryBuilder } from 'typeorm';
@@ -96,24 +97,23 @@ describe('UnitUserService', () => {
   });
 
   describe('patchUnitUserCommentsLastSeen', () => {
-    it('should update the timestamp of the given user if the unit user exists', async () => {
-      const unitId = 2;
+    // one statement writes the row, whether the user has one or not: a user without one kept seeing
+    // the comments as new (#2297)
+    it('should write the timestamp of the user for the unit, with a row if there is none', async () => {
       const date = new Date();
-      const unitUser = { userId: 1, unitId, lastSeenCommentChangedAt: new Date(2000, 1) } as UnitUser;
 
-      mockUnitUserRepository.findOne.mockResolvedValue(unitUser);
-      mockUnitUserRepository.save.mockResolvedValue({ ...unitUser, lastSeenCommentChangedAt: date });
+      await service.patchUnitUserCommentsLastSeen(2, 1, date);
 
-      await service.patchUnitUserCommentsLastSeen(unitId, 1, date);
-
-      expect(unitUserRepository.findOne).toHaveBeenCalledWith({ where: { userId: 1, unitId } });
-      expect(unitUserRepository.save).toHaveBeenCalledWith(expect.objectContaining({ lastSeenCommentChangedAt: date }));
+      expect(unitUserRepository.upsert).toHaveBeenCalledWith(
+        { unitId: 2, userId: 1, lastSeenCommentChangedAt: date },
+        ['unitId', 'userId']
+      );
     });
 
-    it('should do nothing if unit user does not exist', async () => {
-      mockUnitUserRepository.findOne.mockResolvedValue(null);
-      await service.patchUnitUserCommentsLastSeen(2, 1, new Date());
-      expect(unitUserRepository.save).not.toHaveBeenCalled();
+    it.each([undefined, null, 'gestern'])('should refuse a timestamp that is no date (%p)', async timestamp => {
+      await expect(service.patchUnitUserCommentsLastSeen(2, 1, timestamp as unknown as Date))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(unitUserRepository.upsert).not.toHaveBeenCalled();
     });
   });
 
@@ -141,6 +141,18 @@ describe('UnitUserService', () => {
       expect(packages[1]).toEqual([{ unitId: 1000, userId: 7, lastSeenCommentChangedAt: new Date(2022, 6) }]);
       // a row that is there stays
       expect(insert.orIgnore).toHaveBeenCalledTimes(2);
+    });
+
+    // #2299: the import wrote the row of each user on its own
+    it('should give each user a row with nothing seen for a new unit, in one statement', async () => {
+      await service.addUsersOfNewUnit(3, [7, 8, 7]);
+
+      expect(insert.values).toHaveBeenCalledTimes(1);
+      expect(insert.values).toHaveBeenCalledWith([
+        { unitId: 3, userId: 7, lastSeenCommentChangedAt: new Date(2022, 6) },
+        { unitId: 3, userId: 8, lastSeenCommentChangedAt: new Date(2022, 6) }
+      ]);
+      expect(mockUnitRepository.find).not.toHaveBeenCalled();
     });
 
     it('should write nothing for workspaces without units', async () => {

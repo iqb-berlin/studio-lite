@@ -15,10 +15,10 @@
     @if (status !== 1) {
       <span>
         @if (status === 3) {
-          <span class="file-info-error">{{statustext}}</span>
+          <span class="file-info-error">{{ statusText() }}</span>
         }
         @if (status !== 3) {
-          <span class="file-info">{{statustext}}</span>
+          <span class="file-info">{{ statusText() }}</span>
         }
       </span>
     }

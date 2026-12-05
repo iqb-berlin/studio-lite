@@ -13,6 +13,7 @@ import VeronaModule from '../entities/verona-module.entity';
 import { AdminVeronaModulesNotFoundException } from '../exceptions/admin-verona-modules-not-found.exception';
 import { VeronaModuleNewerInstalledException } from '../exceptions/verona-module-newer-installed.exception';
 import { isLowerVersion } from '../utils/module-version';
+import { uploadRejection } from '../exceptions/upload-rejection';
 
 /**
  * The installed Verona modules: listing them by type, handing out a module's file, and taking a
@@ -108,7 +109,9 @@ export class VeronaModulesService {
       if (veronaModuleMetadata) {
         if (allowedTypes &&
           !allowedTypes.some(t => veronaModuleTypesMatch(t, veronaModuleMetadata.type))) {
-          throw new NotAcceptableException('verona module type not accepted');
+          throw new NotAcceptableException(
+            uploadRejection('module-type-not-accepted', 'verona module type not accepted')
+          );
         }
         await this.install(
           VeronaModuleMetadataDto.getKey(veronaModuleMetadata),
@@ -119,7 +122,7 @@ export class VeronaModulesService {
         return;
       }
     }
-    throw new NotAcceptableException('verona module metadata invalid');
+    throw new NotAcceptableException(uploadRejection('module-metadata-invalid', 'verona module metadata invalid'));
   }
 
   /**

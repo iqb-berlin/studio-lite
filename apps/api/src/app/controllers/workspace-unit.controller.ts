@@ -29,6 +29,7 @@ import {
 } from '@nestjs/swagger';
 import {
   CodeBookContentSetting,
+  CodingBookRequestDto,
   CodingReportDto,
   CopyUnitDto,
   CreateUnitDto,
@@ -94,8 +95,8 @@ import { isCopyBody, isSubmissionBody } from '../utils/unit-request-body';
  * Those guards ask about the workspace of the path alone. That the units are in it is asked first,
  * by {@link UnitInWorkspaceGuard} for the unit in the path, by {@link UnitsInWorkspaceGuard} for
  * the units of the body and by {@link QueryUnitsInWorkspaceGuard} for the units deleted through the
- * query (#1775). The report that takes units from the query (`coding-book`) carries no such guard:
- * it reads the units of the workspace and drops any other id.
+ * query (#1775). The coding book, which takes its units from the query or the body, carries no such
+ * guard: it reads the units of the workspace and drops any other id.
  *
  * Where units cross into another workspace, that one is asked about as well: the target of a move
  * ({@link MoveTargetAccessGuard}, #1780), and the sources a copy takes its units from -- its path
@@ -218,6 +219,44 @@ export class WorkspaceUnitController {
       hasOnlyVarsWithCodes: hasOnlyVarsWithCodes,
       hideItemVarRelation: hideItemVarRelation
     };
+    return this.codingBookFile(workspaceId, options, ids);
+  }
+
+  /**
+   * The coding book as {@link downloadCodingBook} makes it, with the units and the content settings
+   * in the body. A POST that changes nothing: the ids of a large selection do not fit into the
+   * request line, which Node limits to 16 KB with the headers (#2300). The interface asks here; the
+   * GET stays for clients of the API outside it. Ids of units in another workspace are dropped.
+   */
+  @Post('coding-book')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, WorkspaceAccessGuard)
+  @ApiBearerAuth()
+  @ApiParam({ name: 'workspace_id', type: Number })
+  @ApiBody({ type: CodingBookRequestDto })
+  @ApiOkResponse()
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
+  @ApiInternalServerErrorResponse({ description: 'Internal error. ' })
+  @Header('Content-Disposition', 'attachment; filename="iqb-studio-coding-book.docx"')
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+  @ApiTags('workspace unit')
+  async downloadChosenCodingBook(
+    @WorkspaceId() workspaceId: number,
+    @Body('ids', new ParseArrayPipe({ items: Number })) ids: number[],
+    @Body('contentSetting') contentSetting: CodeBookContentSetting
+  ) {
+    return this.codingBookFile(
+      workspaceId,
+      { ...contentSetting, trainingRequirement: contentSetting?.trainingRequirement || 'all' },
+      ids
+    );
+  }
+
+  private async codingBookFile(
+    workspaceId: number,
+    options: CodeBookContentSetting,
+    ids: number[]
+  ): Promise<StreamableFile> {
     const file = await DownloadWorkspacesClass
       .getWorkspaceCodingBook(
         workspaceId,

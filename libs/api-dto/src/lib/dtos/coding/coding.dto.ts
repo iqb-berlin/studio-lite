@@ -85,6 +85,15 @@ export class CodeBookContentSetting implements SharedCodebookOptions {
   hasOnlyVarsWithCodes!: boolean;
 }
 
+/** What `POST workspaces/:id/units/coding-book` takes: the chosen units and what goes into the book (#2300). */
+export class CodingBookRequestDto {
+  @ApiProperty({ type: [Number] })
+  ids!: number[];
+
+  @ApiProperty({ type: CodeBookContentSetting })
+  contentSetting!: CodeBookContentSetting;
+}
+
 export class Missing {
   @ApiProperty()
   id!: string;

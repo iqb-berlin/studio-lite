@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import {
+  CodeBookContentSetting,
   RequestReportDto,
   UnitDefinitionDto,
   UnitPropertiesDto,
@@ -342,8 +343,9 @@ describe('WorkspaceBackendService', () => {
 
     expect(answers).toEqual([true, false, undefined]);
   });
-  it('sends training requirement and selection to the direct codebook endpoint', () => {
-    service.getCodingBook(1, '', {
+  // the ids of a large selection did not fit into the request line, and the book did not come (#2300)
+  it('should send the chosen units and the content settings in the body', () => {
+    const contentSetting: CodeBookContentSetting = {
       exportFormat: 'json',
       missingsProfile: '',
       hasOnlyManualCoding: true,
@@ -355,29 +357,13 @@ describe('WorkspaceBackendService', () => {
       showScore: true,
       hideItemVarRelation: true,
       trainingRequirement: 'not-required'
-    }, [7]).subscribe();
-    const request = httpMock.expectOne(req => req.url === `${serverUrl}workspaces/1/units/coding-book`);
-    expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('trainingRequirement')).toBe('not-required');
-    expect(request.request.params.getAll('id')).toEqual(['7']);
-    request.flush(new Blob(['[]']));
-  });
-
-  it('should ask for the codes of every training requirement when none is chosen', () => {
-    service.getCodingBook(1, '', {
-      exportFormat: 'json',
-      missingsProfile: '',
-      hasOnlyManualCoding: true,
-      hasGeneralInstructions: true,
-      hasDerivedVars: true,
-      hasClosedVars: false,
-      hasOnlyVarsWithCodes: true,
-      codeLabelToUpper: true,
-      showScore: true,
-      hideItemVarRelation: true
-    }, [7]).subscribe();
-    const request = httpMock.expectOne(req => req.url === `${serverUrl}workspaces/1/units/coding-book`);
-    expect(request.request.params.get('trainingRequirement')).toBe('all');
+    };
+    const chosen = Array.from({ length: 2000 }, (_, index) => 100000 + index);
+    service.getCodingBook(1, '', contentSetting, chosen).subscribe();
+    const request = httpMock.expectOne(`${serverUrl}workspaces/1/units/coding-book`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.urlWithParams).toBe(`${serverUrl}workspaces/1/units/coding-book`);
+    expect(request.request.body).toEqual({ ids: chosen, contentSetting });
     request.flush(new Blob(['[]']));
   });
 

@@ -144,6 +144,34 @@ describe('What the reports and the unit list read of the units of a workspace', 
     });
   });
 
+  // The interface sends the ids in the body. In the request line of the GET, a selection of about
+  // 1,500 six-digit ids was refused with 431, as Node takes no more than 16 KB with the headers (#2300).
+  describe('POST /api/workspaces/{workspace_id}/units/coding-book', () => {
+    it('200 positive test: should hold the chosen units of the workspace out of 2,000 ids', () => {
+      const ofNoUnit = Array.from({ length: 2000 }, (_, index) => 900000 + index);
+      const chosen = [unitC, unitD, unitA].map(unit => Number(unitIds[unit.shortname]));
+      cy.requestWorkspaceAPI('POST', `${ids.wsId}/units/coding-book`, tokens.developer, {
+        ids: [...chosen, ...ofNoUnit],
+        contentSetting: {
+          exportFormat: 'json',
+          missingsProfile: '',
+          hasOnlyManualCoding: false,
+          hasOnlyVarsWithCodes: false,
+          hasGeneralInstructions: false,
+          hasDerivedVars: false,
+          hasClosedVars: false,
+          showScore: false,
+          hideItemVarRelation: false,
+          codeLabelToUpper: false
+        }
+      }).then(resp => {
+        expect(resp.status).to.equal(200);
+        const book = (typeof resp.body === 'string' ? JSON.parse(resp.body) : resp.body) as { key: string }[];
+        expect(book.map(({ key }) => key)).to.deep.equal([unitA.shortname, unitC.shortname]);
+      });
+    });
+  });
+
   describe('GET /api/workspaces/{workspace_id}/units with the timestamps of the comments', () => {
     it('200 positive test: should date the last comment of someone else on each unit, and not one\'s own', () => {
       const byAdmin = '<p>Vom Admin (#2288)</p>';
@@ -257,7 +285,8 @@ describe('What the reports and the unit list read of the units of a workspace', 
     });
   });
 
-  // Last, as it changes who is in the workspace
+  // Near the end, as it changes who is in the workspace. It ends with the developer back in it, as
+  // the block after it expects.
   describe('PATCH /api/workspaces/{workspace_id}/access', () => {
     const seen = '2026-03-03T10:00:00.000Z';
     const access = (withDeveloper: boolean): AccessUser[] => [
@@ -285,6 +314,53 @@ describe('What the reports and the unit list read of the units of a workspace', 
       lastSeenOfDeveloper().then(resp => {
         expect(resp.status).to.equal(200);
         expect(resp.body).not.to.equal(seen);
+      });
+    });
+  });
+
+  // A unit moved in from a workspace the user is not in comes without a row of what they have seen.
+  // Reading its comments wrote none, and they stayed new for good (#2297). Last, as it takes the
+  // developer out of the second workspace.
+  describe('PATCH /api/workspaces/{workspace_id}/units/{unit_id}/comments on a unit moved in', () => {
+    const unitE: UnitData = { shortname: 'R2297E', name: 'Verschoben', group: '' };
+    const timeOf = (date?: Date) => new Date(date ?? 0).getTime();
+    const unitEInList = () => cy
+      .requestWorkspaceAPI('GET', `${ids.wsId}/units?withLastSeenCommentTimeStamp=true`, tokens.developer)
+      .then(resp => {
+        expect(resp.status).to.equal(200);
+        return (resp.body as UnitInListDto[]).find(unit => unit.key === unitE.shortname);
+      });
+
+    before(() => {
+      cy.setUsersOfWsAPI(ids.secondaryWsId, [{ id: userIds.admin, access: AccessLevel.Admin }], tokens.admin)
+        .its('status').should('equal', 200);
+      createUnit(ids.secondaryWsId, unitE);
+      cy.then(() => {
+        cy.postCommentAPI(
+          ids.secondaryWsId,
+          unitIds[unitE.shortname],
+          { body: '<p>Vor dem Verschieben (#2297)</p>', userName: 'Admin' },
+          tokens.admin
+        ).its('status').should('equal', 201);
+        cy.moveToAPI(ids.secondaryWsId, ids.wsId, unitIds[unitE.shortname], tokens.admin)
+          .its('status').should('equal', 200);
+      });
+    });
+
+    it('200 positive test: should no longer show the comments as new once the user has read them', () => {
+      unitEInList().then(unit => {
+        expect(timeOf(unit?.lastCommentChangedAt), 'new before reading')
+          .to.be.greaterThan(timeOf(unit?.lastSeenCommentChangedAt));
+        cy.requestWorkspaceAPI(
+          'PATCH',
+          `${unitPath(unitE)}/comments`,
+          tokens.developer,
+          { userId: Number(userIds.developer), lastSeenCommentChangedAt: unit?.lastCommentChangedAt }
+        ).its('status').should('equal', 200);
+      });
+      unitEInList().then(unit => {
+        expect(timeOf(unit?.lastSeenCommentChangedAt), 'seen after reading')
+          .to.equal(timeOf(unit?.lastCommentChangedAt));
       });
     });
   });

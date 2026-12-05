@@ -43,8 +43,6 @@ import { UnitDefinitionService } from '../services/unit-definition.service';
 import { VeronaModulesService } from '../services/verona-modules.service';
 import { SettingService } from '../services/setting.service';
 import { UsersService } from '../services/users.service';
-import UserEntity from '../entities/user.entity';
-import { User } from '../decorators/user.decorator';
 import { UnitCommentService } from '../services/unit-comment.service';
 import { UnitRichNoteService } from '../services/unit-rich-note.service';
 import { ResourcePackageService } from '../services/resource-package.service';
@@ -246,9 +244,8 @@ export class WorkspaceController {
   @ApiForbiddenResponse({ description: 'Forbidden. No sufficient privileges to upload units in the workspace.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error. ' })
   async addUnitFiles(@WorkspaceId() workspaceId: number,
-    @User() user: UserEntity,
     @UploadedFiles() files): Promise<RequestReportDto> {
-    return this.workspaceImportService.uploadFiles(workspaceId, files, user);
+    return this.workspaceImportService.uploadFiles(workspaceId, files);
   }
 
   @Patch('settings')

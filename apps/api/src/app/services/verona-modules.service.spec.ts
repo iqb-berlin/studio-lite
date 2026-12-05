@@ -201,8 +201,15 @@ describe('VeronaModulesService', () => {
       expect(mockManager.upsert).not.toHaveBeenCalled();
     });
 
-    it('rejects a metadata type that is not in allowedTypes', async () => {
-      await expect(service.upload(buildModuleBuffer('EDITOR'), ['player'])).rejects.toThrow();
+    // The upload page names the reason in the language of the interface (#2318)
+    it('rejects a metadata type that is not in allowedTypes, and says why', async () => {
+      const refusal = service.upload(buildModuleBuffer('EDITOR'), ['player']);
+
+      await expect(refusal).rejects.toThrow(NotAcceptableException);
+      await expect(refusal).rejects.toMatchObject({
+        message: 'verona module type not accepted',
+        response: { reason: 'module-type-not-accepted' }
+      });
       expect(mockManager.upsert).not.toHaveBeenCalled();
     });
 
@@ -212,7 +219,13 @@ describe('VeronaModulesService', () => {
       ['metadata that are no JSON', '<html><head><script type="application/ld+json">{"id": </script></head></html>'],
       ['metadata that are null', '<html><head><script type="application/ld+json">null</script></head></html>']
     ])('rejects a file with %s as invalid metadata', async (_, html) => {
-      await expect(service.upload(Buffer.from(html))).rejects.toThrow(NotAcceptableException);
+      const refusal = service.upload(Buffer.from(html));
+
+      await expect(refusal).rejects.toThrow(NotAcceptableException);
+      await expect(refusal).rejects.toMatchObject({
+        message: 'verona module metadata invalid',
+        response: { reason: 'module-metadata-invalid' }
+      });
       expect(mockManager.upsert).not.toHaveBeenCalled();
     });
   });

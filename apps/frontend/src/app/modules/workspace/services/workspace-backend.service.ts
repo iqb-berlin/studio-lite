@@ -8,6 +8,7 @@ import {
   MissingsProfilesDto,
   CodingReportDto,
   CodeBookContentSetting,
+  CodingBookRequestDto,
   CreateReviewDto,
   CreateUnitDto,
   RequestReportDto,
@@ -211,22 +212,10 @@ export class WorkspaceBackendService {
   getCodingBook(workspaceId: number, missingsProfile:string, contentOptions: CodeBookContentSetting,
                 unitList:number[]): Observable<Blob | null> {
     if (workspaceId > 0) {
-      let queryParams = new HttpParams();
-      queryParams = queryParams.append('format', contentOptions.exportFormat);
-      queryParams = queryParams.append('missingsProfile', contentOptions.missingsProfile);
-      queryParams = queryParams.append('generalInstructions', contentOptions.hasGeneralInstructions);
-      queryParams = queryParams.append('onlyManual', contentOptions.hasOnlyManualCoding);
-      queryParams = queryParams.append('closed', contentOptions.hasClosedVars);
-      queryParams = queryParams.append('derived', contentOptions.hasDerivedVars);
-      queryParams = queryParams.append('showScore', contentOptions.showScore);
-      queryParams = queryParams.append('codeLabelToUpper', contentOptions.codeLabelToUpper);
-      queryParams = queryParams.append('hideItemVarRelation', contentOptions.hideItemVarRelation);
-      queryParams = queryParams.append('hasOnlyVarsWithCodes', contentOptions.hasOnlyVarsWithCodes);
-      queryParams = queryParams.append('trainingRequirement', contentOptions.trainingRequirement || 'all');
-      unitList.forEach(id => { queryParams = queryParams.append('id', id); });
+      // in the body: the ids of a large selection do not fit into the request line (#2300)
+      const body: CodingBookRequestDto = { ids: unitList, contentSetting: contentOptions };
       return this.http
-        .get(`${this.serverUrl}workspaces/${workspaceId}/units/coding-book`, {
-          params: queryParams,
+        .post(`${this.serverUrl}workspaces/${workspaceId}/units/coding-book`, body, {
           headers: {
             Accept: 'Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document'
           },

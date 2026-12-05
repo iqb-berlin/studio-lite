@@ -32,6 +32,7 @@ describe('UnitMetadataService', () => {
     find: jest.fn(),
     findBy: jest.fn(),
     create: jest.fn(),
+    insert: jest.fn(),
     save: jest.fn(),
     update: jest.fn(),
     delete: jest.fn()
@@ -607,22 +608,42 @@ describe('UnitMetadataService', () => {
       mockRepository.create.mockImplementation(row => row);
     });
 
-    // The comments and notes of the copy are linked to its items through this lookup.
-    it('should store the profiles and items with the unit and name each new item uuid by its old one', async () => {
-      unitItemService.addItem.mockResolvedValueOnce('new-1').mockResolvedValueOnce('new-2');
+    // #2299: each profile and item was written on its own, every one in a transaction of its own
+    it('should write the profiles with one statement, then the items, and mark the unit last', async () => {
+      const items = [{ uuid: 'old-1' }, { uuid: 'old-2' }];
+      // the comments and notes of the copy are linked to its items through this lookup
+      const lookups = [{ oldUuid: 'old-1', newUuid: 'new-1' }, { oldUuid: 'old-2', newUuid: 'new-2' }];
+      unitItemService.addItemsOfNewUnit.mockResolvedValue(lookups);
 
-      const lookups = await service.copyItemsWithMetadata(5, {
-        profiles: [{ profileId: 'p' }],
-        items: [{ uuid: 'old-1' }, { uuid: 'old-2' }]
+      const result = await service.copyItemsWithMetadata(5, {
+        profiles: [{ id: 3, profileId: 'p' }, { profileId: 'q', order: 0 }],
+        items
       } as unknown as UnitMetadataValues);
 
-      expect(lookups).toEqual([{ oldUuid: 'old-1', newUuid: 'new-1' }, { oldUuid: 'old-2', newUuid: 'new-2' }]);
-      expect(mockRepository.save).toHaveBeenCalledWith(expect.objectContaining({ unitId: 5, profileId: 'p' }));
-      expect(unitMetadataToDeleteService.upsertOneForUnit).toHaveBeenCalledWith(5);
+      expect(result).toBe(lookups);
+      expect(mockRepository.insert).toHaveBeenCalledTimes(1);
+      expect(mockRepository.insert).toHaveBeenCalledWith([
+        {
+          unitId: 5, profileId: 'p', order: -1, createdAt: expect.any(Date), changedAt: expect.any(Date)
+        },
+        {
+          unitId: 5, profileId: 'q', order: 0, createdAt: expect.any(Date), changedAt: expect.any(Date)
+        }
+      ]);
+      expect(mockRepository.save).not.toHaveBeenCalled();
+      expect(unitItemService.addItemsOfNewUnit).toHaveBeenCalledWith(5, items);
+      const [profilesWritten] = mockRepository.insert.mock.invocationCallOrder;
+      const [itemsWritten] = unitItemService.addItemsOfNewUnit.mock.invocationCallOrder;
+      const [marked] = unitMetadataToDeleteService.upsertOneForUnit.mock.invocationCallOrder;
+      expect(profilesWritten).toBeLessThan(itemsWritten);
+      expect(itemsWritten).toBeLessThan(marked);
     });
 
     it('should copy a unit without profiles and items, and still mark it', async () => {
+      unitItemService.addItemsOfNewUnit.mockResolvedValue([]);
+
       expect(await service.copyItemsWithMetadata(5, {} as UnitMetadataValues)).toEqual([]);
+      expect(mockRepository.insert).not.toHaveBeenCalled();
       expect(unitMetadataToDeleteService.upsertOneForUnit).toHaveBeenCalledWith(5);
     });
   });

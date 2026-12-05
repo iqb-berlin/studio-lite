@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -141,6 +142,29 @@ describe('ResourcePackagesComponent', () => {
       chooseFile('GeoGebra-6.0.itcr.zip');
 
       expect(component.fileUploadQueue.add).not.toHaveBeenCalled();
+    });
+  });
+
+  // The row of a file the API turns away names the reason in the language of the interface (#2318)
+  describe('upload the API turns away', () => {
+    const refusal = (status: number, reason?: string) => new HttpErrorResponse({
+      status, error: { statusCode: status, message: 'English message', custom: { reason } }
+    });
+
+    it.each([
+      [400, 'package-file-name-ending', 'resource-packages.file-name-ending'],
+      [400, 'package-file-name-invalid', 'resource-packages.file-name-invalid'],
+      [422, 'package-not-zip', 'resource-packages.not-zip'],
+      [409, 'package-already-installed', 'resource-packages.already-installed']
+    ])('should name the reason of a %s %s', (status, reason, key) => {
+      expect(component.describeUploadError(refusal(status, reason))).toBe(key);
+    });
+
+    it.each([
+      ['a reason of the module pages', 'module-type-not-accepted'],
+      ['no reason', undefined]
+    ])('should leave %s to the generic text', (_, reason) => {
+      expect(component.describeUploadError(refusal(400, reason))).toBeUndefined();
     });
   });
 

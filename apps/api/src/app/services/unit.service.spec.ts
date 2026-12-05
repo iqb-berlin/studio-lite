@@ -535,6 +535,53 @@ describe('UnitService', () => {
     });
   });
 
+  // #2299: the import created each unit as the studio creates a new one, reading and writing it again and again
+  describe('for an import', () => {
+    it('should create the unit with one statement and the rows of its users with one more', async () => {
+      unitsRepository.findOne.mockResolvedValue(null);
+      unitsRepository.create.mockImplementation(values => Object.assign(new Unit(), values));
+      unitsRepository.insert.mockResolvedValue({ identifiers: [{ id: 2 }], generatedMaps: [], raw: [] });
+
+      const result = await service.createForImport(1, { key: 'u1', name: 'Unit 1' }, [7, 8]);
+
+      expect(result).toBe(2);
+      // the empty metadata and variables of a new entity: the columns have no default
+      expect(unitsRepository.insert).toHaveBeenCalledWith(expect.objectContaining({
+        workspaceId: 1,
+        key: 'u1',
+        name: 'Unit 1',
+        uuid: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        metadata: {},
+        variables: []
+      }));
+      expect(unitUserService.addUsersOfNewUnit).toHaveBeenCalledWith(2, [7, 8]);
+      expect(unitsRepository.save).not.toHaveBeenCalled();
+      expect(usersRepository.findOne).not.toHaveBeenCalled();
+    });
+
+    it('should create nothing for a key the workspace already has', async () => {
+      unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
+
+      expect(await service.createForImport(1, { key: 'u1' }, [7])).toBe(0);
+      expect(unitsRepository.insert).not.toHaveBeenCalled();
+      expect(unitUserService.addUsersOfNewUnit).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a blank key, as creating does', async () => {
+      await expect(service.createForImport(1, { key: '   ' }, [7])).rejects.toBeInstanceOf(BadRequestException);
+      expect(unitsRepository.insert).not.toHaveBeenCalled();
+    });
+
+    it('should set the properties without reading the unit, and leave empty who changed the metadata', async () => {
+      await service.storeImportedProperties(2, { editor: 'e@1', schemer: undefined });
+
+      expect(unitsRepository.update).toHaveBeenCalledWith(2, {
+        editor: 'e@1', schemer: undefined, lastChangedMetadataUser: null
+      });
+      expect(unitsRepository.findOne).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findOnesProperties', () => {
     it('should throw if not found', async () => {
       unitsRepository.findOne.mockResolvedValue(null);

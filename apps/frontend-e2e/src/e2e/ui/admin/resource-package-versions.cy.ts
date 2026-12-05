@@ -119,4 +119,22 @@ describe('Versions of a resource package in the administration (#1358)', () => {
         .to.deep.equal({ TestPackage: 'TestPackage-1.0' });
     });
   });
+
+  // The row of the file says why the API turned it away, in the language of the page, and the red
+  // error box above does not repeat it (#2318)
+  it('names the reason a file is not installed', () => {
+    openPackages();
+    cy.intercept('POST', '/api/resource-packages*').as('upload');
+    cy.get('[data-cy="admin-packages-file-input"]').selectFile(
+      { contents: Cypress.Buffer.from('no package'), fileName: 'TestPackage.zip' },
+      { action: 'select', force: true }
+    );
+    cy.get('[data-cy="resource-package-dialog-confirm"]').click();
+
+    cy.wait('@upload');
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.contains('iqb-files-upload', json['resource-packages']['file-name-ending']).should('be.visible');
+    });
+    cy.get('.error-container').should('not.exist');
+  });
 });
