@@ -1,0 +1,32 @@
+.filter-form {
+  display: flex;
+  flex-direction: column;
+  min-width: 360px;
+  padding-top: 10px !important;
+}
+
+.filter-input {
+  width: 100%;
+}
+
+.filter-range {
+  display: flex;
+  gap: 10px;
+}
+
+.filter-values-label {
+  margin: 0;
+}
+
+.filter-options {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.filter-hint {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: rgb(0 0 0 / 60%);
+}
