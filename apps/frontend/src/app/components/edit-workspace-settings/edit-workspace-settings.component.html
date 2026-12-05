@@ -15,7 +15,7 @@
                                      moduleType="editor"
                                      [modules]="this.moduleService.editors"
                                      [value]="dialogData.defaultEditor"
-                                     [stableOnly]="false"
+                                     [stableOnly]="dialogData.stableModulesOnly || false"
                                      (selectionChanged)="selectModule('editor', $event)"
                                      data-cy="edit-workspace-settings-editor">
           </studio-lite-select-module>
@@ -28,7 +28,7 @@
                                      moduleType="player"
                                      [modules]="this.moduleService.players"
                                      [value]="dialogData.defaultPlayer"
-                                     [stableOnly]="false"
+                                     [stableOnly]="dialogData.stableModulesOnly || false"
                                      (selectionChanged)="selectModule('player', $event)"
                                      data-cy="edit-workspace-settings-player">
           </studio-lite-select-module>
@@ -41,13 +41,14 @@
                                      moduleType="schemer"
                                      [modules]="this.moduleService.schemers"
                                      [value]="dialogData.defaultSchemer"
-                                     [stableOnly]="false"
+                                     [stableOnly]="dialogData.stableModulesOnly || false"
                                      (selectionChanged)="selectModule('schemer', $event)"
                                      data-cy="edit-workspace-settings-schemer">
           </studio-lite-select-module>
         </div>
         <div class="fx-row-start-stretch fx-gap-15 margin-bottom">
           <mat-checkbox [checked]="dialogData.stableModulesOnly"
+                        data-cy="edit-workspace-settings-stable-only"
                         (click)="$event.stopPropagation()"
                         (change)="$event ? setStableChecked($event) : null">
           </mat-checkbox>
