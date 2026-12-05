@@ -87,9 +87,10 @@ export function selectProfileForAreaFromGroup(profiles: IqbProfile[], area: stri
   clickIndexTabWsgAdmin('workspaces');
   cy.get('mat-table').contains(area).click();
   cy.get('mat-icon').contains('settings').click();
-  cy.get('mat-select').eq(0).should('be.visible').click();
+  // by name, not by position: the module selects stand before the profiles once their lists are in (#2324)
+  cy.get('[data-cy="edit-workspace-settings-select-unit-profile"]').should('be.visible').click();
   cy.get('[data-cy="edit-workspace-settings-unit-profile"]').contains(profiles[0]).click();
-  cy.get('mat-select').eq(1).should('be.visible').click();
+  cy.get('[data-cy="edit-workspace-settings-select-item-profile"]').should('be.visible').click();
   cy.get('[data-cy="edit-workspace-settings-item-profile"]').contains(profiles[1]).click();
   cy.clickDataCyWithResponseCheck(
     '[data-cy="edit-workspace-settings-submit-button"]',

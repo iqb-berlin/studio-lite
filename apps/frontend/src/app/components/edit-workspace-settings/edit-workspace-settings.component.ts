@@ -99,6 +99,8 @@ export class EditWorkspaceSettingsComponent implements OnInit, OnDestroy {
   settings = { ...this.workspaceService.workspaceSettings, profile: '' };
 
   ngOnInit(): void {
+    // opened from the group administration, nothing may have loaded the modules yet (#2324)
+    if (!this.moduleService.listLoaded()) this.moduleService.loadList();
     this.selectionChanged = this.dialogData.states as State[];
     const workspaceGroupId = this.data.selectedRow?.groupId || this.workspaceService.groupId;
     if (workspaceGroupId) {
