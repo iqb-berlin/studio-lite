@@ -266,4 +266,14 @@ describe('AppComponent', () => {
     expect(backendService.logout).toHaveBeenCalled();
     expect(appService.errorMessages).toEqual([]);
   }));
+
+  it('should show a status without a text of its own with the general text of its kind (#2319)', fakeAsync(() => {
+    fixture.detectChanges();
+    tick();
+    appService.addErrorMessage(new AppHttpError(new HttpErrorResponse({ status: 406 })));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.error-container span').textContent.trim())
+      .toBe('app-http-error.request');
+  }));
 });
