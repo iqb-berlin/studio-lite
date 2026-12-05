@@ -105,6 +105,22 @@ describe('UnitsComponent', () => {
     expect(component.dataSource.data).toEqual(units);
   });
 
+  // as in the admin's list, and a dash for a unit without a definition (#2309)
+  it('should show the size of each definition', () => {
+    component.dataSource.data = [
+      {
+        id: 1, key: 'M1', workspaceId: 2, definitionSize: 1258291
+      },
+      {
+        id: 2, key: 'M2', workspaceId: 2, definitionSize: null
+      }
+    ];
+    fixture.detectChanges();
+
+    const cells: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('td.cdk-column-definitionSize'));
+    expect(cells.map(cell => cell.textContent?.trim())).toEqual(['1.2 MB', '-']);
+  });
+
   // Switching to another tab cancelled the list, whose answer alone took the spinner down (#2105)
   it('should take the spinner down when the page is left while the list loads', fakeAsync(() => {
     mockBackendService.getAllUnitsForGroup.mockReturnValue(new Subject<UnitInViewDto[]>());

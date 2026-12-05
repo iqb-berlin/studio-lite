@@ -22,6 +22,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { Subject, takeUntil } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { BytesPipe } from '@studio-lite-lib/iqb-components';
 import { BackendService } from '../../services/backend.service';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { I18nService } from '../../../../services/i18n.service';
@@ -39,7 +40,7 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   imports: [
     MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatSortHeader,
     MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, FormsModule, TranslateModule, SearchFilterComponent, RouterLink,
-    DatePipe, MatPaginator, MatTooltip, MatIcon, MatIconButton, IncludePipe
+    DatePipe, MatPaginator, MatTooltip, MatIcon, MatIconButton, IncludePipe, BytesPipe
   ]
 })
 
@@ -54,6 +55,7 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
     'workspaceName',
     'lastChangedDefinition',
     'lastChangedDefinitionUser',
+    'definitionSize',
     'lastChangedMetadata',
     'lastChangedMetadataUser',
     'lastChangedScheme',
