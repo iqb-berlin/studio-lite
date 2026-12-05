@@ -94,9 +94,11 @@ export class UnitCommentService {
                                  unitId: number,
                                  commentItemUuids: string[],
                                  itemUuidLookup: ItemUuidLookup[]): Promise<number[]> {
+    // An import file can name an item it does not bring: an export without items or metadata, or an item the
+    // JSON export leaves out for lacking an id. The comment comes without that link, as a rich note does (#2312).
     const newItemUuids = commentItemUuids
-      .map(itemUuid => itemUuidLookup
-        .find(lookup => lookup.oldUuid === itemUuid).newUuid);
+      .map(itemUuid => itemUuidLookup.find(lookup => lookup.oldUuid === itemUuid)?.newUuid)
+      .filter((newUuid): newUuid is string => !!newUuid);
     return Promise.all(
       newItemUuids
         .map(itemUuid => this.itemCommentService
