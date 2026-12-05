@@ -134,6 +134,23 @@ describe('UnitCommentService', () => {
       expect(itemCommentService.createCommentItemConnection).toHaveBeenCalledWith(unitId, 'new-uuid-1', commentId);
       expect(result).toEqual([1]);
     });
+
+    // An export without items, or with an item it leaves out for lacking an id, still names the item (#2312)
+    it('should leave out an item the import file does not bring, and link the others', async () => {
+      mockItemCommentService.createCommentItemConnection.mockClear();
+      mockItemCommentService.createCommentItemConnection.mockResolvedValueOnce(10);
+
+      const result = await service.createCommentConnections(
+        10,
+        1,
+        ['old-uuid-1', 'not-in-the-file'],
+        [{ oldUuid: 'old-uuid-1', newUuid: 'new-uuid-1' }]
+      );
+
+      expect(itemCommentService.createCommentItemConnection).toHaveBeenCalledTimes(1);
+      expect(itemCommentService.createCommentItemConnection).toHaveBeenCalledWith(1, 'new-uuid-1', 10);
+      expect(result).toEqual([10]);
+    });
   });
 
   describe('findLastChangedByUnit', () => {
