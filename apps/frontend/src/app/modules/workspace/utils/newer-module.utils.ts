@@ -1,5 +1,5 @@
-import { compareText, VeronaModuleKeyCollection } from '@studio-lite/shared-code';
 import { matchDefinitionType } from './definition-type-match.utils';
+import { isLater, moduleOf, versionNumbers } from '../../../utils/module-versions.utils';
 
 /**
  * What is asked of an installed version of a module. The fields are those of `VeronaModuleClass`; a
@@ -51,24 +51,7 @@ export interface NewerModuleQuery {
   successive?: boolean;
 }
 
-// the module a key names, as the studio picks a version by it (`id@major.minor`)
-const MODULE_KEY = /^([A-Za-z\d_-]+)@\d/;
 const UPPER_BOUND = /^<=(\d+(?:\.\d+){0,2})$/;
-
-function moduleOf(key: string): string | undefined {
-  return MODULE_KEY.exec(key)?.[1];
-}
-
-/** Whether a key names a later version, in the order the studio lists modules in. */
-function isLater(key: string, than: string): boolean {
-  return compareText(VeronaModuleKeyCollection.getSortKey(key), VeronaModuleKeyCollection.getSortKey(than)) > 0;
-}
-
-/** The numbers of a version, without a pre-release suffix. */
-function versionNumbers(version: string | undefined): number[] | undefined {
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(version ?? '');
-  return match ? match.slice(1).map(Number) : undefined;
-}
 
 /**
  * Whether a stable version is newer than the one in use: later in the studio's order, or -- where a
