@@ -1505,6 +1505,8 @@
     "504": "Timeout while processing the request",
     "520": "Server currently not reachable.",
     "521": "Please reload the application.",
+    "request": "The server did not accept the request.",
+    "server": "The server could not process the request.",
     "close": "Hide error message",
     "login": "Login"
   },

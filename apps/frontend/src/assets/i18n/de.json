@@ -1508,6 +1508,8 @@
     "504": "Zeitüberschreitung bei der Verarbeitung der Anfrage",
     "520": "Server derzeit nicht erreichbar.",
     "521": "Bitte Anwendung neu laden!",
+    "request": "Der Server hat die Anfrage nicht angenommen.",
+    "server": "Der Server konnte die Anfrage nicht bearbeiten.",
     "close": "Fehlermeldung ausblenden",
     "login": "Login"
   },
