@@ -56,6 +56,10 @@ const PROPERTY_COLUMNS = {
   lastChangedSchemeUser: true
 } as const;
 
+/** What an imported unit brings of its properties (#2299). Left out, a property stays as the unit was created. */
+export type ImportedUnitProperties = Partial<Pick<Unit,
+  'editor' | 'player' | 'schemer' | 'description' | 'transcript' | 'lastChangedMetadata'>>;
+
 /** The units of a workspace in the numbers of the workspace report (#2288). */
 export interface WorkspaceUnitSummary {
   unitCount: number;
@@ -386,7 +390,11 @@ export class UnitService {
     return unit.lastChangedMetadata;
   }
 
-  async create(workspaceId: number, unit: CreateUnitDto, user: User, addComments: boolean): Promise<number> {
+  /**
+   * Refuses what no unit is created with, and says whether the workspace already has a unit with the key --
+   * for a new unit, a copy and an import alike.
+   */
+  private async isKeyTaken(workspaceId: number, unit: CreateUnitDto): Promise<boolean> {
     // TypeORM throws on an undefined key in the lookup below; a request without one is the caller's error
     // (#2095). A blank one is refused as on renaming (#2127).
     if (!unit.key || (typeof unit.key === 'string' && !unit.key.trim())) {
@@ -399,7 +407,47 @@ export class UnitService {
       where: { workspaceId: workspaceId, key: unit.key },
       select: { id: true }
     });
-    if (existingUnitId) return 0;
+    return !!existingUnitId;
+  }
+
+  /**
+   * A unit of an import (#2299), with one statement, and its rows of what each user with access has seen with
+   * one more; who has access the import reads once for all its units. Returns 0 if the workspace already has a
+   * unit with the key. Everything else the import writes step by step afterwards, so that a unit stays as far
+   * as it got when a value does not fit its column (#2133).
+   */
+  async createForImport(workspaceId: number, unit: CreateUnitDto, userIds: number[]): Promise<number> {
+    if (await this.isKeyTaken(workspaceId, unit)) return 0;
+    // created as an entity, so that its empty metadata and variables are written as on creating: the columns
+    // have no default
+    const { identifiers } = await this.unitsRepository.insert(this.unitsRepository.create({
+      workspaceId, key: unit.key, name: unit.name, uuid: crypto.randomUUID()
+    }));
+    const unitId: number = identifiers[0].id;
+    await this.unitUserService.addUsersOfNewUnit(unitId, userIds);
+    return unitId;
+  }
+
+  /** The users with access to the workspace (#2299). */
+  async userIdsOfWorkspace(workspaceId: number): Promise<number[]> {
+    const workspaceUsers = await this.workspaceUserRepository.find({
+      where: { workspaceId },
+      select: { userId: true }
+    });
+    return workspaceUsers.map(workspaceUser => workspaceUser.userId);
+  }
+
+  /**
+   * The properties an import brings for a unit it has just created, with one statement (#2299): nothing has to
+   * be read or compared first. What the file leaves out stays as the unit was created. Who changed the
+   * metadata last stays empty, as it always has for an import.
+   */
+  async storeImportedProperties(unitId: number, properties: ImportedUnitProperties): Promise<void> {
+    await this.unitsRepository.update(unitId, { ...properties, lastChangedMetadataUser: null });
+  }
+
+  async create(workspaceId: number, unit: CreateUnitDto, user: User, addComments: boolean): Promise<number> {
+    if (await this.isKeyTaken(workspaceId, unit)) return 0;
     // A unit is created here, never overwritten: an id sent along would have save() update that
     // unit -- in whatever workspace it is -- and move it into this one (#1779)
     const newUnit = this.unitsRepository.create({ ...unit, id: undefined });

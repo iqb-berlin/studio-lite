@@ -143,6 +143,18 @@ describe('UnitUserService', () => {
       expect(insert.orIgnore).toHaveBeenCalledTimes(2);
     });
 
+    // #2299: the import wrote the row of each user on its own
+    it('should give each user a row with nothing seen for a new unit, in one statement', async () => {
+      await service.addUsersOfNewUnit(3, [7, 8, 7]);
+
+      expect(insert.values).toHaveBeenCalledTimes(1);
+      expect(insert.values).toHaveBeenCalledWith([
+        { unitId: 3, userId: 7, lastSeenCommentChangedAt: new Date(2022, 6) },
+        { unitId: 3, userId: 8, lastSeenCommentChangedAt: new Date(2022, 6) }
+      ]);
+      expect(mockUnitRepository.find).not.toHaveBeenCalled();
+    });
+
     it('should write nothing for workspaces without units', async () => {
       mockUnitRepository.find.mockResolvedValue([]);
 

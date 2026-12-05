@@ -107,7 +107,19 @@ export class UnitUserService {
    * that is there stays as it is. Written in packages, where each row was written on its own (#2288).
    */
   async addUnitUsers(workspaceIds: number[], userIds: number[]): Promise<void> {
-    const unitIds = await this.unitIdsOf(workspaceIds);
+    await this.addUnseen(await this.unitIdsOf(workspaceIds), userIds);
+  }
+
+  /**
+   * The rows of a unit just created, one for each of the users, with nothing seen yet: one statement for all of
+   * them, where the import wrote each row on its own (#2299).
+   */
+  async addUsersOfNewUnit(unitId: number, userIds: number[]): Promise<void> {
+    await this.addUnseen([unitId], userIds);
+  }
+
+  /** A row with nothing seen for each of the users and units that has none, in packages (#2288). */
+  private async addUnseen(unitIds: number[], userIds: number[]): Promise<void> {
     const rows = [...new Set(userIds)].flatMap(userId => unitIds.map(unitId => ({
       unitId, userId, lastSeenCommentChangedAt: new Date(2022, 6)
     })));

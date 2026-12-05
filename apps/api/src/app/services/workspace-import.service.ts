@@ -2,7 +2,7 @@ import { setImmediate as nextTurn } from 'timers/promises';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { RequestReportDto } from '@studio-lite-lib/api-dto';
+import { RequestReportDto, WorkspaceSettingsDto } from '@studio-lite-lib/api-dto';
 // adm-zip is CommonJS with no statically detectable named exports: under ESM `import * as AdmZip`
 // gives a namespace object that is not the class and has none of its members. The default import
 // works in both.
@@ -22,7 +22,6 @@ import { UnitDefinitionService } from './unit-definition.service';
 import { UnitCommentService } from './unit-comment.service';
 import { UnitRichNoteService } from './unit-rich-note.service';
 import { ResourcePackageService } from './resource-package.service';
-import User from '../entities/user.entity';
 import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
 import { ZIP_MIME_TYPES } from '../constants/zip-mime-types';
 import { EXPORT_REPORT_FILENAME, UnitItemJson } from '../interfaces/unit-json-specs.interface';
@@ -43,6 +42,14 @@ import {
  * writes; all units at once took every connection of the pool, and everyone else in the studio waited.
  */
 const UNITS_AT_ONCE = 4;
+
+/** What every unit of an upload is imported into, read once for all of them (#2299). */
+interface ImportTarget {
+  workspaceId: number;
+  settings: WorkspaceSettingsDto | undefined;
+  /** the users with access, who each get a row of what they have seen of every unit */
+  userIds: number[];
+}
 
 /**
  * Importing units into a workspace from uploaded files: unit XML or JSON index files, the files they
@@ -65,8 +72,7 @@ export class WorkspaceImportService {
 
   async uploadFiles(
     workspaceId: number,
-    originalFiles: FileIo[],
-    user: User
+    originalFiles: FileIo[]
   ): Promise<RequestReportDto> {
     const functionReturn: RequestReportDto = {
       source: 'upload-units',
@@ -80,6 +86,16 @@ export class WorkspaceImportService {
     const { unitData, notXmlFiles, usedFiles } =
       await WorkspaceImportService.readImportData(files, functionReturn);
 
+    const workspace = await this.workspacesRepository.findOne({
+      where: { id: workspaceId },
+      select: { id: true, settings: true }
+    });
+    const target: ImportTarget = {
+      workspaceId,
+      settings: workspace?.settings,
+      userIds: await this.unitService.userIdsOfWorkspace(workspaceId)
+    };
+
     // Any other error still fails the upload, but only once every unit has had its turn, as when all
     // of them were imported at once.
     await eachWithLimit(unitData, UNITS_AT_ONCE, async u => {
@@ -87,8 +103,7 @@ export class WorkspaceImportService {
         await this.uploadFile(
           usedFiles,
           u,
-          workspaceId,
-          user,
+          target,
           functionReturn,
           notXmlFiles
         );
@@ -190,8 +205,7 @@ export class WorkspaceImportService {
   private async uploadFile(
     usedFiles: string[],
     unitImportData: UnitImportData | UnitImportJsonData,
-    workspaceId: number,
-    user: User,
+    target: ImportTarget,
     functionReturn: RequestReportDto,
     notXmlFiles: { [fName: string]: FileIo }
   ) {
@@ -214,11 +228,10 @@ export class WorkspaceImportService {
         messageKey: 'unit-upload.api-warning.name-too-long'
       });
     }
-    const newUnitId = await this.unitService.create(
-      workspaceId,
+    const newUnitId = await this.unitService.createForImport(
+      target.workspaceId,
       { key: unitImportData.key, name },
-      user,
-      true
+      target.userIds
     );
     if (newUnitId > 0) {
       if (unitImportData.uuid) {
@@ -254,7 +267,9 @@ export class WorkspaceImportService {
         await this.importDefinition(newUnitId, unitImportData);
       }
 
-      await this.acknowledgeResourcePackages(unitImportData, workspaceId, notXmlFiles, usedFiles, functionReturn);
+      await this.acknowledgeResourcePackages(
+        unitImportData, target.workspaceId, notXmlFiles, usedFiles, functionReturn
+      );
 
       if (unitImportData.metadataFileName) {
         if (notXmlFiles[unitImportData.metadataFileName]) {
@@ -290,7 +305,7 @@ export class WorkspaceImportService {
       }
 
       const itemUuidLookups = await this.importUnitProperties(
-        workspaceId,
+        target.settings,
         newUnitId,
         unitImportData
       );
@@ -430,37 +445,31 @@ export class WorkspaceImportService {
   }
 
   private async importUnitProperties(
-    workspaceId: number,
+    settings: WorkspaceSettingsDto | undefined,
     newUnitId: number,
     unitImportData: UnitImportData | UnitImportJsonData
   ): Promise<ItemUuidLookup[]> {
     let itemUuidLookups: ItemUuidLookup[] = [];
-    const workspace = await this.workspacesRepository.findOne({
-      where: { id: workspaceId }
-    });
-    await this.unitService.patchUnitProperties(
+    await this.unitService.storeImportedProperties(
       newUnitId,
       {
-        id: newUnitId,
         editor: unitImportData.editor,
         player: unitImportData.player,
         // The JSON format names no schemer, and an XML file may leave it out. Such a unit gets the
         // default of the workspace, as one created in the studio does (#2058).
-        schemer: unitImportData.schemer || workspace.settings?.defaultSchemer,
+        schemer: unitImportData.schemer || settings?.defaultSchemer,
         description: unitImportData.description,
         transcript: unitImportData.transcript,
         // When definition and scheme were last changed is stored with them, by importDefinition and
         // importScheme. A file may name a date for a definition or scheme it does not bring, and set
         // here, it stood beside "no coding scheme" in the unit and went out with every export (#2261).
-        lastChangedMetadata: unitImportData.lastChangedMetadata,
-        lastChangedMetadataUser: unitImportData.lastChangedMetadataUser
-      },
-      null
+        lastChangedMetadata: unitImportData.lastChangedMetadata
+      }
     );
     if (unitImportData.metadata) {
       const metadata = UnitMetadataService.setCurrentProfiles(
-        workspace.settings?.unitMDProfile,
-        workspace.settings?.itemMDProfile,
+        settings?.unitMDProfile,
+        settings?.itemMDProfile,
         unitImportData.metadata
       );
       itemUuidLookups = await this.unitMetadataService.copyItemsWithMetadata(
@@ -475,7 +484,7 @@ export class WorkspaceImportService {
     newUnitId: number,
     unitImportData: UnitImportData | UnitImportJsonData
   ) {
-    await this.unitDefinitionService.patchDefinition(
+    await this.unitDefinitionService.storeImportedDefinition(
       newUnitId,
       {
         definition: unitImportData.definition,
@@ -484,7 +493,6 @@ export class WorkspaceImportService {
         dependenciesToPlay: unitImportData.dependenciesToPlay,
         dependenciesToEdit: unitImportData.dependenciesToEdit
       },
-      null,
       unitImportData.lastChangedDefinition
     );
   }
@@ -493,13 +501,12 @@ export class WorkspaceImportService {
     newUnitId: number,
     unitImportData: UnitImportData | UnitImportJsonData
   ) {
-    await this.unitDefinitionService.patchScheme(
+    await this.unitDefinitionService.storeImportedScheme(
       newUnitId,
       {
         scheme: unitImportData.codingScheme,
         schemeType: unitImportData.schemeType
       },
-      null,
       unitImportData.lastChangedScheme
     );
   }
