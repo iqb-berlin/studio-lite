@@ -599,6 +599,7 @@
     "delete-modules": "Sie haben {{count}} Dateien ausgewählt. Sollen die Dateien gelöscht werden?",
     "deleted": "{{count}} Verona Modul(e) gelöscht",
     "not-deleted": "Konnte Verona Modul(e) nicht löschen",
+    "newer-installed": "Nicht übernommen: Die neuere Version {{version}} ist bereits installiert.",
     "no-module-type": "Kein {{ module }} in diesem System verfügbar.",
     "not-defined-module-type": "{{ module }} ist nicht definiert.",
     "not-valid-module-type": "{{ module }} ist nicht gültig.",

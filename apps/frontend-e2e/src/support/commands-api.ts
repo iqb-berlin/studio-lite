@@ -466,6 +466,53 @@ Cypress.Commands.add('addModuleAPI', (module:string, token: string, types = ['ed
     });
 });
 
+// A module of the fixtures under another version: every patch version of a minor version shares its key (#2268)
+const withVersion = (html: string, version: string): string => html
+  .replace(/("version"\s*:\s*")[^"]+(")/, `$1${version}$2`);
+
+// 22a: a multipart request gets its response body back as an ArrayBuffer; it is handed on parsed, if there is one.
+Cypress.Commands.add('addModuleVersionAPI', (module: string, version: string, token: string) => {
+  cy.fixture(module, 'utf8').then((html: string) => {
+    const formData = new FormData();
+    formData.append('file', new Blob([withVersion(html, version)], { type: 'html' }), `${version}-${module}`);
+    cy.request({
+      method: 'POST',
+      url: '/api/verona-modules?type=editor&type=player&type=schemer',
+      headers: {
+        'app-version': Cypress.expose('version'),
+        'Content-Type': 'multipart/form-data',
+        authorization: `bearer ${token}`
+      },
+      body: formData,
+      failOnStatusCode: false
+    }).then(resp => {
+      const text = new TextDecoder().decode(resp.body);
+      return { ...resp, body: text ? JSON.parse(text) : text };
+    });
+  });
+});
+
+// 22b: all at once, as a browser sends a selection of files; cy.request sends one after the other.
+// Yields the statuses in the order of the versions.
+Cypress.Commands.add('addModuleVersionsAtOnceAPI', (module: string, versions: string[], token: string) => {
+  cy.fixture(module, 'utf8').then((html: string) => {
+    const url = new URL(
+      '/api/verona-modules?type=editor&type=player&type=schemer',
+      Cypress.config('baseUrl') ?? undefined
+    );
+    const uploads = versions.map(version => {
+      const formData = new FormData();
+      formData.append('file', new Blob([withVersion(html, version)], { type: 'html' }), `${version}-${module}`);
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` },
+        body: formData
+      }).then(response => response.status);
+    });
+    cy.wrap(Promise.all(uploads), { timeout: 60000 });
+  });
+});
+
 // 23
 Cypress.Commands.add('getModulesAPI', (token:string) => {
   const authorization = `bearer ${token}`;

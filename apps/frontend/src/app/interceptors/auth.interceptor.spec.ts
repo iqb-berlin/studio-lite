@@ -16,7 +16,7 @@ import { BackendService } from '../services/backend.service';
 import { AppHttpError } from '../classes/app-http-error.class';
 import { AuthInterceptor } from './auth.interceptor';
 import {
-  authRequestContext, backgroundRequestContext, logoutContext, tokenRefreshContext
+  authRequestContext, backgroundRequestContext, ERRORS_SHOWN_BY_CALLER, logoutContext, tokenRefreshContext
 } from './request-classification';
 
 describe('AuthInterceptor', () => {
@@ -565,6 +565,33 @@ describe('AuthInterceptor', () => {
 
       expect(backendServiceSpy.refresh).not.toHaveBeenCalled();
       expect(appServiceSpy.addErrorMessage).not.toHaveBeenCalled();
+    });
+
+    // The module upload says in the row of a file that a newer version is installed (#2268).
+    describe('with an error status the caller shows itself', () => {
+      const shownByCaller = (): HttpContext => new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [409]);
+
+      it('should not report that status, but any other', () => {
+        httpClient.post('/upload', {}, { context: shownByCaller() }).subscribe({ error: () => {} });
+        httpMock.expectOne('/upload').flush('Conflict', { status: 409, statusText: 'Conflict' });
+        expect(appServiceSpy.addErrorMessage).not.toHaveBeenCalled();
+
+        httpClient.post('/upload', {}, { context: shownByCaller() }).subscribe({ error: () => {} });
+        httpMock.expectOne('/upload').flush('boom', { status: 500, statusText: 'Server Error' });
+        expect(appServiceSpy.addErrorMessage).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not report that status either when the request was repeated under a fresh token', () => {
+        localStorage.setItem('refresh_token', 'old-refresh');
+        backendServiceSpy.refresh.mockReturnValue(of({ accessToken: 'new-access', refreshToken: 'new-refresh' }));
+
+        httpClient.post('/upload', {}, { context: shownByCaller() }).subscribe({ error: () => {} });
+        httpMock.expectOne('/upload').flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+        httpMock.expectOne('/upload').flush('Conflict', { status: 409, statusText: 'Conflict' });
+
+        expect(backendServiceSpy.refresh).toHaveBeenCalledTimes(1);
+        expect(appServiceSpy.addErrorMessage).not.toHaveBeenCalled();
+      });
     });
   });
 });

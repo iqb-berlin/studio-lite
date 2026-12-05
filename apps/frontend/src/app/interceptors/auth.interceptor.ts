@@ -11,12 +11,12 @@ import { BackendService } from '../services/backend.service';
 import { AppHttpError } from '../classes/app-http-error.class';
 import { SERVER_TIME_OFFSET_DEADBAND_MS } from '../app.constants';
 import { isSessionEnded } from '../utils/session-ended.utils';
-import { IS_BACKGROUND_REQUEST, SKIP_TOKEN_REFRESH } from './request-classification';
+import { ERRORS_SHOWN_BY_CALLER, IS_BACKGROUND_REQUEST, SKIP_TOKEN_REFRESH } from './request-classification';
 
 /**
  * Everything that happens to every request on its way out and back: the bearer token and the app
  * version go on it, a 401 is answered by refreshing the token once and repeating the request, and a
- * failure that is nobody's doing is kept out of the error messages.
+ * failure that is nobody's doing, or that the caller shows itself, is kept out of the error messages.
  *
  * Which of those a request wants is declared at the call site through the contexts in
  * `request-classification.ts`, not guessed from its URL.
@@ -81,6 +81,7 @@ export class AuthInterceptor implements HttpInterceptor {
   }
 
   private report(request: HttpRequest<unknown>, httpErrorInfo: AppHttpError): void {
+    if (request.context.get(ERRORS_SHOWN_BY_CALLER).includes(httpErrorInfo.status)) return;
     httpErrorInfo.method = request.method;
     httpErrorInfo.urlWithParams = request.urlWithParams;
     this.appService.addErrorMessage(httpErrorInfo);

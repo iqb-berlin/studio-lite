@@ -118,4 +118,42 @@ describe('Verona Module Management', () => {
     cy.contains('mat-row', 'Speedtest').should('not.exist');
     cy.contains('mat-row', 'Stars').should('not.exist');
   });
+
+  // A file older than the version installed under its key is held back, and its row says why, without
+  // the error box: a selection of many patch versions would fill the box with one message per file (#2268)
+  describe('with a newer patch version installed', () => {
+    const module = 'verona-test-player-2.0.0.html';
+    let token = '';
+
+    beforeEach(() => {
+      cy.loginAPI(Cypress.expose('username'), Cypress.expose('password')).then(session => {
+        expect(session.status, 'login for the API').to.equal(201);
+        token = session.body.accessToken;
+        cy.addModuleVersionAPI(module, '2.0.1', token).its('status').should('equal', 201);
+      });
+    });
+
+    // Also after a failure: the reset before every spec keeps the modules, and a 2.0.1 left behind would
+    // hold back the 2.0.0 of this fixture in every spec after this one.
+    afterEach(() => {
+      cy.deleteModulesAPI(['verona-test-player@2.0'], token).its('status').should('equal', 200);
+    });
+
+    it('keeps it and says so in the row of the older file', () => {
+      cy.visit('/');
+      cy.findAdminSettings().click();
+      clickIndexTabAdmin('v-modules');
+      cy.intercept('POST', '**/api/verona-modules*').as('uploadModule');
+
+      cy.loadModule(module);
+
+      cy.wait('@uploadModule');
+      cy.translate(Cypress.expose('locale')).then(json => {
+        cy.contains('iqb-files-upload', json.modules['newer-installed'].replace('{{version}}', '2.0.1'))
+          .should('be.visible');
+      });
+      cy.get('.error-container').should('not.exist');
+      cy.contains('mat-row', 'Verona-Testplayer').should('contain', '2.0.1');
+    });
+  });
 });

@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotAcceptableResponse,
@@ -102,6 +103,9 @@ export class VeronaModuleController {
   })
   @ApiForbiddenResponse({ description: 'No admin privileges.' })
   @ApiNotAcceptableResponse({ description: 'Verona module not accepted.' })
+  @ApiConflictResponse({
+    description: 'A higher version is installed under the module\'s key; installedVersion names it.'
+  })
   @UseInterceptors(FileInterceptor('file'))
   @ApiTags('verona-module')
   @ApiQuery({
