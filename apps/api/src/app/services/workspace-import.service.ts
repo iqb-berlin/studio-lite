@@ -1,7 +1,8 @@
+import { setImmediate as nextTurn } from 'timers/promises';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { RequestReportDto } from '@studio-lite-lib/api-dto';
+import { RequestReportDto, WorkspaceSettingsDto } from '@studio-lite-lib/api-dto';
 // adm-zip is CommonJS with no statically detectable named exports: under ESM `import * as AdmZip`
 // gives a namespace object that is not the class and has none of its members. The default import
 // works in both.
@@ -21,11 +22,11 @@ import { UnitDefinitionService } from './unit-definition.service';
 import { UnitCommentService } from './unit-comment.service';
 import { UnitRichNoteService } from './unit-rich-note.service';
 import { ResourcePackageService } from './resource-package.service';
-import User from '../entities/user.entity';
 import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
 import { ZIP_MIME_TYPES } from '../constants/zip-mime-types';
 import { EXPORT_REPORT_FILENAME, UnitItemJson } from '../interfaces/unit-json-specs.interface';
 import { isCodingScheme } from '../utils/coding-scheme';
+import { eachWithLimit } from '../utils/each-with-limit';
 
 import {
   ImportedComment,
@@ -35,6 +36,20 @@ import {
   mapImportedVariables,
   parseCompanionJson
 } from '../utils/import-companion-files';
+
+/**
+ * How many units an upload imports at the same time (#2299). Each holds a database connection while it
+ * writes; all units at once took every connection of the pool, and everyone else in the studio waited.
+ */
+const UNITS_AT_ONCE = 4;
+
+/** What every unit of an upload is imported into, read once for all of them (#2299). */
+interface ImportTarget {
+  workspaceId: number;
+  settings: WorkspaceSettingsDto | undefined;
+  /** the users with access, who each get a row of what they have seen of every unit */
+  userIds: number[];
+}
 
 /**
  * Importing units into a workspace from uploaded files: unit XML or JSON index files, the files they
@@ -57,43 +72,51 @@ export class WorkspaceImportService {
 
   async uploadFiles(
     workspaceId: number,
-    originalFiles: FileIo[],
-    user: User
+    originalFiles: FileIo[]
   ): Promise<RequestReportDto> {
     const functionReturn: RequestReportDto = {
       source: 'upload-units',
       messages: []
     };
-    const files = WorkspaceImportService.getZippedFiles(
+    const files = await WorkspaceImportService.getZippedFiles(
       originalFiles,
       functionReturn
     );
 
     const { unitData, notXmlFiles, usedFiles } =
-      WorkspaceImportService.readImportData(files, functionReturn);
+      await WorkspaceImportService.readImportData(files, functionReturn);
 
-    await Promise.all(
-      unitData.map(async u => {
-        try {
-          await this.uploadFile(
-            usedFiles,
-            u,
-            workspaceId,
-            user,
-            functionReturn,
-            notXmlFiles
-          );
-        } catch (error) {
-          // A value of the unit longer than its column -- an item id, a uuid -- failed the whole
-          // upload without its report (#2133). The unit stays as far as it got, and is reported.
-          if (!isValueTooLong(error)) throw error;
-          functionReturn.messages.push({
-            objectKey: u.fileName,
-            messageKey: 'unit-upload.api-warning.value-too-long'
-          });
-        }
-      })
-    );
+    const workspace = await this.workspacesRepository.findOne({
+      where: { id: workspaceId },
+      select: { id: true, settings: true }
+    });
+    const target: ImportTarget = {
+      workspaceId,
+      settings: workspace?.settings,
+      userIds: await this.unitService.userIdsOfWorkspace(workspaceId)
+    };
+
+    // Any other error still fails the upload, but only once every unit has had its turn, as when all
+    // of them were imported at once.
+    await eachWithLimit(unitData, UNITS_AT_ONCE, async u => {
+      try {
+        await this.uploadFile(
+          usedFiles,
+          u,
+          target,
+          functionReturn,
+          notXmlFiles
+        );
+      } catch (error) {
+        // A value of the unit longer than its column -- an item id, a uuid -- failed the whole
+        // upload without its report (#2133). The unit stays as far as it got, and is reported.
+        if (!isValueTooLong(error)) throw error;
+        functionReturn.messages.push({
+          objectKey: u.fileName,
+          messageKey: 'unit-upload.api-warning.value-too-long'
+        });
+      }
+    });
 
     files.forEach(f => {
       if (usedFiles.indexOf(f.originalname) < 0) {
@@ -106,21 +129,24 @@ export class WorkspaceImportService {
     return functionReturn;
   }
 
-  private static readImportData(
+  /** Reads the files one by one, and lets the API answer others between two of them (#2299). */
+  private static async readImportData(
     files: FileIo[],
     functionReturn: RequestReportDto
-  ): {
+  ): Promise<{
     unitData: (UnitImportData | UnitImportJsonData)[];
     notXmlFiles: { [fName: string]: FileIo };
     usedFiles: string[];
-  } {
+  }> {
     const processedKeys = new Set<string>();
     const unitData: (UnitImportData | UnitImportJsonData)[] = [];
     const notXmlFiles: { [fName: string]: FileIo } = {};
     const usedFiles: string[] = [];
     const xmlCandidates: UnitImportData[] = [];
 
-    files.forEach(f => {
+    await files.reduce(async (before, f) => {
+      await before;
+      await nextTurn();
       if (f.mimetype === 'application/json') {
         // the export report file is informational output of the JSON export;
         // silently accept it instead of flagging it as a broken unit file
@@ -162,7 +188,7 @@ export class WorkspaceImportService {
       } else {
         notXmlFiles[f.originalname] = f;
       }
-    });
+    }, Promise.resolve());
 
     xmlCandidates.forEach(xmlData => {
       if (processedKeys.has(xmlData.key)) {
@@ -179,8 +205,7 @@ export class WorkspaceImportService {
   private async uploadFile(
     usedFiles: string[],
     unitImportData: UnitImportData | UnitImportJsonData,
-    workspaceId: number,
-    user: User,
+    target: ImportTarget,
     functionReturn: RequestReportDto,
     notXmlFiles: { [fName: string]: FileIo }
   ) {
@@ -203,11 +228,10 @@ export class WorkspaceImportService {
         messageKey: 'unit-upload.api-warning.name-too-long'
       });
     }
-    const newUnitId = await this.unitService.create(
-      workspaceId,
+    const newUnitId = await this.unitService.createForImport(
+      target.workspaceId,
       { key: unitImportData.key, name },
-      user,
-      true
+      target.userIds
     );
     if (newUnitId > 0) {
       if (unitImportData.uuid) {
@@ -243,7 +267,9 @@ export class WorkspaceImportService {
         await this.importDefinition(newUnitId, unitImportData);
       }
 
-      await this.acknowledgeResourcePackages(unitImportData, workspaceId, notXmlFiles, usedFiles, functionReturn);
+      await this.acknowledgeResourcePackages(
+        unitImportData, target.workspaceId, notXmlFiles, usedFiles, functionReturn
+      );
 
       if (unitImportData.metadataFileName) {
         if (notXmlFiles[unitImportData.metadataFileName]) {
@@ -279,7 +305,7 @@ export class WorkspaceImportService {
       }
 
       const itemUuidLookups = await this.importUnitProperties(
-        workspaceId,
+        target.settings,
         newUnitId,
         unitImportData
       );
@@ -374,17 +400,24 @@ export class WorkspaceImportService {
     });
   }
 
-  private static getZippedFiles(
+  /**
+   * The uploaded files, with every zip among them unpacked. Unpacking a large zip took seconds in which the
+   * API answered no one (#2299), so it lets the API answer others between two entries.
+   */
+  private static async getZippedFiles(
     originalFiles: FileIo[],
     functionReturn: RequestReportDto
-  ): FileIo[] {
+  ): Promise<FileIo[]> {
     const files: FileIo[] = [];
-    originalFiles.forEach(f => {
+    await originalFiles.reduce(async (before, f) => {
+      await before;
       if (ZIP_MIME_TYPES.indexOf(f.mimetype) >= 0) {
         try {
           const zip = new AdmZip(f.buffer);
           const zipEntries = zip.getEntries();
-          zipEntries.forEach(zipEntry => {
+          await zipEntries.reduce(async (unpacked, zipEntry) => {
+            await unpacked;
+            await nextTurn();
             const isXmlFile = /\.xml$/i.test(zipEntry.entryName);
             const isJsonFile = /\.json$/i.test(zipEntry.entryName);
             const fileContent = zipEntry.getData();
@@ -397,7 +430,7 @@ export class WorkspaceImportService {
               buffer: fileContent,
               size: fileContent.length
             });
-          });
+          }, Promise.resolve());
         } catch {
           functionReturn.messages.push({
             objectKey: f.originalname,
@@ -407,42 +440,36 @@ export class WorkspaceImportService {
       } else {
         files.push(f);
       }
-    });
+    }, Promise.resolve());
     return files;
   }
 
   private async importUnitProperties(
-    workspaceId: number,
+    settings: WorkspaceSettingsDto | undefined,
     newUnitId: number,
     unitImportData: UnitImportData | UnitImportJsonData
   ): Promise<ItemUuidLookup[]> {
     let itemUuidLookups: ItemUuidLookup[] = [];
-    const workspace = await this.workspacesRepository.findOne({
-      where: { id: workspaceId }
-    });
-    await this.unitService.patchUnitProperties(
+    await this.unitService.storeImportedProperties(
       newUnitId,
       {
-        id: newUnitId,
         editor: unitImportData.editor,
         player: unitImportData.player,
         // The JSON format names no schemer, and an XML file may leave it out. Such a unit gets the
         // default of the workspace, as one created in the studio does (#2058).
-        schemer: unitImportData.schemer || workspace.settings?.defaultSchemer,
+        schemer: unitImportData.schemer || settings?.defaultSchemer,
         description: unitImportData.description,
         transcript: unitImportData.transcript,
         // When definition and scheme were last changed is stored with them, by importDefinition and
         // importScheme. A file may name a date for a definition or scheme it does not bring, and set
         // here, it stood beside "no coding scheme" in the unit and went out with every export (#2261).
-        lastChangedMetadata: unitImportData.lastChangedMetadata,
-        lastChangedMetadataUser: unitImportData.lastChangedMetadataUser
-      },
-      null
+        lastChangedMetadata: unitImportData.lastChangedMetadata
+      }
     );
     if (unitImportData.metadata) {
       const metadata = UnitMetadataService.setCurrentProfiles(
-        workspace.settings?.unitMDProfile,
-        workspace.settings?.itemMDProfile,
+        settings?.unitMDProfile,
+        settings?.itemMDProfile,
         unitImportData.metadata
       );
       itemUuidLookups = await this.unitMetadataService.copyItemsWithMetadata(
@@ -457,7 +484,7 @@ export class WorkspaceImportService {
     newUnitId: number,
     unitImportData: UnitImportData | UnitImportJsonData
   ) {
-    await this.unitDefinitionService.patchDefinition(
+    await this.unitDefinitionService.storeImportedDefinition(
       newUnitId,
       {
         definition: unitImportData.definition,
@@ -466,7 +493,6 @@ export class WorkspaceImportService {
         dependenciesToPlay: unitImportData.dependenciesToPlay,
         dependenciesToEdit: unitImportData.dependenciesToEdit
       },
-      null,
       unitImportData.lastChangedDefinition
     );
   }
@@ -475,13 +501,12 @@ export class WorkspaceImportService {
     newUnitId: number,
     unitImportData: UnitImportData | UnitImportJsonData
   ) {
-    await this.unitDefinitionService.patchScheme(
+    await this.unitDefinitionService.storeImportedScheme(
       newUnitId,
       {
         scheme: unitImportData.codingScheme,
         schemeType: unitImportData.schemeType
       },
-      null,
       unitImportData.lastChangedScheme
     );
   }

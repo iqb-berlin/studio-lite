@@ -14,6 +14,7 @@ describe('UnitItemMetadataService', () => {
     findBy: jest.fn(),
     exists: jest.fn(),
     create: jest.fn(),
+    insert: jest.fn(),
     save: jest.fn(),
     update: jest.fn(),
     delete: jest.fn()
@@ -63,6 +64,36 @@ describe('UnitItemMetadataService', () => {
       expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'profile1' }));
       expect(repository.save).toHaveBeenCalledWith(createdEntity);
       expect(result).toBe(123);
+    });
+  });
+
+  // #2299: the profiles of the items of a new unit were written one by one
+  describe('addItemsMetadata', () => {
+    it('should write the profiles of new items with one statement, hidden and dated unless they say', async () => {
+      mockRepository.create.mockImplementation(row => row);
+      mockRepository.insert.mockResolvedValue({});
+      const createdAt = new Date('2024-01-01T00:00:00Z');
+
+      await service.addItemsMetadata([
+        { unitItemUuid: 'u-1', metadata: { id: 9, profileId: 'p', unitItemUuid: 'old' } as UnitItemMetadataDto },
+        { unitItemUuid: 'u-2', metadata: { profileId: 'q', order: 0, createdAt } as UnitItemMetadataDto }
+      ]);
+
+      expect(mockRepository.insert).toHaveBeenCalledTimes(1);
+      expect(mockRepository.insert).toHaveBeenCalledWith([
+        {
+          profileId: 'p', unitItemUuid: 'u-1', order: -1, createdAt: expect.any(Date), changedAt: expect.any(Date)
+        },
+        {
+          profileId: 'q', unitItemUuid: 'u-2', order: 0, createdAt, changedAt: expect.any(Date)
+        }
+      ]);
+    });
+
+    it('should write nothing for items without profiles', async () => {
+      await service.addItemsMetadata([]);
+
+      expect(mockRepository.insert).not.toHaveBeenCalled();
     });
   });
 

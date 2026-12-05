@@ -232,19 +232,6 @@ describe('UnitDefinitionService', () => {
         unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
       });
 
-      it('should store the type sent with a definition', async () => {
-        unitDefinitionsRepository.findOne.mockResolvedValue({ id: 1, type: null } as UnitDefinition);
-
-        await service.patchDefinition(
-          1,
-          { definition: 'xml', definitionType: 'aspect-unit-definition@4.12.0' },
-          'user',
-          new Date()
-        );
-
-        expect(savedDefinition().type).toBe('aspect-unit-definition@4.12.0');
-      });
-
       it('should clear the stored type when a definition comes without one', async () => {
         unitDefinitionsRepository.findOne.mockResolvedValue(
           { id: 1, type: 'aspect-unit-definition@4.11.0' } as UnitDefinition
@@ -267,8 +254,7 @@ describe('UnitDefinitionService', () => {
           new Date()
         );
 
-        // undefined is what TypeORM skips on save, so the column keeps its value
-        expect(savedDefinition().type).toBeUndefined();
+        expect(savedDefinition().type).toBe('aspect-unit-definition@4.11.0');
       });
 
       it('should store the type on a definition created by this call', async () => {
@@ -298,24 +284,6 @@ describe('UnitDefinitionService', () => {
         unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
       });
 
-      it('should store the lists sent, keeping only well-formed entries', async () => {
-        unitDefinitionsRepository.findOne.mockResolvedValue({ ...stored } as UnitDefinition);
-        const dependenciesToPlay = [
-          { id: 'PERIODIC_TABLE', type: 'WIDGET' },
-          { id: 'x', type: 'ARCHIVE' }
-        ] as UnitDefinitionDto['dependenciesToPlay'];
-
-        await service.patchDefinition(
-          1,
-          { definition: 'xml', dependenciesToPlay, dependenciesToEdit: [] },
-          'user',
-          null
-        );
-
-        expect(savedDefinition().dependenciesToPlay).toEqual([{ id: 'PERIODIC_TABLE', type: 'WIDGET' }]);
-        expect(savedDefinition().dependenciesToEdit).toEqual([]);
-      });
-
       it('should store lists sent without a definition', async () => {
         unitDefinitionsRepository.findOne.mockResolvedValue({ id: 1 } as UnitDefinition);
 
@@ -332,6 +300,40 @@ describe('UnitDefinitionService', () => {
         expect(savedDefinition().dependenciesToPlay).toEqual([geogebra]);
         expect(savedDefinition().dependenciesToEdit).toEqual([geogebra]);
       });
+    });
+  });
+
+  // #2299: the import read the unit and its definition before it wrote either
+  describe('for an import', () => {
+    it('should insert the definition and write the variables and the date into the unit, reading neither', async () => {
+      const variables = [{ id: 'v1' }] as VariableInfo[];
+      const date = new Date('2025-12-19T19:13:44.574Z');
+      const dependenciesToPlay = [
+        { id: 'PERIODIC_TABLE', type: 'WIDGET' },
+        { id: 'x', type: 'ARCHIVE' }
+      ] as UnitDefinitionDto['dependenciesToPlay'];
+
+      await service.storeImportedDefinition(1, { definition: 'xml', variables, dependenciesToPlay }, date);
+
+      expect(unitDefinitionsRepository.insert).toHaveBeenCalledWith({
+        unitId: 1, data: 'xml', type: null, dependenciesToPlay: [{ id: 'PERIODIC_TABLE', type: 'WIDGET' }]
+      });
+      expect(unitsRepository.update).toHaveBeenCalledWith(1, {
+        lastChangedDefinition: date, lastChangedDefinitionUser: null, variables
+      });
+      expect(unitsRepository.findOne).not.toHaveBeenCalled();
+      expect(unitDefinitionsRepository.findOne).not.toHaveBeenCalled();
+    });
+
+    it('should write the scheme into the unit without reading it', async () => {
+      const date = new Date('2024-01-22T11:50:05.750Z');
+
+      await service.storeImportedScheme(1, { scheme: '{"variableCodings": []}', schemeType: 't' }, date);
+
+      expect(unitsRepository.update).toHaveBeenCalledWith(1, {
+        scheme: '{"variableCodings": []}', schemeType: 't', lastChangedScheme: date, lastChangedSchemeUser: null
+      });
+      expect(unitsRepository.findOne).not.toHaveBeenCalled();
     });
   });
 

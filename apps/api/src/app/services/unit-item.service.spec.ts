@@ -34,7 +34,7 @@ describe('UnitItemService', () => {
       columns: [
         'uuid', 'id', 'order', 'locked', 'position', 'unitId', 'variableId',
         'variableReadOnlyId', 'description', 'createdAt', 'changedAt'
-      ].map(propertyName => ({ propertyName }))
+      ].map(propertyName => ({ propertyName, propertyPath: propertyName }))
     }
   };
 
@@ -44,7 +44,8 @@ describe('UnitItemService', () => {
     patchCurrentProfile: jest.fn(),
     updateItemMetadata: jest.fn(),
     removeItemMetadata: jest.fn(),
-    addItemMetadata: jest.fn()
+    addItemMetadata: jest.fn(),
+    addItemsMetadata: jest.fn()
   };
 
   const mockItemCommentService = {
@@ -312,6 +313,55 @@ describe('UnitItemService', () => {
       expect(repository.save).toHaveBeenCalled();
       expect(unitItemMetadataService.addItemMetadata).toHaveBeenCalled();
       expect(result).toBe('real-uuid');
+    });
+  });
+
+  // #2299: each item, and each of its profiles, was written on its own
+  describe('addItemsOfNewUnit', () => {
+    const insert = {
+      insert: jest.fn(),
+      into: jest.fn(),
+      values: jest.fn(),
+      execute: jest.fn()
+    };
+
+    beforeEach(() => {
+      insert.insert.mockReturnValue(insert);
+      insert.into.mockReturnValue(insert);
+      insert.values.mockReturnValue(insert);
+      insert.execute.mockResolvedValue({});
+      mockRepository.create.mockImplementation(row => row);
+    });
+
+    it('should write the items with one statement, each with a new uuid, and name it by the old one', async () => {
+      mockRepository.createQueryBuilder.mockReturnValueOnce(insert as unknown as typeof itemsQuery);
+
+      const lookups = await service.addItemsOfNewUnit(5, [
+        { uuid: 'old-1', id: 'item_1', profiles: [{ profileId: 'p' }] },
+        { uuid: 'old-2', id: 'item_2' }
+      ] as UnitItemWithMetadataDto[]);
+
+      expect(insert.values).toHaveBeenCalledTimes(1);
+      const [[rows]] = insert.values.mock.calls as [UnitItem[]][];
+      expect(rows).toEqual([
+        { id: 'item_1', unitId: 5, uuid: rows[0].uuid },
+        { id: 'item_2', unitId: 5, uuid: rows[1].uuid }
+      ]);
+      expect(new Set([rows[0].uuid, rows[1].uuid, 'old-1', 'old-2']).size).toBe(4);
+      // the database would generate it, and TypeORM leave it out, were it not named
+      expect(insert.into).toHaveBeenCalledWith(UnitItem, expect.arrayContaining(['uuid', 'id', 'unitId']));
+      expect(lookups).toEqual([
+        { oldUuid: 'old-1', newUuid: rows[0].uuid },
+        { oldUuid: 'old-2', newUuid: rows[1].uuid }
+      ]);
+      expect(unitItemMetadataService.addItemsMetadata).toHaveBeenCalledWith([
+        { unitItemUuid: rows[0].uuid, metadata: { profileId: 'p' } }
+      ]);
+    });
+
+    it('should write nothing for a unit without items', async () => {
+      expect(await service.addItemsOfNewUnit(5, [])).toEqual([]);
+      expect(insert.execute).not.toHaveBeenCalled();
     });
   });
 

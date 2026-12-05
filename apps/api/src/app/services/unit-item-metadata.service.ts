@@ -5,6 +5,7 @@ import { EntityManager, Raw, Repository } from 'typeorm';
 import { HIDDEN_PROFILE_ORDER, orderFromCurrent, profileIdsMatch } from '@studio-lite/shared-code';
 import UnitItemMetadata from '../entities/unit-item-metadata.entity';
 import { idsByProfile } from '../utils/ids-by-profile';
+import { inChunks } from '../utils/in-chunks';
 
 /**
  * The metadata rows of items -- the same CRUD as {@link UnitMetadataService} one level down, over
@@ -63,21 +64,44 @@ export class UnitItemMetadataService {
   }
 
   async addItemMetadata(unitItemUuid: string, metadata: UnitItemMetadataDto, manager?: EntityManager): Promise<number> {
-    metadata.unitItemUuid = unitItemUuid;
-    const { id, ...metadataWithoutId } = metadata;
-    // created_at and changed_at are NOT NULL columns without a DB default and the
-    // client cannot supply them (the profile form re-emits without them), so they
-    // are set here — otherwise the INSERT violates NOT NULL. `order` defaults to
-    // -1 (hidden) when the client omits it.
+    const newItemMetadata = this.repo(manager)
+      .create(UnitItemMetadataService.newRow(unitItemUuid, metadata, new Date()));
+    await this.repo(manager).save(newItemMetadata);
+    return newItemMetadata.id;
+  }
+
+  /**
+   * The profiles of items just created, one statement for all of them where each was written on its own
+   * (#2299). In packages, so that none carries more parameters than PostgreSQL takes.
+   */
+  async addItemsMetadata(rows: { unitItemUuid: string, metadata: UnitItemMetadataDto }[]): Promise<void> {
     const now = new Date();
-    const newItemMetadata = this.repo(manager).create({
+    const newRows = rows.map(({ unitItemUuid, metadata }) => this.unitItemMetadataRepository
+      .create(UnitItemMetadataService.newRow(unitItemUuid, metadata, now)));
+    await inChunks(newRows, 1000).reduce(
+      (written, chunk) => written.then(() => this.unitItemMetadataRepository.insert(chunk).then(() => undefined)),
+      Promise.resolve()
+    );
+  }
+
+  /**
+   * A new metadata row of the item. created_at and changed_at are NOT NULL columns without a DB default and the
+   * client cannot supply them (the profile form re-emits without them), so they are set here -- otherwise the
+   * INSERT violates NOT NULL. `order` defaults to -1 (hidden) when the client omits it.
+   */
+  private static newRow(
+    unitItemUuid: string,
+    metadata: UnitItemMetadataDto,
+    now: Date
+  ): Omit<UnitItemMetadataDto, 'id'> {
+    const { id, ...metadataWithoutId } = metadata;
+    return {
       ...metadataWithoutId,
+      unitItemUuid,
       order: metadataWithoutId.order ?? HIDDEN_PROFILE_ORDER,
       createdAt: metadataWithoutId.createdAt ?? now,
       changedAt: now
-    });
-    await this.repo(manager).save(newItemMetadata);
-    return newItemMetadata.id;
+    };
   }
 
   /**

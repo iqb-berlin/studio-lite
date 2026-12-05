@@ -14,6 +14,8 @@ import UnitItem from '../entities/unit-item.entity';
 import { UnitItemMetadataService } from './unit-item-metadata.service';
 import { ItemCommentService } from './item-comment.service';
 import UnitCommentUnitItem from '../entities/unit-comment-unit-item.entity';
+import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
+import { inChunks } from '../utils/in-chunks';
 
 /**
  * The items of a unit: reading them (with or without their metadata, which is much the more
@@ -217,6 +219,33 @@ export class UnitItemService {
           .addItemMetadata(newItem.uuid, profile, manager)));
     }
     return newItem.uuid;
+  }
+
+  /**
+   * The items of a unit just created, with their profiles: one statement for the items and one for the profiles,
+   * where each was written on its own (#2299). In packages, so that none carries more parameters than
+   * PostgreSQL takes. The uuids are given here rather than by the database, so that it is certain which old
+   * uuid became which; the columns are named for that, since TypeORM leaves out a generated one.
+   */
+  async addItemsOfNewUnit(unitId: number, items: UnitItemWithMetadataDto[]): Promise<ItemUuidLookup[]> {
+    const added = items.map(({ uuid, profiles, ...item }) => ({
+      oldUuid: uuid,
+      row: this.unitItemRepository.create({ ...item, unitId, uuid: crypto.randomUUID() }),
+      profiles: profiles ?? []
+    }));
+    const columns = this.unitItemRepository.metadata.columns.map(column => column.propertyPath);
+    await inChunks(added.map(({ row }) => row), 1000).reduce(
+      (written, chunk) => written.then(() => this.unitItemRepository.createQueryBuilder()
+        .insert()
+        .into(UnitItem, columns)
+        .values(chunk)
+        .execute()
+        .then(() => undefined)),
+      Promise.resolve()
+    );
+    await this.unitItemMetadataService.addItemsMetadata(added.flatMap(({ row, profiles }) => profiles
+      .map(metadata => ({ unitItemUuid: row.uuid, metadata }))));
+    return added.map(({ row, oldUuid }) => ({ oldUuid, newUuid: row.uuid }));
   }
 
   async removeItem(uuid: string, manager?: EntityManager): Promise<void> {

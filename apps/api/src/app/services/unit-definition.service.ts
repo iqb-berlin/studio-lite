@@ -1,6 +1,7 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
   UnitDefinitionDto,
   UnitDefinitionFullDto,
@@ -8,11 +9,12 @@ import {
   UnitSchemeDto
 } from '@studio-lite-lib/api-dto';
 import {
-  schemeWithVariables, toUnitDependencies, toVariableInfoListV1, UnitDependency
+  schemeWithVariables, toVariableInfoListV1, UnitDependency
 } from '@studio-lite/shared-code';
 import Unit from '../entities/unit.entity';
 import UnitDefinition from '../entities/unit-definition.entity';
 import { isCodingScheme } from '../utils/coding-scheme';
+import { definitionColumns } from '../utils/definition-columns';
 
 /** What the summary of a definition reads of it; no row without a stored definition. */
 interface DefinitionSummaryRow {
@@ -148,32 +150,18 @@ export class UnitDefinitionService {
     unitToUpdate.lastChangedDefinitionUser = userName;
 
     const unitDefinitionToUpdate = await this.findUnitDefinitionByUnitId(unitId);
-    // The type describes the definition it came with, so it is written only together with one, and
-    // a definition without a type takes the stored one away: an editor that does not report the
-    // format has just written a definition the old type may no longer describe. Without a
-    // definition (only the variables changed) neither is touched -- undefined is skipped on save.
-    const definitionType = unitDefinitionDto.definition === undefined ?
-      undefined :
-      unitDefinitionDto.definitionType || null;
-    // The dependency lists are written whenever they are sent, also without the definition: an
-    // editor that reports them for the first time may leave the definition unchanged (#1602).
-    // Whatever sends them, only well-formed entries are kept -- the export writes them into files.
-    const dependencies = {
-      ...(unitDefinitionDto.dependenciesToPlay !== undefined &&
-        { dependenciesToPlay: toUnitDependencies(unitDefinitionDto.dependenciesToPlay) }),
-      ...(unitDefinitionDto.dependenciesToEdit !== undefined &&
-        { dependenciesToEdit: toUnitDependencies(unitDefinitionDto.dependenciesToEdit) })
-    };
+    // Without a definition (only the variables changed) the definition is not touched -- undefined is
+    // skipped on save.
+    const columns = definitionColumns(unitDefinitionDto);
 
     if (unitDefinitionToUpdate) {
       unitDefinitionToUpdate.data = unitDefinitionDto.definition;
-      unitDefinitionToUpdate.type = definitionType;
-      Object.assign(unitDefinitionToUpdate, dependencies);
+      Object.assign(unitDefinitionToUpdate, columns);
       await this.unitDefinitionsRepository.save(unitDefinitionToUpdate);
     } else {
       const newUnitDefinition = this.unitDefinitionsRepository
         .create({
-          data: unitDefinitionDto.definition, type: definitionType, unitId, ...dependencies
+          data: unitDefinitionDto.definition, unitId, ...columns
         });
       await this.unitDefinitionsRepository.save(newUnitDefinition);
     }
@@ -187,6 +175,39 @@ export class UnitDefinitionService {
       }
     }
     await this.unitsRepository.save(unitToUpdate);
+  }
+
+  /**
+   * The definition of a unit the import has just created (#2299): one statement for its row and one for the
+   * unit, without reading either first. The unit has no definition yet, and no coding scheme its variables
+   * would have to be written into -- the import stores the scheme after the definition.
+   */
+  async storeImportedDefinition(unitId: number,
+                                unitDefinitionDto: UnitDefinitionDto,
+                                definitionDate: Date | null): Promise<void> {
+    await this.unitDefinitionsRepository.insert({
+      unitId, data: unitDefinitionDto.definition, ...definitionColumns(unitDefinitionDto)
+    });
+    const unitColumns: Partial<Unit> = {
+      lastChangedDefinition: definitionDate,
+      lastChangedDefinitionUser: null,
+      ...(unitDefinitionDto.variables && { variables: unitDefinitionDto.variables })
+    };
+    // the type of update() asks the variables for an index signature VariableInfo does not have
+    await this.unitsRepository.update(unitId, unitColumns as QueryDeepPartialEntity<Unit>);
+  }
+
+  /**
+   * The coding scheme of a unit the import has just created, with one statement (#2299). The import has asked
+   * {@link isCodingScheme} before, as {@link patchScheme} does.
+   */
+  async storeImportedScheme(unitId: number, unitSchemeDto: UnitSchemeDto, schemeDate: Date | null): Promise<void> {
+    await this.unitsRepository.update(unitId, {
+      scheme: unitSchemeDto.scheme,
+      schemeType: unitSchemeDto.schemeType,
+      lastChangedScheme: schemeDate,
+      lastChangedSchemeUser: null
+    });
   }
 
   async patchScheme(unitId: number,
