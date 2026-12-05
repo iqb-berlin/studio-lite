@@ -608,6 +608,14 @@
     "periodic-table": "Periodensystem",
     "molecule-editor": "Moleküleditor"
   },
+  "files-upload": {
+    "ready": "Bereit",
+    "busy": "Bitte warten",
+    "unauthorized": "Fehler: Zugriff verweigert - bitte (neu) anmelden!",
+    "server-problem": "Fehler: Server meldet Problem mit Datenbank oder Datei zu groß.",
+    "error": "Fehler: {{message}}",
+    "ok": "OK"
+  },
   "application": {
     "wait-message": "Bitte warten"
   },

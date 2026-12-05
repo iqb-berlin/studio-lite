@@ -6,9 +6,19 @@ import {
   HttpContext, HttpContextToken, HttpErrorResponse, HttpEventType, HttpProgressEvent, provideHttpClient
 } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { IqbFilesUploadComponent } from './iqb-files-upload.component';
 import { UploadStatus } from '../../enums/upload-status.enum';
 import { UploadSlots } from '../../utils/upload-slots';
+
+// The row speaks the language of the page (#2302): its own texts come from the app's keys
+const ENGLISH = {
+  'files-upload': {
+    ready: 'Ready',
+    unauthorized: 'Error: access denied',
+    error: 'Error: {{message}}'
+  }
+};
 
 describe('IqbFilesUploadComponent', () => {
   let fixture: ComponentFixture<IqbFilesUploadComponent>;
@@ -23,11 +33,15 @@ describe('IqbFilesUploadComponent', () => {
   // Not async: set up in an async beforeEach, what the component defers escapes fakeAsync
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
       providers: [provideHttpClient(), provideHttpClientTesting()],
       schemas: [CUSTOM_ELEMENTS_SCHEMA]
     });
 
     httpMock = TestBed.inject(HttpTestingController);
+    const translateService = TestBed.inject(TranslateService);
+    translateService.setTranslation('en', ENGLISH);
+    translateService.use('en');
   });
 
   afterEach(() => {
@@ -42,7 +56,7 @@ describe('IqbFilesUploadComponent', () => {
 
     expect(component).toBeTruthy();
     expect(component.status).toBe(UploadStatus.ready);
-    expect(component.statustext).toBe('Bereit');
+    expect(component.statusText()).toBe('Ready');
   });
 
   it('should update progress and emit removal on successful upload', () => {
@@ -83,7 +97,7 @@ describe('IqbFilesUploadComponent', () => {
     req.flush('unauthorized', { status: 401, statusText: 'Unauthorized' });
 
     expect(component.status).toBe(UploadStatus.error);
-    expect(component.statustext).toContain('Zugriff verweigert');
+    expect(component.statusText()).toBe('Error: access denied');
   });
 
   it('should surface the message reported by the API', () => {
@@ -100,7 +114,7 @@ describe('IqbFilesUploadComponent', () => {
     );
 
     expect(component.status).toBe(UploadStatus.error);
-    expect(component.statustext).toContain('could not be read as a zip archive');
+    expect(component.statusText()).toBe("Error: File 'test.itcr.zip' could not be read as a zip archive");
   });
 
   it('should fall back to the generic message when the API reports none', () => {
@@ -114,7 +128,7 @@ describe('IqbFilesUploadComponent', () => {
     req.flush(null, { status: 500, statusText: 'Internal Server Error' });
 
     expect(component.status).toBe(UploadStatus.error);
-    expect(component.statustext).toContain('Fehler:');
+    expect(component.statusText()).toBe('Error: Http failure response for /upload: 500 Internal Server Error');
   });
 
   // The module upload says that a newer version is installed, and keeps it out of the error box (#2268)
@@ -133,7 +147,7 @@ describe('IqbFilesUploadComponent', () => {
     req.flush({ statusCode: 409, message: 'Conflict' }, { status: 409, statusText: 'Conflict' });
 
     expect(component.status).toBe(UploadStatus.error);
-    expect(component.statustext).toBe('newer installed');
+    expect(component.statusText()).toBe('newer installed');
   });
 
   it('should keep the generic text for an error the caller leaves to it', () => {
@@ -146,7 +160,7 @@ describe('IqbFilesUploadComponent', () => {
 
     httpMock.expectOne('/upload').flush(null, { status: 401, statusText: 'Unauthorized' });
 
-    expect(component.statustext).toContain('Zugriff verweigert');
+    expect(component.statusText()).toBe('Error: access denied');
   });
 
   // The module pages send only a few files at once (#2268); a cancelled file must not keep its slot

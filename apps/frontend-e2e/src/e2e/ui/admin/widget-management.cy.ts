@@ -1,6 +1,7 @@
 import {
   addWidgets,
-  addFirstUser
+  addFirstUser,
+  clickIndexTabAdmin
 } from '../../../support/helpers';
 import { widgets as widgetFiles } from '../../../support/testData';
 import { deleteTestBaseAPI } from '../../../support/helpers/test-base';
@@ -41,5 +42,24 @@ describe('Widget Management', () => {
     });
     // Verify it is gone: with it goes the last row, so it cannot be looked for among the rows
     cy.contains('mat-row', widgetToDelete).should('not.exist');
+  });
+
+  // The row of a file says in the language of the page why the file was not installed (#2302)
+  it('should explain a rejected file in the language of the page', () => {
+    cy.visit('/index.html#/en/home');
+    cy.get('html').should('have.attr', 'lang', 'en');
+    cy.findAdminSettings().click();
+    clickIndexTabAdmin('widgets');
+    cy.intercept('POST', '**/api/verona-modules?type=WIDGET').as('uploadWidget');
+
+    // A player is no widget: the API turns it away
+    cy.loadModule('verona-test-player-2.0.0.html');
+
+    cy.wait('@uploadWidget');
+    cy.translate('en').then(json => {
+      const text = json['files-upload'].error.replace('{{message}}', 'verona module type not accepted');
+      cy.contains('iqb-files-upload', text).should('be.visible');
+      cy.contains('iqb-files-upload-queue button', json['files-upload'].ok).should('be.visible');
+    });
   });
 });

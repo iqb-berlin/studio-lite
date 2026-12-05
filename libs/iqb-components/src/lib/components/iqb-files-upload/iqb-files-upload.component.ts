@@ -5,6 +5,7 @@ import {
   HttpClient, HttpContext, HttpEventType, HttpHeaders, HttpParams, HttpErrorResponse, HttpEvent
 } from '@angular/common/http';
 import { Subscription } from 'rxjs';
+import { TranslateService } from '@ngx-translate/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 
@@ -30,7 +31,8 @@ export class IqbFilesUploadComponent implements OnInit {
   @HostBinding('class') myclass = 'iqb-files-upload';
 
   constructor(
-    private myHttpClient: HttpClient
+    private myHttpClient: HttpClient,
+    private translateService: TranslateService
   ) { }
 
   // ''''''''''''''''''''''''
@@ -45,22 +47,8 @@ export class IqbFilesUploadComponent implements OnInit {
   }
 
   // ''''''''''''''''''''''''
-  private requestResponseText: string | undefined;
-  get statustext(): string {
-    let myreturn = this.requestResponseText;
-    // eslint-disable-next-line default-case
-    switch (this._status) {
-      case UploadStatus.busy: {
-        myreturn = 'Bitte warten';
-        break;
-      }
-      case UploadStatus.ready: {
-        myreturn = 'Bereit';
-        break;
-      }
-    }
-    return <string>myreturn;
-  }
+  /** What the row says about the file: set with each change of status, in the language of the page. */
+  readonly statusText = signal('');
 
   /* Http request input bindings */
   @Input()
@@ -140,7 +128,7 @@ export class IqbFilesUploadComponent implements OnInit {
 
   ngOnInit() {
     this._status = UploadStatus.ready;
-    this.requestResponseText = '';
+    this.statusText.set(this.translateService.instant('files-upload.ready'));
     this.upload();
   }
 
@@ -150,6 +138,7 @@ export class IqbFilesUploadComponent implements OnInit {
     if (this.status === UploadStatus.ready && fileAlias) {
       // busy already while it waits for a slot: the queue counts it as not yet done
       this.status = UploadStatus.busy;
+      this.statusText.set(this.translateService.instant('files-upload.busy'));
       const slots = this.uploadSlots();
       if (slots) {
         slots.take().then(giveBack => {
@@ -198,12 +187,12 @@ export class IqbFilesUploadComponent implements OnInit {
         this.status = UploadStatus.busy;
       } else if (event.type === HttpEventType.Response) {
         this.releaseSlot();
-        this.requestResponseText = event.body as string;
-        if (this.requestResponseText && (this.requestResponseText.length > 5) &&
-          (this.requestResponseText.substr(0, 2) === 'e:')) {
-          this.requestResponseText = this.requestResponseText.substr(2);
+        const responseText = event.body as string;
+        if (responseText && (responseText.length > 5) && (responseText.substr(0, 2) === 'e:')) {
+          this.statusText.set(responseText.substr(2));
           this.status = UploadStatus.error;
         } else {
+          this.statusText.set(responseText);
           this.status = UploadStatus.ok;
           this.remove();
         }
@@ -217,18 +206,24 @@ export class IqbFilesUploadComponent implements OnInit {
       this.status = UploadStatus.error;
       const describedError = this.describeError?.(errorObj);
       if (describedError) {
-        this.requestResponseText = describedError;
+        this.statusText.set(describedError);
       } else if (errorObj.status === 401) {
-        this.requestResponseText = 'Fehler: Zugriff verweigert - bitte (neu) anmelden!';
+        this.statusText.set(this.translateService.instant('files-upload.unauthorized'));
       } else if (errorObj.status === 503) {
-        this.requestResponseText = 'Fehler: Server meldet Problem mit Datenbank oder Datei zu groß.';
+        this.statusText.set(this.translateService.instant('files-upload.server-problem'));
       } else if (errorObj.error instanceof ErrorEvent) {
-        this.requestResponseText = `Fehler: ${(<ErrorEvent>errorObj.error).message}`;
+        this.statusText.set(this.translateService.instant(
+          'files-upload.error',
+          { message: (<ErrorEvent>errorObj.error).message }
+        ));
       } else {
         // The API reports why an upload was rejected in the response body; prefer that
         // over Angular's generic "Http failure response for <url>: <status>".
         const serverMessage = (errorObj.error as { message?: string } | null)?.message;
-        this.requestResponseText = `Fehler: ${serverMessage || errorObj.message}`;
+        this.statusText.set(this.translateService.instant(
+          'files-upload.error',
+          { message: serverMessage || errorObj.message }
+        ));
       }
     });
   }
