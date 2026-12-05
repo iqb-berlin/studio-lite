@@ -1,5 +1,5 @@
 import {
-  Component, Input
+  Component, Input, signal, WritableSignal
 } from '@angular/core';
 import {
   ComponentFixture, fakeAsync, flush, TestBed
@@ -44,6 +44,9 @@ describe('EditWorkspaceSettingsComponent', () => {
   let mockAppService: Partial<AppService>;
   let mockWorkspaceService: Partial<WorkspaceService>;
   let mockModuleService: Partial<ModuleService>;
+  // whether all module lists are in, and how many loads have finished; loaded unless a test says otherwise
+  let listLoaded: WritableSignal<boolean>;
+  let listVersion: WritableSignal<number>;
   let mockDialogRef: Partial<MatDialogRef<EditWorkspaceSettingsComponent>>;
   let mockMetadataBackendService: Partial<MetadataBackendService>;
 
@@ -115,7 +118,16 @@ describe('EditWorkspaceSettingsComponent', () => {
       workspaceSettings: {} as WorkspaceSettingsDto,
       groupId: 0
     };
-    mockModuleService = {};
+    listLoaded = signal(true);
+    listVersion = signal(1);
+    mockModuleService = {
+      listLoaded: listLoaded.asReadonly(),
+      listVersion: listVersion.asReadonly(),
+      loadList: jest.fn().mockResolvedValue(undefined),
+      editors: {},
+      players: {},
+      schemers: {}
+    };
     mockDialogRef = {
       close: jest.fn()
     };
@@ -289,6 +301,21 @@ describe('EditWorkspaceSettingsComponent', () => {
 
     expect(component.dialogData.stableModulesOnly).toBe(false);
     expect(stableOnly()).toEqual([false, false, false]);
+  });
+
+  // opened from the group administration, nothing may have loaded the modules yet (#2324)
+  it('loads the module lists where none are loaded, and shows the selects once the load has finished', () => {
+    const selects = () => fixture.debugElement.queryAll(By.directive(MockSelectModuleComponent)).length;
+    listLoaded.set(false);
+    listVersion.set(0);
+    createDialog();
+
+    expect(mockModuleService.loadList).toHaveBeenCalledTimes(1);
+    expect(selects()).toBe(0);
+
+    listVersion.set(1);
+    fixture.detectChanges();
+    expect(selects()).toBe(3);
   });
 
   it('should update modules in selectModule', () => {

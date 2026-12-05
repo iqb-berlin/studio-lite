@@ -9,6 +9,7 @@ import {
 } from '../../../support/metadata/metadata-util';
 import { IqbProfile } from '../../../support/metadata/iqbProfile';
 import {
+  openWorkspaceSettingsDialog,
   saveWorkspaceSettings,
   setModuleWithoutVerification,
   setRouteVisibility,
@@ -66,6 +67,23 @@ describe('Workspace Settings & Verona Modules', () => {
       .find('mat-select').click();
     cy.get('mat-option').should('have.length', 1);
     cy.get('body').type('{esc}');
+
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.clickDialogButton(json.cancel || json.close);
+    });
+  });
+
+  // the page loaded afresh, no workspace was open to load the modules (#2324)
+  it('offers the modules when the settings are opened from the group administration', () => {
+    openWorkspaceSettingsDialog(baseGroup, primaryWorkspace);
+
+    [{ moduleType: 'editor', count: 2 }, { moduleType: 'player', count: 3 }, { moduleType: 'schemer', count: 1 }]
+      .forEach(({ moduleType, count }) => {
+        cy.get(`[data-cy="edit-workspace-settings-${moduleType}"]`)
+          .find('mat-select').click();
+        cy.get('mat-option').should('have.length', count);
+        cy.get('body').type('{esc}');
+      });
 
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.clickDialogButton(json.cancel || json.close);
