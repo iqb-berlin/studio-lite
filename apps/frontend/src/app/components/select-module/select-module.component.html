@@ -24,11 +24,23 @@
       <mat-form-field>
         <mat-select
           [placeholder]="'modules.'+moduleType+'-name' | translate"
-          formControlName="moduleSelector">
+          formControlName="moduleSelector"
+          (openedChange)="listOpenedChange($event)">
           @for (m of moduleList; track m) {
             <mat-option
               [value]="m.key">
               {{m.metadata.name}} {{m.metadata.version}}
+              @if (m.key === defaultModuleKey()) {
+                {{'modules.is-default' | translate}}
+              }
+            </mat-option>
+          }
+          @if (hiddenVersions()) {
+            <mat-option
+              class="show-all-versions"
+              [value]="showAllVersions"
+              data-cy="select-module-show-all-versions">
+              {{'modules.show-all-versions' | translate}}
             </mat-option>
           }
         </mat-select>
