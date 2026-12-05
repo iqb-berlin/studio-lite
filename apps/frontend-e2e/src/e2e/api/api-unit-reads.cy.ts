@@ -144,6 +144,34 @@ describe('What the reports and the unit list read of the units of a workspace', 
     });
   });
 
+  // The interface sends the ids in the body. In the request line of the GET, a selection of about
+  // 1,500 six-digit ids was refused with 431, as Node takes no more than 16 KB with the headers (#2300).
+  describe('POST /api/workspaces/{workspace_id}/units/coding-book', () => {
+    it('200 positive test: should hold the chosen units of the workspace out of 2,000 ids', () => {
+      const ofNoUnit = Array.from({ length: 2000 }, (_, index) => 900000 + index);
+      const chosen = [unitC, unitD, unitA].map(unit => Number(unitIds[unit.shortname]));
+      cy.requestWorkspaceAPI('POST', `${ids.wsId}/units/coding-book`, tokens.developer, {
+        ids: [...chosen, ...ofNoUnit],
+        contentSetting: {
+          exportFormat: 'json',
+          missingsProfile: '',
+          hasOnlyManualCoding: false,
+          hasOnlyVarsWithCodes: false,
+          hasGeneralInstructions: false,
+          hasDerivedVars: false,
+          hasClosedVars: false,
+          showScore: false,
+          hideItemVarRelation: false,
+          codeLabelToUpper: false
+        }
+      }).then(resp => {
+        expect(resp.status).to.equal(200);
+        const book = (typeof resp.body === 'string' ? JSON.parse(resp.body) : resp.body) as { key: string }[];
+        expect(book.map(({ key }) => key)).to.deep.equal([unitA.shortname, unitC.shortname]);
+      });
+    });
+  });
+
   describe('GET /api/workspaces/{workspace_id}/units with the timestamps of the comments', () => {
     it('200 positive test: should date the last comment of someone else on each unit, and not one\'s own', () => {
       const byAdmin = '<p>Vom Admin (#2288)</p>';

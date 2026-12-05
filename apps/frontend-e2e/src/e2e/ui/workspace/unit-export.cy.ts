@@ -156,7 +156,7 @@ describe('Workspace Unit Export & Reports', () => {
         json.export,
         [200, 304],
         '/api/workspaces/*/units/coding-book*',
-        'GET',
+        'POST',
         'codebook'
       );
     });
