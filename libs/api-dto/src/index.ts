@@ -80,7 +80,7 @@ export { ItemsMetadataValues } from './lib/dtos/unit/profile-metadata-values.cla
 export { MetadataValuesEntry } from './lib/dtos/unit/profile-metadata-values.class';
 export { VocabularyValueEntry } from './lib/dtos/unit/profile-metadata-values.class';
 export { CodebookUnitDto, CodeBookVariable } from './lib/dtos/coding/coding.dto';
-export { CodeBookContentSetting } from './lib/dtos/coding/coding.dto';
+export { CodeBookContentSetting, CodingBookRequestDto } from './lib/dtos/coding/coding.dto';
 export { UnitMetadataValues } from './lib/dtos/unit/profile-metadata-values.class';
 export { MetadataProfileDto, MetadataProfileGroup } from './lib/dtos/metadata-profile/metadata-profile.dto';
 export { MetadataVocabularyDto, TopConcept } from './lib/dtos/metadata-vocabulary/metadata-vocabulary.dto';

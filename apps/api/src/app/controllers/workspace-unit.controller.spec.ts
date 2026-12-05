@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { createMock } from '@golevelup/ts-jest';
 import {
+  CodeBookContentSetting,
   CopyUnitDto,
   CreateUnitDto,
   IdArrayDto,
@@ -110,7 +111,8 @@ describe('WorkspaceUnitController', () => {
   });
 
   it.each([
-    'getCodingReport', 'downloadCodingBook', 'findAllWithProperties', 'findMetadataReport', 'findExportContents'
+    'getCodingReport', 'downloadCodingBook', 'downloadChosenCodingBook', 'findAllWithProperties', 'findMetadataReport',
+    'findExportContents'
   ] as const)(
     'should let only who has access to the workspace reach %s',
     method => {
@@ -206,6 +208,40 @@ describe('WorkspaceUnitController', () => {
           settingsService,
           expect.objectContaining({ trainingRequirement: trainingRequirement || 'all' }),
           [1, 2]
+        );
+        expect(result).toBeInstanceOf(StreamableFile);
+      }
+    );
+  });
+
+  // the ids of a large selection come in the body, as they do not fit into the request line (#2300)
+  describe('downloadChosenCodingBook', () => {
+    it.each([undefined, 'required'] as const)(
+      'should make the book of the ids and the settings of the body, training selection %s',
+      async trainingRequirement => {
+        jest.spyOn(DownloadWorkspacesClass, 'getWorkspaceCodingBook').mockResolvedValue(Buffer.from('test'));
+        const contentSetting: CodeBookContentSetting = {
+          exportFormat: 'docx',
+          missingsProfile: 'profile',
+          hasClosedVars: true,
+          hasOnlyManualCoding: false,
+          hasDerivedVars: true,
+          hasGeneralInstructions: false,
+          codeLabelToUpper: true,
+          showScore: false,
+          hideItemVarRelation: true,
+          hasOnlyVarsWithCodes: false,
+          trainingRequirement
+        };
+
+        const result = await controller.downloadChosenCodingBook(1, [3, 4], contentSetting);
+
+        expect(DownloadWorkspacesClass.getWorkspaceCodingBook).toHaveBeenCalledWith(
+          1,
+          unitService,
+          settingsService,
+          { ...contentSetting, trainingRequirement: trainingRequirement || 'all' },
+          [3, 4]
         );
         expect(result).toBeInstanceOf(StreamableFile);
       }
