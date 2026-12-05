@@ -173,8 +173,23 @@ describe('ModulesDirective', () => {
       expect(translateService.instant).toHaveBeenCalledWith('modules.newer-installed', { version: '3.1.9' });
     });
 
+    // The reason the API gives is named in the language of the interface (#2318)
     it.each([
-      ['another error', 406, { statusCode: 406, message: 'verona module type not accepted' }],
+      ['module-type-not-accepted', 'modules.type-not-accepted'],
+      ['module-metadata-invalid', 'modules.metadata-invalid']
+    ])('names the reason %s in the row of the file', (reason, key) => {
+      const { directive } = createDirective();
+      const refusal = new HttpErrorResponse({
+        status: 406,
+        error: { statusCode: 406, message: 'English message', custom: { reason } }
+      });
+
+      expect(directive.describeUploadError(refusal)).toBe(key);
+    });
+
+    it.each([
+      ['an error without a reason', 406, { statusCode: 406, message: 'verona module type not accepted' }],
+      ['a reason of the package page', 400, { statusCode: 400, custom: { reason: 'package-not-zip' } }],
       ['a conflict without a version', 409, { statusCode: 409 }]
     ])('leaves %s to the generic text', (_, status, error) => {
       const { directive } = createDirective();

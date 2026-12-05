@@ -23,6 +23,8 @@
 <iqb-files-upload-queue #fileUploadQueue
                         [httpUrl]="uploadUrl()"
                         [fileAlias]="'resourcePackage'"
+                        [httpContext]="uploadContext"
+                        [describeError]="describeUploadError"
                         (uploadCompleteEvent)="updateFormFields()">
 </iqb-files-upload-queue>
 <studio-lite-resource-packages-table [dataSource]="packages() | tableDataSource"

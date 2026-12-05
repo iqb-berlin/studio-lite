@@ -1,6 +1,7 @@
 import {
   Component, Inject, OnDestroy, OnInit, ViewChild, WritableSignal, inject, signal
 } from '@angular/core';
+import { HttpContext, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import {
   BehaviorSubject, forkJoin, Subject, switchMap, takeUntil
 } from 'rxjs';
@@ -10,6 +11,7 @@ import {
   ResourcePackageGroup,
   resolveResourcePackageForGroups,
   resourcePackageInUse,
+  UploadRejection,
   withChosenResourcePackage
 } from '@studio-lite/shared-code';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -35,6 +37,15 @@ import {
   ResourcePackageDialogComponent, ResourcePackageDialogData, ResourcePackageDialogResult
 } from '../resource-package-dialog/resource-package-dialog.component';
 import { resourcePackageUseTexts } from '../../../../utils/resource-package-use.utils';
+import { ERRORS_SHOWN_BY_CALLER } from '../../../../interceptors/request-classification';
+
+/** The texts for the reasons the API gives for turning a resource package away (#2318). */
+const UPLOAD_REJECTION_KEYS = new Map<string, string>([
+  ['package-file-name-ending', 'resource-packages.file-name-ending'],
+  ['package-file-name-invalid', 'resource-packages.file-name-invalid'],
+  ['package-not-zip', 'resource-packages.not-zip'],
+  ['package-already-installed', 'resource-packages.already-installed']
+] satisfies [UploadRejection, string][]);
 
 /**
  * The administration of the resource packages: upload, package names, defaults, deletion. Several
@@ -61,6 +72,20 @@ export class ResourcePackagesComponent implements OnInit, OnDestroy {
    * upload its URL when the upload is added, so each carries its own query.
    */
   readonly uploadUrl: WritableSignal<string>;
+
+  // A file the API turns away stays in its row, not in the error box: with the reason where the API names one (#2318)
+  readonly uploadContext = new HttpContext().set(
+    ERRORS_SHOWN_BY_CALLER,
+    [HttpStatusCode.BadRequest, HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity]
+  );
+
+  /** The text for an upload the API turned away for a reason it names; undefined leaves the row to the generic text. */
+  readonly describeUploadError = (error: HttpErrorResponse): string | undefined => {
+    const reason = (error.error as { custom?: { reason?: string } } | null)?.custom?.reason;
+    const key = reason && UPLOAD_REJECTION_KEYS.get(reason);
+    return key ? this.translateService.instant(key) : undefined;
+  };
+
   selectedResourcePackages: BehaviorSubject<number[]> = new BehaviorSubject<number[]>([]);
   private ngUnsubscribe = new Subject<void>();
 

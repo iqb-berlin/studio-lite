@@ -12,6 +12,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-components';
+import { UploadRejection } from '@studio-lite/shared-code';
 import { AppService } from '../../../services/app.service';
 import { ModuleService } from '../../../services/module.service';
 import { BackendService } from '../services/backend.service';
@@ -19,6 +20,12 @@ import { VeronaModulesTableComponent } from '../components/verona-modules-table/
 import { VeronaModuleClass } from '../../../models/verona-module.class';
 import { ModuleSelectionChange } from '../models/module-selection-change.interface';
 import { ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
+
+/** The texts for the reasons the API gives for turning a module away (#2318). */
+const UPLOAD_REJECTION_KEYS = new Map<string, string>([
+  ['module-type-not-accepted', 'modules.type-not-accepted'],
+  ['module-metadata-invalid', 'modules.metadata-invalid']
+] satisfies [UploadRejection, string][]);
 
 /**
  * What the two module pages share: the upload, the selection over the tables, and deleting what is
@@ -37,15 +44,24 @@ export abstract class ModulesDirective implements OnInit {
   // database connections, which uploads of the same module hold while they wait for each other.
   readonly maxParallelUploads = 6;
 
-  // A file older than the installed version stays in its row with a note, not in the error box (#2268)
-  readonly uploadContext = new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [HttpStatusCode.Conflict]);
+  // A file older than the installed version (#2268), or one the API turns away (#2318), stays in its row,
+  // not in the error box: with a note where the API names the version or the reason
+  readonly uploadContext = new HttpContext().set(
+    ERRORS_SHOWN_BY_CALLER,
+    [HttpStatusCode.Conflict, HttpStatusCode.NotAcceptable]
+  );
 
-  /** The note for an upload the API held back because a newer version of the module is installed. */
+  /**
+   * The note for an upload the API held back because a newer version of the module is installed, or
+   * turned away for a reason it names; undefined leaves the row to the generic text.
+   */
   readonly describeUploadError = (error: HttpErrorResponse): string | undefined => {
-    const body = error.error as { custom?: { installedVersion?: string } } | null;
-    const installedVersion = body?.custom?.installedVersion;
-    if (error.status !== HttpStatusCode.Conflict || !installedVersion) return undefined;
-    return this.translateService.instant('modules.newer-installed', { version: installedVersion });
+    const custom = (error.error as { custom?: { installedVersion?: string; reason?: string } } | null)?.custom;
+    if (error.status === HttpStatusCode.Conflict && custom?.installedVersion) {
+      return this.translateService.instant('modules.newer-installed', { version: custom.installedVersion });
+    }
+    const key = custom?.reason && UPLOAD_REJECTION_KEYS.get(custom.reason);
+    return key ? this.translateService.instant(key) : undefined;
   };
 
   protected abstract readonly pageTitleKey: string;
