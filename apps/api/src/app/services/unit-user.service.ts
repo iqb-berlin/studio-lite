@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   In, Not, Raw, Repository
@@ -59,19 +59,26 @@ export class UnitUserService {
     return new Map(unitUsers.map(unitUser => [unitUser.unitId, unitUser.lastSeenCommentChangedAt]));
   }
 
-  /** Sets what the user has seen of the unit's comments. The user is the caller's, never a body's (#1776). */
+  /**
+   * Sets what the user has seen of the unit's comments. A user without a row for the unit gets one:
+   * a unit moved in from a workspace they are not in has none, nor has an admin outside the
+   * workspace (#2297). The user is the caller's, never a body's (#1776). A timestamp that is no date
+   * is refused: a new row would hold none, and the unit list would never show the comments as new.
+   */
   async patchUnitUserCommentsLastSeen(
     unitId: number,
     userId: number,
     lastSeenCommentChangedAt: Date
   ): Promise<void> {
     this.logger.log('Update lastSeenCommentChangedAt of UnitUser');
-    const unitUser = await this.unitUserRepository
-      .findOne({ where: { userId: userId, unitId: unitId } });
-    if (unitUser) {
-      unitUser.lastSeenCommentChangedAt = lastSeenCommentChangedAt;
-      await this.unitUserRepository.save(unitUser);
+    const seen = new Date(lastSeenCommentChangedAt ?? NaN);
+    if (Number.isNaN(seen.getTime())) {
+      throw new BadRequestException('The timestamp of the last seen comment is missing or no date.');
     }
+    await this.unitUserRepository.upsert(
+      { unitId, userId, lastSeenCommentChangedAt: seen },
+      ['unitId', 'userId']
+    );
   }
 
   /**

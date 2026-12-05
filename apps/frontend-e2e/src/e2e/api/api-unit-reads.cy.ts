@@ -257,7 +257,8 @@ describe('What the reports and the unit list read of the units of a workspace', 
     });
   });
 
-  // Last, as it changes who is in the workspace
+  // Near the end, as it changes who is in the workspace. It ends with the developer back in it, as
+  // the block after it expects.
   describe('PATCH /api/workspaces/{workspace_id}/access', () => {
     const seen = '2026-03-03T10:00:00.000Z';
     const access = (withDeveloper: boolean): AccessUser[] => [
@@ -285,6 +286,53 @@ describe('What the reports and the unit list read of the units of a workspace', 
       lastSeenOfDeveloper().then(resp => {
         expect(resp.status).to.equal(200);
         expect(resp.body).not.to.equal(seen);
+      });
+    });
+  });
+
+  // A unit moved in from a workspace the user is not in comes without a row of what they have seen.
+  // Reading its comments wrote none, and they stayed new for good (#2297). Last, as it takes the
+  // developer out of the second workspace.
+  describe('PATCH /api/workspaces/{workspace_id}/units/{unit_id}/comments on a unit moved in', () => {
+    const unitE: UnitData = { shortname: 'R2297E', name: 'Verschoben', group: '' };
+    const timeOf = (date?: Date) => new Date(date ?? 0).getTime();
+    const unitEInList = () => cy
+      .requestWorkspaceAPI('GET', `${ids.wsId}/units?withLastSeenCommentTimeStamp=true`, tokens.developer)
+      .then(resp => {
+        expect(resp.status).to.equal(200);
+        return (resp.body as UnitInListDto[]).find(unit => unit.key === unitE.shortname);
+      });
+
+    before(() => {
+      cy.setUsersOfWsAPI(ids.secondaryWsId, [{ id: userIds.admin, access: AccessLevel.Admin }], tokens.admin)
+        .its('status').should('equal', 200);
+      createUnit(ids.secondaryWsId, unitE);
+      cy.then(() => {
+        cy.postCommentAPI(
+          ids.secondaryWsId,
+          unitIds[unitE.shortname],
+          { body: '<p>Vor dem Verschieben (#2297)</p>', userName: 'Admin' },
+          tokens.admin
+        ).its('status').should('equal', 201);
+        cy.moveToAPI(ids.secondaryWsId, ids.wsId, unitIds[unitE.shortname], tokens.admin)
+          .its('status').should('equal', 200);
+      });
+    });
+
+    it('200 positive test: should no longer show the comments as new once the user has read them', () => {
+      unitEInList().then(unit => {
+        expect(timeOf(unit?.lastCommentChangedAt), 'new before reading')
+          .to.be.greaterThan(timeOf(unit?.lastSeenCommentChangedAt));
+        cy.requestWorkspaceAPI(
+          'PATCH',
+          `${unitPath(unitE)}/comments`,
+          tokens.developer,
+          { userId: Number(userIds.developer), lastSeenCommentChangedAt: unit?.lastCommentChangedAt }
+        ).its('status').should('equal', 200);
+      });
+      unitEInList().then(unit => {
+        expect(timeOf(unit?.lastSeenCommentChangedAt), 'seen after reading')
+          .to.equal(timeOf(unit?.lastCommentChangedAt));
       });
     });
   });
