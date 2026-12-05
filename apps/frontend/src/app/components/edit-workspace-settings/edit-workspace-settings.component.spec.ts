@@ -274,6 +274,23 @@ describe('EditWorkspaceSettingsComponent', () => {
     expect(component.profileLanguages()).toEqual({ 'profile1/unit.json': ['de', 'en'] });
   });
 
+  // The checkbox below the default modules decides which versions they are chosen from, already
+  // before it is saved; the lists offered betas whatever it said (#2313).
+  it('offers the default modules in stable versions only while the checkbox is ticked', () => {
+    const stableOnly = () => fixture.debugElement
+      .queryAll(By.directive(MockSelectModuleComponent))
+      .map(list => (list.componentInstance as MockSelectModuleComponent).stableOnly);
+    createDialog({ ...mockDialogData, settings: { ...mockDialogData.settings, stableModulesOnly: true } });
+    expect(stableOnly()).toEqual([true, true, true]);
+
+    (fixture.debugElement.query(By.css('[data-cy="edit-workspace-settings-stable-only"] input'))
+      .nativeElement as HTMLInputElement).click();
+    fixture.detectChanges();
+
+    expect(component.dialogData.stableModulesOnly).toBe(false);
+    expect(stableOnly()).toEqual([false, false, false]);
+  });
+
   it('should update modules in selectModule', () => {
     component.selectModule('editor', 'new-editor');
     expect(component.dialogData.defaultEditor).toBe('new-editor');
