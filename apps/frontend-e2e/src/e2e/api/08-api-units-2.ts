@@ -942,7 +942,7 @@ describe('Unit API tests part II', () => {
     );
 
     it(
-      '500 negative test: should return a server error when attempting to upload units without a target workspace',
+      '404 negative test: should refuse to upload units into a workspace that does not exist',
       { defaultCommandTimeout: 100000 },
       () => {
         cy.uploadUnitsAPI(
@@ -950,7 +950,8 @@ describe('Unit API tests part II', () => {
           units,
           Cypress.expose(`token_${Cypress.expose('username')}`)
         ).then(resp => {
-          expect(resp.status).to.equal(500);
+          // a server error until #2357, from the first unit the database refused
+          expect(resp.status).to.equal(404);
         });
       }
     );

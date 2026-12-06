@@ -163,6 +163,32 @@ describe('UnitImportJsonData', () => {
     expect(() => new UnitImportJsonData(blankId)).toThrow('unit id missing');
   });
 
+  // #2357: the number failed the whole upload
+  it('should take a number as id for a missing one', () => {
+    const numberId = createMock<FileIo>({
+      originalname: 'UNIT01.json',
+      buffer: Buffer.from(buildIndex({ id: 123 }))
+    });
+
+    expect(() => new UnitImportJsonData(numberId)).toThrow('unit id missing');
+  });
+
+  // #2357: the database refused an invalid date, and the error failed the whole upload
+  it('should take a date it cannot read for none', () => {
+    const data = new UnitImportJsonData(createMock<FileIo>({
+      originalname: 'UNIT01.json',
+      buffer: Buffer.from(buildIndex({
+        modifiedAt: '13.12.2025',
+        userInterface: { player: 'p', modifiedAt: '' },
+        codingScheme: { id: 'UNIT01.vocs.json', modifiedAt: 'gestern' }
+      }))
+    }));
+
+    expect(data.lastChangedMetadata).toBeUndefined();
+    expect(data.lastChangedDefinition).toBeUndefined();
+    expect(data.lastChangedScheme).toBeUndefined();
+  });
+
   // #2335: as the XML import takes it
   it('should take the id without the blanks and line breaks around it', () => {
     const paddedId = createMock<FileIo>({

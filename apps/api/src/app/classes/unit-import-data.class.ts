@@ -7,6 +7,7 @@ import { FileIo } from '../interfaces/file-io.interface';
 import { NotAUnitXmlError } from '../exceptions/not-a-unit-xml.error';
 import { readXsdBoolean } from '../utils/xsd-boolean';
 import { fromUnitXmlDependencies } from '../utils/unit-dependencies';
+import { readImportDate } from '../utils/import-date';
 
 export class UnitImportData {
   key: string;
@@ -81,8 +82,8 @@ export class UnitImportData {
       // The parser runs in XML mode and is case-sensitive: the export and unit-xml 17.6 write
       // `schemeType` (#1759). The lower-case spelling stays as a fallback for files written by hand.
       this.schemeType = codingSchemeElement.attr('schemeType') ?? codingSchemeElement.attr('schemetype');
-      const lastChangedScheme = codingSchemeElement.attr('lastChange');
-      if (lastChangedScheme) this.lastChangedScheme = new Date(lastChangedScheme);
+      // one it cannot read leaves the date of <Lastchange> (#2357)
+      this.lastChangedScheme = readImportDate(codingSchemeElement.attr('lastChange')) ?? this.lastChangedScheme;
       this.codingSchemeFileName = this.resolveCompanionFile(codingSchemeElement.text());
     }
   }
@@ -106,8 +107,8 @@ export class UnitImportData {
       this.player = definitionRefElement.attr('player');
       this.editor = definitionRefElement.attr('editor');
       this.definitionType = definitionRefElement.attr('type') || '';
-      const lastChangedDefinition = definitionRefElement.attr('lastChange');
-      if (lastChangedDefinition) this.lastChangedDefinition = new Date(lastChangedDefinition);
+      this.lastChangedDefinition =
+        readImportDate(definitionRefElement.attr('lastChange')) ?? this.lastChangedDefinition;
       this.definitionFileName = this.resolveCompanionFile(definitionRefElement.text());
     } else {
       const definitionElement = xmlDocument('Definition').first();
@@ -115,8 +116,8 @@ export class UnitImportData {
         this.player = definitionElement.attr('player');
         this.editor = definitionElement.attr('editor');
         this.definitionType = definitionElement.attr('type') || '';
-        const lastChangedDefinition = definitionElement.attr('lastChange');
-        if (lastChangedDefinition) this.lastChangedDefinition = new Date(lastChangedDefinition);
+        this.lastChangedDefinition =
+          readImportDate(definitionElement.attr('lastChange')) ?? this.lastChangedDefinition;
         this.definition = definitionElement.text() || '';
       }
     }
@@ -144,13 +145,14 @@ export class UnitImportData {
     this.transcript =
       unitTranscriptElement.length > 0 ? unitTranscriptElement.text() : '';
     const unitLastChangeElement = metadataElement.find('Lastchange').first();
-    if (unitLastChangeElement.length > 0) {
-      this.lastChangedMetadata = new Date(unitLastChangeElement.text());
-      this.lastChangedDefinition = new Date(unitLastChangeElement.text());
-      this.lastChangedScheme = new Date(unitLastChangeElement.text());
+    // a date it cannot read counts as none (#2357)
+    const lastChange = readImportDate(unitLastChangeElement.text());
+    if (lastChange) {
+      this.lastChangedMetadata = lastChange;
+      this.lastChangedDefinition = lastChange;
+      this.lastChangedScheme = lastChange;
     }
-    const lastChangedMetadata = metadataElement.attr('lastChange');
-    if (lastChangedMetadata) this.lastChangedMetadata = new Date(lastChangedMetadata);
+    this.lastChangedMetadata = readImportDate(metadataElement.attr('lastChange')) ?? this.lastChangedMetadata;
   }
 
   private setBaseVariables(xmlDocument: cheerio.CheerioAPI): void {

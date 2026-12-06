@@ -32,6 +32,19 @@ describe('import companion files', () => {
         messageKey: 'unit-upload.api-warning.file-unreadable'
       }]);
     });
+
+    // #2357: comments that were no list failed the whole upload, rich notes were left out without a word
+    it('reports a file that should hold a list and holds something else', () => {
+      const report = { source: 'upload-units', messages: [] };
+
+      expect(parseCompanionJson(fileOf('{}'), report, 'list')).toBeUndefined();
+      expect(parseCompanionJson(fileOf('null'), report, 'list')).toBeUndefined();
+      expect(parseCompanionJson(fileOf('[]'), report, 'list')).toEqual([]);
+      expect(report.messages).toEqual([
+        { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' },
+        { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' }
+      ]);
+    });
   });
 
   describe('mapImportedComment', () => {
@@ -85,6 +98,16 @@ describe('import companion files', () => {
 
       expect(mapped.parentId).toBeNull();
       expect(mapped.hidden).toBe(false);
+    });
+
+    // #2357: the database refused an invalid date, and the error failed the whole upload
+    it('takes a date it cannot read for none', () => {
+      const mapped = mapImportedComment({
+        id: 1, body: 'root', createdAt: '13.12.2025', changedAt: ''
+      });
+
+      expect(mapped.createdAt).toBeUndefined();
+      expect(mapped.changedAt).toBeUndefined();
     });
   });
 
@@ -285,6 +308,14 @@ describe('import companion files', () => {
 
       expect(mapped).toHaveLength(1);
       expect(mapped[0].id).toBe('ITEM1');
+    });
+
+    // #2357: the database refused an invalid date, and the error failed the whole upload
+    it('takes a date it cannot read for none', () => {
+      const [mapped] = mapImportedItems([{ id: 'ITEM1', createdAt: '13.12.2025', changedAt: 'gestern' }]);
+
+      expect(mapped.createdAt).toBeUndefined();
+      expect(mapped.changedAt).toBeUndefined();
     });
   });
 

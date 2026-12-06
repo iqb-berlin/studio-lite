@@ -1,6 +1,6 @@
 import AdmZip from 'adm-zip';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
@@ -201,13 +201,135 @@ describe('WorkspaceImportService', () => {
         expect(unitService.storeImportedProperties).toHaveBeenCalledWith(11, expect.anything());
       });
 
-      it('should still fail the upload on any other database error', async () => {
-        const error = refusedBy('23503');
+      // #2357: any other error failed the whole upload, and its report was lost
+      it('should report a unit another error fills only in part, and import the others', async () => {
         (unitService.storeImportedProperties as jest.Mock)
-          .mockImplementation(async id => { if (id === 10) throw error; });
+          .mockImplementation(async id => { if (id === 10) throw refusedBy('23503'); });
 
-        await expect(upload()).rejects.toBe(error);
+        const result = await upload();
+
+        expect(result.messages).toEqual([
+          { objectKey: 'u1.xml', messageKey: 'unit-upload.api-warning.part-failed' }
+        ]);
+        expect(unitService.storeImportedProperties).toHaveBeenCalledWith(11, expect.anything());
       });
+
+      // #2357: and a second upload found it in the workspace, and so did not create it either
+      it('should report a unit it could not create, with none of its files, and import the others', async () => {
+        (unitService.createForImport as jest.Mock)
+          .mockImplementation(async (_, unit) => { if (unit.key === 'U1') throw refusedBy('23505'); return 11; });
+
+        const result = await service.uploadFiles(1, [
+          buildFile('u1.xml', 'text/xml', '<Unit><Metadata><Id>U1</Id></Metadata><DefinitionRef player="p">' +
+            'u1.voud</DefinitionRef></Unit>'),
+          buildFile('u1.voud', 'application/octet-stream', '{}'),
+          buildFile('u2.xml', 'text/xml', xmlUnit('U2'))
+        ]);
+
+        expect(result.messages).toEqual([{ objectKey: 'u1.xml', messageKey: 'unit-patch.save-error' }]);
+        expect(unitService.storeImportedProperties).toHaveBeenCalledTimes(1);
+        expect(unitService.storeImportedProperties).toHaveBeenCalledWith(11, expect.anything());
+      });
+    });
+
+    // #2357: a value too long cost the rest of the unit, any other error the whole upload
+    describe('when a step of filling a unit fails', () => {
+      const unitWithAll = '<Unit><Metadata><Id>U1</Id><Reference>U1.vomd</Reference></Metadata>' +
+        '<UnitCommentsRef>U1.vouc</UnitCommentsRef><UnitRichNotesRef>U1.vorn</UnitRichNotesRef>' +
+        '<CodingSchemeRef schemer="s@1">U1.vocs</CodingSchemeRef></Unit>';
+      const upload = (metadata: object = { profiles: [], items: [{ id: 'I1' }] }) => service.uploadFiles(1, [
+        buildFile('U1.xml', 'text/xml', unitWithAll),
+        buildFile('U1.vomd', 'application/octet-stream', JSON.stringify(metadata)),
+        buildFile('U1.vouc', 'application/octet-stream', JSON.stringify([{ id: 1, body: 'Kommentar' }])),
+        buildFile('U1.vorn', 'application/octet-stream', JSON.stringify([{ tagId: 't', content: 'Notiz' }])),
+        buildFile('U1.vocs', 'application/octet-stream', JSON.stringify({ variableCodings: [] }))
+      ]);
+
+      beforeEach(() => {
+        (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+        (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+      });
+
+      it('should name the file of a value too long, and fill the rest of the unit', async () => {
+        (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockRejectedValue(new QueryFailedError(
+          'INSERT INTO "unit_item"', [], Object.assign(new Error('value too long'), { code: '22001' })
+        ));
+
+        const result = await upload();
+
+        expect(result.messages).toEqual([
+          { objectKey: 'U1.vomd', messageKey: 'unit-upload.api-warning.value-too-long' }
+        ]);
+        expect(unitCommentService.createComments).toHaveBeenCalledWith(expect.anything(), 10, []);
+        expect(unitRichNoteService.importNotes).toHaveBeenCalled();
+        expect(unitDefinitionService.storeImportedScheme).toHaveBeenCalled();
+      });
+
+      it('should name a metadata file of another shape, and fill the rest of the unit', async () => {
+        const result = await upload({ metadata: [{ profileId: 'p', entries: {} }] });
+
+        expect(result.messages).toEqual([
+          { objectKey: 'U1.vomd', messageKey: 'unit-upload.api-warning.part-failed' }
+        ]);
+        expect(unitMetadataService.copyItemsWithMetadata).not.toHaveBeenCalled();
+        expect(unitCommentService.createComments).toHaveBeenCalledWith(expect.anything(), 10, []);
+        expect(unitDefinitionService.storeImportedScheme).toHaveBeenCalled();
+      });
+
+      it('should name the file of another error, and fill the rest of the unit', async () => {
+        (unitCommentService.createComments as jest.Mock).mockRejectedValue(new Error('null value in column "body"'));
+
+        const result = await upload();
+
+        expect(result.messages).toEqual([
+          { objectKey: 'U1.vouc', messageKey: 'unit-upload.api-warning.part-failed' }
+        ]);
+        expect(unitRichNoteService.importNotes).toHaveBeenCalled();
+        expect(unitDefinitionService.storeImportedScheme).toHaveBeenCalled();
+      });
+    });
+
+    // #2357: comments that were no list failed the whole upload, rich notes and items were left out without a word
+    it('should report a comments, rich notes or items file that holds no list as unreadable', async () => {
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+
+      const result = await service.uploadFiles(1, [
+        buildFile('U1.json', 'application/json', jsonIndex('U1', {
+          items: { id: 'U1.voit.json' }, comments: { id: 'U1.voco.json' }, richNotes: { id: 'U1.vorn.json' }
+        })),
+        buildFile('U1.voit.json', 'application/json', '{}'),
+        buildFile('U1.voco.json', 'application/json', '{}'),
+        buildFile('U1.vorn.json', 'application/json', '{}')
+      ]);
+
+      expect(result.messages).toEqual(['U1.voit.json', 'U1.voco.json', 'U1.vorn.json']
+        .map(objectKey => ({ objectKey, messageKey: 'unit-upload.api-warning.file-unreadable' })));
+      expect(unitMetadataService.copyItemsWithMetadata).not.toHaveBeenCalled();
+      expect(unitCommentService.createComments).not.toHaveBeenCalled();
+      expect(unitRichNoteService.importNotes).not.toHaveBeenCalled();
+    });
+
+    // #2357: the number failed the whole upload
+    it('should report a JSON index with a number as key as no index, and import the others', async () => {
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+
+      const result = await service.uploadFiles(1, [
+        buildFile('U1.json', 'application/json', JSON.stringify({ id: 123, userInterface: { player: 'p' } })),
+        buildFile('U2.xml', 'text/xml', xmlUnit('U2'))
+      ]);
+
+      expect(result.messages).toEqual([{ objectKey: 'U1.json', messageKey: 'unit-upload.api-warning.json-parse' }]);
+      expect(unitService.createForImport).toHaveBeenCalledTimes(1);
+      expect(unitService.createForImport).toHaveBeenCalledWith(1, { key: 'U2', name: 'L' }, [7]);
+    });
+
+    // #2357: it failed with the first unit, and a unit that cannot be created is now reported instead
+    it('should refuse an upload into a workspace that does not exist, and import nothing', async () => {
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue(null);
+
+      await expect(service.uploadFiles(9988, [buildFile('u1.xml', 'text/xml', xmlUnit('U1'))]))
+        .rejects.toBeInstanceOf(NotFoundException);
+      expect(unitService.createForImport).not.toHaveBeenCalled();
     });
 
     // #2299: all units of an upload at once took every database connection, and others waited
@@ -388,6 +510,26 @@ describe('WorkspaceImportService', () => {
 
         // one turn per entry while unpacking and one per entry while reading: with only one of the two, half of them
         expect(turnsBeforeImport).toBeGreaterThanOrEqual(2 * keys.length);
+      });
+
+      // #2357: it ended the zip, the entries after it were left out, and the report named only the zip
+      it('should name a damaged entry and unpack the others', async () => {
+        (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+        const zip = new AdmZip();
+        zip.addFile('U1.xml', Buffer.from(xmlUnit('U1')));
+        zip.addFile('U2.xml', Buffer.from(xmlUnit('U2')));
+        const packed = zip.toBuffer();
+        // the data of the first entry, right after its name
+        const data = packed.indexOf('U1.xml') + 'U1.xml'.length;
+        packed.fill(0xff, data + 2, data + 10);
+
+        const result = await service.uploadFiles(1, [zipFile(packed)]);
+
+        expect(result.messages).toEqual([
+          { objectKey: 'export.zip/U1.xml', messageKey: 'unit-upload.api-warning.zip-entry' }
+        ]);
+        expect(unitService.createForImport).toHaveBeenCalledTimes(1);
+        expect(unitService.createForImport).toHaveBeenCalledWith(1, { key: 'U2', name: 'L' }, [7]);
       });
 
       it('should report a zip that cannot be read', async () => {

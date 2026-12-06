@@ -74,4 +74,81 @@ describe('The unit import', () => {
       });
     });
   });
+
+  // #2357: an error in one unit failed the whole upload without its report, or cost the rest of the unit
+  describe('errors', () => {
+    const keys = () => unitsOfWorkspace().then(units => units.map(unit => unit.key));
+    const schemeOf = (key: string) => idOf(key).then(unitId => cy.getUnitSchemeAPI(unitId, wsId, token)
+      .then(scheme => {
+        expect(scheme.status, `scheme of ${key}`).to.equal(200);
+        return scheme.body as { scheme: string | null };
+      }));
+
+    it('takes a date it cannot read for none', () => {
+      const files = ['unit-import/D2357_DATE.xml', 'unit-import/D2357_EMPTY.xml'];
+      cy.uploadUnitFilesAPI(wsId, files, token).then(imported => {
+        expect(imported.status).to.equal(201);
+        expect(imported.body.messages).to.deep.equal([]);
+      });
+      keys().then(imported => expect(imported).to.include.members(['D2357A', 'D2357B']));
+    });
+
+    it('names a comments or rich notes file that is no list as unreadable, and imports the unit without it', () => {
+      const files = ['unit-import/L2357.xml', 'unit-import/L2357.vouc', 'unit-import/L2357.vorn'];
+      cy.uploadUnitFilesAPI(wsId, files, token).then(imported => {
+        expect(imported.status).to.equal(201);
+        expect(imported.body.messages as Message[]).to.have.deep.members([
+          { objectKey: 'L2357.vouc', messageKey: 'unit-upload.api-warning.file-unreadable' },
+          { objectKey: 'L2357.vorn', messageKey: 'unit-upload.api-warning.file-unreadable' }
+        ]);
+      });
+      keys().then(imported => expect(imported).to.include('L2357'));
+    });
+
+    it('names a unit index with a number as key as no index', () => {
+      cy.uploadUnitFilesAPI(wsId, ['unit-import/N2357.json'], token).then(imported => {
+        expect(imported.status).to.equal(201);
+        expect(imported.body.messages).to.deep.equal([
+          { objectKey: 'N2357.json', messageKey: 'unit-upload.api-warning.json-parse' }
+        ]);
+      });
+    });
+
+    it('names a damaged entry of a zip, and unpacks the others', () => {
+      cy.fixture('unit-import/Z2357_BROKEN.zip', 'binary').then(zip => {
+        cy.importUnitsAPI(wsId, zip, token).then(imported => {
+          expect(imported.status).to.equal(201);
+          expect(imported.body.messages).to.deep.equal([
+            { objectKey: 'export.zip/Z2357B.xml', messageKey: 'unit-upload.api-warning.zip-entry' }
+          ]);
+        });
+      });
+      keys().then(imported => {
+        expect(imported).to.include('Z2357A');
+        expect(imported).not.to.include('Z2357B');
+      });
+    });
+
+    it('names the file with a value too long, and imports the rest of the unit', () => {
+      const files = ['unit-import/V2357.xml', 'unit-import/V2357.vomd', 'unit-import/V2357.vocs'];
+      cy.uploadUnitFilesAPI(wsId, files, token).then(imported => {
+        expect(imported.status).to.equal(201);
+        expect(imported.body.messages).to.deep.equal([
+          { objectKey: 'V2357.vomd', messageKey: 'unit-upload.api-warning.value-too-long' }
+        ]);
+      });
+      schemeOf('V2357').then(scheme => expect(scheme.scheme).to.contain('variableCodings'));
+    });
+
+    it('names a file the database refuses, and imports the rest of the unit', () => {
+      const files = ['unit-import/P2357.xml', 'unit-import/P2357.vomd', 'unit-import/P2357.vocs'];
+      cy.uploadUnitFilesAPI(wsId, files, token).then(imported => {
+        expect(imported.status).to.equal(201);
+        expect(imported.body.messages).to.deep.equal([
+          { objectKey: 'P2357.vomd', messageKey: 'unit-upload.api-warning.part-failed' }
+        ]);
+      });
+      schemeOf('P2357').then(scheme => expect(scheme.scheme).to.contain('variableCodings'));
+    });
+  });
 });
