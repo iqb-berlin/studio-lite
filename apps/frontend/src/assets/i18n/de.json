@@ -1543,6 +1543,7 @@
     "packages-selected": "{{count}} Pakete ausgewählt",
     "file-name-ending": "Nicht übernommen: Der Dateiname endet nicht auf „.itcr.zip“.",
     "file-name-invalid": "Nicht übernommen: Dieser Dateiname ist für ein Paket nicht zulässig.",
+    "type-not-zip": "Nicht übernommen: Die Datei wurde nicht als Zip-Datei erkannt.",
     "not-zip": "Nicht übernommen: Die Datei ist kein lesbares Zip-Archiv.",
     "already-installed": "Nicht übernommen: Ein Paket dieses Namens wurde inzwischen installiert."
   },
