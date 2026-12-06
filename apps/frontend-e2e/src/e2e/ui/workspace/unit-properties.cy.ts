@@ -270,6 +270,9 @@ describe('Unit Properties Panel', () => {
     const unitForSettings = {
       shortname: 'PROP_STABLE', name: 'Module und Einstellungen', group: '', player: 'verona-test-player@2.1'
     };
+    const unitNotInstalled = {
+      shortname: 'PROP_MISSING', name: 'Player nicht installiert', group: '', player: 'verona-test-player@2.3'
+    };
     const player = '[data-cy="unit-properties-player"]';
     const options = '.mat-mdc-select-panel mat-option';
     const showAll = '[data-cy="select-module-show-all-versions"]';
@@ -286,6 +289,7 @@ describe('Unit Properties Panel', () => {
       cy.addModuleAPI('verona-test-player-2.1.0.html', base.token).its('status').should('equal', 201);
       cy.createUnitAPI(base.wsId, unit, base.token).its('status').should('equal', 201);
       cy.createUnitAPI(base.wsId, unitForSettings, base.token).its('status').should('equal', 201);
+      cy.createUnitAPI(base.wsId, unitNotInstalled, base.token).its('status').should('equal', 201);
       cy.visitWs(primaryWorkspace);
       openUnitProperties(unit.shortname);
     });
@@ -347,6 +351,23 @@ describe('Unit Properties Panel', () => {
       cy.reload();
       expandModules();
       cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.0.0');
+    });
+
+    // The hint is about the version in the field: after a choice it stood on until the unit was opened again (#2336)
+    it('no longer calls the player invalid once a version is chosen', () => {
+      openUnitProperties(unitNotInstalled.shortname);
+      // as above: reloaded once this unit is shown, with the modules panel closed
+      cy.get('input[formControlName="key"]').should('have.value', unitNotInstalled.shortname);
+      cy.reload();
+      expandModules();
+      cy.translate(Cypress.expose('locale')).then(json => {
+        const hint = json.modules['not-valid-module-type'].replace('{{ module }}', json.modules['player-name']);
+        cy.get(player).should('contain.text', hint);
+        cy.get(player).find('mat-select').click();
+        cy.contains(options, 'Verona-Testplayer 2.1.0').click();
+        cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.1.0');
+        cy.get(player).should('not.contain.text', hint);
+      });
     });
   });
 });
