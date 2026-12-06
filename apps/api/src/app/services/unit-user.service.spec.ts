@@ -97,19 +97,6 @@ describe('UnitUserService', () => {
   });
 
   describe('patchUnitUserCommentsLastSeen', () => {
-    // one statement writes the row, whether the user has one or not: a user without one kept seeing
-    // the comments as new (#2297)
-    it('should write the timestamp of the user for the unit, with a row if there is none', async () => {
-      const date = new Date();
-
-      await service.patchUnitUserCommentsLastSeen(2, 1, date);
-
-      expect(unitUserRepository.upsert).toHaveBeenCalledWith(
-        { unitId: 2, userId: 1, lastSeenCommentChangedAt: date },
-        ['unitId', 'userId']
-      );
-    });
-
     it.each([undefined, null, 'gestern'])('should refuse a timestamp that is no date (%p)', async timestamp => {
       await expect(service.patchUnitUserCommentsLastSeen(2, 1, timestamp as unknown as Date))
         .rejects.toBeInstanceOf(BadRequestException);

@@ -664,8 +664,6 @@
     "molecule-editor": "Molecule editor"
   },
   "files-upload": {
-    "ready": "Ready",
-    "busy": "Please wait",
     "unauthorized": "Error: access denied - please log in (again).",
     "server-problem": "Error: the server reports a problem with the database, or the file is too large.",
     "error": "Error: {{message}}",
