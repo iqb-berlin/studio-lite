@@ -206,17 +206,22 @@ describe('UnitDownloadClass', () => {
       });
 
       // #2351: the booklet listed the units in the order their reads finished
-      it('should list the units in the booklet in the order they were chosen', async () => {
+      it.each([
+        ['numbers', [3, 1, 2]],
+        // nothing validates the settings
+        ['text', JSON.parse('["3", "1", "2"]') as number[]]
+      ])('should list the units in the booklet in the order they were chosen, their ids as %s', async (_, unitIds) => {
         const unitServiceMock = createMock<UnitService>();
         unitServiceMock.findOnesProperties.mockImplementation(async unitId => {
           // the unit chosen first is read last
-          if (unitId === 3) await new Promise(resolve => { setImmediate(resolve); });
+          if (Number(unitId) === 3) await new Promise(resolve => { setImmediate(resolve); });
+          // with the id as the database has it
           return {
-            id: unitId, key: `U${unitId}`, name: `Unit ${unitId}`, metadata: {}
+            id: Number(unitId), key: `U${unitId}`, name: `Unit ${unitId}`, metadata: {}
           } as unknown as UnitPropertiesDto;
         });
 
-        await exportUnits([3, 1, 2], unitServiceMock, undefined, { addTestTakersHot: 1, bookletSettings: [] });
+        await exportUnits(unitIds, unitServiceMock, undefined, { addTestTakersHot: 1, bookletSettings: [] });
 
         const booklet = mockZip.addFile.mock.calls
           .find((call: [string, Buffer]) => call[0] === 'booklet1.xml')[1].toString();

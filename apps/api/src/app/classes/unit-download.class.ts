@@ -79,9 +79,10 @@ export class UnitDownloadClass {
         );
       }
     });
-    // The reads finish in any order; the booklet lists the units as they were chosen (#2351)
-    const position = new Map(unitDownloadSettings.unitIdList.map((unitId, index) => [unitId, index]));
-    unitsMetadata.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
+    // The reads finish in any order; the booklet lists the units as they were chosen (#2351). Nothing
+    // validates the settings, so their ids may come as text.
+    const position = new Map(unitDownloadSettings.unitIdList.map((unitId, index) => [Number(unitId), index]));
+    unitsMetadata.sort((a, b) => (position.get(Number(a.id)) ?? 0) - (position.get(Number(b.id)) ?? 0));
 
     if (unitDownloadSettings.addPlayers) {
       await UnitDownloadClass.addPlayers(veronaModuleService, zip, usedPlayers);
