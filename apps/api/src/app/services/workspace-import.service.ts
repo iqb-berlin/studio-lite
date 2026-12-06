@@ -136,7 +136,7 @@ export class WorkspaceImportService {
     notXmlFiles: { [fName: string]: FileIo };
     usedFiles: string[];
   }> {
-    const processedKeys = new Set<string>();
+    const jsonKeys = new Set<string>();
     const unitData: (UnitImportData | UnitImportJsonData)[] = [];
     const notXmlFiles: { [fName: string]: FileIo } = {};
     const usedFiles: string[] = [];
@@ -164,7 +164,7 @@ export class WorkspaceImportService {
           if (parsed.id && parsed.userInterface) {
             const jsonData = new UnitImportJsonData(f);
             unitData.push(jsonData);
-            processedKeys.add(jsonData.key);
+            jsonKeys.add(jsonData.key);
           } else {
             notXmlFiles[f.originalname] = f;
           }
@@ -188,12 +188,15 @@ export class WorkspaceImportService {
       }
     }, Promise.resolve());
 
+    // A unit exported in both formats comes from its JSON file, and its XML file is passed over. Of two XML
+    // files with the same key, the second goes on to the import like the others, is refused there and
+    // reported as already in the workspace: it used to be passed over as well, without a word in the
+    // report (#2335).
     xmlCandidates.forEach(xmlData => {
-      if (processedKeys.has(xmlData.key)) {
+      if (jsonKeys.has(xmlData.key)) {
         usedFiles.push(xmlData.fileName);
       } else {
         unitData.push(xmlData);
-        processedKeys.add(xmlData.key);
       }
     });
 

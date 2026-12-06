@@ -344,6 +344,21 @@ describe('WorkspaceImportService', () => {
       expect(unitService.createForImport).toHaveBeenCalledTimes(1);
     });
 
+    // #2335: the second was passed over as an XML file of a JSON unit is, without a word in the report
+    it('should import the first of two XML files with the same key and report the second', async () => {
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+
+      const result = await service.uploadFiles(1, [
+        buildFile('first.xml', 'text/xml', xmlUnit('UNIT01')),
+        buildFile('second.xml', 'text/xml', xmlUnit('UNIT01'))
+      ]);
+
+      expect(result.messages).toEqual([{ objectKey: 'second.xml', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitService.createForImport).toHaveBeenCalledTimes(1);
+    });
+
     // An export with test takers carries the Testcenter's booklet and test-taker files. Imported
     // back, the booklet became an empty unit and the test-taker file raised a warning (#1710).
     it('should pass over the booklet and test-taker files of an export', async () => {
