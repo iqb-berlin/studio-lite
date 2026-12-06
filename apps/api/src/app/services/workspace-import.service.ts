@@ -567,10 +567,11 @@ export class WorkspaceImportService {
         try {
           const zip = new AdmZip(f.buffer);
           const zipEntries = zip.getEntries();
+          const entryNames = new Set(zipEntries.map(zipEntry => zipEntry.entryName));
           await zipEntries.reduce(async (unpacked, zipEntry) => {
             await unpacked;
             await nextTurn();
-            if (WorkspaceImportService.isPackingClutter(zipEntry)) return;
+            if (WorkspaceImportService.isPackingClutter(zipEntry, entryNames)) return;
             const isXmlFile = /\.xml$/i.test(zipEntry.entryName);
             const isJsonFile = /\.json$/i.test(zipEntry.entryName);
             const fileContent = WorkspaceImportService.unpacked(zipEntry);
@@ -619,14 +620,19 @@ export class WorkspaceImportService {
    * What a zip holds besides the files packed into it: its folders, and what a Mac adds -- `.DS_Store`, and
    * a `._` file beside every file that has extended attributes, under `__MACOSX/` from the Finder or right
    * beside the file after a FAT stick. None of it is a file of the upload, and the report named each (#2358).
+   * A `._` file beside is one only where the file it belongs to lies beside it: a unit's key can start with `._`.
    */
-  private static isPackingClutter(zipEntry: { entryName: string; isDirectory: boolean }): boolean {
+  private static isPackingClutter(
+    zipEntry: { entryName: string; isDirectory: boolean },
+    entryNames: ReadonlySet<string>
+  ): boolean {
     const name = zipEntry.entryName;
-    const baseName = name.substring(name.lastIndexOf('/') + 1);
+    const folder = name.substring(0, name.lastIndexOf('/') + 1);
+    const baseName = name.substring(folder.length);
     return zipEntry.isDirectory ||
       name.startsWith('__MACOSX/') ||
       baseName === '.DS_Store' ||
-      baseName.startsWith('._');
+      (baseName.startsWith('._') && entryNames.has(folder + baseName.substring(2)));
   }
 
   private async importUnitProperties(
