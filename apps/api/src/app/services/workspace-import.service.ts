@@ -27,6 +27,7 @@ import { ZIP_MIME_TYPES } from '../constants/zip-mime-types';
 import { EXPORT_REPORT_FILENAME, UnitItemJson } from '../interfaces/unit-json-specs.interface';
 import { isCodingScheme } from '../utils/coding-scheme';
 import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
+import { ClaimedKeys } from '../utils/unit-key';
 
 import {
   ImportedComment,
@@ -43,6 +44,8 @@ interface ImportTarget {
   settings: WorkspaceSettingsDto | undefined;
   /** the users with access, who each get a row of what they have seen of every unit */
   userIds: number[];
+  /** the keys units of the upload have taken: of two with the same key, the first is imported (#2335) */
+  claimedKeys: ClaimedKeys;
 }
 
 /**
@@ -87,7 +90,8 @@ export class WorkspaceImportService {
     const target: ImportTarget = {
       workspaceId,
       settings: workspace?.settings,
-      userIds: await this.unitService.userIdsOfWorkspace(workspaceId)
+      userIds: await this.unitService.userIdsOfWorkspace(workspaceId),
+      claimedKeys: new ClaimedKeys()
     };
 
     // Any other error still fails the upload, but only once every unit has had its turn, as when all
@@ -222,11 +226,10 @@ export class WorkspaceImportService {
         messageKey: 'unit-upload.api-warning.name-too-long'
       });
     }
-    const newUnitId = await this.unitService.createForImport(
-      target.workspaceId,
-      { key: unitImportData.key, name },
-      target.userIds
-    );
+    // reported as there already when another unit of the upload has taken the key (#2335)
+    const newUnitId = target.claimedKeys.claim(target.workspaceId, unitImportData.key) ?
+      await this.unitService.createForImport(target.workspaceId, { key: unitImportData.key, name }, target.userIds) :
+      0;
     if (newUnitId > 0) {
       if (unitImportData.uuid) {
         await this.unitService.adoptUuidIfFree(newUnitId, unitImportData.uuid);

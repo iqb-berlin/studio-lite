@@ -26,6 +26,7 @@ import { UnitMetadataToDeleteService } from './unit-metadata-to-delete.service';
 import { UnitDefinitionService } from './unit-definition.service';
 import { UnitNotFoundException } from '../exceptions/unit-not-found.exception';
 import { UnitKeyExistsException } from '../exceptions/unit-key-exists.exception';
+import { UNIT_KEY_INDEX } from '../utils/unit-key';
 
 describe('UnitService', () => {
   let service: UnitService;
@@ -104,7 +105,18 @@ describe('UnitService', () => {
     unitItemService = module.get(UnitItemService);
     unitMetadataToDeleteService = module.get(UnitMetadataToDeleteService);
     unitDefinitionService = module.get(UnitDefinitionService);
+    // no unit of the key in the workspace, unless a test gives one
+    unitsRepository.exists.mockResolvedValue(false);
   });
+
+  // #2335: the key as the database is asked for it, in any spelling
+  const anySpelling = (key: string) => expect.objectContaining({ type: 'raw', objectLiteralParameters: { key } });
+  // #2335: another request wrote the key between the check and the write
+  const takenKeyError = () => new QueryFailedError(
+    'INSERT',
+    [],
+    Object.assign(new Error('duplicate key'), { code: '23505', constraint: UNIT_KEY_INDEX })
+  );
 
   describe('findOne', () => {
     it('should throw for an unknown unit', async () => {
@@ -384,16 +396,28 @@ describe('UnitService', () => {
     });
 
     it('should return 0 if unit exists', async () => {
-      unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
+      unitsRepository.exists.mockResolvedValue(true);
       const result = await service.create(1, { key: 'u1' } as CreateUnitDto, { id: 1 } as User, false);
       expect(result).toBe(0);
+      expect(unitsRepository.exists).toHaveBeenCalledWith({ where: { workspaceId: 1, key: anySpelling('u1') } });
+    });
+
+    it('should return 0 for a key the index refuses, and write nothing more (#2335)', async () => {
+      unitsRepository.create.mockReturnValue({ id: 2 } as Unit);
+      unitsRepository.save.mockRejectedValue(takenKeyError());
+
+      const result = await service.create(1, { key: 'u1' } as CreateUnitDto, { id: 1 } as User, false);
+
+      expect(result).toBe(0);
+      expect(unitsRepository.save).toHaveBeenCalled();
+      expect(unitUserService.addUsersOfNewUnit).not.toHaveBeenCalled();
     });
 
     // TypeORM 1 throws on an undefined value in a where (#2095)
     it('should refuse a unit without a key before looking for a duplicate', async () => {
       await expect(service.create(1, {} as CreateUnitDto, { id: 1 } as User, false))
         .rejects.toBeInstanceOf(BadRequestException);
-      expect(unitsRepository.findOne).not.toHaveBeenCalled();
+      expect(unitsRepository.exists).not.toHaveBeenCalled();
       expect(unitsRepository.save).not.toHaveBeenCalled();
     });
 
@@ -401,7 +425,7 @@ describe('UnitService', () => {
     it('should refuse a key longer than the 20 characters of its column', async () => {
       await expect(service.create(1, { key: 'M1_002_ABCDEFGHIJKLMN' } as CreateUnitDto, { id: 1 } as User, false))
         .rejects.toBeInstanceOf(BadRequestException);
-      expect(unitsRepository.findOne).not.toHaveBeenCalled();
+      expect(unitsRepository.exists).not.toHaveBeenCalled();
       expect(unitsRepository.save).not.toHaveBeenCalled();
     });
 
@@ -573,10 +597,18 @@ describe('UnitService', () => {
     });
 
     it('should create nothing for a key the workspace already has', async () => {
-      unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
+      unitsRepository.exists.mockResolvedValue(true);
 
       expect(await service.createForImport(1, { key: 'u1' }, [7])).toBe(0);
       expect(unitsRepository.insert).not.toHaveBeenCalled();
+      expect(unitUserService.addUsersOfNewUnit).not.toHaveBeenCalled();
+    });
+
+    it('should create nothing for a key the index refuses (#2335)', async () => {
+      unitsRepository.insert.mockRejectedValue(takenKeyError());
+
+      expect(await service.createForImport(1, { key: 'u1' }, [7])).toBe(0);
+      expect(unitsRepository.insert).toHaveBeenCalled();
       expect(unitUserService.addUsersOfNewUnit).not.toHaveBeenCalled();
     });
 
@@ -837,16 +869,26 @@ describe('UnitService', () => {
     describe('with a new key', () => {
       beforeEach(() => {
         unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'OLD', workspaceId: 7 } as Unit);
-        unitsRepository.find.mockResolvedValue([
-          { id: 1, key: 'OLD' }, { id: 2, key: 'M1_001' }
-        ] as Unit[]);
       });
 
-      it.each(['M1_001', 'm1_001', ' M1_001 '])('refuses %p, which another unit carries', async key => {
-        await expect(service.patchUnit(1, { id: 1, key } as UnitPropertiesDto, 'user'))
+      // compared in the database, in any spelling, with every other unit of the workspace (#2335)
+      it('refuses a key another unit of the workspace carries', async () => {
+        unitsRepository.exists.mockResolvedValue(true);
+
+        await expect(service.patchUnit(1, { id: 1, key: 'm1_001' } as UnitPropertiesDto, 'user'))
           .rejects.toBeInstanceOf(UnitKeyExistsException);
-        expect(unitsRepository.find).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: 7 } }));
+        expect(unitsRepository.exists).toHaveBeenCalledWith({
+          where: { workspaceId: 7, key: anySpelling('m1_001'), id: Not(1) }
+        });
         expect(unitsRepository.save).not.toHaveBeenCalled();
+      });
+
+      it('refuses a key the index refuses (#2335)', async () => {
+        unitsRepository.save.mockRejectedValue(takenKeyError());
+
+        await expect(service.patchUnit(1, { id: 1, key: 'M1_001' } as UnitPropertiesDto, 'user'))
+          .rejects.toBeInstanceOf(UnitKeyExistsException);
+        expect(unitsRepository.save).toHaveBeenCalled();
       });
 
       it.each(['M1_002', 'M1_002_ABCDEFGHIJKLM'])('takes %p, which no other unit carries', async key => {
@@ -878,7 +920,7 @@ describe('UnitService', () => {
       it('does not look at the other keys when the key is sent unchanged', async () => {
         await service.patchUnit(1, { id: 1, key: 'OLD', name: 'n' } as UnitPropertiesDto, 'user');
 
-        expect(unitsRepository.find).not.toHaveBeenCalled();
+        expect(unitsRepository.exists).not.toHaveBeenCalled();
         expect(unitsRepository.save).toHaveBeenCalled();
       });
     });
@@ -942,9 +984,7 @@ describe('UnitService', () => {
   describe('patchDropBoxHistory', () => {
     it('should move the units into the drop box and record the submission', async () => {
       givenTransactions();
-      unitsRepository.findOne.mockImplementation(async ({ where }) => (
-        (where as { key?: string }).key ? null : { id: 1, key: 'k' } as Unit
-      ));
+      unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'k' } as Unit);
       workspaceRepository.findOne.mockResolvedValue({ id: 2, groupId: 10 } as Workspace);
 
       await service.patchDropBoxHistory([1], 2, 1, { id: 1 } as User);
@@ -961,12 +1001,12 @@ describe('UnitService', () => {
 
   describe('patchWorkspace', () => {
     // Unit n under key Kn, workspace 1 in group 10, workspace 2 in the group given.
-    const given = ({ unitInTarget = false, targetGroupId = 10 } = {}) => {
+    const given = ({ unitInTarget = false, targetGroupId = 10, keyOf = (id: number) => `K${id}` } = {}) => {
       const manager = givenTransactions();
-      const unitOfTheKeyInTarget = unitInTarget ? { id: 9 } as Unit : null;
+      unitsRepository.exists.mockResolvedValue(unitInTarget);
       unitsRepository.findOne.mockImplementation(async ({ where }) => {
-        const { id, key } = where as { id?: number; key?: string };
-        return key ? unitOfTheKeyInTarget : slowly({ id, key: `K${id}` } as Unit);
+        const { id } = where as { id?: number };
+        return slowly({ id, key: keyOf(id) } as Unit);
       });
       workspaceRepository.findOne.mockImplementation(async ({ where }) => (
         (where as { id: number }).id === 2 ?
@@ -982,7 +1022,29 @@ describe('UnitService', () => {
       const report = await service.patchWorkspace([1], 2, { id: 1 } as User, 1, 'moveTo');
 
       expect(report.messages).toEqual([{ objectKey: 'K1', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitsRepository.exists).toHaveBeenCalledWith({ where: { workspaceId: 2, key: anySpelling('K1') } });
       expect(unitsRepository.update).not.toHaveBeenCalled();
+    });
+
+    // #2335: both found the key free in the target, and both were moved
+    it('should refuse a unit whose key an earlier one of the request has taken, in any spelling', async () => {
+      given({ keyOf: id => (id === 1 ? 'M1' : 'm1') });
+
+      const report = await service.patchWorkspace([1, 2], 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(report.messages).toEqual([{ objectKey: 'm1', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitsRepository.update).toHaveBeenCalledTimes(1);
+    });
+
+    // #2335: written into the target by another request between the check and the move
+    it('should report a unit the key index refuses as there already', async () => {
+      given();
+      unitsRepository.update.mockRejectedValue(takenKeyError());
+
+      const report = await service.patchWorkspace([1], 2, { id: 1 } as User, 1, 'submit');
+
+      expect(report.messages).toEqual([{ objectKey: 'K1', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitsRepository.update).toHaveBeenCalled();
     });
 
     // The states are defined per group; a moved unit is no longer in any submission.
@@ -1060,10 +1122,10 @@ describe('UnitService', () => {
     // Workspaces 5 and 9 in group 1, workspace 7 in group 2; unit 1 was submitted from 5 to 9, unit 2 never.
     beforeEach(() => {
       givenTransactions();
+      // no unit of the same key in the source
       unitsRepository.findOne.mockImplementation(async ({ where }) => {
-        const { id, key } = where as { id?: number; key?: string };
-        if (key) return null; // no unit of the same key in the source
-        return slowly({ id, key: id === 2 ? 'NEVER' : 'SUBMITTED' } as Unit);
+        const { id } = where as { id?: number };
+        return slowly({ id, key: id === 2 ? 'NEVER' : `SUBMITTED${id}` } as Unit);
       });
       unitDropBoxHistoryRepository.findOne.mockImplementation(async ({ where }) => {
         const { unitId } = where as { unitId: number };
@@ -1107,7 +1169,7 @@ describe('UnitService', () => {
 
       const report = await service.patchReturnDropBoxHistory([1], 9);
 
-      expect(report.messages).toEqual([{ objectKey: 'SUBMITTED', messageKey: 'unit-patch.other-group' }]);
+      expect(report.messages).toEqual([{ objectKey: 'SUBMITTED1', messageKey: 'unit-patch.other-group' }]);
       expect(unitsRepository.update).not.toHaveBeenCalled();
       expect(unitDropBoxHistoryRepository.upsert).not.toHaveBeenCalled();
     });
@@ -1149,8 +1211,8 @@ describe('UnitService', () => {
     // Unit n under key Kn; no unit of the key in the target yet.
     const givenSources = () => {
       unitsRepository.findOne.mockImplementation(async ({ where }) => {
-        const { id, key } = where as { id?: number; key?: string };
-        return key ? null : slowly({
+        const { id } = where as { id?: number };
+        return slowly({
           id, key: `K${id}`, scheme: '{"variableCodings": []}', variables: []
         } as unknown as Unit);
       });
@@ -1192,9 +1254,8 @@ describe('UnitService', () => {
     });
 
     it('should report a unit whose key the target already carries', async () => {
-      unitsRepository.findOne.mockImplementation(async ({ where }) => (
-        (where as { key?: string }).key ? { id: 9 } as Unit : { id: 1, key: 'K' } as Unit
-      ));
+      unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'K' } as Unit);
+      unitsRepository.exists.mockResolvedValue(true);
 
       const report = await service.copy([1], 2, { id: 1 } as User, false);
 
