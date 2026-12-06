@@ -34,6 +34,7 @@ import { assertFitsColumn } from '../utils/column-length';
 import { shownSubmission } from '../utils/shown-submission';
 import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
 import { ClaimedKeys, isTakenKeyError, sameKey } from '../utils/unit-key';
+import { KeyTurns } from '../utils/key-turns';
 
 /** The columns of a unit's properties, its metadata aside (#2200). */
 const PROPERTY_COLUMNS = {
@@ -1024,32 +1025,53 @@ export class UnitService {
 
   /**
    * Copies the units into the workspace, UNITS_AT_ONCE at a time (#2334). A copy that fails is named in the
-   * report; {@link create} has removed what it had written of it. Of two units with the same key in some
-   * spelling, the one that claims it first is copied (#2335).
+   * report; {@link create} has removed what it had written of it. Units with the same key in some spelling
+   * take their turns in the order of the selection: the first is copied, and the next finds the key taken, or
+   * free again where the copy before it failed (#2335).
    */
   async copy(unitIds: number[], newWorkspace: number, user: User, addComments: boolean): Promise<RequestReportDto> {
-    const claimed = new ClaimedKeys();
-    const messages = await this.reportEach(unitIds, async unitId => {
-      const unitToCopy = await this.unitsRepository.findOne({
-        where: { id: unitId }
-      });
-      const duplicate = [{ objectKey: unitToCopy.key, messageKey: 'unit-patch.duplicate-unit-id' }];
-      if (!claimed.claim(newWorkspace, unitToCopy.key)) return duplicate;
-      const keysToIgnore = ['id', 'groupName', 'key', 'state', 'uuid'];
-      const keysToCopy = Object.keys(unitToCopy)
-        .filter(key => !keysToIgnore.includes(key))
-        .reduce((obj, key) => {
-          obj[key] = unitToCopy[key];
-          return obj;
-        }, { key: unitToCopy.key, groupName: '', createFrom: unitToCopy.id });
-      const newUnitId = await this.create(
-        newWorkspace,
-        { ...keysToCopy, createFrom: unitToCopy.id, createFromKey: unitToCopy.key },
-        user,
-        addComments);
-      return newUnitId > 0 ? [] : duplicate;
-    });
+    // read before the copies start, which ask for their turns as they start: in the order of the selection
+    const keys = await this.keysOf(unitIds);
+    const turns = new KeyTurns();
+    const messages = await this.reportEach(unitIds, unitId => turns.inTurn(
+      newWorkspace,
+      // the guard takes an id spelled as text as well
+      keys.get(Number(unitId)),
+      () => this.copyUnit(unitId, newWorkspace, user, addComments)
+    ));
     return { source: 'unit-copy', messages };
+  }
+
+  /** The keys of the units, by id, with one query. */
+  private async keysOf(unitIds: number[]): Promise<Map<number, string>> {
+    if (!unitIds.length) return new Map();
+    const units = await this.unitsRepository.find({ where: { id: In(unitIds) }, select: { id: true, key: true } });
+    return new Map(units.map(unit => [unit.id, unit.key]));
+  }
+
+  /** One unit of {@link copy}: what it reports of it. */
+  private async copyUnit(
+    unitId: number,
+    newWorkspace: number,
+    user: User,
+    addComments: boolean
+  ): Promise<ReportMessage[]> {
+    const unitToCopy = await this.unitsRepository.findOne({
+      where: { id: unitId }
+    });
+    const keysToIgnore = ['id', 'groupName', 'key', 'state', 'uuid'];
+    const keysToCopy = Object.keys(unitToCopy)
+      .filter(key => !keysToIgnore.includes(key))
+      .reduce((obj, key) => {
+        obj[key] = unitToCopy[key];
+        return obj;
+      }, { key: unitToCopy.key, groupName: '', createFrom: unitToCopy.id });
+    const newUnitId = await this.create(
+      newWorkspace,
+      { ...keysToCopy, createFrom: unitToCopy.id, createFromKey: unitToCopy.key },
+      user,
+      addComments);
+    return newUnitId > 0 ? [] : [{ objectKey: unitToCopy.key, messageKey: 'unit-patch.duplicate-unit-id' }];
   }
 
   async remove(id: number | number[]): Promise<void> {
