@@ -273,6 +273,34 @@ describe('UnitCommentService', () => {
 
       expect(itemCommentService.createCommentItemConnection).toHaveBeenCalledWith(5, 'new-1', 100);
     });
+
+    // #2334: a copy or an import works on several units at the same time, and each comment written at once took a
+    // connection of its own
+    it('should write the comments one after the other', async () => {
+      const atOnce = { now: 0, most: 0 };
+      const slowSave = async (entity: UnitComment) => {
+        atOnce.now += 1;
+        atOnce.most = Math.max(atOnce.most, atOnce.now);
+        await new Promise(resolve => { setImmediate(resolve); });
+        atOnce.now -= 1;
+        return Object.assign(entity, { id: 100 + atOnce.most });
+      };
+      mockRepository.save.mockClear();
+      [1, 2, 3, 4].forEach(() => {
+        mockRepository.create.mockImplementationOnce((dto: Partial<UnitComment>) => ({ ...dto }) as UnitComment);
+        mockRepository.save.mockImplementationOnce(slowSave);
+      });
+
+      await service.createComments([
+        { id: 1, parentId: null } as UnitCommentDto,
+        { id: 2, parentId: null } as UnitCommentDto,
+        { id: 3, parentId: 1 } as UnitCommentDto,
+        { id: 4, parentId: 1 } as UnitCommentDto
+      ], 5, []);
+
+      expect(atOnce.most).toBe(1);
+      expect(repository.save).toHaveBeenCalledTimes(4);
+    });
   });
 
   describe('removeComment', () => {

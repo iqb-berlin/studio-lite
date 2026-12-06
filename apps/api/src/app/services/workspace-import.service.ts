@@ -26,7 +26,7 @@ import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
 import { ZIP_MIME_TYPES } from '../constants/zip-mime-types';
 import { EXPORT_REPORT_FILENAME, UnitItemJson } from '../interfaces/unit-json-specs.interface';
 import { isCodingScheme } from '../utils/coding-scheme';
-import { eachWithLimit } from '../utils/each-with-limit';
+import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
 
 import {
   ImportedComment,
@@ -36,12 +36,6 @@ import {
   mapImportedVariables,
   parseCompanionJson
 } from '../utils/import-companion-files';
-
-/**
- * How many units an upload imports at the same time (#2299). Each holds a database connection while it
- * writes; all units at once took every connection of the pool, and everyone else in the studio waited.
- */
-const UNITS_AT_ONCE = 4;
 
 /** What every unit of an upload is imported into, read once for all of them (#2299). */
 interface ImportTarget {
