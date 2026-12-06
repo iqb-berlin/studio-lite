@@ -44,6 +44,8 @@ export interface FieldTexts {
   trueLabel?: LanguageCodedText[];
   falseLabel?: LanguageCodedText[];
   terms?: Record<string, LanguageCodedText[]>;
+  /** The numbering (SKOS notation) of the terms that have one, by id. */
+  notations?: Record<string, string[]>;
 }
 
 /** profileId -> entryId -> {@link FieldTexts} */
@@ -62,13 +64,34 @@ function rawOf(value: MetadataValuesEntry['value']): string | undefined {
   return undefined;
 }
 
+/**
+ * The term as its vocabulary names it. An older value carries its numbering in the stored text, and the
+ * numbering would go with that text (#2362): where the value has no numbering of its own, it takes the
+ * vocabulary's, as the form does on saving.
+ */
+function withTerm(
+  item: VocabularyValueEntry,
+  label: LanguageCodedText[],
+  notation: string[] = []
+): VocabularyValueEntry {
+  // decided on the first, as the display text takes it; imported metadata is not validated
+  const hasNumbering = Array.isArray(item.annotation) && !!item.annotation[0]?.value;
+  return {
+    ...item,
+    label,
+    ...(!hasNumbering && notation.length && { annotation: notation.map(value => ({ lang: label[0].lang, value })) })
+  };
+}
+
 function withFieldTexts(entry: MetadataValuesEntry, texts: FieldTexts): MetadataValuesEntry {
-  const { terms } = texts;
+  const { terms, notations } = texts;
   return {
     ...entry,
     label: texts.label?.length ? texts.label : entry.label,
     value: terms && isVocabularyValue(entry.value) ?
-      entry.value.map(item => (item && terms[item.id]?.length ? { ...item, label: terms[item.id] } : item)) :
+      entry.value.map(item => (item && terms[item.id]?.length ?
+        withTerm(item, terms[item.id], notations?.[item.id]) :
+        item)) :
       entry.value
   };
 }

@@ -1,4 +1,4 @@
-import { UnitMetadataValues } from '@studio-lite-lib/api-dto';
+import { UnitMetadataValues, VocabularyValueEntry } from '@studio-lite-lib/api-dto';
 import { ensureValueAsText } from './metadata-value-as-text';
 
 describe('ensureValueAsText', () => {
@@ -284,6 +284,50 @@ describe('ensureValueAsText', () => {
       });
 
       expect(result.profiles[0].entries[0].valueAsText).toEqual(expected);
+    });
+
+    // #2362: an older value carries its numbering in the stored text, which the term label replaces
+    describe('the numbering of a term', () => {
+      const texts = {
+        p1: { e1: { terms: { 'li/1': [de('Leitidee Zahl'), en('Number')] }, notations: { 'li/1': ['1'] } } }
+      };
+      const entryOf = (term: object, hideNumbering = {}) => ensureValueAsText({
+        profiles: [{
+          profileId: 'p1',
+          entries: [{
+            id: 'e1', label: [de('Leitidee')], value: [term], valueAsText: []
+          }]
+        }]
+      } as unknown as UnitMetadataValues, hideNumbering, texts).profiles[0].entries[0];
+
+      it.each([
+        ['saved by the older form', { id: 'li/1', label: [de('1 Leitidee Zahl')], annotation: [] }],
+        ['imported from XML', { id: 'li/1', text: [de('1 Leitidee Zahl')] }]
+      ])('comes from the vocabulary for a value %s', (_, term) => {
+        const entry = entryOf(term);
+
+        expect(entry.valueAsText).toEqual([de('1 Leitidee Zahl'), en('1 Number')]);
+        // copying and the export take the value as it is resolved here
+        expect((entry.value as VocabularyValueEntry[])[0].annotation).toEqual([de('1')]);
+      });
+
+      it('stays out where the field hides it', () => {
+        const entry = entryOf({ id: 'li/1', text: [de('1 Leitidee Zahl')] }, { p1: { e1: true } });
+
+        expect(entry.valueAsText).toEqual([de('Leitidee Zahl'), en('Number')]);
+      });
+
+      it('is the value\'s own where it has one', () => {
+        const entry = entryOf({ id: 'li/1', label: [de('Leitidee Zahl')], annotation: [de('2')] });
+
+        expect(entry.valueAsText).toEqual([de('2 Leitidee Zahl'), en('2 Number')]);
+      });
+
+      it('comes from the vocabulary where an imported annotation is no list', () => {
+        const entry = entryOf({ id: 'li/1', text: [de('1 Leitidee Zahl')], annotation: '1' });
+
+        expect(entry.valueAsText).toEqual([de('1 Leitidee Zahl'), en('1 Number')]);
+      });
     });
   });
 });

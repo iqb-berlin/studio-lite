@@ -61,14 +61,20 @@ describe('vocabularyUrlsInUse', () => {
 });
 
 describe('withTermLabels', () => {
-  it('gives a vocabulary field the labels of all its terms, narrower ones too, in every language', () => {
+  it('gives a vocabulary field the labels and numberings of all its terms, narrower ones too', () => {
     const concepts = [{
       id: 'v/dt/1',
       prefLabel: { de: 'Daten', en: 'Data' },
-      notation: [],
-      narrower: [{
-        id: 'v/dt/1.1', prefLabel: { de: 'Umfragedaten', en: 'Survey data' }, notation: [], narrower: []
-      }]
+      notation: ['1'],
+      narrower: [
+        // a numbering without its list, as a vocabulary from outside may give it (#2362)
+        {
+          id: 'v/dt/1.1', prefLabel: { de: 'Umfragedaten', en: 'Survey data' }, notation: '1.1', narrower: []
+        },
+        {
+          id: 'v/dt/1.2', prefLabel: { de: 'Testdaten' }, notation: [], narrower: []
+        }
+      ]
     }] as unknown as TopConcept[];
 
     const result = withTermLabels(
@@ -78,7 +84,12 @@ describe('withTermLabels', () => {
 
     expect(result.p1.data).toEqual({
       label: [de('Art der Daten')],
-      terms: { 'v/dt/1': [de('Daten'), en('Data')], 'v/dt/1.1': [de('Umfragedaten'), en('Survey data')] }
+      terms: {
+        'v/dt/1': [de('Daten'), en('Data')],
+        'v/dt/1.1': [de('Umfragedaten'), en('Survey data')],
+        'v/dt/1.2': [de('Testdaten')]
+      },
+      notations: { 'v/dt/1': ['1'], 'v/dt/1.1': ['1.1'] }
     });
     // a field whose vocabulary was not read keeps its stored term labels
     expect(result.p1.unread).toEqual({});
