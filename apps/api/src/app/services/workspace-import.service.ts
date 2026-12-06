@@ -1,5 +1,5 @@
 import { setImmediate as nextTurn } from 'timers/promises';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { RequestReportDto, WorkspaceSettingsDto } from '@studio-lite-lib/api-dto';
@@ -28,6 +28,7 @@ import { EXPORT_REPORT_FILENAME, UnitItemJson } from '../interfaces/unit-json-sp
 import { isCodingScheme } from '../utils/coding-scheme';
 import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
 import { ClaimedKeys } from '../utils/unit-key';
+import { AdminWorkspaceNotFoundException } from '../exceptions/admin-workspace-not-found.exception';
 
 import {
   companionFileNames,
@@ -57,6 +58,8 @@ interface ImportTarget {
  */
 @Injectable()
 export class WorkspaceImportService {
+  private readonly logger = new Logger(WorkspaceImportService.name);
+
   constructor(
     @InjectRepository(Workspace)
     private workspacesRepository: Repository<Workspace>,
@@ -72,6 +75,14 @@ export class WorkspaceImportService {
     workspaceId: number,
     originalFiles: FileIo[]
   ): Promise<RequestReportDto> {
+    const workspace = await this.workspacesRepository.findOne({
+      where: { id: workspaceId },
+      select: { id: true, settings: true }
+    });
+    // Refused before anything is unpacked. It failed with the first unit, whose creation the database refused,
+    // and since a unit that cannot be created is reported, it would have been reported for every one (#2357).
+    if (!workspace) throw new AdminWorkspaceNotFoundException(workspaceId, 'POST');
+
     const functionReturn: RequestReportDto = {
       source: 'upload-units',
       messages: []
@@ -84,19 +95,13 @@ export class WorkspaceImportService {
     const { unitData, notXmlFiles, usedFiles } =
       await WorkspaceImportService.readImportData(files, functionReturn);
 
-    const workspace = await this.workspacesRepository.findOne({
-      where: { id: workspaceId },
-      select: { id: true, settings: true }
-    });
     const target: ImportTarget = {
       workspaceId,
-      settings: workspace?.settings,
+      settings: workspace.settings,
       userIds: await this.unitService.userIdsOfWorkspace(workspaceId),
       claimedKeys: new ClaimedKeys()
     };
 
-    // Any other error still fails the upload, but only once every unit has had its turn, as when all
-    // of them were imported at once.
     await eachWithLimit(unitData, UNITS_AT_ONCE, async u => {
       try {
         await this.uploadFile(
@@ -107,12 +112,14 @@ export class WorkspaceImportService {
           notXmlFiles
         );
       } catch (error) {
-        // A value of the unit longer than its column -- an item id, a uuid -- failed the whole
-        // upload without its report (#2133). The unit stays as far as it got, and is reported.
-        if (!isValueTooLong(error)) throw error;
+        // Filling a created unit reports its own errors, step by step. What fails here came before: the unit
+        // was not created, and a second upload can create it. Any such error failed the whole upload, once
+        // every unit had had its turn, and the report was lost (#2357).
+        this.logError(u.fileName, error);
+        WorkspaceImportService.passOver(u, notXmlFiles, usedFiles);
         functionReturn.messages.push({
           objectKey: u.fileName,
-          messageKey: 'unit-upload.api-warning.value-too-long'
+          messageKey: isValueTooLong(error) ? 'unit-upload.api-warning.value-too-long' : 'unit-patch.save-error'
         });
       }
     });
@@ -166,9 +173,7 @@ export class WorkspaceImportService {
         try {
           const parsed = JSON.parse(f.buffer.toString()) as Record<string, unknown>;
           if (parsed.id && parsed.userInterface) {
-            const jsonData = new UnitImportJsonData(f);
-            unitData.push(jsonData);
-            jsonKeys.add(jsonData.key);
+            WorkspaceImportService.readIndex(f, unitData, jsonKeys, usedFiles, functionReturn);
           } else {
             notXmlFiles[f.originalname] = f;
           }
@@ -208,6 +213,30 @@ export class WorkspaceImportService {
     return { unitData, notXmlFiles, usedFiles };
   }
 
+  /**
+   * A unit index, as a unit to import. One the import cannot take -- a number as its key, a blank one -- is
+   * named in the report as no index: as a number, the key failed the whole upload (#2357).
+   */
+  private static readIndex(
+    file: FileIo,
+    unitData: (UnitImportData | UnitImportJsonData)[],
+    jsonKeys: Set<string>,
+    usedFiles: string[],
+    functionReturn: RequestReportDto
+  ): void {
+    try {
+      const jsonData = new UnitImportJsonData(file);
+      unitData.push(jsonData);
+      jsonKeys.add(jsonData.key);
+    } catch {
+      usedFiles.push(file.originalname);
+      functionReturn.messages.push({
+        objectKey: file.originalname,
+        messageKey: 'unit-upload.api-warning.json-parse'
+      });
+    }
+  }
+
   private async uploadFile(
     usedFiles: string[],
     unitImportData: UnitImportData | UnitImportJsonData,
@@ -233,141 +262,190 @@ export class WorkspaceImportService {
     const newUnitId = target.claimedKeys.claim(target.workspaceId, unitImportData.key) ?
       await this.unitService.createForImport(target.workspaceId, { key: unitImportData.key, name }, target.userIds) :
       0;
-    if (newUnitId > 0) {
-      // only for a unit that was created: a refused one keeps no name (#2358)
-      if (!nameFits) {
-        functionReturn.messages.push({
-          objectKey: unitImportData.fileName,
-          messageKey: 'unit-upload.api-warning.name-too-long'
-        });
-      }
-      if (unitImportData.uuid) {
-        await this.unitService.adoptUuidIfFree(newUnitId, unitImportData.uuid);
-      }
-
-      if (unitImportData.variablesFileName) {
-        if (notXmlFiles[unitImportData.variablesFileName]) {
-          const variablesData = parseCompanionJson<{ baseVariables?: VariableInfo[] }>(
-            notXmlFiles[unitImportData.variablesFileName], functionReturn
-          );
-          if (variablesData) unitImportData.baseVariables = mapImportedVariables(variablesData.baseVariables);
-          usedFiles.push(unitImportData.variablesFileName);
-        } else {
-          WorkspaceImportService.warnMissingFile(unitImportData.variablesFileName, functionReturn);
-        }
-      }
-
-      if (unitImportData.definitionFileName) {
-        if (notXmlFiles[unitImportData.definitionFileName]) {
-          unitImportData.definition =
-            notXmlFiles[unitImportData.definitionFileName].buffer.toString();
-          usedFiles.push(unitImportData.definitionFileName);
-          if (unitImportData.definition) {
-            await this.importDefinition(newUnitId, unitImportData);
-          }
-        } else {
-          WorkspaceImportService.warnMissingFile(unitImportData.definitionFileName, functionReturn);
-        }
-      } else if (unitImportData.definition) {
-        // An inline definition (`<Definition>` in the XML, `isDefinitionInline` in the JSON index) has
-        // no file of its own, but is stored the same way, with its variables (#1839).
-        await this.importDefinition(newUnitId, unitImportData);
-      }
-
-      await this.acknowledgeResourcePackages(
-        unitImportData, target.workspaceId, notXmlFiles, usedFiles, functionReturn
-      );
-
-      if (unitImportData.metadataFileName) {
-        if (notXmlFiles[unitImportData.metadataFileName]) {
-          const parsedMetadata = parseCompanionJson<unknown>(
-            notXmlFiles[unitImportData.metadataFileName], functionReturn
-          );
-          if (parsedMetadata !== undefined) {
-            unitImportData.metadata = mapImportedMetadata(parsedMetadata);
-          }
-          usedFiles.push(unitImportData.metadataFileName);
-        } else {
-          WorkspaceImportService.warnMissingFile(unitImportData.metadataFileName, functionReturn);
-        }
-      }
-
-      if (unitImportData.itemsFileName) {
-        if (notXmlFiles[unitImportData.itemsFileName]) {
-          const parsedItems = parseCompanionJson<UnitItemJson[]>(
-            notXmlFiles[unitImportData.itemsFileName], functionReturn
-          );
-          if (parsedItems !== undefined) {
-            // the items file is the authority on items: an empty list also
-            // overrides items embedded in a legacy metadata blob
-            unitImportData.metadata = {
-              ...(unitImportData.metadata ?? {}),
-              items: mapImportedItems(parsedItems)
-            };
-          }
-          usedFiles.push(unitImportData.itemsFileName);
-        } else {
-          WorkspaceImportService.warnMissingFile(unitImportData.itemsFileName, functionReturn);
-        }
-      }
-
-      const itemUuidLookups = await this.importUnitProperties(
-        target.settings,
-        newUnitId,
-        unitImportData
-      );
-
-      if (unitImportData.commentsFileName) {
-        if (notXmlFiles[unitImportData.commentsFileName]) {
-          const comments = parseCompanionJson<ImportedComment[]>(
-            notXmlFiles[unitImportData.commentsFileName], functionReturn
-          );
-          usedFiles.push(unitImportData.commentsFileName);
-          if (comments) await this.importComments(newUnitId, comments, itemUuidLookups);
-        } else {
-          WorkspaceImportService.warnMissingFile(unitImportData.commentsFileName, functionReturn);
-        }
-      }
-
-      if (unitImportData.richNotesFileName) {
-        if (notXmlFiles[unitImportData.richNotesFileName]) {
-          const richNotes = parseCompanionJson<Record<string, unknown>[]>(
-            notXmlFiles[unitImportData.richNotesFileName], functionReturn
-          );
-          usedFiles.push(unitImportData.richNotesFileName);
-          if (richNotes) {
-            await this.unitRichNoteService.importNotes(richNotes, newUnitId, itemUuidLookups);
-          }
-        } else {
-          WorkspaceImportService.warnMissingFile(unitImportData.richNotesFileName, functionReturn);
-        }
-      }
-
-      if (unitImportData.codingSchemeFileName) {
-        if (notXmlFiles[unitImportData.codingSchemeFileName]) {
-          unitImportData.codingScheme =
-            notXmlFiles[unitImportData.codingSchemeFileName].buffer.toString();
-          usedFiles.push(unitImportData.codingSchemeFileName);
-          if (isCodingScheme(unitImportData.codingScheme)) {
-            await this.importScheme(newUnitId, unitImportData);
-          } else {
-            // The scheme endpoint refuses it, and its error would fail the whole upload (#1986)
-            functionReturn.messages.push({
-              objectKey: unitImportData.codingSchemeFileName,
-              messageKey: 'unit-upload.api-warning.coding-scheme'
-            });
-          }
-        } else {
-          WorkspaceImportService.warnMissingFile(unitImportData.codingSchemeFileName, functionReturn);
-        }
-      }
-    } else {
+    if (newUnitId <= 0) {
       WorkspaceImportService.passOver(unitImportData, notXmlFiles, usedFiles);
       functionReturn.messages.push({
         objectKey: unitImportData.fileName,
         messageKey: 'unit-patch.duplicate-unit-id'
       });
+      return;
     }
+    // only for a unit that was created: a refused one keeps no name (#2358)
+    if (!nameFits) {
+      functionReturn.messages.push({
+        objectKey: unitImportData.fileName,
+        messageKey: 'unit-upload.api-warning.name-too-long'
+      });
+    }
+    await this.fillUnit(newUnitId, unitImportData, target, functionReturn, notXmlFiles, usedFiles);
+  }
+
+  /**
+   * Fills a created unit, step by step. A step that fails costs only itself: the report names its file, and the
+   * steps after it still run. A value too long for its column cost the rest of the unit (#2133), any other error
+   * the whole upload (#2357). The unit stays as far as it got, as it has since #2133.
+   */
+  private async fillUnit(
+    newUnitId: number,
+    unitImportData: UnitImportData | UnitImportJsonData,
+    target: ImportTarget,
+    functionReturn: RequestReportDto,
+    notXmlFiles: { [fName: string]: FileIo },
+    usedFiles: string[]
+  ): Promise<void> {
+    const step = (fileName: string, work: () => Promise<unknown>) => this.fillStep(fileName, functionReturn, work);
+    const companion = (fileName: string) => WorkspaceImportService.companion(
+      fileName, notXmlFiles, usedFiles, functionReturn
+    );
+
+    if (unitImportData.uuid) {
+      await step(unitImportData.fileName, () => this.unitService.adoptUuidIfFree(newUnitId, unitImportData.uuid));
+    }
+
+    const variablesFile = companion(unitImportData.variablesFileName);
+    if (variablesFile) {
+      const variablesData = parseCompanionJson<{ baseVariables?: VariableInfo[] }>(variablesFile, functionReturn);
+      if (variablesData) unitImportData.baseVariables = mapImportedVariables(variablesData.baseVariables);
+    }
+
+    // An inline definition (`<Definition>` in the XML, `isDefinitionInline` in the JSON index) has no file of its
+    // own, but is stored the same way, with its variables (#1839).
+    const definitionFile = companion(unitImportData.definitionFileName);
+    if (definitionFile) unitImportData.definition = definitionFile.buffer.toString();
+    if (unitImportData.definition) {
+      await step(
+        unitImportData.definitionFileName || unitImportData.fileName,
+        () => this.importDefinition(newUnitId, unitImportData)
+      );
+    }
+
+    await step(unitImportData.fileName, () => this.acknowledgeResourcePackages(
+      unitImportData, target.workspaceId, notXmlFiles, usedFiles, functionReturn
+    ));
+
+    const metadataFile = companion(unitImportData.metadataFileName);
+    const itemsFile = companion(unitImportData.itemsFileName);
+
+    await step(unitImportData.fileName, () => this.importUnitProperties(target.settings, newUnitId, unitImportData));
+
+    let itemUuidLookups: ItemUuidLookup[] = [];
+    if (metadataFile || itemsFile) {
+      // Reading the files is part of the step: a file of another shape -- `entries` that are no list -- fails
+      // while it is read. A value too long is mostly an item id, and the items come from their own file in the
+      // JSON format and from the metadata file in the XML format.
+      await step(
+        (itemsFile ?? metadataFile)?.originalname ?? unitImportData.fileName,
+        async () => {
+          WorkspaceImportService.readMetadata(unitImportData, metadataFile, itemsFile, functionReturn);
+          if (unitImportData.metadata) {
+            itemUuidLookups = await this.importMetadata(target.settings, newUnitId, unitImportData);
+          }
+        }
+      );
+    }
+
+    const commentsFile = companion(unitImportData.commentsFileName);
+    if (commentsFile) {
+      const comments = parseCompanionJson<ImportedComment[]>(commentsFile, functionReturn, 'list');
+      if (comments) {
+        await step(commentsFile.originalname, () => this.importComments(newUnitId, comments, itemUuidLookups));
+      }
+    }
+
+    const richNotesFile = companion(unitImportData.richNotesFileName);
+    if (richNotesFile) {
+      const richNotes = parseCompanionJson<Record<string, unknown>[]>(richNotesFile, functionReturn, 'list');
+      if (richNotes) {
+        await step(
+          richNotesFile.originalname,
+          () => this.unitRichNoteService.importNotes(richNotes, newUnitId, itemUuidLookups)
+        );
+      }
+    }
+
+    const codingSchemeFile = companion(unitImportData.codingSchemeFileName);
+    if (codingSchemeFile) {
+      unitImportData.codingScheme = codingSchemeFile.buffer.toString();
+      if (isCodingScheme(unitImportData.codingScheme)) {
+        await step(codingSchemeFile.originalname, () => this.importScheme(newUnitId, unitImportData));
+      } else {
+        // The scheme endpoint refuses it, and its error would fail the whole upload (#1986)
+        functionReturn.messages.push({
+          objectKey: codingSchemeFile.originalname,
+          messageKey: 'unit-upload.api-warning.coding-scheme'
+        });
+      }
+    }
+  }
+
+  private static readMetadata(
+    unitImportData: UnitImportData | UnitImportJsonData,
+    metadataFile: FileIo | undefined,
+    itemsFile: FileIo | undefined,
+    functionReturn: RequestReportDto
+  ): void {
+    if (metadataFile) {
+      const parsedMetadata = parseCompanionJson<unknown>(metadataFile, functionReturn);
+      if (parsedMetadata !== undefined) {
+        unitImportData.metadata = mapImportedMetadata(parsedMetadata);
+      }
+    }
+    if (itemsFile) {
+      const parsedItems = parseCompanionJson<UnitItemJson[]>(itemsFile, functionReturn, 'list');
+      if (parsedItems !== undefined) {
+        // the items file is the authority on items: an empty list also
+        // overrides items embedded in a legacy metadata blob
+        unitImportData.metadata = {
+          ...(unitImportData.metadata ?? {}),
+          items: mapImportedItems(parsedItems)
+        };
+      }
+    }
+  }
+
+  /** One step of {@link fillUnit}: its error is logged and reported for its file, and the import goes on. */
+  private async fillStep(
+    fileName: string,
+    functionReturn: RequestReportDto,
+    work: () => Promise<unknown>
+  ): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      this.logError(fileName, error);
+      functionReturn.messages.push({
+        objectKey: fileName,
+        messageKey: isValueTooLong(error) ?
+          'unit-upload.api-warning.value-too-long' :
+          'unit-upload.api-warning.part-failed'
+      });
+    }
+  }
+
+  private logError(fileName: string, error: unknown): void {
+    // a value too long is the file's fault, and the report says so
+    if (isValueTooLong(error)) return;
+    this.logger.error(
+      `Import of ${fileName}: ${error instanceof Error ? error.message : error}`,
+      error instanceof Error ? error.stack : undefined
+    );
+  }
+
+  /** The file a unit names, taken as read; one the upload does not have is reported as missing. */
+  private static companion(
+    fileName: string,
+    notXmlFiles: { [fName: string]: FileIo },
+    usedFiles: string[],
+    functionReturn: RequestReportDto
+  ): FileIo | undefined {
+    if (!fileName) return undefined;
+    const file = notXmlFiles[fileName];
+    if (!file) {
+      WorkspaceImportService.warnMissingFile(fileName, functionReturn);
+      return undefined;
+    }
+    usedFiles.push(fileName);
+    return file;
   }
 
   /**
@@ -453,7 +531,16 @@ export class WorkspaceImportService {
             if (WorkspaceImportService.isPackingClutter(zipEntry)) return;
             const isXmlFile = /\.xml$/i.test(zipEntry.entryName);
             const isJsonFile = /\.json$/i.test(zipEntry.entryName);
-            const fileContent = zipEntry.getData();
+            const fileContent = WorkspaceImportService.unpacked(zipEntry);
+            if (!fileContent) {
+              // A damaged entry is named, and the others are unpacked. It ended the zip: the entries before it
+              // were imported, and those after it left out, under one message for the whole zip (#2357).
+              functionReturn.messages.push({
+                objectKey: `${f.originalname}/${zipEntry.entryName}`,
+                messageKey: 'unit-upload.api-warning.zip-entry'
+              });
+              return;
+            }
             files.push({
               originalname: `${f.originalname}/${zipEntry.entryName}`,
               // eslint-disable-next-line no-nested-ternary
@@ -477,6 +564,14 @@ export class WorkspaceImportService {
     return files;
   }
 
+  private static unpacked(zipEntry: { getData: () => Buffer }): Buffer | undefined {
+    try {
+      return zipEntry.getData();
+    } catch {
+      return undefined;
+    }
+  }
+
   /**
    * What a zip holds besides the files packed into it: its folders, and what a Mac adds -- `.DS_Store`, and
    * a `._` file beside every file that has extended attributes, under `__MACOSX/` from the Finder or right
@@ -495,8 +590,7 @@ export class WorkspaceImportService {
     settings: WorkspaceSettingsDto | undefined,
     newUnitId: number,
     unitImportData: UnitImportData | UnitImportJsonData
-  ): Promise<ItemUuidLookup[]> {
-    let itemUuidLookups: ItemUuidLookup[] = [];
+  ): Promise<void> {
     await this.unitService.storeImportedProperties(
       newUnitId,
       {
@@ -513,18 +607,19 @@ export class WorkspaceImportService {
         lastChangedMetadata: unitImportData.lastChangedMetadata
       }
     );
-    if (unitImportData.metadata) {
-      const metadata = UnitMetadataService.setCurrentProfiles(
-        settings?.unitMDProfile,
-        settings?.itemMDProfile,
-        unitImportData.metadata
-      );
-      itemUuidLookups = await this.unitMetadataService.copyItemsWithMetadata(
-        newUnitId,
-        metadata
-      );
-    }
-    return itemUuidLookups;
+  }
+
+  private async importMetadata(
+    settings: WorkspaceSettingsDto | undefined,
+    newUnitId: number,
+    unitImportData: UnitImportData | UnitImportJsonData
+  ): Promise<ItemUuidLookup[]> {
+    const metadata = UnitMetadataService.setCurrentProfiles(
+      settings?.unitMDProfile,
+      settings?.itemMDProfile,
+      unitImportData.metadata
+    );
+    return this.unitMetadataService.copyItemsWithMetadata(newUnitId, metadata);
   }
 
   private async importDefinition(

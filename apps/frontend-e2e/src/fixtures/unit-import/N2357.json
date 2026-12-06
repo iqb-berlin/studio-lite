@@ -1,0 +1,10 @@
+{
+  "id": 123,
+  "label": "N2357 with a number as key",
+  "userInterface": {
+    "player": "iqb-player-aspect@3.0",
+    "editor": "iqb-editor-aspect@3.0",
+    "definition": "{\"type\":\"aspect-unit-definition\"}",
+    "isDefinitionInline": true
+  }
+}

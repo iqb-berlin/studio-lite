@@ -318,6 +318,20 @@ describe('UnitImportData', () => {
       expect(data.lastChangedScheme).toEqual(new Date('2020-01-01T00:00:00.000Z'));
     });
 
+    // #2357: the database refused an invalid date, and the error failed the whole upload
+    it('should take a date it cannot read for none, and keep the one of the older file instead', () => {
+      const data = read('<Metadata lastChange="morgen"><Id>U</Id><Lastchange>13.12.2025</Lastchange></Metadata>' +
+        '<DefinitionRef lastChange="">u.voud</DefinitionRef>' +
+        '<CodingSchemeRef schemer="s" lastChange="2024-03-01T00:00:00.000Z">u.vocs</CodingSchemeRef>');
+      const olderFile = read('<Metadata><Id>U</Id><Lastchange>2020-01-01T00:00:00.000Z</Lastchange></Metadata>' +
+        '<DefinitionRef lastChange="13.12.2025">u.voud</DefinitionRef>');
+
+      expect(data.lastChangedMetadata).toBeUndefined();
+      expect(data.lastChangedDefinition).toBeUndefined();
+      expect(data.lastChangedScheme).toEqual(new Date('2024-03-01T00:00:00.000Z'));
+      expect(olderFile.lastChangedDefinition).toEqual(new Date('2020-01-01T00:00:00.000Z'));
+    });
+
     it.each(['<Metadata><Label>L</Label></Metadata>', '<Metadata><Id></Id></Metadata>'])(
       'should refuse a unit without id: %s',
       metadata => {
