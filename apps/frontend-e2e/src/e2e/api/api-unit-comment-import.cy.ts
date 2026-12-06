@@ -124,7 +124,7 @@ describe('Comments about items an export leaves out (#2312)', () => {
 
   it('201 positive test: should import the comment of a JSON export with the link to the item it brings', () => {
     const settings = JSON.stringify({ ...JSON.parse(buildDownloadQuery([ids.unitId])), addComments: true });
-    cy.downloadUnitsJsonAPI(ids.wsId, settings, token).then(exported => {
+    cy.downloadUnitsByPostAPI(ids.wsId, settings, token).then(exported => {
       expect(exported.status, 'export').to.equal(201);
       importIntoSecondWorkspace(exported.body).then(imported => {
         expect(imported.status).to.equal(201);

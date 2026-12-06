@@ -30,7 +30,6 @@ import { WorkspaceGuard } from '../guards/workspace.guard';
 import { IsWorkspaceGroupAdminGuard } from '../guards/is-workspace-group-admin.guard';
 import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import { UnitsInWorkspaceGuard } from '../guards/units-in-workspace.guard';
-import { QueryUnitsInWorkspaceGuard } from '../guards/query-units-in-workspace.guard';
 import { DeleteAccessGuard } from '../guards/delete-access.guard';
 import { CommentAccessGuard } from '../guards/comment-access.guard';
 import { WriteAccessGuard } from '../guards/write-access.guard';
@@ -147,7 +146,8 @@ describe('WorkspaceUnitController', () => {
       .toEqual([JwtAuthGuard, IsWorkspaceGroupAdminGuard, UnitInWorkspaceGuard]);
   });
 
-  it.each(['moveUnits', 'patchDropBoxHistory'] as const)(
+  // remove since its units come in the body (#2333): a guard that read the query would be shown other units
+  it.each(['moveUnits', 'patchDropBoxHistory', 'remove'] as const)(
     'should hold the units in the body of %s to the workspace in its path',
     method => {
       expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype[method]).slice(0, 3))
@@ -163,12 +163,6 @@ describe('WorkspaceUnitController', () => {
   ] as const)('should hold the other workspace of %s to the user', (method, guards) => {
     expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype[method]))
       .toEqual([JwtAuthGuard, WorkspaceGuard, ...guards]);
-  });
-
-  // remove deletes the units of the query; a guard that read the body could be shown other units.
-  it('should hold the units in the query of remove to the workspace in its path', () => {
-    expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype.remove).slice(0, 3))
-      .toEqual([JwtAuthGuard, WorkspaceGuard, QueryUnitsInWorkspaceGuard]);
   });
 
   describe('findAll', () => {

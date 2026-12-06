@@ -199,7 +199,7 @@ declare namespace Cypress {
     getGroupUnitsAPI(groupId: string, token: string): Chainable<Response>;
     getGroupUnitItemsAPI(groupId: string, token: string): Chainable<Response>;
     patchUnitsGroupNameAPI(wsId: string, name: string, unitIds: string[], token: string): Chainable<Response>;
-    downloadUnitsJsonAPI(wsId: string, downloadQuery: string, token: string): Chainable<Response>;
+    downloadUnitsByPostAPI(wsId: string, downloadQuery: string, token: string): Chainable<Response>;
     getUnitItemsAPI(wsId: string, unitId: string, token: string, withoutMetadata?: boolean): Chainable<Response>;
     getUnitItemCommentsAPI(wsId: string, unitId: string, token: string): Chainable<Response>;
     setReviewConfigAPI(

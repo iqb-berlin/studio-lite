@@ -69,11 +69,11 @@ import { UnitRichNoteService } from '../services/unit-rich-note.service';
 import { findUnitExportContents } from '../utils/unit-export-contents';
 import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import { UnitsInWorkspaceGuard } from '../guards/units-in-workspace.guard';
-import { QueryUnitsInWorkspaceGuard } from '../guards/query-units-in-workspace.guard';
 import { CopySourcesAccessibleGuard } from '../guards/copy-sources-accessible.guard';
 import { MoveTargetAccessGuard } from '../guards/move-target-access.guard';
 import { DropBoxTargetGuard } from '../guards/drop-box-target.guard';
 import { isCopyBody, isSubmissionBody } from '../utils/unit-request-body';
+import { unitIdsOfList } from '../utils/unit-ids';
 
 /**
  * `workspaces/:workspace_id/units` -- the largest surface of the API: the units of a workspace,
@@ -93,10 +93,9 @@ import { isCopyBody, isSubmissionBody } from '../utils/unit-request-body';
  * the workspace ({@link DropBoxTargetGuard}).
  *
  * Those guards ask about the workspace of the path alone. That the units are in it is asked first,
- * by {@link UnitInWorkspaceGuard} for the unit in the path, by {@link UnitsInWorkspaceGuard} for
- * the units of the body and by {@link QueryUnitsInWorkspaceGuard} for the units deleted through the
- * query (#1775). The coding book, which takes its units from the query or the body, carries no such
- * guard: it reads the units of the workspace and drops any other id.
+ * by {@link UnitInWorkspaceGuard} for the unit in the path and by {@link UnitsInWorkspaceGuard} for
+ * the units of the body (#1775). The coding book, which takes its units from the query or the
+ * body, carries no such guard: it reads the units of the workspace and drops any other id.
  *
  * Where units cross into another workspace, that one is asked about as well: the target of a move
  * ({@link MoveTargetAccessGuard}, #1780), and the sources a copy takes its units from -- its path
@@ -562,24 +561,24 @@ export class WorkspaceUnitController {
     return this.unitService.create(workspaceId, body, user, false);
   }
 
+  /**
+   * Deletes the units of the body. They used to come in the query, and a large selection did not fit
+   * into the request line: behind the nginx of the frontend container, which takes 8 KB, nothing was
+   * deleted from about 800 units on (#2333).
+   */
   @Delete()
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, QueryUnitsInWorkspaceGuard, DeleteAccessGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitsInWorkspaceGuard, DeleteAccessGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
+  @ApiBody({ type: IdArrayDto })
   @ApiTags('workspace unit')
   @ApiOkResponse()
   @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
+  @ApiNotFoundResponse({ description: 'A unit of the body is not in the workspace.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error.' })
-  @ApiQuery({
-    name: 'id',
-    type: Number,
-    isArray: true,
-    required: true
-  })
-  async remove(
-    @Query('id', new ParseArrayPipe({ items: Number, separator: ',' })) ids: number[]
-  ): Promise<void> {
-    return this.unitService.remove(ids);
+  async remove(@Body() body: IdArrayDto): Promise<void> {
+    // as the guard reads them, which takes an id spelled as text as well
+    return this.unitService.remove(unitIdsOfList(body.ids));
   }
 
   /**

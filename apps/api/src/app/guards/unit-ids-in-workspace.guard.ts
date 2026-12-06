@@ -9,9 +9,8 @@ import { UnitNotFoundException } from '../exceptions/unit-not-found.exception';
  * not, and nothing of it is carried out -- not the units that would have been fine either. A
  * malformed id (0, see unitIdOf) is refused without asking the database.
  *
- * Where the units are named is up to the subclass -- {@link UnitsInWorkspaceGuard} reads the body,
- * {@link QueryUnitsInWorkspaceGuard} the query --, so the two cannot come to answer the question
- * itself differently.
+ * Where the units are named is up to the subclass: {@link UnitsInWorkspaceGuard} reads the body. A
+ * second one for the query went with #2333, when deleting took its units from the body as well.
  */
 export abstract class UnitIdsInWorkspaceGuard implements CanActivate {
   /** @param unitIdsOf The units the route acts on, a malformed id as 0. */

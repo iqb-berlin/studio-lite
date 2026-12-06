@@ -136,25 +136,10 @@ describe('EditUnitButtonComponent', () => {
 
     beforeEach(() => {
       mockWorkspaceService.unitList = { 1: {} } as unknown as typeof mockWorkspaceService.unitList;
-      mockWorkspaceBackendService.downloadUnitsJson.mockReturnValue(of(null));
       mockWorkspaceBackendService.downloadUnits.mockReturnValue(of(null));
     });
 
-    it('should call downloadUnitsJson when exportFormat is json', () => {
-      const settings = buildSettings('json');
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
-        afterClosed: () => of(settings)
-      }));
-
-      component.exportUnit();
-
-      expect(mockWorkspaceBackendService.downloadUnitsJson).toHaveBeenCalledWith(
-        mockWorkspaceService.selectedWorkspaceId, settings
-      );
-      expect(mockWorkspaceBackendService.downloadUnits).not.toHaveBeenCalled();
-    });
-
-    it('should call downloadUnits when exportFormat is xml', () => {
+    it('should download the units with the settings of the dialog', () => {
       const settings = buildSettings('xml');
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
         afterClosed: () => of(settings)
@@ -165,7 +150,6 @@ describe('EditUnitButtonComponent', () => {
       expect(mockWorkspaceBackendService.downloadUnits).toHaveBeenCalledWith(
         mockWorkspaceService.selectedWorkspaceId, settings
       );
-      expect(mockWorkspaceBackendService.downloadUnitsJson).not.toHaveBeenCalled();
     });
 
     // After a failed download the spinner turned on for good (#1994).
@@ -509,7 +493,6 @@ describe('EditUnitButtonComponent', () => {
       component.exportUnit();
 
       expect(mockWorkspaceBackendService.downloadUnits).not.toHaveBeenCalled();
-      expect(mockWorkspaceBackendService.downloadUnitsJson).not.toHaveBeenCalled();
       expect(mockAppService.dataLoading).toBe(false);
     });
 

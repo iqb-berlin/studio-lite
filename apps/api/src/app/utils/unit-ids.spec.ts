@@ -1,4 +1,4 @@
-import { unitIdOf, unitIdsOfList, unitIdsOfQuery } from './unit-ids';
+import { unitIdOf, unitIdsOfList } from './unit-ids';
 
 describe('unit ids', () => {
   describe('unitIdOf', () => {
@@ -30,24 +30,6 @@ describe('unit ids', () => {
 
     it('reads an empty list as no units', () => {
       expect(unitIdsOfList([])).toEqual([]);
-    });
-  });
-
-  describe('unitIdsOfQuery', () => {
-    it('reads a comma-separated list', () => {
-      expect(unitIdsOfQuery('10,11')).toEqual([10, 11]);
-    });
-
-    it('reads a repeated parameter as one list', () => {
-      expect(unitIdsOfQuery(['10', '11,12'])).toEqual([10, 11, 12]);
-    });
-
-    it.each(['10,', '10,abc', ''])('reads a malformed entry of %p as 0', raw => {
-      expect(unitIdsOfQuery(raw)).toContain(0);
-    });
-
-    it('reads a missing parameter as one malformed unit', () => {
-      expect(unitIdsOfQuery(undefined)).toEqual([0]);
     });
   });
 });

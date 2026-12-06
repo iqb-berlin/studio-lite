@@ -21,14 +21,3 @@ export function unitIdOf(raw: unknown): number {
 export function unitIdsOfList(raw: unknown): number[] {
   return Array.isArray(raw) ? raw.map(unitIdOf) : [0];
 }
-
-/**
- * The unit ids of a comma-separated query parameter, also when it is repeated (`?id=1,2&id=3`), a
- * malformed one as 0; `[0]` when it is missing.
- */
-export function unitIdsOfQuery(raw: unknown): number[] {
-  if (raw === undefined) return [0];
-  return [raw].flat()
-    .flatMap(list => String(list).split(','))
-    .map(unitIdOf);
-}

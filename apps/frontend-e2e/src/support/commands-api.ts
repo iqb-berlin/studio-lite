@@ -2183,16 +2183,17 @@ Cypress.Commands.add('downloadWsUnitsAPI', (wsId:string, downloadQuery:string, t
 });
 
 // 79
+// the units in the body, as the studio sends them: a large selection did not fit into the query (#2333)
 Cypress.Commands.add('deleteUnitsAPI', (ids:string[], wsId:string, token: string) => {
   const authorization = `bearer ${token}`;
-  const qp = buildQueryParameters('id', ids);
   cy.request({
     method: 'DELETE',
-    url: `/api/workspaces/${wsId}/units${qp}`,
+    url: `/api/workspaces/${wsId}/units`,
     headers: {
       'app-version': Cypress.expose('version'),
       authorization
     },
+    body: { ids },
     failOnStatusCode: false
   });
 });
@@ -2876,8 +2877,9 @@ Cypress.Commands.add('patchUnitsGroupNameAPI',
     { body: { name, ids: unitIds.map(Number) } }
   ));
 
-// The JSON export, kept as a binary string: the zip lists its file names uncompressed
-Cypress.Commands.add('downloadUnitsJsonAPI',
+// The export with the settings in the body, in XML when they ask for it and in JSON otherwise (#2333),
+// kept as a binary string: the zip lists its file names uncompressed
+Cypress.Commands.add('downloadUnitsByPostAPI',
   (wsId: string, downloadQuery: string, token: string) => requestAPI(
     'POST',
     `workspaces/${wsId}/download-units`,
