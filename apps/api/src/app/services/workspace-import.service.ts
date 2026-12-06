@@ -48,6 +48,12 @@ interface ImportTarget {
   userIds: number[];
   /** the keys units of the upload have taken: of two with the same key, the first is imported (#2335) */
   claimedKeys: ClaimedKeys;
+  /**
+   * the resource packages of the upload whose installation has been asked about, each once for all units that name
+   * it. Not the files taken as read: those of a unit passed over count as read as well, and the check was skipped for
+   * an imported unit that names the same package (#2358).
+   */
+  checkedPackages: Set<string>;
 }
 
 /**
@@ -99,7 +105,8 @@ export class WorkspaceImportService {
       workspaceId,
       settings: workspace.settings,
       userIds: await this.unitService.userIdsOfWorkspace(workspaceId),
-      claimedKeys: new ClaimedKeys()
+      claimedKeys: new ClaimedKeys(),
+      checkedPackages: new Set<string>()
     };
 
     await eachWithLimit(unitData, UNITS_AT_ONCE, async u => {
@@ -128,7 +135,8 @@ export class WorkspaceImportService {
       if (usedFiles.indexOf(f.originalname) < 0) {
         functionReturn.messages.push({
           objectKey: f.originalname,
-          // a Verona module the export laid beside the units: the import installs none (#2358)
+          // Most likely a Verona module the export laid beside the units: the import installs none (#2358). Only the
+          // name says so, and the text holds for any other HTML file as well.
           messageKey: /\.html$/i.test(f.originalname) ?
             'unit-upload.api-warning.module-not-installed' :
             'unit-upload.api-warning.ignore-file'
@@ -320,7 +328,7 @@ export class WorkspaceImportService {
     }
 
     await step(unitImportData.fileName, () => this.acknowledgeResourcePackages(
-      unitImportData, target.workspaceId, notXmlFiles, usedFiles, functionReturn
+      unitImportData, target, notXmlFiles, usedFiles, functionReturn
     ));
 
     const metadataFile = companion(unitImportData.metadataFileName);
@@ -490,16 +498,18 @@ export class WorkspaceImportService {
    */
   private async acknowledgeResourcePackages(
     unitImportData: UnitImportData | UnitImportJsonData,
-    workspaceId: number,
+    target: ImportTarget,
     notXmlFiles: { [fName: string]: FileIo },
     usedFiles: string[],
     functionReturn: RequestReportDto
   ): Promise<void> {
     const enclosed = WorkspaceImportService.enclosedPackages(unitImportData, notXmlFiles);
     await Promise.all(enclosed.map(async fileName => {
-      if (usedFiles.includes(fileName)) return;
       usedFiles.push(fileName);
-      if (!await this.resourcePackageService.isServed(fileName.substring(fileName.lastIndexOf('/') + 1), workspaceId)) {
+      if (target.checkedPackages.has(fileName)) return;
+      target.checkedPackages.add(fileName);
+      const packageName = fileName.substring(fileName.lastIndexOf('/') + 1);
+      if (!await this.resourcePackageService.isServed(packageName, target.workspaceId)) {
         functionReturn.messages.push({
           objectKey: fileName,
           messageKey: 'unit-upload.api-warning.resource-package-not-installed'

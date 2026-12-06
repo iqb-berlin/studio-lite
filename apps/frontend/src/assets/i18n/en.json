@@ -42,7 +42,7 @@
       "value-too-long": "A value (such as an item ID) is longer than allowed, unit created incompletely",
       "resource-package-not-installed": "Resource package is not installed in the studio; only a system administrator can install it",
       "file-unreadable": "File could not be read",
-      "module-not-installed": "Verona module: the import installs no modules; only a system administrator can install them",
+      "module-not-installed": "File was ignored; only a system administrator can install Verona modules",
       "zip-entry": "Entry could not be extracted",
       "part-failed": "An error occurred while saving, unit created incompletely"
     },
