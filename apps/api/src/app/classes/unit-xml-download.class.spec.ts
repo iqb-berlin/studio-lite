@@ -327,6 +327,20 @@ describe('UnitXmlDownloadClass', () => {
       expect(files()).toEqual([]);
     });
 
+    // #2360: the import resolves a reference relative to the folder of the unit file, and found none of them
+    it('should refer to the files of a key with "/" without the folder they lie in', () => {
+      const slashed = { ...unit, key: 'A/16', metadata: { items: [{ id: 'I1' }] } } as unknown as UnitPropertiesDto;
+      const xml = UnitXmlDownloadClass.createUnitXML({ unitXsdUrl: 'xsd' } as UnitExportConfigDto, slashed);
+      UnitXmlDownloadClass.addUnitDefinition({ definition: '{}' } as UnitDefinitionDto, xml, slashed, zip);
+      UnitXmlDownloadClass.addScheme({ scheme: '{}' } as UnitSchemeDto, xml, slashed, zip);
+      UnitXmlDownloadClass.addComments([{ body: 'K' } as UnitCommentDto], xml, slashed, zip);
+
+      const $ = load(xml.toString(), { xml: true });
+      expect(['Reference', 'DefinitionRef', 'CodingSchemeRef', 'UnitCommentsRef'].map(name => $(name).text()))
+        .toEqual(['16.vomd', '16.voud', '16.vocs', '16.vouc']);
+      expect(files()).toEqual(['A/16.voud', 'A/16.vocs', 'A/16.vouc']);
+    });
+
     it('should leave out the reference of a unit with neither scheme nor schemer', () => {
       UnitXmlDownloadClass.addScheme({ scheme: '' } as UnitSchemeDto, unitXml, { ...unit, schemer: '' }, zip);
 

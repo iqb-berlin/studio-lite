@@ -441,9 +441,9 @@ describe('WorkspaceImportService', () => {
 
       // An export lays the resource packages its units name beside them (#1602).
       describe('with a resource package beside a unit that names it', () => {
-        const exportWithPackage = (packageFile: string, named = 'GeoGebra.itcr.zip') => {
+        const exportWithPackage = (packageFile: string, named = 'GeoGebra.itcr.zip', unitFile = 'U1.xml') => {
           const zip = new AdmZip();
-          zip.addFile('U1.xml', Buffer.from(
+          zip.addFile(unitFile, Buffer.from(
             '<Unit><Metadata><Id>U1</Id></Metadata><Definition player="p">{}</Definition>' +
             `<Dependencies><File for="player">${named}</File></Dependencies></Unit>`
           ));
@@ -479,6 +479,16 @@ describe('WorkspaceImportService', () => {
             objectKey: 'export.zip/geogebra.ITCR.zip',
             messageKey: 'unit-upload.api-warning.resource-package-not-installed'
           }]);
+        });
+
+        // #2360: the export lays the files of a key with "/" into a folder, and the package once at the top
+        it('should take the package above the folder of the unit file as part of the unit', async () => {
+          resourcePackageService.isServed.mockResolvedValue(true);
+
+          const result = await service.uploadFiles(1, [exportWithPackage('GeoGebra.itcr.zip', undefined, 'A/16.xml')]);
+
+          expect(result.messages).toEqual([]);
+          expect(resourcePackageService.isServed).toHaveBeenCalledWith('GeoGebra.itcr.zip', 1);
         });
 
         it('should still report a package no unit names as ignored', async () => {

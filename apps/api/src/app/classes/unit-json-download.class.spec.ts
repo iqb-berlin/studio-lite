@@ -1,8 +1,14 @@
+import AdmZip from 'adm-zip';
+import { createMock } from '@golevelup/ts-jest';
 import {
-  ItemsMetadataValues, ProfileValues, UnitDefinitionDto, UnitSchemeDto
+  ItemsMetadataValues, ProfileValues, UnitDefinitionDto, UnitDownloadSettingsDto, UnitPropertiesDto, UnitSchemeDto
 } from '@studio-lite-lib/api-dto';
 import { ExportReportMessage, ExportReportScope } from './export-report.class';
 import { UnitJsonDownloadClass } from './unit-json-download.class';
+import { UnitService } from '../services/unit.service';
+import { UnitDefinitionService } from '../services/unit-definition.service';
+import { UnitCommentService } from '../services/unit-comment.service';
+import { UnitRichNoteService } from '../services/unit-rich-note.service';
 
 describe('UnitJsonDownloadClass', () => {
   describe('transformProfilesToMetadataValues', () => {
@@ -401,5 +407,35 @@ describe('UnitJsonDownloadClass', () => {
       expect(result).not.toBeNull();
       expect(result.derivedVariables[0]).toEqual({ id: 'd1', basedOn: [] });
     });
+  });
+
+  // #2360: the import resolves a reference relative to the folder of the index, and found none of them
+  it('should refer to the files of a key with "/" without the folder they lie in', async () => {
+    const zip = new AdmZip();
+    const unitService = createMock<UnitService>({
+      findOnesProperties: async () => ({ key: 'A/16', player: 'p', metadata: {} } as UnitPropertiesDto),
+      ensureUuid: async () => 'uuid'
+    });
+    const unitDefinitionService = createMock<UnitDefinitionService>({
+      findOnesDefinition: async () => ({ definition: '{}' } as UnitDefinitionDto),
+      findOnesScheme: async () => ({ scheme: JSON.stringify({ variableCodings: [] }) } as UnitSchemeDto)
+    });
+
+    await UnitJsonDownloadClass.getUnitDataJSON(
+      unitService,
+      unitDefinitionService,
+      createMock<UnitCommentService>(),
+      1,
+      1,
+      { addComments: false, addRichNotes: false } as UnitDownloadSettingsDto,
+      createMock<UnitRichNoteService>(),
+      [],
+      [],
+      zip
+    );
+
+    const index = JSON.parse(zip.getEntry('A/16.json').getData().toString());
+    expect([index.userInterface.definition, index.codingScheme.id]).toEqual(['16.voud', '16.vocs.json']);
+    expect(zip.getEntries().map(entry => entry.entryName)).toEqual(['A/16.voud', 'A/16.vocs.json', 'A/16.json']);
   });
 });
