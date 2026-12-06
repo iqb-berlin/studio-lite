@@ -305,6 +305,29 @@ describe('WorkspaceImportService', () => {
         );
       });
 
+      // #2357: named for the items file, which had given nothing
+      it('should name an error in storing the metadata for the metadata file when the items file is unreadable',
+        async () => {
+          (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockRejectedValue(new QueryFailedError(
+            'INSERT INTO "unit_metadata"', [], Object.assign(new Error('value too long'), { code: '22001' })
+          ));
+
+          const result = await service.uploadFiles(1, [
+            buildFile('U1.json', 'application/json', jsonIndex('U1', {
+              metadata: { id: 'U1.vomd.json' }, items: { id: 'U1.voit.json' }
+            })),
+            buildFile('U1.vomd.json', 'application/json', JSON.stringify({
+              metadata: [{ profileId: 'p', entries: [] }]
+            })),
+            buildFile('U1.voit.json', 'application/json', '{}')
+          ]);
+
+          expect(result.messages).toEqual([
+            { objectKey: 'U1.voit.json', messageKey: 'unit-upload.api-warning.file-unreadable' },
+            { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.value-too-long' }
+          ]);
+        });
+
       it('should name the file of another error, and fill the rest of the unit', async () => {
         (unitCommentService.createComments as jest.Mock).mockRejectedValue(new Error('null value in column "body"'));
 
@@ -569,6 +592,28 @@ describe('WorkspaceImportService', () => {
         ]);
         expect(unitService.createForImport).toHaveBeenCalledTimes(1);
         expect(unitService.createForImport).toHaveBeenCalledWith(1, { key: 'U2', name: 'L' }, [7]);
+      });
+
+      // #2357: and as missing besides, though the upload has it
+      it('should name a damaged entry a unit refers to only as damaged', async () => {
+        (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+        (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
+        const zip = new AdmZip();
+        // first, so that its name is the first in the zip
+        zip.addFile('U1.vocs', Buffer.from(JSON.stringify({ variableCodings: [] })));
+        zip.addFile('U1.xml', Buffer.from(
+          '<Unit><Metadata><Id>U1</Id></Metadata><CodingSchemeRef schemer="s@1">U1.vocs</CodingSchemeRef></Unit>'
+        ));
+        const packed = zip.toBuffer();
+        const data = packed.indexOf('U1.vocs') + 'U1.vocs'.length;
+        packed.fill(0xff, data + 2, data + 10);
+
+        const result = await service.uploadFiles(1, [zipFile(packed)]);
+
+        expect(result.messages).toEqual([
+          { objectKey: 'export.zip/U1.vocs', messageKey: 'unit-upload.api-warning.zip-entry' }
+        ]);
+        expect(unitService.createForImport).toHaveBeenCalledWith(1, { key: 'U1', name: '' }, [7]);
       });
 
       it('should report a zip that cannot be read', async () => {

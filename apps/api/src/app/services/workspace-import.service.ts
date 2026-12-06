@@ -58,6 +58,8 @@ interface ImportTarget {
    * an imported unit that names the same package (#2358).
    */
   checkedPackages: Set<string>;
+  /** the entries of the zips that could not be unpacked: the report names them as damaged, and not as missing */
+  damagedFiles: ReadonlySet<string>;
 }
 
 /**
@@ -97,8 +99,10 @@ export class WorkspaceImportService {
       source: 'upload-units',
       messages: []
     };
+    const damagedFiles = new Set<string>();
     const files = await WorkspaceImportService.getZippedFiles(
       originalFiles,
+      damagedFiles,
       functionReturn
     );
 
@@ -110,7 +114,8 @@ export class WorkspaceImportService {
       settings: workspace.settings,
       userIds: await this.unitService.userIdsOfWorkspace(workspaceId),
       keyTurns: new KeyTurns(),
-      checkedPackages: new Set<string>()
+      checkedPackages: new Set<string>(),
+      damagedFiles
     };
 
     await eachWithLimit(unitData, UNITS_AT_ONCE, async u => {
@@ -310,7 +315,7 @@ export class WorkspaceImportService {
   ): Promise<void> {
     const step = (fileName: string, work: () => Promise<unknown>) => this.fillStep(fileName, functionReturn, work);
     const companion = (fileName: string) => WorkspaceImportService.companion(
-      fileName, notXmlFiles, usedFiles, functionReturn
+      fileName, notXmlFiles, usedFiles, target.damagedFiles, functionReturn
     );
 
     if (unitImportData.uuid) {
@@ -344,12 +349,10 @@ export class WorkspaceImportService {
     await step(unitImportData.fileName, () => this.importUnitProperties(target.settings, newUnitId, unitImportData));
 
     let itemUuidLookups: ItemUuidLookup[] = [];
-    WorkspaceImportService.readMetadata(unitImportData, metadataFile, itemsFile, functionReturn);
+    const metadataRead = WorkspaceImportService.readMetadata(unitImportData, metadataFile, itemsFile, functionReturn);
     if (unitImportData.metadata) {
-      // A value too long is mostly an item id, and the items come from their own file in the JSON format and from
-      // the metadata file in the XML format.
       await step(
-        (itemsFile ?? metadataFile)?.originalname ?? unitImportData.fileName,
+        metadataRead?.originalname ?? unitImportData.fileName,
         async () => {
           itemUuidLookups = await this.importMetadata(target.settings, newUnitId, unitImportData);
         }
@@ -392,17 +395,23 @@ export class WorkspaceImportService {
 
   /**
    * The metadata and items files of a unit, each on its own: one that cannot be read -- broken, or of another shape,
-   * such as `entries` that are no list -- is named as unreadable, and the other is still read (#2357).
+   * such as `entries` that are no list -- is named as unreadable, and the other is still read (#2357). Returns the
+   * file the step that stores them is named for: the items file if its items were read, as a value too long is mostly
+   * an item id, else the metadata file if it was read. In the XML format the items come from the metadata file.
    */
   private static readMetadata(
     unitImportData: UnitImportData | UnitImportJsonData,
     metadataFile: FileIo | undefined,
     itemsFile: FileIo | undefined,
     functionReturn: RequestReportDto
-  ): void {
+  ): FileIo | undefined {
+    let read: FileIo | undefined;
     if (metadataFile) {
       const metadata = readCompanionJson(metadataFile, functionReturn, mapImportedMetadata);
-      if (metadata !== undefined) unitImportData.metadata = metadata;
+      if (metadata !== undefined) {
+        unitImportData.metadata = metadata;
+        read = metadataFile;
+      }
     }
     if (itemsFile) {
       const items = readCompanionJson(
@@ -418,8 +427,10 @@ export class WorkspaceImportService {
           ...(unitImportData.metadata ?? {}),
           items
         };
+        read = itemsFile;
       }
     }
+    return read;
   }
 
   /** One step of {@link fillUnit}: its error is logged and reported for its file, and the import goes on. */
@@ -450,17 +461,21 @@ export class WorkspaceImportService {
     );
   }
 
-  /** The file a unit names, taken as read; one the upload does not have is reported as missing. */
+  /**
+   * The file a unit names, taken as read; one the upload does not have is reported as missing. A damaged entry of a
+   * zip is not missing, and the report has named it as damaged already (#2357).
+   */
   private static companion(
     fileName: string,
     notXmlFiles: { [fName: string]: FileIo },
     usedFiles: string[],
+    damagedFiles: ReadonlySet<string>,
     functionReturn: RequestReportDto
   ): FileIo | undefined {
     if (!fileName) return undefined;
     const file = notXmlFiles[fileName];
     if (!file) {
-      WorkspaceImportService.warnMissingFile(fileName, functionReturn);
+      if (!damagedFiles.has(fileName)) WorkspaceImportService.warnMissingFile(fileName, functionReturn);
       return undefined;
     }
     usedFiles.push(fileName);
@@ -542,6 +557,7 @@ export class WorkspaceImportService {
    */
   private static async getZippedFiles(
     originalFiles: FileIo[],
+    damagedFiles: Set<string>,
     functionReturn: RequestReportDto
   ): Promise<FileIo[]> {
     const files: FileIo[] = [];
@@ -561,6 +577,7 @@ export class WorkspaceImportService {
             if (!fileContent) {
               // A damaged entry is named, and the others are unpacked. It ended the zip: the entries before it
               // were imported, and those after it left out, under one message for the whole zip (#2357).
+              damagedFiles.add(`${f.originalname}/${zipEntry.entryName}`);
               functionReturn.messages.push({
                 objectKey: `${f.originalname}/${zipEntry.entryName}`,
                 messageKey: 'unit-upload.api-warning.zip-entry'
