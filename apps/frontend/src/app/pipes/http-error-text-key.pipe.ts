@@ -10,6 +10,11 @@ const STATUSES_WITH_TEXT = [0, 999, 400, 401, 403, 404, 409, 410, 415, 422, 500,
  * together from the status alone, the key of such a status was shown as it was, e.g.
  * "app-http-error.406" (#2319).
  */
+export function httpErrorTextKey(status: number): string {
+  if (STATUSES_WITH_TEXT.includes(status)) return `app-http-error.${status}`;
+  return status >= 400 && status < 500 ? 'app-http-error.request' : 'app-http-error.server';
+}
+
 @Pipe({
   name: 'httpErrorTextKey',
   standalone: true
@@ -17,7 +22,6 @@ const STATUSES_WITH_TEXT = [0, 999, 400, 401, 403, 404, 409, 410, 415, 422, 500,
 export class HttpErrorTextKeyPipe implements PipeTransform {
   // eslint-disable-next-line class-methods-use-this
   transform(status: number): string {
-    if (STATUSES_WITH_TEXT.includes(status)) return `app-http-error.${status}`;
-    return status >= 400 && status < 500 ? 'app-http-error.request' : 'app-http-error.server';
+    return httpErrorTextKey(status);
   }
 }
