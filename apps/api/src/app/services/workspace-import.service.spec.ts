@@ -491,6 +491,18 @@ describe('WorkspaceImportService', () => {
         expect(unitService.createForImport).toHaveBeenCalledTimes(1);
       });
 
+      // #2358: every entry starting with `._` was taken for the attributes of a Mac, the files of a unit as well
+      it('should import a unit whose key starts with "._" with no file beside it of the name without', async () => {
+        (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+        const zip = new AdmZip();
+        zip.addFile('._U1.xml', Buffer.from(xmlUnit('._U1')));
+
+        const result = await service.uploadFiles(1, [zipFile(zip.toBuffer())]);
+
+        expect(result.messages).toEqual([]);
+        expect(unitService.createForImport).toHaveBeenCalledWith(1, { key: '._U1', name: 'L' }, [7]);
+      });
+
       // An export lays the resource packages its units name beside them (#1602).
       describe('with a resource package beside a unit that names it', () => {
         const exportWithPackage = (packageFile: string, named = 'GeoGebra.itcr.zip', unitFile = 'U1.xml') => {
