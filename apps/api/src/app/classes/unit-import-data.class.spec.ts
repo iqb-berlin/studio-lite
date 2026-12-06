@@ -173,6 +173,16 @@ describe('UnitImportData', () => {
     expect(() => new UnitImportData(blankId)).toThrow('unit id missing');
   });
 
+  // #2335: stored with the line breaks of an indented <Id>, the key was another than "R5" in one line
+  it('should take the id without the blanks and line breaks around it', () => {
+    const indentedId = createMock<FileIo>({
+      originalname: 'test.xml',
+      buffer: Buffer.from('<Unit><Metadata><Id>\n      R5\t\n    </Id></Metadata></Unit>')
+    });
+
+    expect(new UnitImportData(indentedId).key).toBe('R5');
+  });
+
   it('should read a unit behind an XML declaration', () => {
     const data = new UnitImportData(createMock<FileIo>({
       originalname: 'unit01.xml',

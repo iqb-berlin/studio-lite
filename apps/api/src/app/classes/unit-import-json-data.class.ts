@@ -45,7 +45,8 @@ export class UnitImportJsonData {
     if (!index.id || (typeof index.id === 'string' && !index.id.trim())) throw new Error('unit id missing');
     if (!index.userInterface) throw new Error('userInterface missing');
 
-    this.key = index.id;
+    // without blanks or line breaks around it, as the XML import takes it (#2335)
+    this.key = index.id.trim();
     this.name = index.label ?? '';
     this.uuid = index.uuid ?? '';
     this.description = index.description ?? '';

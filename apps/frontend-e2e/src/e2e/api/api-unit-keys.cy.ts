@@ -3,8 +3,9 @@ import { AccessLevel, UnitData } from '../../support/testData';
 import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
 
 // A key a workspace has, in any spelling, is refused on every way into it (#2335): the studio compares
-// keys without case and surrounding blanks, but copying, importing and submitting took "b2335" beside
-// "B2335". Within one request, the first of two units with the same key is taken and the second refused.
+// keys without case and without blanks, tabs and line breaks around them, but copying, importing and
+// submitting took "b2335" beside "B2335". Within one request, the first of two units with the same key
+// is taken and the second refused.
 // Each case has a key of its own: the workspace holds it in capitals, the secondary one in small letters,
 // and a third workspace holds none of them.
 describe('A key the workspace has in another spelling', () => {
@@ -39,7 +40,8 @@ describe('A key the workspace has in another spelling', () => {
       ids.secondaryWsId = base.secondaryWsId;
     });
     cy.then(() => {
-      ['A2335', 'B2335', 'C2335', 'E2335', 'F2335'].forEach(key => givenUnit(ids.wsId, key));
+      // "\nH2335\n" as an import stored the key of an indented <Id> before
+      ['A2335', 'B2335', 'C2335', 'E2335', 'F2335', 'G2335', '\nH2335\n'].forEach(key => givenUnit(ids.wsId, key));
       ['b2335', 'e2335', 'f2335'].forEach(key => givenUnit(ids.secondaryWsId, key));
       cy.requestWorkspaceAPI('GET', ids.wsId, token).then(ws => {
         expect(ws.status, 'workspace').to.equal(200);
@@ -80,6 +82,22 @@ describe('A key the workspace has in another spelling', () => {
       expect(imported.body.messages).to.deep.equal([{ objectKey: 'C2335_LOWER.xml', messageKey: duplicate }]);
     });
     spellingsIn(ids.wsId, 'C2335').should('deep.equal', ['C2335']);
+  });
+
+  it('is refused on importing between the line breaks of an indented <Id>', () => {
+    cy.uploadUnitFilesAPI(ids.wsId, ['unit-keys/G2335_LINES.xml'], token).then(imported => {
+      expect(imported.status).to.equal(201);
+      expect(imported.body.messages).to.deep.equal([{ objectKey: 'G2335_LINES.xml', messageKey: duplicate }]);
+    });
+    spellingsIn(ids.wsId, 'G2335').should('deep.equal', ['G2335']);
+  });
+
+  it('is refused on creating beside the key with line breaks around it', () => {
+    createUnit(ids.wsId, 'H2335').then(created => {
+      expect(created.status).to.equal(201);
+      expect(created.body, 'id of a new unit').to.equal(0);
+    });
+    spellingsIn(ids.wsId, 'H2335').should('deep.equal', ['\nH2335\n']);
   });
 
   it('is refused on submitting', () => {

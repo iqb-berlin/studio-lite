@@ -163,6 +163,16 @@ describe('UnitImportJsonData', () => {
     expect(() => new UnitImportJsonData(blankId)).toThrow('unit id missing');
   });
 
+  // #2335: as the XML import takes it
+  it('should take the id without the blanks and line breaks around it', () => {
+    const paddedId = createMock<FileIo>({
+      originalname: 'UNIT01.json',
+      buffer: Buffer.from(buildIndex({ id: '\n R5 \n' }))
+    });
+
+    expect(new UnitImportJsonData(paddedId).key).toBe('R5');
+  });
+
   it('should throw error if userInterface is missing', () => {
     const invalid = createMock<FileIo>({
       originalname: 'UNIT01.json',
