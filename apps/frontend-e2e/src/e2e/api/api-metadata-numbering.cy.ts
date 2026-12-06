@@ -19,7 +19,8 @@ describe('The numbering of an older vocabulary value (#2362)', () => {
   let unitId = '';
 
   const german = (value: string) => [{ lang: 'de', value }];
-  type Entry = { id: string; value: { id: string; label?: { lang: string; value: string }[] }[] };
+  type Text = { lang: string; value: string };
+  type Entry = { id: string; value: { id: string; label?: Text[]; annotation?: Text[] }[] };
   type Profiles = { profiles: { profileId: string; entries: Entry[] }[] };
   const fieldOf = (metadata: Profiles): Entry | undefined => metadata.profiles
     .find(stored => stored.profileId === profile)?.entries
@@ -63,9 +64,12 @@ describe('The numbering of an older vocabulary value (#2362)', () => {
   it('shows the numbering in the metadata', () => {
     cy.getUnitMetadataAPI(wsId, unitId, token).then(resp => {
       expect(resp.status).to.equal(200);
-      const entry = fieldOf(resp.body as Profiles) as Entry & { valueAsText: { lang: string; value: string }[] };
+      const entry = fieldOf(resp.body as Profiles) as Entry & { valueAsText: Text[] };
       expect(entry, 'the field "Leitidee"').not.to.equal(undefined);
       expect(entry.valueAsText).to.deep.include({ lang: 'de', value: numbered });
+      // resolved in the vocabulary: its label, and the numbering beside it. The stored text has the numbering too.
+      expect(entry.value[0].label).to.deep.include({ lang: 'de', value: term.label });
+      expect(entry.value[0].annotation).to.deep.equal(german('1'));
     });
   });
 

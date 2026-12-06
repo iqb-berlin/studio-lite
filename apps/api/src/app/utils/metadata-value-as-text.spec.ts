@@ -323,6 +323,20 @@ describe('ensureValueAsText', () => {
         expect(entry.valueAsText).toEqual([de('2 Leitidee Zahl'), en('2 Number')]);
       });
 
+      // as the form takes and saves only the first
+      it('is the first of a term with several', () => {
+        const entry = ensureValueAsText({
+          profiles: [{
+            profileId: 'p1',
+            entries: [{ id: 'e1', label: [de('Leitidee')], value: [{ id: 'li/1', text: [de('1 Leitidee Zahl')] }] }]
+          }]
+        } as unknown as UnitMetadataValues, {}, {
+          p1: { e1: { terms: { 'li/1': [de('Leitidee Zahl')] }, notations: { 'li/1': ['1', 'L1'] } } }
+        }).profiles[0].entries[0];
+
+        expect((entry.value as VocabularyValueEntry[])[0].annotation).toEqual([de('1')]);
+      });
+
       it('comes from the vocabulary where an imported annotation is no list', () => {
         const entry = entryOf({ id: 'li/1', text: [de('1 Leitidee Zahl')], annotation: '1' });
 

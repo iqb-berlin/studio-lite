@@ -79,7 +79,8 @@ function withTerm(
   return {
     ...item,
     label,
-    ...(!hasNumbering && notation.length && { annotation: notation.map(value => ({ lang: label[0].lang, value })) })
+    // the first numbering only, which is what the form shows and saves
+    ...(!hasNumbering && notation.length && { annotation: [{ lang: label[0].lang, value: notation[0] }] })
   };
 }
 
