@@ -79,6 +79,9 @@ export class UnitDownloadClass {
         );
       }
     });
+    // The reads finish in any order; the booklet lists the units as they were chosen (#2351)
+    const position = new Map(unitDownloadSettings.unitIdList.map((unitId, index) => [unitId, index]));
+    unitsMetadata.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
 
     if (unitDownloadSettings.addPlayers) {
       await UnitDownloadClass.addPlayers(veronaModuleService, zip, usedPlayers);

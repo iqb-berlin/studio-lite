@@ -109,7 +109,7 @@ describe('UnitDownloadClass', () => {
       expect(mockZip.addFile).toHaveBeenCalled();
     });
 
-    describe('beside other requests', () => {
+    describe('reading units at the same time', () => {
       const properties = { key: 'U1', name: 'Unit 1', metadata: {} } as unknown as UnitPropertiesDto;
       const unitsWithProperties = () => {
         const unitServiceMock = createMock<UnitService>();
@@ -124,7 +124,8 @@ describe('UnitDownloadClass', () => {
       const exportUnits = (
         unitIds: number[],
         unitServiceMock = unitsWithProperties(),
-        unitDefinitionServiceMock = unitsWithoutDependencies()
+        unitDefinitionServiceMock = unitsWithoutDependencies(),
+        settings: Partial<UnitDownloadSettingsDto> = {}
       ) => {
         const settingServiceMock = createMock<SettingService>();
         const unitRichNoteServiceMock = createMock<UnitRichNoteService>();
@@ -144,7 +145,12 @@ describe('UnitDownloadClass', () => {
           settingServiceMock,
           unitRichNoteServiceMock,
           {
-            unitIdList: unitIds, addPlayers: false, addTestTakersHot: 0, addTestTakersMonitor: 0, addTestTakersReview: 0
+            unitIdList: unitIds,
+            addPlayers: false,
+            addTestTakersHot: 0,
+            addTestTakersMonitor: 0,
+            addTestTakersReview: 0,
+            ...settings
           } as unknown as UnitDownloadSettingsDto,
           'xml',
           createMock<ResourcePackageService>()
@@ -197,6 +203,24 @@ describe('UnitDownloadClass', () => {
 
         expect([propertiesRead.calls, propertiesRead.most]).toEqual([10, 4]);
         expect([dependenciesRead.calls, dependenciesRead.most]).toEqual([10, 4]);
+      });
+
+      // #2351: the booklet listed the units in the order their reads finished
+      it('should list the units in the booklet in the order they were chosen', async () => {
+        const unitServiceMock = createMock<UnitService>();
+        unitServiceMock.findOnesProperties.mockImplementation(async unitId => {
+          // the unit chosen first is read last
+          if (unitId === 3) await new Promise(resolve => { setImmediate(resolve); });
+          return {
+            id: unitId, key: `U${unitId}`, name: `Unit ${unitId}`, metadata: {}
+          } as unknown as UnitPropertiesDto;
+        });
+
+        await exportUnits([3, 1, 2], unitServiceMock, undefined, { addTestTakersHot: 1, bookletSettings: [] });
+
+        const booklet = mockZip.addFile.mock.calls
+          .find((call: [string, Buffer]) => call[0] === 'booklet1.xml')[1].toString();
+        expect([...booklet.matchAll(/<Unit id="([^"]*)"/g)].map(match => match[1])).toEqual(['U3', 'U1', 'U2']);
       });
     });
   });
