@@ -42,7 +42,7 @@
       "value-too-long": "Ein Wert (etwa eine Item-ID) ist länger als erlaubt, Aufgabe unvollständig angelegt",
       "resource-package-not-installed": "Paket ist im Studio nicht installiert; installieren kann es nur die Administration",
       "file-unreadable": "Datei konnte nicht gelesen werden",
-      "module-not-installed": "Verona-Modul: Der Import installiert keine Module; installieren kann sie nur die Administration",
+      "module-not-installed": "Datei wurde ignoriert; Verona-Module installiert nur die Administration",
       "zip-entry": "Eintrag konnte nicht entpackt werden",
       "part-failed": "Fehler beim Speichern, Aufgabe unvollständig angelegt"
     },

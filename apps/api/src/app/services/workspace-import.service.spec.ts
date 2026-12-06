@@ -156,6 +156,24 @@ describe('WorkspaceImportService', () => {
           { objectKey: 'M1_002_ABCDEFGHIJKLMN.xml', messageKey: 'unit-upload.api-warning.key-too-long' }
         ]);
       });
+
+      it('should still say that a package is not installed when an imported unit names it as well', async () => {
+        (unitService.createForImport as jest.Mock).mockImplementation((_, unit: { key: string }) => (
+          Promise.resolve(unit.key === 'U1' ? 0 : 10)
+        ));
+        (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
+        resourcePackageService.isServed.mockResolvedValue(false);
+
+        const result = await service.uploadFiles(1, [
+          ...withCompanions('U1'),
+          ...withCompanions('U2').filter(file => file.originalname !== 'GeoGebra.itcr.zip')
+        ]);
+
+        expect(result.messages).toEqual([
+          { objectKey: 'U1.xml', messageKey: 'unit-patch.duplicate-unit-id' },
+          { objectKey: 'GeoGebra.itcr.zip', messageKey: 'unit-upload.api-warning.resource-package-not-installed' }
+        ]);
+      });
     });
 
     // #2358: the import installs no Verona module, and "ignored" did not say so
