@@ -47,8 +47,7 @@
       "part-failed": "Fehler beim Speichern, Aufgabe unvollständig angelegt"
     },
     "menu-label": {
-      "import": "Import",
-      "import-tooltip": "Unit-Dateien (*.json, *.xml, *.voud usw.) importieren"
+      "import": "Import"
     },
     "request-error": "Allgemeiner Fehler (Netzverbindung?)"
   },

@@ -47,8 +47,7 @@
       "part-failed": "An error occurred while saving, unit created incompletely"
     },
     "menu-label": {
-      "import": "Import",
-      "import-tooltip": "Import unit files (*.json, *.xml, *.voud etc.)"
+      "import": "Import"
     },
     "request-error": "General error (network connection?)"
   },
