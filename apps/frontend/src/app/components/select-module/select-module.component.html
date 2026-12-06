@@ -17,7 +17,7 @@
     }
     @if (moduleSubstitute) {
       <span class="smaller-font">
-        {{'modules.replaced' | translate: { selectedModuleId, moduleSubstitute } }}
+        {{'modules.replaced' | translate: { selectedModuleId: replacedKey(), moduleSubstitute } }}
       </span>
     }
     <div class="fx-column-start-stretch">

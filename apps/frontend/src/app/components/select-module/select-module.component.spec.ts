@@ -282,6 +282,37 @@ describe('SelectModuleComponent', () => {
       expect(offered()).toEqual(['player@1.1', 'player@1.3', 'player@1.2.0-beta']);
     }));
 
+    // stable modules only from now on, saved in the settings meanwhile: the field went back to the unit's version,
+    // and the one chosen was saved
+    it('keeps the version in the field when only stable modules are offered from now on (#2328)', fakeAsync(() => {
+      showUnit({
+        ...players(0, 1, 3),
+        'player@1.2.0-beta': createModule('player@1.2.0-beta', 'Player', '1.2.0-beta', false)
+      }, 'player@1.1');
+      open();
+      choose('modules.show-all-versions');
+      choose('Player 1.2.0-beta');
+
+      component.stableOnly = true;
+      fixture.detectChanges();
+
+      expect(component.moduleForm.get('moduleSelector')?.value).toBe('player@1.2.0-beta');
+      expect(offered()).toContain('player@1.2.0-beta');
+    }));
+
+    // as after a load that failed: the list arrives again while a unit is open
+    it('keeps the version in the field when the module list arrives again (#2328)', fakeAsync(() => {
+      const modules = players(0, 1, 2);
+      showUnit(modules, 'player@1.0');
+      open();
+      choose('Player 1.2.0');
+
+      component.modules = { ...modules };
+      fixture.detectChanges();
+
+      expect(component.moduleForm.get('moduleSelector')?.value).toBe('player@1.2');
+    }));
+
     it('is short again for the next unit', fakeAsync(() => {
       showUnit(players(0, 1, 2), 'player@1.0');
       open();
