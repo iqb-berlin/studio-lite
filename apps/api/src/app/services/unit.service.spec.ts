@@ -1000,6 +1000,7 @@ describe('UnitService', () => {
   describe('patchDropBoxHistory', () => {
     it('should move the units into the drop box and record the submission', async () => {
       givenTransactions();
+      unitsRepository.find.mockResolvedValue([{ id: 1, key: 'k' } as Unit]);
       unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'k' } as Unit);
       workspaceRepository.findOne.mockResolvedValue({ id: 2, groupId: 10 } as Workspace);
 
@@ -1020,6 +1021,8 @@ describe('UnitService', () => {
     const given = ({ unitInTarget = false, targetGroupId = 10, keyOf = (id: number) => `K${id}` } = {}) => {
       const manager = givenTransactions();
       unitsRepository.exists.mockResolvedValue(unitInTarget);
+      // the keys of the units, read for all of them before they are moved (#2335)
+      unitsRepository.find.mockResolvedValue(tenUnits.map(id => ({ id, key: keyOf(id) }) as Unit));
       unitsRepository.findOne.mockImplementation(async ({ where }) => {
         const { id } = where as { id?: number };
         return slowly({ id, key: keyOf(id) } as Unit);
@@ -1045,11 +1048,33 @@ describe('UnitService', () => {
     // #2335: both found the key free in the target, and both were moved
     it('should refuse a unit whose key an earlier one of the request has taken, in any spelling', async () => {
       given({ keyOf: id => (id === 1 ? 'M1' : 'm1') });
+      // the target has the key once the first is moved, and only then
+      let moved = false;
+      unitsRepository.update.mockImplementation(async () => {
+        moved = true;
+        return undefined;
+      });
+      unitsRepository.exists.mockImplementation(async () => moved);
 
       const report = await service.patchWorkspace([1, 2], 2, { id: 1 } as User, 1, 'moveTo');
 
       expect(report.messages).toEqual([{ objectKey: 'm1', messageKey: 'unit-patch.duplicate-unit-id' }]);
       expect(unitsRepository.update).toHaveBeenCalledTimes(1);
+    });
+
+    // #2335: the key stayed claimed by the first, and the second was reported as there already
+    it('should move the second of two units with the same key when moving the first fails', async () => {
+      given({ keyOf: id => (id === 1 ? 'M1' : 'm1') });
+      unitsRepository.update.mockImplementation(async id => {
+        if (id === 1) throw new QueryFailedError('UPDATE', [], new Error('lost'));
+        return undefined;
+      });
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const report = await service.patchWorkspace([1, 2], 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(report.messages).toEqual([{ objectKey: 'M1', messageKey: 'unit-patch.save-error' }]);
+      expect(unitsRepository.update).toHaveBeenCalledWith(2, { workspaceId: 2, groupName: '' });
     });
 
     // #2335: written into the target by another request between the check and the move

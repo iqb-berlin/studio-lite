@@ -33,7 +33,7 @@ import { groupedByUnit } from '../utils/grouped-by-unit';
 import { assertFitsColumn } from '../utils/column-length';
 import { shownSubmission } from '../utils/shown-submission';
 import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
-import { ClaimedKeys, isTakenKeyError, sameKey } from '../utils/unit-key';
+import { isTakenKeyError, sameKey } from '../utils/unit-key';
 import { KeyTurns } from '../utils/key-turns';
 import { GroupChange, keepRichNoteTagLabels } from '../utils/rich-note-tag-labels';
 import { userDisplayName } from '../utils/user-display-name';
@@ -888,7 +888,6 @@ export class UnitService {
    * workspace is read once for the whole request, where every unit read its own (#2334).
    */
   async patchReturnDropBoxHistory(units: number[], workspaceId: number): Promise<RequestReportDto> {
-    const claimed = new ClaimedKeys();
     const workspaces = new Map<number, Promise<MoveTarget | null>>();
     const workspaceOf = (id: number): Promise<MoveTarget | null> => {
       if (!workspaces.has(id)) {
@@ -915,7 +914,9 @@ export class UnitService {
       const source = await workspaceOf(submission.sourceWorkspaceId);
       const dropBox = await workspaceOf(workspaceId);
       if (!source || source.groupId !== dropBox?.groupId) return this.notReturned(unitId, 'unit-patch.other-group');
-      return this.moveUnit(unitId, source, workspaceId, 'return', claimed);
+      // No turns as on moving: the drop box holds each key once, so no two of its units return to a workspace
+      // with the same one (#2335).
+      return this.moveUnit(unitId, source, workspaceId, 'return');
     });
     return { source: 'unit-return-submitted', messages };
   }
@@ -985,11 +986,15 @@ export class UnitService {
         };
       }
     }
-    const claimed = new ClaimedKeys();
-    const messages = await this.reportEach(
-      unitIds,
-      unitId => this.moveUnit(unitId, target, workspaceId, action, claimed, groupChange)
-    );
+    // Units with the same key in some spelling take their turns in the order of the selection, as on copying: the
+    // first is moved, and the next finds the key taken, or free again where moving the one before it failed (#2335).
+    const keys = await this.keysOf(unitIds);
+    const turns = new KeyTurns();
+    const messages = await this.reportEach(unitIds, unitId => turns.inTurn(
+      newWorkspaceId,
+      keys.get(Number(unitId)),
+      () => this.moveUnit(unitId, target, workspaceId, action, groupChange)
+    ));
     return { source: 'unit-submit', messages };
   }
 
@@ -997,15 +1002,13 @@ export class UnitService {
    * One unit into the target workspace, in a transaction: its drop-box history, the current profiles of its
    * metadata, the tag names of its notes in another group (#2359) and the unit itself are written together or not
    * at all (#2334). The history used to be written on its own first, and stayed when moving the unit failed.
-   * The unit stays where it is if the target has its key in some spelling, or a unit of the request has taken
-   * it first (#2335).
+   * The unit stays where it is if the target has its key in some spelling (#2335).
    */
   private async moveUnit(
     unitId: number,
     target: MoveTarget,
     workspaceId: number,
     action: MoveAction,
-    claimed: ClaimedKeys,
     groupChange?: GroupChange
   ): Promise<ReportMessage[]> {
     let key: string;
@@ -1014,9 +1017,7 @@ export class UnitService {
       return await this.unitsRepository.manager.transaction(async manager => {
         const units = manager.getRepository(Unit);
         ({ key } = await units.findOne({ where: { id: unitId }, select: { id: true, key: true } }));
-        const taken = !claimed.claim(target.id, key) ||
-          await units.exists({ where: { workspaceId: target.id, key: sameKey(key) } });
-        if (taken) return duplicate();
+        if (await units.exists({ where: { workspaceId: target.id, key: sameKey(key) } })) return duplicate();
         const history = manager.getRepository(UnitDropBoxHistory);
         if (action === 'moveTo') {
           await history.delete({ unitId });

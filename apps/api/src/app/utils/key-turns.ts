@@ -4,7 +4,7 @@ import { keyInWorkspace } from './unit-key';
  * Lets the units of one request that share a key in a workspace, in any spelling, take their turns one after
  * the other, in the order they ask for them (#2335). At the same time, two units with the same key would each
  * find it free. One after the other, the next finds the key taken by the one before it -- or still free, if
- * that one failed. {@link ClaimedKeys} refuses the next one even then.
+ * that one failed.
  */
 export class KeyTurns {
   private readonly lastTurns = new Map<string, Promise<unknown>>();
