@@ -103,13 +103,24 @@ describe('A key the workspace has in another spelling', () => {
       spellingsIn(ids.emptyWsId, 'F2335').should('deep.equal', ['F2335']);
     });
 
-    it('imports the first of two units with the same key and refuses the second', () => {
-      cy.uploadUnitFilesAPI(ids.emptyWsId, ['unit-keys/D2335.xml', 'unit-keys/D2335_LOWER.xml'], token)
-        .then(imported => {
-          expect(imported.status).to.equal(201);
-          expect(imported.body.messages).to.deep.equal([{ objectKey: 'D2335_LOWER.xml', messageKey: duplicate }]);
-        });
-      spellingsIn(ids.emptyWsId, 'D2335').should('deep.equal', ['D2335']);
+    // the third file has the key of the first exactly, and was passed over without a word in the report
+    it('imports the first of three units with the same key and refuses the others', () => {
+      const files = ['unit-keys/D2335.xml', 'unit-keys/D2335_LOWER.xml', 'unit-keys/D2335_COPY.xml'];
+      cy.uploadUnitFilesAPI(ids.emptyWsId, files, token).then(imported => {
+        expect(imported.status).to.equal(201);
+        expect(imported.body.messages).to.have.deep.members([
+          { objectKey: 'D2335_LOWER.xml', messageKey: duplicate },
+          { objectKey: 'D2335_COPY.xml', messageKey: duplicate }
+        ]);
+      });
+      // the unit of the first file, by its name
+      cy.getUnitsByWsAPI(ids.emptyWsId, token).then(units => {
+        expect(units.status, 'units of the workspace').to.equal(200);
+        const ofTheKey = (units.body as UnitInListDto[])
+          .filter(unit => unit.key.trim().toUpperCase() === 'D2335')
+          .map(unit => [unit.key, unit.name]);
+        expect(ofTheKey, 'units of the key').to.deep.equal([['D2335', 'Key D2335']]);
+      });
     });
   });
 });
