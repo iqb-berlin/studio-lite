@@ -18,6 +18,7 @@ import { ResourcePackageService } from '../services/resource-package.service';
 import { BookletDownloadClass } from './booklet-download.class';
 import { UnitJsonDownloadClass } from './unit-json-download.class';
 import { UnitXmlDownloadClass } from './unit-xml-download.class';
+import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
 
 /**
  * The download of units: a zip with every unit in the chosen format, and beside them the players
@@ -45,40 +46,39 @@ export class UnitDownloadClass {
     const exportReport: ExportReportMessage[] = [];
     const unitExportConfig = await UnitDownloadClass.getUnitExportConfig(settingService);
 
-    await Promise.all(
-      unitDownloadSettings.unitIdList.map(async unitId => {
-        if (exportFormat === 'json') {
-          await UnitJsonDownloadClass.getUnitDataJSON(
-            unitService,
-            unitDefinitionService,
-            unitCommentService,
-            unitId,
-            workspaceId,
-            unitDownloadSettings,
-            unitRichNoteService,
-            unitsMetadata,
-            usedPlayers,
-            zip,
-            exportReport
-          );
-        } else {
-          await UnitXmlDownloadClass.getUnitData(
-            unitService,
-            unitMetadataService,
-            unitDefinitionService,
-            unitCommentService,
-            unitId,
-            workspaceId,
-            unitDownloadSettings,
-            unitExportConfig,
-            unitRichNoteService,
-            unitsMetadata,
-            usedPlayers,
-            zip
-          );
-        }
-      })
-    );
+    // All units at once took every database connection, and others waited (#2340)
+    await eachWithLimit(unitDownloadSettings.unitIdList, UNITS_AT_ONCE, async unitId => {
+      if (exportFormat === 'json') {
+        await UnitJsonDownloadClass.getUnitDataJSON(
+          unitService,
+          unitDefinitionService,
+          unitCommentService,
+          unitId,
+          workspaceId,
+          unitDownloadSettings,
+          unitRichNoteService,
+          unitsMetadata,
+          usedPlayers,
+          zip,
+          exportReport
+        );
+      } else {
+        await UnitXmlDownloadClass.getUnitData(
+          unitService,
+          unitMetadataService,
+          unitDefinitionService,
+          unitCommentService,
+          unitId,
+          workspaceId,
+          unitDownloadSettings,
+          unitExportConfig,
+          unitRichNoteService,
+          unitsMetadata,
+          usedPlayers,
+          zip
+        );
+      }
+    });
 
     if (unitDownloadSettings.addPlayers) {
       await UnitDownloadClass.addPlayers(veronaModuleService, zip, usedPlayers);
@@ -118,7 +118,9 @@ export class UnitDownloadClass {
       exportReport.sort(byText(message => message.unitKey));
       zip.addFile(EXPORT_REPORT_FILENAME, Buffer.from(JSON.stringify({ messages: exportReport }, null, 2)));
     }
-    return zip.toBuffer();
+    // Compressed off the main thread: toBuffer() held the API for 3.6 s with 200 units, in which it answered
+    // no one (#2340)
+    return zip.toBufferPromise();
   }
 
   static async getUnitExportConfig(
@@ -155,7 +157,8 @@ export class UnitDownloadClass {
   ): Promise<void> {
     // by the package name in lower case, as it is compared: one file however the units spell it
     const packages = new Map<string, { fileName: string; unitKeys: string[] }>();
-    await Promise.all(units.map(async unit => {
+    // as many units at once as their reads above (#2340)
+    await eachWithLimit(units, UNITS_AT_ONCE, async unit => {
       const dependencies = await unitDefinitionService.findOnesDependencies(unit.id);
       const files = dependencies
         .filter(dependency => dependency.type !== 'WIDGET' && dependency.type !== 'SERVICE')
@@ -172,7 +175,7 @@ export class UnitDownloadClass {
           if (!entry.unitKeys.includes(unit.key)) entry.unitKeys.push(unit.key);
           packages.set(fileName.toLowerCase(), entry);
         });
-    }));
+    });
     await Promise.all([...packages.values()].map(async ({ fileName, unitKeys }) => {
       const zipped = await resourcePackageService.findZippedResourcePackage(fileName, workspaceId);
       if (zipped) {
