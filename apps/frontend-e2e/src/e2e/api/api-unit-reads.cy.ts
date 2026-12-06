@@ -147,27 +147,49 @@ describe('What the reports and the unit list read of the units of a workspace', 
   // The interface sends the ids in the body. In the request line of the GET, a selection of about
   // 1,500 six-digit ids was refused with 431, as Node takes no more than 16 KB with the headers (#2300).
   describe('POST /api/workspaces/{workspace_id}/units/coding-book', () => {
+    const contentSetting = {
+      exportFormat: 'json',
+      missingsProfile: '',
+      hasOnlyManualCoding: false,
+      hasOnlyVarsWithCodes: false,
+      hasGeneralInstructions: false,
+      hasDerivedVars: false,
+      hasClosedVars: false,
+      showScore: false,
+      hideItemVarRelation: false,
+      codeLabelToUpper: false
+    };
+    // sent as a docx whatever the format, so not taken for JSON on the way, an error as well
+    const bodyOf = (resp: Cypress.Response<unknown>) => (
+      typeof resp.body === 'string' ? JSON.parse(resp.body) : resp.body
+    );
+
     it('200 positive test: should hold the chosen units of the workspace out of 2,000 ids', () => {
       const ofNoUnit = Array.from({ length: 2000 }, (_, index) => 900000 + index);
       const chosen = [unitC, unitD, unitA].map(unit => Number(unitIds[unit.shortname]));
       cy.requestWorkspaceAPI('POST', `${ids.wsId}/units/coding-book`, tokens.developer, {
         ids: [...chosen, ...ofNoUnit],
-        contentSetting: {
-          exportFormat: 'json',
-          missingsProfile: '',
-          hasOnlyManualCoding: false,
-          hasOnlyVarsWithCodes: false,
-          hasGeneralInstructions: false,
-          hasDerivedVars: false,
-          hasClosedVars: false,
-          showScore: false,
-          hideItemVarRelation: false,
-          codeLabelToUpper: false
-        }
+        contentSetting
       }).then(resp => {
         expect(resp.status).to.equal(200);
-        const book = (typeof resp.body === 'string' ? JSON.parse(resp.body) : resp.body) as { key: string }[];
+        const book = bodyOf(resp) as { key: string }[];
         expect(book.map(({ key }) => key)).to.deep.equal([unitA.shortname, unitC.shortname]);
+      });
+    });
+
+    // Taken unchecked, such settings made another book than asked for (#2338)
+    [
+      { name: 'without a switch', change: { hasDerivedVars: undefined }, field: 'hasDerivedVars' },
+      { name: 'with a switch as text', change: { showScore: 'false' }, field: 'showScore' }
+    ].forEach(({ name, change, field }) => {
+      it(`400 negative test: should refuse settings ${name}, naming the field`, () => {
+        cy.requestWorkspaceAPI('POST', `${ids.wsId}/units/coding-book`, tokens.developer, {
+          ids: [Number(unitIds[unitA.shortname])],
+          contentSetting: { ...contentSetting, ...change }
+        }).then(resp => {
+          expect(resp.status).to.equal(400);
+          expect((bodyOf(resp) as { message: string }).message).to.contain(`contentSetting.${field}`);
+        });
       });
     });
   });

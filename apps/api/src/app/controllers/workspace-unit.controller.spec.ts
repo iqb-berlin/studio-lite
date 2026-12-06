@@ -12,7 +12,7 @@ import {
   UnitPropertiesDto,
   UnitSchemeDto
 } from '@studio-lite-lib/api-dto';
-import { StreamableFile } from '@nestjs/common';
+import { BadRequestException, StreamableFile } from '@nestjs/common';
 import { WorkspaceUnitController } from './workspace-unit.controller';
 import { AuthService } from '../services/auth.service';
 import { UnitService } from '../services/unit.service';
@@ -240,6 +240,17 @@ describe('WorkspaceUnitController', () => {
         expect(result).toBeInstanceOf(StreamableFile);
       }
     );
+
+    // #2338: taken unchecked, settings without a switch made another book than asked for
+    it('should refuse settings without a switch before it makes a book', async () => {
+      const spy = jest.spyOn(DownloadWorkspacesClass, 'getWorkspaceCodingBook');
+      // the spy of the tests above, with their calls
+      spy.mockClear();
+
+      await expect(controller.downloadChosenCodingBook(1, [3, 4], { exportFormat: 'docx' }))
+        .rejects.toThrow(BadRequestException);
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 
   describe('findExportContents', () => {
