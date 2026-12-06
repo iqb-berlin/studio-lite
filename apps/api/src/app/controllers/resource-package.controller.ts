@@ -115,7 +115,7 @@ export class ResourcePackageController {
   @UseGuards(JwtAuthGuard, IsAdminGuard)
   @ApiBearerAuth()
   @ApiFile('resourcePackage', true, {
-    fileFilter: fileMimetypeFilter(...ZIP_MIME_TYPES)
+    fileFilter: fileMimetypeFilter('package-type-not-zip', ...ZIP_MIME_TYPES)
   })
   @ApiQuery({
     name: 'packageName',

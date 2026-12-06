@@ -43,6 +43,7 @@ import { ERRORS_SHOWN_BY_CALLER } from '../../../../interceptors/request-classif
 const UPLOAD_REJECTION_KEYS = new Map<string, string>([
   ['package-file-name-ending', 'resource-packages.file-name-ending'],
   ['package-file-name-invalid', 'resource-packages.file-name-invalid'],
+  ['package-type-not-zip', 'resource-packages.type-not-zip'],
   ['package-not-zip', 'resource-packages.not-zip'],
   ['package-already-installed', 'resource-packages.already-installed']
 ] satisfies [UploadRejection, string][]);
@@ -73,10 +74,14 @@ export class ResourcePackagesComponent implements OnInit, OnDestroy {
    */
   readonly uploadUrl: WritableSignal<string>;
 
-  // A file the API turns away stays in its row, not in the error box: with the reason where the API names one (#2318)
+  // A file the API turns away stays in its row, not in the error box: with the reason where the API names
+  // one (#2318), a file that is no zip as well (#2332)
   readonly uploadContext = new HttpContext().set(
     ERRORS_SHOWN_BY_CALLER,
-    [HttpStatusCode.BadRequest, HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity]
+    [
+      HttpStatusCode.BadRequest, HttpStatusCode.Conflict, HttpStatusCode.UnsupportedMediaType,
+      HttpStatusCode.UnprocessableEntity
+    ]
   );
 
   /** The text for an upload the API turned away for a reason it names; undefined leaves the row to the generic text. */

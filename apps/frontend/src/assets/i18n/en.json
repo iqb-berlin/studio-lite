@@ -1540,6 +1540,7 @@
     "packages-selected": "{{count}} resource packages selected",
     "file-name-ending": "Not installed: the file name does not end with \".itcr.zip\".",
     "file-name-invalid": "Not installed: this file name is not allowed for a resource package.",
+    "type-not-zip": "Not installed: the file was not recognised as a zip file.",
     "not-zip": "Not installed: the file is not a readable zip archive.",
     "already-installed": "Not installed: a resource package of this name has been installed in the meantime."
   },

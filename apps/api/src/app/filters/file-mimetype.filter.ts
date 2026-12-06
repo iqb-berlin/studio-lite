@@ -1,11 +1,16 @@
 import { UnsupportedMediaTypeException } from '@nestjs/common';
+import { UploadRejection } from '@studio-lite/shared-code';
+import { uploadRejection } from '../exceptions/upload-rejection';
 
 /**
  * A multer file filter that accepts an upload only if its mime type contains one of the given
  * strings, and answers 415 otherwise. Matching by substring rather than equality is what lets a
  * single `application/zip` cover the spellings browsers actually send (see `ZIP_MIME_TYPES`).
+ *
+ * The 415 carries `reason` beside its English message, for the upload page to name it in the
+ * language of the interface; without it the page showed the English message (#2332).
  */
-export function fileMimetypeFilter(...mimetypes: string[]) {
+export function fileMimetypeFilter(reason: UploadRejection, ...mimetypes: string[]) {
   return (
     req: unknown,
     file: Express.Multer.File,
@@ -16,7 +21,7 @@ export function fileMimetypeFilter(...mimetypes: string[]) {
     } else {
       callback(
         new UnsupportedMediaTypeException(
-          `File type is not matching: ${mimetypes.join(', ')}`
+          uploadRejection(reason, `File type is not matching: ${mimetypes.join(', ')}`)
         ),
         false
       );
