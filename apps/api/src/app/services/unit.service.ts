@@ -33,6 +33,7 @@ import { groupedByUnit } from '../utils/grouped-by-unit';
 import { assertFitsColumn } from '../utils/column-length';
 import { shownSubmission } from '../utils/shown-submission';
 import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
+import { ClaimedKeys, isTakenKeyError, sameKey } from '../utils/unit-key';
 
 /** The columns of a unit's properties, its metadata aside (#2200). */
 const PROPERTY_COLUMNS = {
@@ -401,8 +402,8 @@ export class UnitService {
   }
 
   /**
-   * Refuses what no unit is created with, and says whether the workspace already has a unit with the key --
-   * for a new unit, a copy and an import alike.
+   * Refuses what no unit is created with, and says whether the workspace already has a unit with the key, in
+   * any spelling (#2335) -- for a new unit, a copy and an import alike.
    */
   private async isKeyTaken(workspaceId: number, unit: CreateUnitDto): Promise<boolean> {
     // TypeORM throws on an undefined key in the lookup below; a request without one is the caller's error
@@ -413,11 +414,7 @@ export class UnitService {
     assertFitsColumn('key', unit.key, UNIT_KEY_MAX_LENGTH);
     assertFitsColumn('name', unit.name, UNIT_NAME_MAX_LENGTH);
     assertFitsColumn('group', unit.groupName, UNIT_GROUP_NAME_MAX_LENGTH);
-    const existingUnitId = await this.unitsRepository.findOne({
-      where: { workspaceId: workspaceId, key: unit.key },
-      select: { id: true }
-    });
-    return !!existingUnitId;
+    return this.unitsRepository.exists({ where: { workspaceId, key: sameKey(unit.key) } });
   }
 
   /**
@@ -428,12 +425,19 @@ export class UnitService {
    */
   async createForImport(workspaceId: number, unit: CreateUnitDto, userIds: number[]): Promise<number> {
     if (await this.isKeyTaken(workspaceId, unit)) return 0;
-    // created as an entity, so that its empty metadata and variables are written as on creating: the columns
-    // have no default
-    const { identifiers } = await this.unitsRepository.insert(this.unitsRepository.create({
-      workspaceId, key: unit.key, name: unit.name, uuid: crypto.randomUUID()
-    }));
-    const unitId: number = identifiers[0].id;
+    let unitId: number;
+    try {
+      // created as an entity, so that its empty metadata and variables are written as on creating: the
+      // columns have no default
+      const { identifiers } = await this.unitsRepository.insert(this.unitsRepository.create({
+        workspaceId, key: unit.key, name: unit.name, uuid: crypto.randomUUID()
+      }));
+      unitId = identifiers[0].id;
+    } catch (error) {
+      // written by another request since the check (#2335)
+      if (isTakenKeyError(error)) return 0;
+      throw error;
+    }
     await this.unitUserService.addUsersOfNewUnit(unitId, userIds);
     return unitId;
   }
@@ -464,7 +468,13 @@ export class UnitService {
     newUnit.workspaceId = workspaceId;
     newUnit.groupName = unit.groupName;
     newUnit.uuid = crypto.randomUUID();
-    await this.unitsRepository.save(newUnit);
+    try {
+      await this.unitsRepository.save(newUnit);
+    } catch (error) {
+      // written by another request since the check (#2335)
+      if (isTakenKeyError(error)) return 0;
+      throw error;
+    }
     try {
       await this.completeNewUnit(newUnit, workspaceId, unit, user, addComments);
     } catch (error) {
@@ -835,7 +845,13 @@ export class UnitService {
       unit.lastChangedScheme = newData.lastChangedScheme;
       unit.lastChangedSchemeUser = userName;
     }
-    await this.unitsRepository.save(unit);
+    try {
+      await this.unitsRepository.save(unit);
+    } catch (error) {
+      // taken by another request since the check (#2335)
+      if (isTakenKeyError(error)) throw new UnitKeyExistsException(unit.id, unit.workspaceId, newData.key);
+      throw error;
+    }
   }
 
   /**
@@ -844,14 +860,10 @@ export class UnitService {
    * ignoring case and surrounding blanks.
    */
   private async assertKeyIsFree(unit: Unit, key: string): Promise<void> {
-    const normalisedKey = key.toUpperCase().trim();
-    const unitsOfWorkspace = await this.unitsRepository.find({
-      where: { workspaceId: unit.workspaceId },
-      select: { id: true, key: true }
+    const taken = await this.unitsRepository.exists({
+      where: { workspaceId: unit.workspaceId, key: sameKey(key), id: Not(unit.id) }
     });
-    if (unitsOfWorkspace.some(other => other.id !== unit.id && other.key?.toUpperCase().trim() === normalisedKey)) {
-      throw new UnitKeyExistsException(unit.id, unit.workspaceId, key);
-    }
+    if (taken) throw new UnitKeyExistsException(unit.id, unit.workspaceId, key);
   }
 
   async patchDropBoxHistory(units: number[],
@@ -866,6 +878,7 @@ export class UnitService {
    * workspace is read once for the whole request, where every unit read its own (#2334).
    */
   async patchReturnDropBoxHistory(units: number[], workspaceId: number): Promise<RequestReportDto> {
+    const claimed = new ClaimedKeys();
     const workspaces = new Map<number, Promise<MoveTarget | null>>();
     const workspaceOf = (id: number): Promise<MoveTarget | null> => {
       if (!workspaces.has(id)) {
@@ -892,7 +905,7 @@ export class UnitService {
       const source = await workspaceOf(submission.sourceWorkspaceId);
       const dropBox = await workspaceOf(workspaceId);
       if (!source || source.groupId !== dropBox?.groupId) return this.notReturned(unitId, 'unit-patch.other-group');
-      return this.moveUnit(unitId, source, workspaceId, 'return');
+      return this.moveUnit(unitId, source, workspaceId, 'return', claimed);
     });
     return { source: 'unit-return-submitted', messages };
   }
@@ -952,9 +965,10 @@ export class UnitService {
       where: { id: workspaceId },
       select: { groupId: true }
     }))?.groupId !== target.groupId;
+    const claimed = new ClaimedKeys();
     const messages = await this.reportEach(
       unitIds,
-      unitId => this.moveUnit(unitId, target, workspaceId, action, leavesGroup)
+      unitId => this.moveUnit(unitId, target, workspaceId, action, claimed, leavesGroup)
     );
     return { source: 'unit-submit', messages };
   }
@@ -963,51 +977,64 @@ export class UnitService {
    * One unit into the target workspace, in a transaction: its drop-box history, the current profiles of its
    * metadata and the unit itself are written together or not at all (#2334). The history used to be written
    * on its own first, and stayed when moving the unit failed.
+   * The unit stays where it is if the target has its key in some spelling, or a unit of the request has taken
+   * it first (#2335).
    */
   private async moveUnit(
     unitId: number,
     target: MoveTarget,
     workspaceId: number,
     action: MoveAction,
+    claimed: ClaimedKeys,
     leavesGroup = false
   ): Promise<ReportMessage[]> {
-    return this.unitsRepository.manager.transaction(async manager => {
-      const units = manager.getRepository(Unit);
-      const unit = await units.findOne({ where: { id: unitId }, select: { id: true, key: true } });
-      const unitOfTheKey = await units.findOne({
-        where: { workspaceId: target.id, key: unit.key },
-        select: { id: true }
+    let key: string;
+    const duplicate = (): ReportMessage[] => [{ objectKey: key, messageKey: 'unit-patch.duplicate-unit-id' }];
+    try {
+      return await this.unitsRepository.manager.transaction(async manager => {
+        const units = manager.getRepository(Unit);
+        ({ key } = await units.findOne({ where: { id: unitId }, select: { id: true, key: true } }));
+        const taken = !claimed.claim(target.id, key) ||
+          await units.exists({ where: { workspaceId: target.id, key: sameKey(key) } });
+        if (taken) return duplicate();
+        const history = manager.getRepository(UnitDropBoxHistory);
+        if (action === 'moveTo') {
+          await history.delete({ unitId });
+        } else if (workspaceId) {
+          await history.upsert({
+            unitId,
+            sourceWorkspaceId: action === 'return' ? target.id : workspaceId,
+            returned: action === 'return',
+            targetWorkspaceId: action === 'return' ? workspaceId : target.id,
+            changedAt: new Date()
+          }, ['unitId', 'sourceWorkspaceId', 'targetWorkspaceId']);
+        }
+        await this.unitMetadataService.patchMetadataCurrentProfile(
+          [unitId], target.settings?.unitMDProfile, target.settings?.itemMDProfile, manager
+        );
+        await units.update(unitId, { workspaceId: target.id, groupName: '', ...(leavesGroup && { state: '0' }) });
+        return [];
       });
-      if (unitOfTheKey) return [{ objectKey: unit.key, messageKey: 'unit-patch.duplicate-unit-id' }];
-      const history = manager.getRepository(UnitDropBoxHistory);
-      if (action === 'moveTo') {
-        await history.delete({ unitId });
-      } else if (workspaceId) {
-        await history.upsert({
-          unitId,
-          sourceWorkspaceId: action === 'return' ? target.id : workspaceId,
-          returned: action === 'return',
-          targetWorkspaceId: action === 'return' ? workspaceId : target.id,
-          changedAt: new Date()
-        }, ['unitId', 'sourceWorkspaceId', 'targetWorkspaceId']);
-      }
-      await this.unitMetadataService.patchMetadataCurrentProfile(
-        [unitId], target.settings?.unitMDProfile, target.settings?.itemMDProfile, manager
-      );
-      await units.update(unitId, { workspaceId: target.id, groupName: '', ...(leavesGroup && { state: '0' }) });
-      return [];
-    });
+    } catch (error) {
+      // written into the target by another request since the check; nothing of the unit has moved (#2335)
+      if (isTakenKeyError(error)) return duplicate();
+      throw error;
+    }
   }
 
   /**
    * Copies the units into the workspace, UNITS_AT_ONCE at a time (#2334). A copy that fails is named in the
-   * report; {@link create} has removed what it had written of it.
+   * report; {@link create} has removed what it had written of it. Of two units with the same key in some
+   * spelling, the one that claims it first is copied (#2335).
    */
   async copy(unitIds: number[], newWorkspace: number, user: User, addComments: boolean): Promise<RequestReportDto> {
+    const claimed = new ClaimedKeys();
     const messages = await this.reportEach(unitIds, async unitId => {
       const unitToCopy = await this.unitsRepository.findOne({
         where: { id: unitId }
       });
+      const duplicate = [{ objectKey: unitToCopy.key, messageKey: 'unit-patch.duplicate-unit-id' }];
+      if (!claimed.claim(newWorkspace, unitToCopy.key)) return duplicate;
       const keysToIgnore = ['id', 'groupName', 'key', 'state', 'uuid'];
       const keysToCopy = Object.keys(unitToCopy)
         .filter(key => !keysToIgnore.includes(key))
@@ -1020,7 +1047,7 @@ export class UnitService {
         { ...keysToCopy, createFrom: unitToCopy.id, createFromKey: unitToCopy.key },
         user,
         addComments);
-      return newUnitId > 0 ? [] : [{ objectKey: unitToCopy.key, messageKey: 'unit-patch.duplicate-unit-id' }];
+      return newUnitId > 0 ? [] : duplicate;
     });
     return { source: 'unit-copy', messages };
   }
