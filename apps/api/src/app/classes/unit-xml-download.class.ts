@@ -24,6 +24,7 @@ import { UnitRichNoteService } from '../services/unit-rich-note.service';
 import { hasItems, hasMetadataContent } from '../utils/unit-export-contents';
 import { LegacyMetadataDownloadClass } from './legacy-metadata-download.class';
 import { RichNotesDownloadClass } from './rich-notes-download.class';
+import { companionRef } from '../utils/companion-ref';
 import { toUnitXmlDependencies } from '../utils/unit-dependencies';
 
 /**
@@ -115,7 +116,7 @@ export class UnitXmlDownloadClass {
             Description: unitMetadata.description,
             Reference:
               withMetadata && UnitXmlDownloadClass.hasMetadataFile(unitMetadata.metadata) ?
-                `${unitMetadata.key}.vomd` :
+                companionRef(`${unitMetadata.key}.vomd`) :
                 ''
           }
         }
@@ -161,7 +162,7 @@ export class UnitXmlDownloadClass {
           ...(unitMetadata.lastChangedDefinition && {
             '@lastChange': unitMetadata.lastChangedDefinition.toISOString()
           }),
-          '#': `${unitMetadata.key}.voud`
+          '#': companionRef(`${unitMetadata.key}.voud`)
         }
       });
       zip.addFile(
@@ -289,7 +290,7 @@ export class UnitXmlDownloadClass {
     if (comments && comments.length) {
       unitXml.root().ele({
         UnitCommentsRef: {
-          '#': `${unitMetadata.key}.vouc`
+          '#': companionRef(`${unitMetadata.key}.vouc`)
         }
       });
       zip.addFile(
@@ -323,7 +324,7 @@ export class UnitXmlDownloadClass {
           ...(hasCodingScheme(schemeData?.scheme) && unitMetadata.lastChangedScheme && {
             '@lastChange': unitMetadata.lastChangedScheme.toISOString()
           }),
-          ...(schemeData?.scheme && { '#': `${unitMetadata.key}.vocs` })
+          ...(schemeData?.scheme && { '#': companionRef(`${unitMetadata.key}.vocs`) })
         }
       });
     }
@@ -342,7 +343,7 @@ export class UnitXmlDownloadClass {
       const fileName = `${unitMetadata.key}.vorn`;
       unitXml.root().ele({
         UnitRichNotesRef: {
-          '#': fileName
+          '#': companionRef(fileName)
         }
       });
       zip.addFile(

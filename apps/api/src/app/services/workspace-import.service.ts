@@ -463,18 +463,24 @@ export class WorkspaceImportService {
     );
   }
 
-  /** The resource packages an export laid beside a unit that names them (#1602). */
+  /**
+   * The resource packages an export laid beside a unit that names them (#1602): in the folder of the unit file, or in
+   * one above it. The export lays each package once, at the top of the zip, and the files of a key with "/" in a
+   * folder below it (#2360).
+   */
   private static enclosedPackages(
     unitImportData: UnitImportData | UnitImportJsonData,
     notXmlFiles: { [fName: string]: FileIo }
   ): string[] {
-    const folder = unitImportData.fileName.substring(0, unitImportData.fileName.lastIndexOf('/') + 1);
     const packageNames = [...unitImportData.dependenciesToPlay, ...unitImportData.dependenciesToEdit]
       .filter(dependency => dependency.type !== 'WIDGET' && dependency.type !== 'SERVICE')
-      .map(dependency => dependency.id)
+      .map(dependency => dependency.id.toLowerCase())
       .filter(isResourcePackageName);
-    return Object.keys(notXmlFiles).filter(fileName => fileName.startsWith(folder) &&
-      packageNames.some(name => fileName.substring(folder.length).toLowerCase() === name.toLowerCase()));
+    // the folder of the unit file and every one above it, up to the top of the upload ('')
+    const names = unitImportData.fileName.split('/').slice(0, -1);
+    const folders = ['', ...names.map((_, depth) => `${names.slice(0, depth + 1).join('/')}/`)];
+    return Object.keys(notXmlFiles).filter(fileName => folders.some(folder => fileName.startsWith(folder) &&
+      packageNames.includes(fileName.substring(folder.length).toLowerCase())));
   }
 
   /**
@@ -489,12 +495,11 @@ export class WorkspaceImportService {
     usedFiles: string[],
     functionReturn: RequestReportDto
   ): Promise<void> {
-    const folder = unitImportData.fileName.substring(0, unitImportData.fileName.lastIndexOf('/') + 1);
     const enclosed = WorkspaceImportService.enclosedPackages(unitImportData, notXmlFiles);
     await Promise.all(enclosed.map(async fileName => {
       if (usedFiles.includes(fileName)) return;
       usedFiles.push(fileName);
-      if (!await this.resourcePackageService.isServed(fileName.substring(folder.length), workspaceId)) {
+      if (!await this.resourcePackageService.isServed(fileName.substring(fileName.lastIndexOf('/') + 1), workspaceId)) {
         functionReturn.messages.push({
           objectKey: fileName,
           messageKey: 'unit-upload.api-warning.resource-package-not-installed'

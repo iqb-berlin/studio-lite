@@ -14,6 +14,11 @@ describe('The unit import', () => {
   });
   const idOf = (key: string) => unitsOfWorkspace()
     .then(units => String(units.find(unit => unit.key === key)?.id ?? ''));
+  const schemeOf = (key: string) => idOf(key).then(unitId => cy.getUnitSchemeAPI(unitId, wsId, token)
+    .then(scheme => {
+      expect(scheme.status, `scheme of ${key}`).to.equal(200);
+      return scheme.body as { scheme: string | null };
+    }));
 
   before(() => {
     createTestBaseAPI().then(base => {
@@ -78,11 +83,6 @@ describe('The unit import', () => {
   // #2357: an error in one unit failed the whole upload without its report, or cost the rest of the unit
   describe('errors', () => {
     const keys = () => unitsOfWorkspace().then(units => units.map(unit => unit.key));
-    const schemeOf = (key: string) => idOf(key).then(unitId => cy.getUnitSchemeAPI(unitId, wsId, token)
-      .then(scheme => {
-        expect(scheme.status, `scheme of ${key}`).to.equal(200);
-        return scheme.body as { scheme: string | null };
-      }));
 
     it('takes a date it cannot read for none', () => {
       const files = ['unit-import/D2357_DATE.xml', 'unit-import/D2357_EMPTY.xml'];
@@ -149,6 +149,45 @@ describe('The unit import', () => {
         ]);
       });
       schemeOf('P2357').then(scheme => expect(scheme.scheme).to.contain('variableCodings'));
+    });
+  });
+
+  // #2360: the export lays the files of such a key into a folder, and named them with it: the import, which looks
+  // beside the unit file, found none of them, and the unit came back empty
+  describe('a key with "/"', () => {
+    const key = 'S2360/16';
+    const exportAndDelete = (format: 'xml' | 'json') => idOf(key).then(unitId => {
+      const settings = JSON.stringify({ ...JSON.parse(buildDownloadQuery([unitId])), exportFormat: format });
+      return cy.downloadUnitsByPostAPI(wsId, settings, token).then(exported => {
+        expect(exported.status, `${format} export`).to.equal(201);
+        // so that the export can come back
+        cy.deleteUnitsAPI([unitId], wsId, token).its('status').should('equal', 200);
+        return cy.wrap(exported.body as string);
+      });
+    });
+
+    before(() => {
+      const files = ['unit-import/S2360.xml', 'unit-import/S2360.voud', 'unit-import/S2360.vocs'];
+      cy.uploadUnitFilesAPI(wsId, files, token).then(imported => {
+        expect(imported.body.messages, 'import of the unit').to.deep.equal([]);
+      });
+    });
+
+    (['xml', 'json'] as const).forEach(format => {
+      it(`comes back whole from its ${format.toUpperCase()} export`, () => {
+        exportAndDelete(format).then(zip => {
+          cy.importUnitsAPI(wsId, zip, token).then(imported => {
+            expect(imported.status).to.equal(201);
+            expect(imported.body.messages).to.deep.equal([]);
+          });
+        });
+        idOf(key).then(unitId => {
+          cy.getUnitDefinitionAPI(unitId, wsId, token).then(definition => {
+            expect(definition.body.definition, 'definition').to.contain('aspect-unit-definition');
+          });
+        });
+        schemeOf(key).then(scheme => expect(scheme.scheme, 'scheme').to.contain('variableCodings'));
+      });
     });
   });
 });
