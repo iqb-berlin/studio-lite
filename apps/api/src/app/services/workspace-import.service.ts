@@ -27,7 +27,7 @@ import { ZIP_MIME_TYPES } from '../constants/zip-mime-types';
 import { EXPORT_REPORT_FILENAME, UnitItemJson } from '../interfaces/unit-json-specs.interface';
 import { isCodingScheme } from '../utils/coding-scheme';
 import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
-import { ClaimedKeys } from '../utils/unit-key';
+import { KeyTurns } from '../utils/key-turns';
 import { AdminWorkspaceNotFoundException } from '../exceptions/admin-workspace-not-found.exception';
 
 import {
@@ -47,8 +47,11 @@ interface ImportTarget {
   settings: WorkspaceSettingsDto | undefined;
   /** the users with access, who each get a row of what they have seen of every unit */
   userIds: number[];
-  /** the keys units of the upload have taken: of two with the same key, the first is imported (#2335) */
-  claimedKeys: ClaimedKeys;
+  /**
+   * the turns of the units of the upload with the same key: the first is imported, and the next only where creating
+   * the one before it failed (#2335)
+   */
+  keyTurns: KeyTurns;
   /**
    * the resource packages of the upload whose installation has been asked about, each once for all units that name
    * it. Not the files taken as read: those of a unit passed over count as read as well, and the check was skipped for
@@ -106,7 +109,7 @@ export class WorkspaceImportService {
       workspaceId,
       settings: workspace.settings,
       userIds: await this.unitService.userIdsOfWorkspace(workspaceId),
-      claimedKeys: new ClaimedKeys(),
+      keyTurns: new KeyTurns(),
       checkedPackages: new Set<string>()
     };
 
@@ -267,10 +270,13 @@ export class WorkspaceImportService {
     // unit is created with it shortened rather than left out.
     const nameFits = fitsColumn(unitImportData.name, UNIT_NAME_MAX_LENGTH);
     const name = nameFits ? unitImportData.name : cutToColumn(unitImportData.name, UNIT_NAME_MAX_LENGTH);
-    // reported as there already when another unit of the upload has taken the key (#2335)
-    const newUnitId = target.claimedKeys.claim(target.workspaceId, unitImportData.key) ?
-      await this.unitService.createForImport(target.workspaceId, { key: unitImportData.key, name }, target.userIds) :
-      0;
+    // Units of the upload with the same key take their turns in its order: the first is created, and the next
+    // finds the key taken, or free again where creating the one before it failed (#2335).
+    const newUnitId = await target.keyTurns.inTurn(
+      target.workspaceId,
+      unitImportData.key,
+      () => this.unitService.createForImport(target.workspaceId, { key: unitImportData.key, name }, target.userIds)
+    );
     if (newUnitId <= 0) {
       WorkspaceImportService.passOver(unitImportData, notXmlFiles, usedFiles);
       functionReturn.messages.push({

@@ -1,5 +1,5 @@
 import { QueryFailedError } from 'typeorm';
-import { ClaimedKeys, isTakenKeyError, UNIT_KEY_INDEX } from './unit-key';
+import { isTakenKeyError, UNIT_KEY_INDEX } from './unit-key';
 
 describe('unit key', () => {
   const violation = (code: string, constraint: string) => new QueryFailedError(
@@ -19,21 +19,5 @@ describe('unit key', () => {
     ['an error not from the database', new Error('23505')]
   ])('takes %s for no taken key', (_, error) => {
     expect(isTakenKeyError(error)).toBe(false);
-  });
-
-  describe('claimed in a request', () => {
-    it('refuses a key a unit of the request has claimed, in any spelling', () => {
-      const claimed = new ClaimedKeys();
-
-      expect(claimed.claim(1, 'M1')).toBe(true);
-      expect(claimed.claim(1, ' m1 ')).toBe(false);
-    });
-
-    it('lets each workspace have the key', () => {
-      const claimed = new ClaimedKeys();
-
-      expect(claimed.claim(1, 'M1')).toBe(true);
-      expect(claimed.claim(2, 'M1')).toBe(true);
-    });
   });
 });

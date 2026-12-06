@@ -595,7 +595,14 @@ describe('WorkspaceImportService', () => {
 
     // #2335: the second was passed over as an XML file of a JSON unit is, without a word in the report
     it('should import the first of two XML files with the same key and report the second', async () => {
-      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      // the workspace has the key once the first is created, and only then
+      let created = false;
+      (unitService.createForImport as jest.Mock).mockImplementation(async () => {
+        if (created) return 0;
+        await new Promise(resolve => { setImmediate(resolve); });
+        created = true;
+        return 10;
+      });
       (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
       (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
 
@@ -605,7 +612,24 @@ describe('WorkspaceImportService', () => {
       ]);
 
       expect(result.messages).toEqual([{ objectKey: 'second.xml', messageKey: 'unit-patch.duplicate-unit-id' }]);
-      expect(unitService.createForImport).toHaveBeenCalledTimes(1);
+      expect(unitService.storeImportedProperties).toHaveBeenCalledTimes(1);
+    });
+
+    // #2335: the key stayed claimed by the first, and the second was reported as there already
+    it('should import the second of two XML files with the same key when creating the first fails', async () => {
+      (unitService.createForImport as jest.Mock)
+        .mockRejectedValueOnce(new Error('lost'))
+        .mockResolvedValueOnce(11);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+
+      const result = await service.uploadFiles(1, [
+        buildFile('first.xml', 'text/xml', xmlUnit('UNIT01')),
+        buildFile('second.xml', 'text/xml', xmlUnit('UNIT01'))
+      ]);
+
+      expect(result.messages).toEqual([{ objectKey: 'first.xml', messageKey: 'unit-patch.save-error' }]);
+      expect(unitService.storeImportedProperties).toHaveBeenCalledWith(11, expect.anything());
     });
 
     // An export with test takers carries the Testcenter's booklet and test-taker files. Imported
