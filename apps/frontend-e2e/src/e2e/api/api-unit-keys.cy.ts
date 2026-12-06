@@ -97,10 +97,10 @@ describe('A key the workspace has in another spelling', () => {
     it('copies the first of two units with the same key and refuses the second', () => {
       copy(ids.emptyWsId, [idOf('F2335'), idOf('f2335')]).then(copied => {
         expect(copied.status).to.equal(201);
-        expect((copied.body as RequestReportDto).messages).to.have.length(1);
-        expect((copied.body as RequestReportDto).messages[0].messageKey).to.equal(duplicate);
+        expect((copied.body as RequestReportDto).messages)
+          .to.deep.equal([{ objectKey: 'f2335', messageKey: duplicate }]);
       });
-      spellingsIn(ids.emptyWsId, 'F2335').should('have.length', 1);
+      spellingsIn(ids.emptyWsId, 'F2335').should('deep.equal', ['F2335']);
     });
 
     it('imports the first of two units with the same key and refuses the second', () => {

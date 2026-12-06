@@ -1208,12 +1208,17 @@ describe('UnitService', () => {
   });
 
   describe('copy', () => {
+    // the keys of the units, read for all of them before they are copied (#2335)
+    const givenKeys = (keyOf: (id: number) => string) => {
+      unitsRepository.find.mockResolvedValue(tenUnits.map(id => ({ id, key: keyOf(id) }) as Unit));
+    };
     // Unit n under key Kn; no unit of the key in the target yet.
-    const givenSources = () => {
+    const givenSources = (keyOf = (id: number) => `K${id}`) => {
+      givenKeys(keyOf);
       unitsRepository.findOne.mockImplementation(async ({ where }) => {
         const { id } = where as { id?: number };
         return slowly({
-          id, key: `K${id}`, scheme: '{"variableCodings": []}', variables: []
+          id, key: keyOf(id), scheme: '{"variableCodings": []}', variables: []
         } as unknown as Unit);
       });
       let nextId = 100;
@@ -1254,6 +1259,7 @@ describe('UnitService', () => {
     });
 
     it('should report a unit whose key the target already carries', async () => {
+      givenKeys(() => 'K');
       unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'K' } as Unit);
       unitsRepository.exists.mockResolvedValue(true);
 
@@ -1286,6 +1292,43 @@ describe('UnitService', () => {
 
       expect(report.messages).toEqual([{ objectKey: 'K3', messageKey: 'unit-patch.save-error' }]);
       expect(unitDefinitionService.patchDefinition).toHaveBeenCalledTimes(9);
+    });
+
+    // #2335: of two units with the same key, whichever was read first was copied
+    it('should copy the first of two units with the same key in the selection, though it is read last', async () => {
+      givenSources(id => (id === 1 ? 'M1' : 'm1'));
+      const read = unitsRepository.findOne.getMockImplementation();
+      unitsRepository.findOne.mockImplementation(async options => {
+        if ((options.where as { id?: number }).id === 1) await slowly(null);
+        return read(options);
+      });
+      let copied = false;
+      unitsRepository.save.mockImplementation(async unit => {
+        copied = true;
+        return unit as Unit;
+      });
+      unitsRepository.exists.mockImplementation(async () => copied);
+
+      const report = await service.copy([1, 2], 2, { id: 1 } as User, false);
+
+      expect(report.messages).toEqual([{ objectKey: 'm1', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitDefinitionService.findOnesDefinition).toHaveBeenCalledTimes(1);
+      expect(unitDefinitionService.findOnesDefinition).toHaveBeenCalledWith(1);
+    });
+
+    // #2335: the key stayed claimed by the failed copy, and the second unit was reported as there already
+    it('should copy the second of two units with the same key when the copy of the first fails', async () => {
+      givenSources(id => (id === 1 ? 'M1' : 'm1'));
+      unitDefinitionService.findOnesDefinition.mockImplementation(async unitId => {
+        if (unitId === 1) throw new QueryFailedError('SELECT', [], new Error('lost'));
+        return { definition: 'xml' } as UnitDefinitionDto;
+      });
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const report = await service.copy([1, 2], 2, { id: 1 } as User, false);
+
+      expect(report.messages).toEqual([{ objectKey: 'M1', messageKey: 'unit-patch.save-error' }]);
+      expect(unitDefinitionService.patchDefinition).toHaveBeenCalledTimes(1);
     });
   });
 

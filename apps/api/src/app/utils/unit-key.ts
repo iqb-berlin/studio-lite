@@ -22,6 +22,11 @@ export function isTakenKeyError(error: unknown): boolean {
   return code === '23505' && constraint === UNIT_KEY_INDEX;
 }
 
+/** The key in the workspace as the index compares it, near enough: JavaScript also makes "SS" of "ß". */
+export const keyInWorkspace = (workspaceId: number, key: string): string => (
+  `${workspaceId} ${(key ?? '').trim().toUpperCase()}`
+);
+
 /**
  * The keys the units of one request take, workspace by workspace (#2335). A request works on several
  * units at a time, and two of them with the same key would each find it free before the other is written.
@@ -32,7 +37,7 @@ export class ClaimedKeys {
 
   /** Claims the key in the workspace; false if a unit of the request has done so already, in any spelling. */
   claim(workspaceId: number, key: string): boolean {
-    const claim = `${workspaceId} ${(key ?? '').trim().toUpperCase()}`;
+    const claim = keyInWorkspace(workspaceId, key);
     if (this.claims.has(claim)) return false;
     this.claims.add(claim);
     return true;
