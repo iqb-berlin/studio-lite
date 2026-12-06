@@ -458,7 +458,10 @@ export class UsersService {
 
   async setUsersByWorkspace(workspaceId: number, users: UserWorkspaceAccessDto[]) {
     this.logger.log(`Adding users for workspaceId: ${workspaceId}`);
-
+    const usersBefore = await this.workspaceUsersRepository.find({
+      where: { workspaceId },
+      select: { userId: true }
+    });
     await this.workspaceUsersRepository.delete({ workspaceId: workspaceId });
     await this.workspaceUsersRepository.save(users.map(user => this.workspaceUsersRepository.create({
       userId: user.id,
@@ -466,9 +469,14 @@ export class UsersService {
       accessLevel: user.accessLevel
     })));
     // What each user has seen of the units: forgotten for whoever left the workspace, nothing yet for
-    // a unit a user has no row for, kept for the rest. For all units at once (#2288).
-    const userIds = users.map(user => user.id);
-    await this.unitUserService.deleteUnitUsersExcept(workspaceId, userIds);
+    // a unit a user has no row for, kept for the rest. For all units at once (#2288). Only who was in it
+    // can leave it: an admin outside the workspace, or someone whose submitted units lie in it, has a row
+    // as well, and keeps it (#2331). Nothing validates the body, so its ids may come as strings.
+    const userIds = users.map(user => Number(user.id));
+    await this.unitUserService.deleteUnitUsers(
+      [workspaceId],
+      usersBefore.map(user => user.userId).filter(userId => !userIds.includes(userId))
+    );
     await this.unitUserService.addUnitUsers([workspaceId], userIds);
   }
 

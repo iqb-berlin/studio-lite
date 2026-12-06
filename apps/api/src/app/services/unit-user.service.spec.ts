@@ -159,19 +159,19 @@ describe('UnitUserService', () => {
       mockUnitRepository.find.mockResolvedValue([]);
 
       await service.addUnitUsers([4], [7]);
-      await service.deleteUnitUsers([4], 7);
-      await service.deleteUnitUsersExcept(4, [7]);
+      await service.deleteUnitUsers([4], [7]);
 
       expect(insert.execute).not.toHaveBeenCalled();
       expect(unitUserRepository.delete).not.toHaveBeenCalled();
     });
 
-    it('should forget what everyone has seen when no user is left', async () => {
+    // a save of the access through which no one left the workspace
+    it('should forget nothing for no users', async () => {
       mockUnitRepository.find.mockResolvedValue([{ id: 1 } as Unit]);
 
-      await service.deleteUnitUsersExcept(4, []);
+      await service.deleteUnitUsers([4], []);
 
-      expect(unitUserRepository.delete).toHaveBeenCalledWith({ unitId: expect.anything() });
+      expect(unitUserRepository.delete).not.toHaveBeenCalled();
     });
   });
 });
