@@ -42,9 +42,25 @@ export interface ImportedComment {
   itemUuids?: string[];
 }
 
+/** The names of the companion files of a unit, as its unit file or index gives them. */
+export type CompanionFileNames = Partial<Record<
+  'definitionFileName' | 'codingSchemeFileName' | 'metadataFileName' | 'itemsFileName' |
+  'commentsFileName' | 'richNotesFileName' | 'variablesFileName',
+  string
+>>;
+
+/** The companion files a unit names: in an upload, they belong to it, whether it is imported or not (#2358). */
+export function companionFileNames(unit: CompanionFileNames): string[] {
+  return [
+    unit.definitionFileName, unit.codingSchemeFileName, unit.metadataFileName, unit.itemsFileName,
+    unit.commentsFileName, unit.richNotesFileName, unit.variablesFileName
+  ].filter((fileName): fileName is string => !!fileName);
+}
+
 // Parses a companion JSON file (vocs/voco/vorn/vomd/voit/vova). A broken
-// file must not abort the whole upload: report a json-parse warning for
-// the file and import the unit without this block.
+// file must not abort the whole upload: report the file as unreadable and
+// import the unit without this block. It has a text of its own: the one for
+// a broken index said the file was taken for an index, which it was not (#2358).
 export function parseCompanionJson<T>(
   file: FileIo,
   functionReturn: RequestReportDto
@@ -54,7 +70,7 @@ export function parseCompanionJson<T>(
   } catch {
     functionReturn.messages.push({
       objectKey: file.originalname,
-      messageKey: 'unit-upload.api-warning.json-parse'
+      messageKey: 'unit-upload.api-warning.file-unreadable'
     });
     return undefined;
   }

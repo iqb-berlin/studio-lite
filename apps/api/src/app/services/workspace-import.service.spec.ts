@@ -121,6 +121,57 @@ describe('WorkspaceImportService', () => {
       expect(unitService.createForImport).toHaveBeenCalledWith(1, { key: 'U1', name: 'N'.repeat(100) }, [7]);
     });
 
+    // #2358: every file beside a unit that is not imported stood in the report as ignored
+    describe('for a unit that is not imported', () => {
+      const withCompanions = (key: string, label = 'L') => [
+        buildFile(`${key}.xml`, 'text/xml', `<Unit><Metadata><Id>${key}</Id><Label>${label}</Label></Metadata>` +
+          `<DefinitionRef player="p">${key}.voud</DefinitionRef><CodingSchemeRef>${key}.vocs</CodingSchemeRef>` +
+          '<Dependencies><File for="player">GeoGebra.itcr.zip</File></Dependencies></Unit>'),
+        buildFile(`${key}.voud`, 'application/octet-stream', '{}'),
+        buildFile(`${key}.vocs`, 'application/octet-stream', '{"variableCodings":[]}'),
+        buildFile('GeoGebra.itcr.zip', 'application/octet-stream', 'package')
+      ];
+
+      it('should name a unit the workspace has once, and none of its files', async () => {
+        (unitService.createForImport as jest.Mock).mockResolvedValue(0);
+
+        const result = await service.uploadFiles(1, withCompanions('U1'));
+
+        expect(result.messages).toEqual([{ objectKey: 'U1.xml', messageKey: 'unit-patch.duplicate-unit-id' }]);
+        expect(resourcePackageService.isServed).not.toHaveBeenCalled();
+      });
+
+      it('should not say that the name of a unit the workspace has was shortened', async () => {
+        (unitService.createForImport as jest.Mock).mockResolvedValue(0);
+
+        const result = await service.uploadFiles(1, withCompanions('U1', 'N'.repeat(101)));
+
+        expect(result.messages).toEqual([{ objectKey: 'U1.xml', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      });
+
+      it('should name a unit with too long a key once, and none of its files', async () => {
+        const result = await service.uploadFiles(1, withCompanions('M1_002_ABCDEFGHIJKLMN'));
+
+        expect(result.messages).toEqual([
+          { objectKey: 'M1_002_ABCDEFGHIJKLMN.xml', messageKey: 'unit-upload.api-warning.key-too-long' }
+        ]);
+      });
+    });
+
+    // #2358: the import installs no Verona module, and "ignored" did not say so
+    it('should say of a module beside the units that the import does not install it', async () => {
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+
+      const result = await service.uploadFiles(1, [
+        buildFile('U1.xml', 'text/xml', xmlUnit('U1')),
+        buildFile('iqb-player-aspect-2.9.html', 'text/html', '<html></html>')
+      ]);
+
+      expect(result.messages).toEqual([{
+        objectKey: 'iqb-player-aspect-2.9.html', messageKey: 'unit-upload.api-warning.module-not-installed'
+      }]);
+    });
+
     // #2133: a value of a unit longer than its column -- an item id, a uuid -- failed the whole upload
     describe('when the database refuses a write of one unit', () => {
       const refusedBy = (code: string) => new QueryFailedError(
@@ -247,6 +298,23 @@ describe('WorkspaceImportService', () => {
         expect(unitDefinitionService.storeImportedDefinition).toHaveBeenCalledWith(
           10, expect.objectContaining({ definition: '{"definition":1}' }), undefined
         );
+      });
+
+      // #2358: the Finder of a Mac packs folders, `__MACOSX/` and `.DS_Store`, and each stood in the report
+      it('should pass over what a Mac packs beside the files, and the folders', async () => {
+        (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+        const zip = new AdmZip();
+        zip.addFile('Export/', Buffer.alloc(0));
+        zip.addFile('Export/U1.xml', Buffer.from(xmlUnit('U1')));
+        zip.addFile('Export/.DS_Store', Buffer.from('finder'));
+        zip.addFile('__MACOSX/Export/._U1.xml', Buffer.from('attributes'));
+        // beside the file, after a FAT stick
+        zip.addFile('Export/._U1.xml', Buffer.from('attributes'));
+
+        const result = await service.uploadFiles(1, [zipFile(zip.toBuffer())]);
+
+        expect(result.messages).toEqual([]);
+        expect(unitService.createForImport).toHaveBeenCalledTimes(1);
       });
 
       // An export lays the resource packages its units name beside them (#1602).
@@ -513,12 +581,29 @@ describe('WorkspaceImportService', () => {
       expect(result.messages[0].messageKey).toBe('unit-upload.api-warning.ignore-file');
     });
 
-    it('should not warn for companion JSON files that are not unit indices', async () => {
+    it('should report a companion JSON file no unit names as ignored, without reading it', async () => {
       const result = await service.uploadFiles(1, [
         buildFile('unit01.vocs.json', 'application/json', JSON.stringify({ something: 'else' }))
       ]);
 
-      expect(result.messages.every(m => m.messageKey !== 'unit-upload.api-warning.json-parse')).toBe(true);
+      expect(result.messages).toEqual([
+        { objectKey: 'unit01.vocs.json', messageKey: 'unit-upload.api-warning.ignore-file' }
+      ]);
+    });
+
+    // #2358: the unit comes from its JSON index, and the files its XML file names stood in the report as ignored
+    it('should take the files of a unit exported in both formats as read', async () => {
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+
+      const result = await service.uploadFiles(1, [
+        buildFile('U1.json', 'application/json', jsonIndex('U1')),
+        buildFile('U1.xml', 'text/xml', '<Unit><Metadata><Id>U1</Id></Metadata>' +
+          '<CodingSchemeRef>U1.vocs</CodingSchemeRef></Unit>'),
+        buildFile('U1.vocs', 'application/octet-stream', '{"variableCodings":[]}')
+      ]);
+
+      expect(result.messages).toEqual([]);
+      expect(unitService.createForImport).toHaveBeenCalledTimes(1);
     });
 
     it('should import companion files with arbitrary names when the index references them', async () => {
@@ -827,7 +912,7 @@ describe('WorkspaceImportService', () => {
       ]);
 
       const parseWarnings = result.messages
-        .filter(m => m.messageKey === 'unit-upload.api-warning.json-parse')
+        .filter(m => m.messageKey === 'unit-upload.api-warning.file-unreadable')
         .map(m => m.objectKey);
       expect(parseWarnings).toEqual(expect.arrayContaining(['unit01.vomd.json', 'unit01.voit.json']));
       expect(unitService.createForImport).toHaveBeenCalledTimes(1);

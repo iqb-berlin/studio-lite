@@ -22,13 +22,14 @@ describe('import companion files', () => {
       expect(report.messages).toEqual([]);
     });
 
+    // #2358: as unreadable, no longer with the text of a broken index
     it('reports a broken file and returns nothing', () => {
       const report = { source: 'upload-units', messages: [] };
 
       expect(parseCompanionJson(fileOf('{broken'), report)).toBeUndefined();
       expect(report.messages).toEqual([{
         objectKey: 'U1.vomd.json',
-        messageKey: 'unit-upload.api-warning.json-parse'
+        messageKey: 'unit-upload.api-warning.file-unreadable'
       }]);
     });
   });

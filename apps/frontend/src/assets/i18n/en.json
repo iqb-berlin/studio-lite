@@ -40,7 +40,9 @@
       "key-too-long": "Key longer than 20 characters, unit was not created",
       "name-too-long": "Name longer than 100 characters, shortened to 100 characters",
       "value-too-long": "A value (such as an item ID) is longer than allowed, unit created incompletely",
-      "resource-package-not-installed": "Resource package is not installed in the studio; only a system administrator can install it"
+      "resource-package-not-installed": "Resource package is not installed in the studio; only a system administrator can install it",
+      "file-unreadable": "File could not be read",
+      "module-not-installed": "Verona module: the import installs no modules; only a system administrator can install them"
     },
     "menu-label": {
       "import": "Import",

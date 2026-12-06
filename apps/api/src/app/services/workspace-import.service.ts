@@ -30,6 +30,7 @@ import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
 import { ClaimedKeys } from '../utils/unit-key';
 
 import {
+  companionFileNames,
   ImportedComment,
   mapImportedComment,
   mapImportedItems,
@@ -120,7 +121,10 @@ export class WorkspaceImportService {
       if (usedFiles.indexOf(f.originalname) < 0) {
         functionReturn.messages.push({
           objectKey: f.originalname,
-          messageKey: 'unit-upload.api-warning.ignore-file'
+          // a Verona module the export laid beside the units: the import installs none (#2358)
+          messageKey: /\.html$/i.test(f.originalname) ?
+            'unit-upload.api-warning.module-not-installed' :
+            'unit-upload.api-warning.ignore-file'
         });
       }
     });
@@ -194,7 +198,8 @@ export class WorkspaceImportService {
     // report (#2335).
     xmlCandidates.forEach(xmlData => {
       if (jsonKeys.has(xmlData.key)) {
-        usedFiles.push(xmlData.fileName);
+        // and so are the files it names: they belong to the unit as well (#2358)
+        usedFiles.push(xmlData.fileName, ...companionFileNames(xmlData));
       } else {
         unitData.push(xmlData);
       }
@@ -213,6 +218,7 @@ export class WorkspaceImportService {
     usedFiles.push(unitImportData.fileName);
     // the database refused it, and the error failed the whole upload without its report (#2128)
     if (!fitsColumn(unitImportData.key, UNIT_KEY_MAX_LENGTH)) {
+      WorkspaceImportService.passOver(unitImportData, notXmlFiles, usedFiles);
       functionReturn.messages.push({
         objectKey: unitImportData.fileName,
         messageKey: 'unit-upload.api-warning.key-too-long'
@@ -221,19 +227,20 @@ export class WorkspaceImportService {
     }
     // A longer name failed the upload in the same way (#2131). The name identifies nothing, so the
     // unit is created with it shortened rather than left out.
-    let { name } = unitImportData;
-    if (!fitsColumn(name, UNIT_NAME_MAX_LENGTH)) {
-      name = cutToColumn(name, UNIT_NAME_MAX_LENGTH);
-      functionReturn.messages.push({
-        objectKey: unitImportData.fileName,
-        messageKey: 'unit-upload.api-warning.name-too-long'
-      });
-    }
+    const nameFits = fitsColumn(unitImportData.name, UNIT_NAME_MAX_LENGTH);
+    const name = nameFits ? unitImportData.name : cutToColumn(unitImportData.name, UNIT_NAME_MAX_LENGTH);
     // reported as there already when another unit of the upload has taken the key (#2335)
     const newUnitId = target.claimedKeys.claim(target.workspaceId, unitImportData.key) ?
       await this.unitService.createForImport(target.workspaceId, { key: unitImportData.key, name }, target.userIds) :
       0;
     if (newUnitId > 0) {
+      // only for a unit that was created: a refused one keeps no name (#2358)
+      if (!nameFits) {
+        functionReturn.messages.push({
+          objectKey: unitImportData.fileName,
+          messageKey: 'unit-upload.api-warning.name-too-long'
+        });
+      }
       if (unitImportData.uuid) {
         await this.unitService.adoptUuidIfFree(newUnitId, unitImportData.uuid);
       }
@@ -355,11 +362,41 @@ export class WorkspaceImportService {
         }
       }
     } else {
+      WorkspaceImportService.passOver(unitImportData, notXmlFiles, usedFiles);
       functionReturn.messages.push({
         objectKey: unitImportData.fileName,
         messageKey: 'unit-patch.duplicate-unit-id'
       });
     }
+  }
+
+  /**
+   * The files of a unit that is not imported -- the workspace has it, or its key is too long -- count as
+   * read: the report names the unit once, not every file beside it as ignored as well (#2358).
+   */
+  private static passOver(
+    unitImportData: UnitImportData | UnitImportJsonData,
+    notXmlFiles: { [fName: string]: FileIo },
+    usedFiles: string[]
+  ): void {
+    usedFiles.push(
+      ...companionFileNames(unitImportData),
+      ...WorkspaceImportService.enclosedPackages(unitImportData, notXmlFiles)
+    );
+  }
+
+  /** The resource packages an export laid beside a unit that names them (#1602). */
+  private static enclosedPackages(
+    unitImportData: UnitImportData | UnitImportJsonData,
+    notXmlFiles: { [fName: string]: FileIo }
+  ): string[] {
+    const folder = unitImportData.fileName.substring(0, unitImportData.fileName.lastIndexOf('/') + 1);
+    const packageNames = [...unitImportData.dependenciesToPlay, ...unitImportData.dependenciesToEdit]
+      .filter(dependency => dependency.type !== 'WIDGET' && dependency.type !== 'SERVICE')
+      .map(dependency => dependency.id)
+      .filter(isResourcePackageName);
+    return Object.keys(notXmlFiles).filter(fileName => fileName.startsWith(folder) &&
+      packageNames.some(name => fileName.substring(folder.length).toLowerCase() === name.toLowerCase()));
   }
 
   /**
@@ -375,12 +412,7 @@ export class WorkspaceImportService {
     functionReturn: RequestReportDto
   ): Promise<void> {
     const folder = unitImportData.fileName.substring(0, unitImportData.fileName.lastIndexOf('/') + 1);
-    const packageNames = [...unitImportData.dependenciesToPlay, ...unitImportData.dependenciesToEdit]
-      .filter(dependency => dependency.type !== 'WIDGET' && dependency.type !== 'SERVICE')
-      .map(dependency => dependency.id)
-      .filter(isResourcePackageName);
-    const enclosed = Object.keys(notXmlFiles).filter(fileName => fileName.startsWith(folder) &&
-      packageNames.some(name => fileName.substring(folder.length).toLowerCase() === name.toLowerCase()));
+    const enclosed = WorkspaceImportService.enclosedPackages(unitImportData, notXmlFiles);
     await Promise.all(enclosed.map(async fileName => {
       if (usedFiles.includes(fileName)) return;
       usedFiles.push(fileName);
@@ -418,6 +450,7 @@ export class WorkspaceImportService {
           await zipEntries.reduce(async (unpacked, zipEntry) => {
             await unpacked;
             await nextTurn();
+            if (WorkspaceImportService.isPackingClutter(zipEntry)) return;
             const isXmlFile = /\.xml$/i.test(zipEntry.entryName);
             const isJsonFile = /\.json$/i.test(zipEntry.entryName);
             const fileContent = zipEntry.getData();
@@ -442,6 +475,20 @@ export class WorkspaceImportService {
       }
     }, Promise.resolve());
     return files;
+  }
+
+  /**
+   * What a zip holds besides the files packed into it: its folders, and what a Mac adds -- `.DS_Store`, and
+   * a `._` file beside every file that has extended attributes, under `__MACOSX/` from the Finder or right
+   * beside the file after a FAT stick. None of it is a file of the upload, and the report named each (#2358).
+   */
+  private static isPackingClutter(zipEntry: { entryName: string; isDirectory: boolean }): boolean {
+    const name = zipEntry.entryName;
+    const baseName = name.substring(name.lastIndexOf('/') + 1);
+    return zipEntry.isDirectory ||
+      name.startsWith('__MACOSX/') ||
+      baseName === '.DS_Store' ||
+      baseName.startsWith('._');
   }
 
   private async importUnitProperties(
