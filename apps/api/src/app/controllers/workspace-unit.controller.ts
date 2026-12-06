@@ -17,6 +17,7 @@ import {
   UseGuards
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
   ApiCreatedResponse, ApiInternalServerErrorResponse,
@@ -74,6 +75,7 @@ import { MoveTargetAccessGuard } from '../guards/move-target-access.guard';
 import { DropBoxTargetGuard } from '../guards/drop-box-target.guard';
 import { isCopyBody, isSubmissionBody } from '../utils/unit-request-body';
 import { unitIdsOfList } from '../utils/unit-ids';
+import { codingBookSettingsOf } from '../utils/coding-book-settings';
 
 /**
  * `workspaces/:workspace_id/units` -- the largest surface of the API: the units of a workspace,
@@ -226,6 +228,7 @@ export class WorkspaceUnitController {
    * in the body. A POST that changes nothing: the ids of a large selection do not fit into the
    * request line, which Node limits to 16 KB with the headers (#2300). The interface asks here; the
    * GET stays for clients of the API outside it. Ids of units in another workspace are dropped.
+   * A content setting that is missing or wrong is refused with 400, naming it (#2338).
    */
   @Post('coding-book')
   @HttpCode(200)
@@ -234,6 +237,7 @@ export class WorkspaceUnitController {
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiBody({ type: CodingBookRequestDto })
   @ApiOkResponse()
+  @ApiBadRequestResponse({ description: 'A content setting is missing or wrong; the message names it.' })
   @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error. ' })
   @Header('Content-Disposition', 'attachment; filename="iqb-studio-coding-book.docx"')
@@ -242,13 +246,9 @@ export class WorkspaceUnitController {
   async downloadChosenCodingBook(
     @WorkspaceId() workspaceId: number,
     @Body('ids', new ParseArrayPipe({ items: Number })) ids: number[],
-    @Body('contentSetting') contentSetting: CodeBookContentSetting
+    @Body('contentSetting') contentSetting: unknown
   ) {
-    return this.codingBookFile(
-      workspaceId,
-      { ...contentSetting, trainingRequirement: contentSetting?.trainingRequirement || 'all' },
-      ids
-    );
+    return this.codingBookFile(workspaceId, codingBookSettingsOf(contentSetting), ids);
   }
 
   private async codingBookFile(
