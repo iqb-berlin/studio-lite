@@ -621,6 +621,16 @@ describe('UnitService', () => {
       expect(unitUserService.addUsersOfNewUnit).not.toHaveBeenCalled();
     });
 
+    // #2357: the import reports such a unit as not created, but it stayed, and a second upload called it a duplicate
+    it('should remove the unit again when the rows of its users cannot be written', async () => {
+      unitsRepository.insert.mockResolvedValue({ identifiers: [{ id: 2 }], generatedMaps: [], raw: [] });
+      unitsRepository.delete.mockResolvedValue({ raw: [], affected: 1 });
+      unitUserService.addUsersOfNewUnit.mockRejectedValue(new Error('violates foreign key constraint'));
+
+      await expect(service.createForImport(1, { key: 'u1' }, [7])).rejects.toThrow('violates foreign key constraint');
+      expect(unitsRepository.delete).toHaveBeenCalledWith(2);
+    });
+
     it('should refuse a blank key, as creating does', async () => {
       await expect(service.createForImport(1, { key: '   ' }, [7])).rejects.toBeInstanceOf(BadRequestException);
       expect(unitsRepository.insert).not.toHaveBeenCalled();

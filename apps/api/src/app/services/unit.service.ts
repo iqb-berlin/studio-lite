@@ -444,7 +444,16 @@ export class UnitService {
       if (isTakenKeyError(error)) return 0;
       throw error;
     }
-    await this.unitUserService.addUsersOfNewUnit(unitId, userIds);
+    try {
+      await this.unitUserService.addUsersOfNewUnit(unitId, userIds);
+    } catch (error) {
+      // No half unit stays behind, as on creating (#2334): the import reports it as not created, and a second upload
+      // has to be able to create it (#2357). The users are read once for an upload, and one deleted since fails here.
+      await this.unitsRepository.delete(unitId).catch(deleteError => this.logger.error(
+        `Unit ${unitId}, created halfway, could not be removed: ${deleteError}`
+      ));
+      throw error;
+    }
     return unitId;
   }
 

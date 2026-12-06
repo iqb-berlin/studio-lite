@@ -1,20 +1,20 @@
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import {
-  mapImportedComment, mapImportedItems, mapImportedMetadata, mapImportedVariables, parseCompanionJson
+  mapImportedComment, mapImportedItems, mapImportedMetadata, mapImportedVariables, parseCompanionJson, readCompanionJson
 } from './import-companion-files';
 import { FileIo } from '../interfaces/file-io.interface';
 
 describe('import companion files', () => {
-  describe('parseCompanionJson', () => {
-    const fileOf = (content: string): FileIo => ({
-      originalname: 'U1.vomd.json',
-      mimetype: 'application/json',
-      buffer: Buffer.from(content),
-      fieldname: 'files',
-      encoding: '7bit',
-      size: content.length
-    });
+  const fileOf = (content: string): FileIo => ({
+    originalname: 'U1.vomd.json',
+    mimetype: 'application/json',
+    buffer: Buffer.from(content),
+    fieldname: 'files',
+    encoding: '7bit',
+    size: content.length
+  });
 
+  describe('parseCompanionJson', () => {
     it('returns the parsed content', () => {
       const report = { source: 'upload-units', messages: [] };
 
@@ -42,6 +42,21 @@ describe('import companion files', () => {
       expect(parseCompanionJson(fileOf('[]'), report, 'list')).toEqual([]);
       expect(report.messages).toEqual([
         { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' },
+        { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' }
+      ]);
+    });
+  });
+
+  describe('readCompanionJson', () => {
+    // #2357: read where it was stored, a file of another shape was named as another file that failed
+    it('reports a file whose content cannot be read as what it should hold, and returns nothing', () => {
+      const report = { source: 'upload-units', messages: [] };
+
+      expect(readCompanionJson(fileOf('{"a":1}'), report, parsed => (parsed as { a: number }).a)).toBe(1);
+      expect(readCompanionJson(fileOf('{"a":1}'), report, () => {
+        throw new TypeError('entries.filter is not a function');
+      })).toBeUndefined();
+      expect(report.messages).toEqual([
         { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' }
       ]);
     });

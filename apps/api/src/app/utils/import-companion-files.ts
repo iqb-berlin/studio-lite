@@ -89,6 +89,30 @@ export function parseCompanionJson<T>(
   return parsed as T;
 }
 
+/**
+ * A companion file read into what the import stores. One whose content has another shape -- `entries` that are no
+ * list -- cannot be read either, and is reported as such. Read in the step that stored it, its error was named for
+ * another file of that step (#2357).
+ */
+export function readCompanionJson<T>(
+  file: FileIo,
+  functionReturn: RequestReportDto,
+  read: (parsed: unknown) => T,
+  shape?: 'list'
+): T | undefined {
+  const parsed = parseCompanionJson<unknown>(file, functionReturn, shape);
+  if (parsed === undefined) return undefined;
+  try {
+    return read(parsed);
+  } catch {
+    functionReturn.messages.push({
+      objectKey: file.originalname,
+      messageKey: 'unit-upload.api-warning.file-unreadable'
+    });
+    return undefined;
+  }
+}
+
 // Reconstructs the internal entry shape (value/valueAsText) from the three
 // metadata-values@3.0 value forms: simple_value, vocabulary_entries and
 // language_coded_texts. Vocabulary labels become both the internal `text`

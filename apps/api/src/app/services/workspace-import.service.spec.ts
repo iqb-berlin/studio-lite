@@ -283,15 +283,26 @@ describe('WorkspaceImportService', () => {
         expect(unitDefinitionService.storeImportedScheme).toHaveBeenCalled();
       });
 
-      it('should name a metadata file of another shape, and fill the rest of the unit', async () => {
-        const result = await upload({ metadata: [{ profileId: 'p', entries: {} }] });
+      // Read in the step that stores metadata and items, its error was named for the items file, and the items were
+      // lost with it.
+      it('should name a metadata file of another shape as unreadable, and still store the items', async () => {
+        const result = await service.uploadFiles(1, [
+          buildFile('U1.json', 'application/json', jsonIndex('U1', {
+            metadata: { id: 'U1.vomd.json' }, items: { id: 'U1.voit.json' }
+          })),
+          buildFile('U1.vomd.json', 'application/json', JSON.stringify({
+            metadata: [{ profileId: 'p', entries: {} }]
+          })),
+          buildFile('U1.voit.json', 'application/json', JSON.stringify([{ id: 'I1' }]))
+        ]);
 
         expect(result.messages).toEqual([
-          { objectKey: 'U1.vomd', messageKey: 'unit-upload.api-warning.part-failed' }
+          { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' }
         ]);
-        expect(unitMetadataService.copyItemsWithMetadata).not.toHaveBeenCalled();
-        expect(unitCommentService.createComments).toHaveBeenCalledWith(expect.anything(), 10, []);
-        expect(unitDefinitionService.storeImportedScheme).toHaveBeenCalled();
+        expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(
+          10,
+          expect.objectContaining({ items: [expect.objectContaining({ id: 'I1' })] })
+        );
       });
 
       it('should name the file of another error, and fill the rest of the unit', async () => {

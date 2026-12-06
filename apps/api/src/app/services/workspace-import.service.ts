@@ -37,7 +37,8 @@ import {
   mapImportedItems,
   mapImportedMetadata,
   mapImportedVariables,
-  parseCompanionJson
+  parseCompanionJson,
+  readCompanionJson
 } from '../utils/import-companion-files';
 
 /** What every unit of an upload is imported into, read once for all of them (#2299). */
@@ -337,17 +338,14 @@ export class WorkspaceImportService {
     await step(unitImportData.fileName, () => this.importUnitProperties(target.settings, newUnitId, unitImportData));
 
     let itemUuidLookups: ItemUuidLookup[] = [];
-    if (metadataFile || itemsFile) {
-      // Reading the files is part of the step: a file of another shape -- `entries` that are no list -- fails
-      // while it is read. A value too long is mostly an item id, and the items come from their own file in the
-      // JSON format and from the metadata file in the XML format.
+    WorkspaceImportService.readMetadata(unitImportData, metadataFile, itemsFile, functionReturn);
+    if (unitImportData.metadata) {
+      // A value too long is mostly an item id, and the items come from their own file in the JSON format and from
+      // the metadata file in the XML format.
       await step(
         (itemsFile ?? metadataFile)?.originalname ?? unitImportData.fileName,
         async () => {
-          WorkspaceImportService.readMetadata(unitImportData, metadataFile, itemsFile, functionReturn);
-          if (unitImportData.metadata) {
-            itemUuidLookups = await this.importMetadata(target.settings, newUnitId, unitImportData);
-          }
+          itemUuidLookups = await this.importMetadata(target.settings, newUnitId, unitImportData);
         }
       );
     }
@@ -386,6 +384,10 @@ export class WorkspaceImportService {
     }
   }
 
+  /**
+   * The metadata and items files of a unit, each on its own: one that cannot be read -- broken, or of another shape,
+   * such as `entries` that are no list -- is named as unreadable, and the other is still read (#2357).
+   */
   private static readMetadata(
     unitImportData: UnitImportData | UnitImportJsonData,
     metadataFile: FileIo | undefined,
@@ -393,19 +395,22 @@ export class WorkspaceImportService {
     functionReturn: RequestReportDto
   ): void {
     if (metadataFile) {
-      const parsedMetadata = parseCompanionJson<unknown>(metadataFile, functionReturn);
-      if (parsedMetadata !== undefined) {
-        unitImportData.metadata = mapImportedMetadata(parsedMetadata);
-      }
+      const metadata = readCompanionJson(metadataFile, functionReturn, mapImportedMetadata);
+      if (metadata !== undefined) unitImportData.metadata = metadata;
     }
     if (itemsFile) {
-      const parsedItems = parseCompanionJson<UnitItemJson[]>(itemsFile, functionReturn, 'list');
-      if (parsedItems !== undefined) {
+      const items = readCompanionJson(
+        itemsFile,
+        functionReturn,
+        parsed => mapImportedItems(parsed as UnitItemJson[]),
+        'list'
+      );
+      if (items !== undefined) {
         // the items file is the authority on items: an empty list also
         // overrides items embedded in a legacy metadata blob
         unitImportData.metadata = {
           ...(unitImportData.metadata ?? {}),
-          items: mapImportedItems(parsedItems)
+          items
         };
       }
     }
