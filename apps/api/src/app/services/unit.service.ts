@@ -35,6 +35,10 @@ import { shownSubmission } from '../utils/shown-submission';
 import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
 import { ClaimedKeys, isTakenKeyError, sameKey } from '../utils/unit-key';
 import { KeyTurns } from '../utils/key-turns';
+import { GroupChange, keepRichNoteTagLabels } from '../utils/rich-note-tag-labels';
+import { userDisplayName } from '../utils/user-display-name';
+import { SettingService } from './setting.service';
+import UnitRichNote from '../entities/unit-rich-note.entity';
 
 /** The columns of a unit's properties, its metadata aside (#2200). */
 const PROPERTY_COLUMNS = {
@@ -125,7 +129,8 @@ export class UnitService {
     private unitMetadataService: UnitMetadataService,
     private unitItemService: UnitItemService,
     private unitMetadataToDeleteService: UnitMetadataToDeleteService,
-    private unitDefinitionService: UnitDefinitionService
+    private unitDefinitionService: UnitDefinitionService,
+    private settingService: SettingService
   ) {}
 
   async findOne(id: number): Promise<Unit> {
@@ -782,12 +787,7 @@ export class UnitService {
     const user = await this.usersRepository.findOne({
       where: { id: id }
     });
-    return user ? UnitService.getUserDisplayName(user) : 'unknown';
-  }
-
-  static getUserDisplayName(user: User): string {
-    const displayName = user.lastName && user.lastName.trim() ? user.lastName.trim() : user.name.trim();
-    return user.firstName && user.firstName.trim() ? `${displayName}, ${user.firstName.trim()}` : displayName;
+    return user ? userDisplayName(user) : 'unknown';
   }
 
   /**
@@ -961,23 +961,33 @@ export class UnitService {
       where: { id: newWorkspaceId },
       select: { id: true, groupId: true, settings: true }
     });
-    // The states are defined per group: a unit moved into another one loses its state.
-    const leavesGroup = action === 'moveTo' && (await this.workspaceRepository.findOne({
-      where: { id: workspaceId },
-      select: { groupId: true }
-    }))?.groupId !== target.groupId;
+    // States and rich note tags are defined per group: a unit moved into another one loses its state, and its
+    // notes keep the names of the tags the group does not know (#2359). Submitting and returning stay within one.
+    let groupChange: GroupChange | undefined;
+    if (action === 'moveTo') {
+      const source = await this.workspaceRepository.findOne({
+        where: { id: workspaceId },
+        select: { groupId: true }
+      });
+      if (source?.groupId !== target.groupId) {
+        groupChange = {
+          sourceTags: await this.settingService.findUnitRichNoteTags(source?.groupId),
+          targetTags: await this.settingService.findUnitRichNoteTags(target.groupId)
+        };
+      }
+    }
     const claimed = new ClaimedKeys();
     const messages = await this.reportEach(
       unitIds,
-      unitId => this.moveUnit(unitId, target, workspaceId, action, claimed, leavesGroup)
+      unitId => this.moveUnit(unitId, target, workspaceId, action, claimed, groupChange)
     );
     return { source: 'unit-submit', messages };
   }
 
   /**
    * One unit into the target workspace, in a transaction: its drop-box history, the current profiles of its
-   * metadata and the unit itself are written together or not at all (#2334). The history used to be written
-   * on its own first, and stayed when moving the unit failed.
+   * metadata, the tag names of its notes in another group (#2359) and the unit itself are written together or not
+   * at all (#2334). The history used to be written on its own first, and stayed when moving the unit failed.
    * The unit stays where it is if the target has its key in some spelling, or a unit of the request has taken
    * it first (#2335).
    */
@@ -987,7 +997,7 @@ export class UnitService {
     workspaceId: number,
     action: MoveAction,
     claimed: ClaimedKeys,
-    leavesGroup = false
+    groupChange?: GroupChange
   ): Promise<ReportMessage[]> {
     let key: string;
     const duplicate = (): ReportMessage[] => [{ objectKey: key, messageKey: 'unit-patch.duplicate-unit-id' }];
@@ -1013,7 +1023,8 @@ export class UnitService {
         await this.unitMetadataService.patchMetadataCurrentProfile(
           [unitId], target.settings?.unitMDProfile, target.settings?.itemMDProfile, manager
         );
-        await units.update(unitId, { workspaceId: target.id, groupName: '', ...(leavesGroup && { state: '0' }) });
+        if (groupChange) await keepRichNoteTagLabels(manager.getRepository(UnitRichNote), [unitId], groupChange);
+        await units.update(unitId, { workspaceId: target.id, groupName: '', ...(groupChange && { state: '0' }) });
         return [];
       });
     } catch (error) {

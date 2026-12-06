@@ -43,3 +43,11 @@ UPDATE "public"."unit" AS "unit"
 -- waits, the studio starts without it, and the next update tries again once the pair is resolved.
 CREATE UNIQUE INDEX "uq_unit_workspace_key" ON "public"."unit" ("workspace_id", UPPER(BTRIM("key", E' \t\n\r')));
 -- rollback DROP INDEX "public"."uq_unit_workspace_key";
+
+-- changeset jojohoch:3
+-- The name of a note's tag, kept for a group that does not know the tag (#2359): an imported note
+-- brings the name its source gave it, and a note whose unit or workspace moves into another group
+-- takes the name from the group it leaves. Where the group knows the tag, its own name counts.
+ALTER TABLE "public"."unit_rich_note"
+  ADD COLUMN "tag_label" TEXT;
+-- rollback ALTER TABLE "public"."unit_rich_note" DROP COLUMN "tag_label";

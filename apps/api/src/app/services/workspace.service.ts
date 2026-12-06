@@ -12,7 +12,8 @@ import {
   CodingReportDto,
   WorkspaceInListDto,
   GroupNameDto,
-  RenameGroupNameDto
+  RenameGroupNameDto,
+  UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
 import {
   byText, compareText, profileIdsMatch, toW3idProfileId
@@ -31,6 +32,10 @@ import { WorkspaceUserService } from './workspace-user.service';
 import { UnitUserService } from './unit-user.service';
 import { GroupAdminUnprocessableWorkspaceException } from '../exceptions/group-admin-unprocessable-workspace.exception';
 import { assertFitsColumn } from '../utils/column-length';
+import { eachWithLimit } from '../utils/each-with-limit';
+import { keepRichNoteTagLabels } from '../utils/rich-note-tag-labels';
+import UnitRichNote from '../entities/unit-rich-note.entity';
+import { SettingService } from './setting.service';
 
 /**
  * The workspaces: creating and deleting them, moving them between groups, their settings, their
@@ -65,7 +70,8 @@ export class WorkspaceService {
     private usersService: UsersService,
     private unitService: UnitService,
     private unitMetadataService: UnitMetadataService,
-    private unitUserService: UnitUserService
+    private unitUserService: UnitUserService,
+    private settingService: SettingService
   ) {}
 
   async getAllWorkspaces(): Promise<WorkspaceFullDto[]> {
@@ -357,11 +363,11 @@ export class WorkspaceService {
   }
 
   /**
-   * Moves workspaces into another group, resets the state of their units and drops the drop boxes
-   * between moved and remaining workspaces -- including those of remaining workspaces, which share
-   * the group the controller checked (#1984, #2027). Ids that belong to no workspace are passed
-   * over, as by {@link remove}. All of it happens together or not at all: a workspace left moved
-   * with its old states would be passed over by a second attempt, as it is in the target group.
+   * Moves workspaces into another group, resets the state of their units, keeps the tag names of their notes
+   * (#2359) and drops the drop boxes between moved and remaining workspaces -- including those of remaining
+   * workspaces, which share the group the controller checked (#1984, #2027). Ids that belong to no workspace are
+   * passed over, as by {@link remove}. All of it happens together or not at all: a workspace left moved with its old
+   * states would be passed over by a second attempt, as it is in the target group.
    */
   async patchWorkspaceGroups(ids: number[], newWorkspaceGroupId: number): Promise<void> {
     // Nothing validates the body: a target sent as a string would never equal a stored group,
@@ -371,11 +377,25 @@ export class WorkspaceService {
       where: { id: In(ids) },
       select: { id: true, groupId: true }
     });
-    const movedIds = workspaces
-      .filter(workspace => workspace.groupId !== targetId)
-      .map(workspace => workspace.id);
+    const moved = workspaces.filter(workspace => workspace.groupId !== targetId);
+    const movedIds = moved.map(workspace => workspace.id);
     if (!movedIds.length) return;
+    // The rich note tags are defined per group as well: the notes keep the names of the tags the target does not
+    // know (#2359). Each group's tags are read once, before the transaction.
+    const targetTags = await this.settingService.findUnitRichNoteTags(targetId);
+    const sourceTags = new Map<number, UnitRichNoteTagDto[]>();
+    await eachWithLimit([...new Set(moved.map(workspace => workspace.groupId))], 1, async groupId => {
+      sourceTags.set(groupId, await this.settingService.findUnitRichNoteTags(groupId));
+    });
     await this.workspacesRepository.manager.transaction(async manager => {
+      await eachWithLimit(moved, 1, async workspace => {
+        const units = await manager.find(Unit, { where: { workspaceId: workspace.id }, select: { id: true } });
+        await keepRichNoteTagLabels(
+          manager.getRepository(UnitRichNote),
+          units.map(unit => unit.id),
+          { sourceTags: sourceTags.get(workspace.groupId), targetTags }
+        );
+      });
       await manager.update(Workspace, { id: In(movedIds) }, { groupId: targetId });
       await manager.update(Unit, { workspaceId: In(movedIds) }, { state: '0' });
       // A drop box is a workspace of the same group (#1805): links the move would stretch across

@@ -13,11 +13,17 @@ import {
   editRichNote,
   waitForSuccess
 } from '../../../support/helpers';
-import { createTestBaseAPI, deleteTestBaseAPI, importZipAPI } from '../../../support/helpers/test-base';
+import {
+  createTestBaseAPI, deleteTestBaseAPI, importZipAPI, TestBase
+} from '../../../support/helpers/test-base';
 
 describe('Unit Rich Notes', () => {
+  let base: TestBase;
+
   before(() => {
-    createTestBaseAPI({ zip: 'test_studio_units_download.zip' });
+    createTestBaseAPI({ zip: 'test_studio_units_download.zip' }).then(created => {
+      base = created;
+    });
   });
 
   after(() => {
@@ -106,6 +112,21 @@ describe('Unit Rich Notes', () => {
     );
 
     cy.get('.note-content').should('have.length', '2');
+  });
+
+  // #2359: under "unassigned", the card says which tag the note had where it came from
+  it('names the former tag of an imported note under a tag the group does not know', () => {
+    cy.uploadUnitFilesAPI(base.wsId, ['unit-import/T2359.xml', 'unit-import/T2359.vorn'], base.token)
+      .its('body.messages').should('deep.equal', []);
+    cy.visitWs(primaryWorkspace);
+    selectUnit('T2359');
+    clickIndexTabWorkspace('notes');
+    cy.wait('@getRichNotes');
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.contains('.node-card', json.workspace['unassigned-rich-notes'])
+        .find('[data-cy="rich-note-former-tag"]')
+        .should('contain.text', 'Hinweis aus anderer Gruppe');
+    });
   });
 
   // As in comments, pasted labels become a list, kept in the style a note writes (#2100)

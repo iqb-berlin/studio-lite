@@ -202,6 +202,7 @@ declare namespace Cypress {
     downloadUnitsByPostAPI(wsId: string, downloadQuery: string, token: string): Chainable<Response>;
     getUnitItemsAPI(wsId: string, unitId: string, token: string, withoutMetadata?: boolean): Chainable<Response>;
     getUnitItemCommentsAPI(wsId: string, unitId: string, token: string): Chainable<Response>;
+    getUnitRichNotesAPI(wsId: string, unitId: string, token: string): Chainable<Response>;
     setReviewConfigAPI(
       wsId: string,
       review: ReviewData,

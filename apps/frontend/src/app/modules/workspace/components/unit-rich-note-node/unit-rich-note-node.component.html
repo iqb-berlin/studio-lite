@@ -26,6 +26,11 @@
                 </button>
               </div>
             }
+            @if (node.tagId === 'unassigned' && note.tagLabel) {
+              <div class="note-former-tag" data-cy="rich-note-former-tag">
+                {{ 'workspace.rich-note-former-tag' | translate }} {{ note.tagLabel }}
+              </div>
+            }
             <div class="note-content" [innerHTML]="note.content | safeResourceHTML"></div>
 
             @if (note | isNoteFooterVisible) {

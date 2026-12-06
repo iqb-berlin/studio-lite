@@ -1083,6 +1083,7 @@
     "delete-rich-note-title": "Delete supplementary material",
     "required": "Required",
     "unassigned-rich-notes": "Supplementary material without a category",
+    "rich-note-former-tag": "Former category:",
     "rich-notes-not-loaded": "The supplementary material could not be loaded.",
     "rich-note-not-saved": "The supplementary material could not be saved.",
     "rich-note-not-deleted": "The supplementary material could not be deleted."

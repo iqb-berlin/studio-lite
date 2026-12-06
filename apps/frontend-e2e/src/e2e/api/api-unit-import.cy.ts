@@ -1,10 +1,12 @@
-import type { RequestReportDto, UnitInListDto } from '@studio-lite-lib/api-dto';
+import type { RequestReportDto, UnitInListDto, UnitRichNotesDto } from '@studio-lite-lib/api-dto';
 import { buildDownloadQuery } from '../../support/api';
 import { createTestBaseAPI } from '../../support/helpers/test-base';
+import { AccessLevel } from '../../support/testData';
 
 // What the import of unit files reports, and what it creates. Each block has keys of its own.
 describe('The unit import', () => {
   let token = '';
+  let userId = '';
   let wsId = '';
 
   type Message = RequestReportDto['messages'][number];
@@ -19,10 +21,19 @@ describe('The unit import', () => {
       expect(scheme.status, `scheme of ${key}`).to.equal(200);
       return scheme.body as { scheme: string | null };
     }));
+  // the unit's export in the format given, with what is added; the unit is deleted, so that the export can come back
+  const exportAndDelete = (key: string, format: 'xml' | 'json', added: object = {}) => idOf(key).then(unitId => {
+    const settings = JSON.stringify({ ...JSON.parse(buildDownloadQuery([unitId])), exportFormat: format, ...added });
+    return cy.downloadUnitsByPostAPI(wsId, settings, token).then(exported => {
+      expect(exported.status, `${format} export`).to.equal(201);
+      cy.deleteUnitsAPI([unitId], wsId, token).its('status').should('equal', 200);
+      return cy.wrap(exported.body as string);
+    });
+  });
 
   before(() => {
     createTestBaseAPI().then(base => {
-      ({ token, wsId } = base);
+      ({ token, userId, wsId } = base);
     });
   });
 
@@ -156,15 +167,6 @@ describe('The unit import', () => {
   // beside the unit file, found none of them, and the unit came back empty
   describe('a key with "/"', () => {
     const key = 'S2360/16';
-    const exportAndDelete = (format: 'xml' | 'json') => idOf(key).then(unitId => {
-      const settings = JSON.stringify({ ...JSON.parse(buildDownloadQuery([unitId])), exportFormat: format });
-      return cy.downloadUnitsByPostAPI(wsId, settings, token).then(exported => {
-        expect(exported.status, `${format} export`).to.equal(201);
-        // so that the export can come back
-        cy.deleteUnitsAPI([unitId], wsId, token).its('status').should('equal', 200);
-        return cy.wrap(exported.body as string);
-      });
-    });
 
     before(() => {
       const files = ['unit-import/S2360.xml', 'unit-import/S2360.voud', 'unit-import/S2360.vocs'];
@@ -175,7 +177,7 @@ describe('The unit import', () => {
 
     (['xml', 'json'] as const).forEach(format => {
       it(`comes back whole from its ${format.toUpperCase()} export`, () => {
-        exportAndDelete(format).then(zip => {
+        exportAndDelete(key, format).then(zip => {
           cy.importUnitsAPI(wsId, zip, token).then(imported => {
             expect(imported.status).to.equal(201);
             expect(imported.body.messages).to.deep.equal([]);
@@ -188,6 +190,63 @@ describe('The unit import', () => {
         });
         schemeOf(key).then(scheme => expect(scheme.scheme, 'scheme').to.contain('variableCodings'));
       });
+    });
+  });
+
+  // #2359: a note under a tag its group does not know stood under "unassigned", with nothing to say what it had been
+  describe('a note under a tag of another group', () => {
+    const ownTag = { id: 'own-tag', label: [{ lang: 'de', value: 'Eigene Kategorie' }] };
+    let otherWsId = '';
+    const unitIdIn = (workspaceId: string, key: string) => cy.getUnitsByWsAPI(workspaceId, token)
+      .then(units => String((units.body as UnitInListDto[]).find(unit => unit.key === key)?.id ?? ''));
+    const tagLabelsOf = (workspaceId: string, key: string) => unitIdIn(workspaceId, key)
+      .then(unitId => cy.getUnitRichNotesAPI(workspaceId, unitId, token))
+      .then(notes => {
+        expect(notes.status, `rich notes of ${key}`).to.equal(200);
+        return (notes.body as UnitRichNotesDto).notes.map(note => note.tagLabel);
+      });
+
+    // a group with a tag of its own, and a workspace in it with two units whose notes are filed under it
+    before(() => {
+      cy.createGroupAPI({ id: '', name: 'Gruppe 2359' }, token, { richNoteTags: [ownTag] }).then(group => {
+        expect(group.status, 'group with a tag of its own').to.equal(201);
+        cy.createWsAPI(String(group.body), { id: '', name: 'Bereich 2359' }, token).then(ws => {
+          expect(ws.status, 'workspace in it').to.equal(201);
+          otherWsId = String(ws.body);
+          cy.setUsersOfWsAPI(otherWsId, [{ id: userId, access: AccessLevel.Admin }], token)
+            .its('status').should('equal', 200);
+          const files = ['G2359', 'W2359'].flatMap(key => [`unit-import/${key}.xml`, `unit-import/${key}.vorn`]);
+          cy.uploadUnitFilesAPI(otherWsId, files, token).then(imported => {
+            expect(imported.body.messages, 'import of the units').to.deep.equal([]);
+          });
+        });
+      });
+    });
+
+    it('keeps the name its source gave the tag, and its export passes it on', () => {
+      cy.uploadUnitFilesAPI(wsId, ['unit-import/T2359.xml', 'unit-import/T2359.vorn'], token).then(imported => {
+        expect(imported.body.messages, 'import').to.deep.equal([]);
+      });
+      tagLabelsOf(wsId, 'T2359').should('deep.equal', ['Hinweis aus anderer Gruppe']);
+      exportAndDelete('T2359', 'json', { addRichNotes: true }).then(zip => {
+        cy.importUnitsAPI(wsId, zip, token).its('body.messages').should('deep.equal', []);
+      });
+      tagLabelsOf(wsId, 'T2359').should('deep.equal', ['Hinweis aus anderer Gruppe']);
+    });
+
+    it('gives the notes of a unit moved into another group the name the group it left gives the tag', () => {
+      unitIdIn(otherWsId, 'G2359').then(unitId => {
+        cy.moveToAPI(otherWsId, wsId, unitId, token).its('body.messages').should('deep.equal', []);
+      });
+      tagLabelsOf(wsId, 'G2359').should('deep.equal', ['Eigene Kategorie']);
+    });
+
+    it('gives the notes of a workspace moved into another group the name the group it left gives the tag', () => {
+      cy.createGroupAPI({ id: '', name: 'Gruppe 2359 ohne eigene Kategorien' }, token).then(group => {
+        expect(group.status, 'group without tags of its own').to.equal(201);
+        cy.moveWsAPI(otherWsId, String(group.body), token).its('status').should('equal', 200);
+      });
+      tagLabelsOf(otherWsId, 'W2359').should('deep.equal', ['Eigene Kategorie']);
     });
   });
 });

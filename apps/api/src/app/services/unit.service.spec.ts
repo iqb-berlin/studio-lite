@@ -10,7 +10,8 @@ import {
   UnitItemDto,
   UnitMetadataDto,
   UnitPropertiesDto,
-  UnitDefinitionDto
+  UnitDefinitionDto,
+  UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
 import { UnitService } from './unit.service';
 import { UnitUserService } from './unit-user.service';
@@ -27,6 +28,8 @@ import { UnitDefinitionService } from './unit-definition.service';
 import { UnitNotFoundException } from '../exceptions/unit-not-found.exception';
 import { UnitKeyExistsException } from '../exceptions/unit-key-exists.exception';
 import { UNIT_KEY_INDEX } from '../utils/unit-key';
+import { SettingService } from './setting.service';
+import UnitRichNote from '../entities/unit-rich-note.entity';
 
 describe('UnitService', () => {
   let service: UnitService;
@@ -41,6 +44,7 @@ describe('UnitService', () => {
   let unitItemService: DeepMocked<UnitItemService>;
   let unitMetadataToDeleteService: DeepMocked<UnitMetadataToDeleteService>;
   let unitDefinitionService: DeepMocked<UnitDefinitionService>;
+  let settingService: DeepMocked<SettingService>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -69,6 +73,10 @@ describe('UnitService', () => {
         {
           provide: UnitDefinitionService,
           useValue: createMock<UnitDefinitionService>()
+        },
+        {
+          provide: SettingService,
+          useValue: createMock<SettingService>()
         },
         {
           provide: getRepositoryToken(Unit),
@@ -105,6 +113,7 @@ describe('UnitService', () => {
     unitItemService = module.get(UnitItemService);
     unitMetadataToDeleteService = module.get(UnitMetadataToDeleteService);
     unitDefinitionService = module.get(UnitDefinitionService);
+    settingService = module.get(SettingService);
     // no unit of the key in the workspace, unless a test gives one
     unitsRepository.exists.mockResolvedValue(false);
   });
@@ -757,13 +766,6 @@ describe('UnitService', () => {
     });
   });
 
-  describe('getUserDisplayName', () => {
-    it('should format name', () => {
-      const user = { firstName: 'John', lastName: 'Doe', name: 'user' } as User;
-      expect(UnitService.getUserDisplayName(user)).toBe('Doe, John');
-    });
-  });
-
   describe('patchUnit', () => {
     it('should patch unit props', async () => {
       const unit = { id: 1 } as Unit;
@@ -953,11 +955,15 @@ describe('UnitService', () => {
   });
 
   // Each transaction runs on the repositories of the test, as the database runs it on one connection.
+  let richNotesRepository: DeepMocked<Repository<UnitRichNote>>;
   const givenTransactions = (): EntityManager => {
     const manager = createMock<EntityManager>();
-    const repositoryOf = (entity: unknown) => (
-      entity === UnitDropBoxHistory ? unitDropBoxHistoryRepository : unitsRepository
-    );
+    richNotesRepository = createMock<Repository<UnitRichNote>>();
+    richNotesRepository.find.mockResolvedValue([]);
+    const repositoryOf = (entity: unknown) => {
+      if (entity === UnitDropBoxHistory) return unitDropBoxHistoryRepository;
+      return entity === UnitRichNote ? richNotesRepository : unitsRepository;
+    };
     manager.getRepository.mockImplementation(repositoryOf as unknown as EntityManager['getRepository']);
     Object.defineProperty(unitsRepository, 'manager', {
       value: { transaction: jest.fn((work: (transaction: EntityManager) => Promise<unknown>) => work(manager)) },
@@ -1058,6 +1064,19 @@ describe('UnitService', () => {
 
       expect(unitsRepository.update).toHaveBeenCalledWith(1, { workspaceId: 2, groupName: '', ...state });
       expect(unitDropBoxHistoryRepository.delete).toHaveBeenCalledWith({ unitId: 1 });
+    });
+
+    // #2359: the notes stood under "unassigned" in the other group, with nothing to say what their tag had been
+    it('should give the notes of a unit moved into another group the names of the tags it does not know', async () => {
+      given({ targetGroupId: 20 });
+      const tags = (groupId: number) => (groupId === 10 ?
+        [{ id: 'own', label: [{ lang: 'de', value: 'Own tag' }] }] as UnitRichNoteTagDto[] : []);
+      settingService.findUnitRichNoteTags.mockImplementation(async groupId => tags(groupId));
+      richNotesRepository.find.mockResolvedValue([{ id: 5, tagId: 'own', tagLabel: null }] as UnitRichNote[]);
+
+      await service.patchWorkspace([1], 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(richNotesRepository.update).toHaveBeenCalledWith({ id: In([5]) }, { tagLabel: 'Own tag' });
     });
 
     // #2334: all units at once took every connection of the pool

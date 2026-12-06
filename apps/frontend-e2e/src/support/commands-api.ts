@@ -2933,6 +2933,14 @@ Cypress.Commands.add('getReviewCommentVotersAPI',
     token
   ));
 
+// the rich notes of a unit, with the tags of its group
+Cypress.Commands.add('getUnitRichNotesAPI',
+  (wsId: string, unitId: string, token: string) => requestAPI(
+    'GET',
+    `workspaces/${wsId}/units/${unitId}/rich-notes`,
+    token
+  ));
+
 // 400 Bad Request
 // 401 Unauthorized
 // 403 Forbidden
