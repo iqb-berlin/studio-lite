@@ -335,7 +335,7 @@ describe('WorkspaceUnitController', () => {
 
       await controller.patchDropBoxHistory(user, 3, dto);
 
-      expect(unitService.patchReturnDropBoxHistory).toHaveBeenCalledWith([1], 3, user);
+      expect(unitService.patchReturnDropBoxHistory).toHaveBeenCalledWith([1], 3);
       expect(unitService.patchDropBoxHistory).not.toHaveBeenCalled();
     });
   });

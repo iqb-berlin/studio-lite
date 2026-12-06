@@ -14,6 +14,7 @@ import { UnitCommentNotFoundException } from '../exceptions/unit-comment-not-fou
 import { ItemCommentService } from './item-comment.service';
 import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
 import { unitIdOf } from '../utils/unit-ids';
+import { eachWithLimit } from '../utils/each-with-limit';
 
 /**
  * The comments on units: the discussion tree, hiding a comment, votes, and the copy that goes along
@@ -83,9 +84,9 @@ export class UnitCommentService {
     }
     if (parentId === null) {
       const childComments = comments.filter(c => c.parentId === comment.id);
-      await Promise.all(childComments.map(async child => {
+      await eachWithLimit(childComments, 1, async child => {
         await this.copyComment(child, newUnitId, comments, newComment.id, itemUuidLookups);
-      }));
+      });
     }
     return newComment.id;
   }
@@ -99,10 +100,11 @@ export class UnitCommentService {
     const newItemUuids = commentItemUuids
       .map(itemUuid => itemUuidLookup.find(lookup => lookup.oldUuid === itemUuid)?.newUuid)
       .filter((newUuid): newUuid is string => !!newUuid);
-    return Promise.all(
-      newItemUuids
-        .map(itemUuid => this.itemCommentService
-          .createCommentItemConnection(unitId, itemUuid, commentId)));
+    const connectionIds: number[] = [];
+    await eachWithLimit(newItemUuids, 1, async itemUuid => {
+      connectionIds.push(await this.itemCommentService.createCommentItemConnection(unitId, itemUuid, commentId));
+    });
+    return connectionIds;
   }
 
   /** How many comments the unit has, without reading them: they may embed images (#2135). */
@@ -180,11 +182,15 @@ export class UnitCommentService {
     return newComment.id;
   }
 
+  /**
+   * The comments on a unit just created, one after the other (#2334): a copy or an import works on several
+   * units at the same time, and each comment written at once took a connection of its own.
+   */
   async createComments(comments: UnitCommentDto[], unitId: number, itemUuids: ItemUuidLookup[]): Promise<void> {
     const parentComments = comments.filter(c => !c.parentId);
-    await Promise.all(parentComments.map(async comment => {
+    await eachWithLimit(parentComments, 1, async comment => {
       await this.copyComment(comment, unitId, comments, comment.parentId, itemUuids);
-    }));
+    });
   }
 
   async removeComment(id: number): Promise<void> {

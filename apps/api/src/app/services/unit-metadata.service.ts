@@ -436,23 +436,26 @@ export class UnitMetadataService {
    * current one. The rows of one profile are written together, with the profile id in its w3id
    * spelling and the time of the change, as the update of each single row wrote them (#2288).
    * Matched with `profileIdsMatch` and not in the query: a profile can be stored in either spelling.
+   * With a `manager`, within its transaction: moving a unit writes this together with the unit (#2334).
    */
   async patchMetadataCurrentProfile(
     unitIds: number[],
     unitProfile: string = '',
-    itemProfile: string = ''
+    itemProfile: string = '',
+    manager?: EntityManager
   ): Promise<void> {
     if (!unitIds.length) return;
-    const profiles = await this.unitMetadataRepository.find({
+    const repository = manager ? manager.getRepository(UnitMetadata) : this.unitMetadataRepository;
+    const profiles = await repository.find({
       where: { unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds }) },
       select: { id: true, profileId: true }
     });
     const changedAt = new Date();
-    await Promise.all(idsByProfile(profiles).map(({ profileId, ids }) => this.unitMetadataRepository.update(
+    await Promise.all(idsByProfile(profiles).map(({ profileId, ids }) => repository.update(
       { id: Raw(id => `${id} = ANY(:ids)`, { ids }) },
       { profileId, order: orderFromCurrent(profileIdsMatch(profileId, unitProfile)), changedAt }
     )));
-    await this.unitItemService.patchItemMetadataCurrentProfile(unitIds, itemProfile);
+    await this.unitItemService.patchItemMetadataCurrentProfile(unitIds, itemProfile, manager);
   }
 
   async getMetadataOfUnit(unit: Unit, createFrom: number): Promise<UnitMetadataValues> {

@@ -483,7 +483,7 @@ export class WorkspaceUnitController {
     if (isSubmissionBody(body)) {
       return this.unitService.patchDropBoxHistory(body.ids, body.targetId, workspaceId, user);
     }
-    return this.unitService.patchReturnDropBoxHistory(body.ids, workspaceId, user);
+    return this.unitService.patchReturnDropBoxHistory(body.ids, workspaceId);
   }
 
   @Patch('group-name')

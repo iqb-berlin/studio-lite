@@ -14,6 +14,7 @@ import { ItemRichNoteService } from './item-rich-note.service';
 import { UnitService } from './unit.service';
 import { SettingService } from './setting.service';
 import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
+import { eachWithLimit } from '../utils/each-with-limit';
 
 /**
  * The rich notes of a unit. Reading them brings the tags along, and which tags exist depends on the
@@ -90,7 +91,8 @@ export class UnitRichNoteService {
     unitId: number,
     itemUuidLookups: ItemUuidLookup[]
   ): Promise<void> {
-    await Promise.all(notes.map(async note => {
+    // one after the other: an import works on several units at the same time (#2334)
+    await eachWithLimit(notes, 1, async note => {
       const { tagLabel, ...noteData } = note;
 
       const newItemReferences: string[] = [];
@@ -111,7 +113,7 @@ export class UnitRichNoteService {
         links: noteData.links as unknown as UnitRichNoteLinkDto[],
         itemReferences: newItemReferences
       });
-    }));
+    });
   }
 
   async createNote(unitRichNote: CreateUnitRichNoteDto): Promise<number> {
