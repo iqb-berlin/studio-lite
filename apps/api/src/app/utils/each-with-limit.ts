@@ -1,7 +1,7 @@
 /**
- * How many units a request works on at the same time: an import (#2299), and submitting, returning, moving and
- * copying (#2334). Each holds a database connection while it writes; all units at once took every connection of
- * the pool, and everyone else in the studio waited.
+ * How many units a request works on at the same time: an import (#2299), submitting, returning, moving and
+ * copying (#2334), and an export (#2340). Each holds a database connection while it works on a unit; all units at
+ * once took every connection of the pool, and everyone else in the studio waited.
  */
 export const UNITS_AT_ONCE = 4;
 

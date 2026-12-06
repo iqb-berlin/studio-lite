@@ -29,13 +29,13 @@ const { UnitJsonDownloadClass } = await import('./unit-json-download.class');
 describe('UnitDownloadClass', () => {
   let mockZip: {
     addFile: jest.Mock;
-    toBuffer: jest.Mock;
+    toBufferPromise: jest.Mock;
   };
 
   beforeEach(() => {
     mockZip = {
       addFile: jest.fn(),
-      toBuffer: jest.fn().mockReturnValue(Buffer.from('zip-content'))
+      toBufferPromise: jest.fn().mockResolvedValue(Buffer.from('zip-content'))
     };
     AdmZipMock.mockImplementation(() => mockZip);
   });
@@ -107,6 +107,97 @@ describe('UnitDownloadClass', () => {
 
       expect(result).toEqual(Buffer.from('zip-content'));
       expect(mockZip.addFile).toHaveBeenCalled();
+    });
+
+    describe('beside other requests', () => {
+      const properties = { key: 'U1', name: 'Unit 1', metadata: {} } as unknown as UnitPropertiesDto;
+      const unitsWithProperties = () => {
+        const unitServiceMock = createMock<UnitService>();
+        unitServiceMock.findOnesProperties.mockResolvedValue(properties);
+        return unitServiceMock;
+      };
+      const unitsWithoutDependencies = () => {
+        const unitDefinitionServiceMock = createMock<UnitDefinitionService>();
+        unitDefinitionServiceMock.findOnesDependencies.mockResolvedValue([]);
+        return unitDefinitionServiceMock;
+      };
+      const exportUnits = (
+        unitIds: number[],
+        unitServiceMock = unitsWithProperties(),
+        unitDefinitionServiceMock = unitsWithoutDependencies()
+      ) => {
+        const settingServiceMock = createMock<SettingService>();
+        const unitRichNoteServiceMock = createMock<UnitRichNoteService>();
+        settingServiceMock.findUnitExportConfig.mockResolvedValue({} as UnitExportConfigDto);
+        unitServiceMock.ensureUuid.mockResolvedValue('uuid-1');
+        unitDefinitionServiceMock.findOnesDefinition
+          .mockResolvedValue({ definition: 'definition '.repeat(100000), variables: [] } as UnitDefinitionDto);
+        unitDefinitionServiceMock.findOnesScheme.mockResolvedValue({ scheme: '', schemeType: '' } as UnitSchemeDto);
+        unitRichNoteServiceMock.findNotes.mockResolvedValue({ tags: [], notes: [] });
+        return UnitDownloadClass.get(
+          1,
+          unitServiceMock,
+          createMock<UnitMetadataService>(),
+          unitDefinitionServiceMock,
+          createMock<UnitCommentService>(),
+          createMock<VeronaModulesService>(),
+          settingServiceMock,
+          unitRichNoteServiceMock,
+          {
+            unitIdList: unitIds, addPlayers: false, addTestTakersHot: 0, addTestTakersMonitor: 0, addTestTakersReview: 0
+          } as unknown as UnitDownloadSettingsDto,
+          'xml',
+          createMock<ResourcePackageService>()
+        );
+      };
+      // a read that counts how many of its calls run at the same time
+      const countedRead = <T>(answer: T) => {
+        const read = {
+          calls: 0,
+          running: 0,
+          most: 0,
+          answer: async (): Promise<T> => {
+            read.calls += 1;
+            read.running += 1;
+            read.most = Math.max(read.most, read.running);
+            await new Promise(resolve => { setImmediate(resolve); });
+            read.running -= 1;
+            return answer;
+          }
+        };
+        return read;
+      };
+
+      // #2340: packing 200 units took 3.6 s in which the API answered no one
+      it('should let the API answer others while it packs the zip', async () => {
+        const RealAdmZip = jest.requireActual('adm-zip');
+        AdmZipMock.mockImplementation(() => new RealAdmZip());
+        let exporting = true;
+        let turns = 0;
+        const otherRequest = () => { turns += 1; if (exporting) setImmediate(otherRequest); };
+
+        setImmediate(otherRequest);
+        const zip = await exportUnits([1]);
+        exporting = false;
+
+        expect(zip.length).toBeGreaterThan(0);
+        expect(turns).toBeGreaterThan(0);
+      });
+
+      // #2340: all units at once took every database connection, and others waited
+      it('should read at most four units at the same time, their dependencies too', async () => {
+        const propertiesRead = countedRead(properties);
+        const dependenciesRead = countedRead([]);
+        const unitServiceMock = createMock<UnitService>();
+        const unitDefinitionServiceMock = createMock<UnitDefinitionService>();
+        unitServiceMock.findOnesProperties.mockImplementation(propertiesRead.answer);
+        unitDefinitionServiceMock.findOnesDependencies.mockImplementation(dependenciesRead.answer);
+
+        await exportUnits([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], unitServiceMock, unitDefinitionServiceMock);
+
+        expect([propertiesRead.calls, propertiesRead.most]).toEqual([10, 4]);
+        expect([dependenciesRead.calls, dependenciesRead.most]).toEqual([10, 4]);
+      });
     });
   });
 
