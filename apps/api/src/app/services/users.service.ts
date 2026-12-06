@@ -22,7 +22,7 @@ import WorkspaceUser from '../entities/workspace-user.entity';
 import { AdminUserNotFoundException } from '../exceptions/admin-user-not-found.exception';
 import WorkspaceGroupAdmin from '../entities/workspace-group-admin.entity';
 import Workspace from '../entities/workspace.entity';
-import { UnitService } from './unit.service';
+import { userDisplayName } from '../utils/user-display-name';
 import { UnitUserService } from './unit-user.service';
 import UserSession from '../entities/user-session.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
@@ -98,7 +98,7 @@ export class UsersService {
           workspaceAccessLevel: validUsers.find(validUser => validUser.id === user.id)?.accessLevel || 0,
           isAdmin: user.isAdmin,
           description: user.description,
-          displayName: UnitService.getUserDisplayName(user),
+          displayName: userDisplayName(user),
           email: `${user.email}${user.emailPublishApproved ? '' : ' (verborgen)'}`
         });
       }
@@ -117,7 +117,7 @@ export class UsersService {
           name: user.name,
           isAdmin: user.isAdmin,
           description: user.description,
-          displayName: UnitService.getUserDisplayName(user),
+          displayName: userDisplayName(user),
           email: user.emailPublishApproved ? user.email : ''
         });
       }
@@ -158,7 +158,7 @@ export class UsersService {
         name: user.name,
         isAdmin: user.isAdmin,
         description: user.description,
-        displayName: UnitService.getUserDisplayName(user),
+        displayName: userDisplayName(user),
         email: user.emailPublishApproved ? user.email : '',
         lastActivity: status?.lastActivity
       };

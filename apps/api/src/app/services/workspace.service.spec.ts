@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 import {
   CodingReportDto, CreateWorkspaceDto, UsersWorkspaceInListDto,
-  WorkspaceSettingsDto, RenameGroupNameDto
+  WorkspaceSettingsDto, RenameGroupNameDto, UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from './workspace.service';
 import { CodingReportClass } from '../classes/coding-report.class';
@@ -23,6 +23,8 @@ import { UnitMetadataService } from './unit-metadata.service';
 import { UnitUserService } from './unit-user.service';
 import { AdminWorkspaceNotFoundException } from '../exceptions/admin-workspace-not-found.exception';
 import { GroupAdminUnprocessableWorkspaceException } from '../exceptions/group-admin-unprocessable-workspace.exception';
+import { SettingService } from './setting.service';
+import UnitRichNote from '../entities/unit-rich-note.entity';
 
 describe('WorkspaceService', () => {
   let service: WorkspaceService;
@@ -36,6 +38,7 @@ describe('WorkspaceService', () => {
   let unitService: UnitService;
   let unitMetadataService: UnitMetadataService;
   let unitUserService: UnitUserService;
+  let settingService: DeepMocked<SettingService>;
 
   beforeEach(async () => {
     workspaceRepository = createMock<Repository<Workspace>>();
@@ -48,6 +51,8 @@ describe('WorkspaceService', () => {
     unitService = createMock<UnitService>();
     unitMetadataService = createMock<UnitMetadataService>();
     unitUserService = createMock<UnitUserService>();
+    settingService = createMock<SettingService>();
+    settingService.findUnitRichNoteTags.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -61,7 +66,8 @@ describe('WorkspaceService', () => {
         { provide: UsersService, useValue: usersService },
         { provide: UnitService, useValue: unitService },
         { provide: UnitMetadataService, useValue: unitMetadataService },
-        { provide: UnitUserService, useValue: unitUserService }
+        { provide: UnitUserService, useValue: unitUserService },
+        { provide: SettingService, useValue: settingService }
       ]
     }).compile();
 
@@ -456,6 +462,7 @@ describe('WorkspaceService', () => {
 
   describe('patchWorkspaceGroups', () => {
     let manager: DeepMocked<EntityManager>;
+    let richNotesRepository: DeepMocked<Repository<UnitRichNote>>;
 
     beforeEach(() => {
       (workspaceRepository.find as jest.Mock).mockResolvedValue([
@@ -463,6 +470,10 @@ describe('WorkspaceService', () => {
         createMock<Workspace>({ id: 2, groupId: 2 })
       ]);
       manager = createMock<EntityManager>();
+      manager.find.mockResolvedValue([]);
+      richNotesRepository = createMock<Repository<UnitRichNote>>();
+      richNotesRepository.find.mockResolvedValue([]);
+      manager.getRepository.mockReturnValue(richNotesRepository as unknown as Repository<never>);
       Object.defineProperty(workspaceRepository, 'manager', {
         value: {
           transaction: jest.fn().mockImplementation(
@@ -518,7 +529,7 @@ describe('WorkspaceService', () => {
       let moved = false;
 
       const move = service.patchWorkspaceGroups([1], 3).then(() => { moved = true; });
-      await new Promise(process.nextTick);
+      await new Promise(resolve => { setImmediate(resolve); });
       expect(manager.update).toHaveBeenCalledWith(Unit, expect.anything(), { state: '0' });
       expect(moved).toBe(false);
 
@@ -526,6 +537,27 @@ describe('WorkspaceService', () => {
       await move;
       expect(moved).toBe(true);
     });
+
+    // #2359: the notes stood under "unassigned" in the other group, with nothing to say what their tag had been
+    it('should give the notes of each moved workspace the names its group gives the tags the target does not know',
+      async () => {
+        const tag = (id: string, value: string) => [{ id, label: [{ lang: 'de', value }] }] as UnitRichNoteTagDto[];
+        settingService.findUnitRichNoteTags.mockImplementation(async groupId => (
+          { 1: tag('one', 'Group one'), 2: tag('two', 'Group two') }[groupId] ?? []));
+        // workspace 1 with unit 10 and its note 11, then workspace 2 with unit 20 and its note 21
+        manager.find
+          .mockResolvedValueOnce([{ id: 10 }] as Unit[])
+          .mockResolvedValueOnce([{ id: 20 }] as Unit[]);
+        richNotesRepository.find
+          .mockResolvedValueOnce([{ id: 11, tagId: 'one', tagLabel: null }] as UnitRichNote[])
+          .mockResolvedValueOnce([{ id: 21, tagId: 'two', tagLabel: null }] as UnitRichNote[]);
+
+        await service.patchWorkspaceGroups([1, 2], 3);
+
+        expect(manager.find).toHaveBeenCalledWith(Unit, { where: { workspaceId: 1 }, select: { id: true } });
+        expect(richNotesRepository.update).toHaveBeenCalledWith({ id: In([11]) }, { tagLabel: 'Group one' });
+        expect(richNotesRepository.update).toHaveBeenCalledWith({ id: In([21]) }, { tagLabel: 'Group two' });
+      });
   });
 
   describe('patchGroupName', () => {
