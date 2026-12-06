@@ -364,4 +364,46 @@ describe('What the reports and the unit list read of the units of a workspace', 
       });
     });
   });
+
+  // An admin outside a workspace has a row of what they have seen there as well (#2297). Saving who is
+  // in the workspace, or the workspaces of the admin in the group, forgot it as if they had left it
+  // (#2331). Last, as it takes the admin out of the second workspace.
+  describe('What an admin outside the workspace has seen of its comments', () => {
+    let groupId = '';
+    const unitDPath = () => `${ids.secondaryWsId}/units/${unitIds[unitD.shortname]}`;
+    const lastSeenOfAdmin = () => cy.requestWorkspaceAPI('GET', `${unitDPath()}/comments/last-seen`, tokens.admin);
+    const readAsAdmin = (seen: string) => {
+      cy.requestWorkspaceAPI(
+        'PATCH',
+        `${unitDPath()}/comments`,
+        tokens.admin,
+        { userId: Number(userIds.admin), lastSeenCommentChangedAt: seen }
+      ).its('status').should('equal', 200);
+      lastSeenOfAdmin().its('body').should('equal', seen);
+    };
+    const onlyTheDeveloper = (): AccessUser[] => [{ id: userIds.developer, access: AccessLevel.Developer }];
+
+    before(() => {
+      cy.setUsersOfWsAPI(ids.secondaryWsId, onlyTheDeveloper(), tokens.admin).its('status').should('equal', 200);
+      cy.requestWorkspaceAPI('GET', ids.wsId, tokens.admin).then(resp => {
+        expect(resp.status, 'group of the workspace').to.equal(200);
+        groupId = String(resp.body.groupId);
+      });
+    });
+
+    it('200 positive test: should keep it when the access to the workspace is saved', () => {
+      const seen = '2026-03-05T10:00:00.000Z';
+      readAsAdmin(seen);
+      cy.setUsersOfWsAPI(ids.secondaryWsId, onlyTheDeveloper(), tokens.admin).its('status').should('equal', 200);
+      lastSeenOfAdmin().its('body').should('equal', seen);
+    });
+
+    it('200 positive test: should keep it when the workspaces of the admin in the group are saved', () => {
+      const seen = '2026-03-06T10:00:00.000Z';
+      readAsAdmin(seen);
+      cy.updateWsByUserAPI(userIds.admin, groupId, [AccessLevel.Admin], [ids.wsId], tokens.admin)
+        .its('status').should('equal', 200);
+      lastSeenOfAdmin().its('body').should('equal', seen);
+    });
+  });
 });

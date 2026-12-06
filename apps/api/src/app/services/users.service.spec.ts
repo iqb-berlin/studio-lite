@@ -92,7 +92,7 @@ describe('UsersService', () => {
   });
 
   const mockUnitUserService = {
-    deleteUnitUsersExcept: jest.fn(),
+    deleteUnitUsers: jest.fn(),
     addUnitUsers: jest.fn(),
     createUnitUser: jest.fn()
   };
@@ -576,6 +576,7 @@ describe('UsersService', () => {
       const workspaceId = 1;
       const startUsers: UserWorkspaceAccessDto[] = [{ id: 1, accessLevel: 1 }];
 
+      jest.spyOn(workspaceUsersRepository, 'find').mockResolvedValue([]);
       jest.spyOn(workspaceUsersRepository, 'delete').mockResolvedValue({ affected: 1 } as DeleteResult);
       jest.spyOn(workspaceUsersRepository, 'save').mockResolvedValue([] as unknown as WorkspaceUser);
 
@@ -585,10 +586,17 @@ describe('UsersService', () => {
       expect(workspaceUsersRepository.save).toHaveBeenCalled();
     });
 
-    it('should take the units from users who left the workspace and give them to those who joined', async () => {
+    // #2331: everyone else's was forgotten, an admin's outside the workspace as well
+    it('should forget what the users who left the workspace have seen, and no one else', async () => {
+      jest.spyOn(workspaceUsersRepository, 'find')
+        .mockResolvedValue([{ userId: 1 }, { userId: 2 }] as WorkspaceUser[]);
+
       await service.setUsersByWorkspace(1, [{ id: 1, accessLevel: 1 }, { id: 3, accessLevel: 1 }]);
 
-      expect(mockUnitUserService.deleteUnitUsersExcept).toHaveBeenCalledWith(1, [1, 3]);
+      expect(workspaceUsersRepository.find).toHaveBeenCalledWith({
+        where: { workspaceId: 1 }, select: { userId: true }
+      });
+      expect(mockUnitUserService.deleteUnitUsers).toHaveBeenCalledWith([1], [2]);
       expect(mockUnitUserService.addUnitUsers).toHaveBeenCalledWith([1], [1, 3]);
     });
   });
