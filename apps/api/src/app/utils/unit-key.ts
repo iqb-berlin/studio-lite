@@ -2,13 +2,18 @@ import { FindOperator, QueryFailedError, Raw } from 'typeorm';
 
 /**
  * The index that keeps the keys of a workspace apart as the studio compares them, without case and
- * surrounding blanks (#2335): on `workspace_id` and `UPPER(TRIM(key))`, from the changelog of 24.0.0.
+ * without blanks, tabs and line breaks around them (#2335): on `workspace_id` and
+ * `UPPER(BTRIM(key, E' \t\n\r'))`, from the changelog of 24.0.0.
  */
 export const UNIT_KEY_INDEX = 'uq_unit_workspace_key';
 
+// What the index passes over at both ends of a key. TRIM alone takes only blanks, and an XML file
+// can hold line breaks around its <Id>.
+const KEY_EDGE = "E' \\t\\n\\r'";
+
 /** The key in any spelling the index takes for the same one (#2335). */
 export const sameKey = (key: string): FindOperator<string> => Raw(
-  column => `UPPER(TRIM(${column})) = UPPER(TRIM(:key))`,
+  column => `UPPER(BTRIM(${column}, ${KEY_EDGE})) = UPPER(BTRIM(:key, ${KEY_EDGE}))`,
   { key }
 );
 
