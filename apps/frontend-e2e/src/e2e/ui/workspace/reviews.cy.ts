@@ -119,7 +119,7 @@ describe('Unit Reviews', () => {
   it('exports the units of the review via the admin menu', () => {
     cy.visitWs(primaryWorkspace);
     goToReviewAdmin();
-    cy.intercept('GET', '/api/workspaces/*?download=true*').as('reviewDownload');
+    cy.intercept('POST', '/api/workspaces/*/download-units').as('reviewDownload');
     exportReview(review);
     waitForSuccess('@reviewDownload');
     cy.get('[data-cy="workspace-review-close"]').click();

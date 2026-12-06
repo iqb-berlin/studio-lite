@@ -88,7 +88,7 @@ describe('Workspace Unit Export: problems named before the export', () => {
     cy.get('[data-cy="export-problems-unit"]').should('contain.text', conflictUnit.shortname);
     cy.get('[data-cy="export-problems-cancel"]').click();
     cy.get('mat-radio-button[value="xml"]').click();
-    cy.intercept('GET', '/api/workspaces/*?download=true*').as('downloadConflictReq');
+    cy.intercept('POST', '/api/workspaces/*/download-units').as('downloadConflictReq');
     cy.get('[data-cy="workspace-export-unit-button"]').should('be.visible').click();
     cy.get('[data-cy="export-problems-export-anyway"]').click();
     waitForSuccess('@downloadConflictReq');
@@ -103,7 +103,7 @@ describe('Workspace Unit Export: problems named before the export', () => {
     selectListUnits([nameTwiceUnit.shortname]);
     cy.get('mat-radio-button[value="xml"]').click();
 
-    cy.intercept('GET', '/api/workspaces/*?download=true*').as('downloadNameTwiceReq');
+    cy.intercept('POST', '/api/workspaces/*/download-units').as('downloadNameTwiceReq');
     cy.get('[data-cy="workspace-export-unit-button"]').click();
     cy.get('[data-cy="export-problems-unit"]')
       .should('contain.text', nameTwiceUnit.shortname)

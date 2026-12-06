@@ -76,7 +76,7 @@ describe('Unit Rich Notes', () => {
     // the unit has a rich note, so the box is offered and already checked (#1729)
     cy.get('[data-cy="export-file-addRichNotes"] input').should('be.enabled').and('be.checked');
 
-    cy.intercept('GET', '/api/workspaces/*?download=true*').as('exportDownload');
+    cy.intercept('POST', '/api/workspaces/*/download-units').as('exportDownload');
     cy.get('[data-cy="workspace-export-unit-button"]').click({ force: true });
 
     waitForSuccess('@exportDownload');

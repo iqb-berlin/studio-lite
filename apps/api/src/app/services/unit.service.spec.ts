@@ -1373,6 +1373,15 @@ describe('UnitService', () => {
     });
   });
 
+  // the units of the route come in the body since #2333, and an empty list passes its guard
+  describe('remove', () => {
+    it('should delete nothing for an empty list', async () => {
+      await service.remove([]);
+
+      expect(unitsRepository.delete).not.toHaveBeenCalled();
+    });
+  });
+
   describe('patchUnitGroup', () => {
     // The ids come from the body unchecked, and the route's guard asks about the workspace alone:
     // only the workspace in both conditions keeps the units of other workspaces out of reach (#1957).

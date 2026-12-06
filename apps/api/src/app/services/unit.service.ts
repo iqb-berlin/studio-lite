@@ -1053,6 +1053,8 @@ export class UnitService {
   }
 
   async remove(id: number | number[]): Promise<void> {
+    // a body with an empty list passes the guard, and TypeORM refuses a delete without criteria (#2333)
+    if (Array.isArray(id) && !id.length) return;
     await this.unitsRepository.delete(id);
   }
 

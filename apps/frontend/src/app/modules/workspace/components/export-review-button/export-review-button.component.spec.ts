@@ -68,25 +68,10 @@ describe('ExportReviewButtonComponent', () => {
     });
 
     beforeEach(() => {
-      mockWorkspaceBackendService.downloadUnitsJson.mockReturnValue(of(null));
       mockWorkspaceBackendService.downloadUnits.mockReturnValue(of(null));
     });
 
-    it('should call downloadUnitsJson when exportFormat is json', () => {
-      const settings = buildSettings('json');
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
-        afterClosed: () => of(settings)
-      }));
-
-      component.exportReview();
-
-      expect(mockWorkspaceBackendService.downloadUnitsJson).toHaveBeenCalledWith(
-        mockWorkspaceService.selectedWorkspaceId, settings
-      );
-      expect(mockWorkspaceBackendService.downloadUnits).not.toHaveBeenCalled();
-    });
-
-    it('should call downloadUnits when exportFormat is xml', () => {
+    it('should download the units with the settings of the dialog', () => {
       const settings = buildSettings('xml');
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
         afterClosed: () => of(settings)
@@ -97,12 +82,11 @@ describe('ExportReviewButtonComponent', () => {
       expect(mockWorkspaceBackendService.downloadUnits).toHaveBeenCalledWith(
         mockWorkspaceService.selectedWorkspaceId, settings
       );
-      expect(mockWorkspaceBackendService.downloadUnitsJson).not.toHaveBeenCalled();
     });
 
     // After a failed download the spinner turned on for good (#1994).
     it('should end the loading indicator when the download fails', () => {
-      mockWorkspaceBackendService.downloadUnitsJson.mockReturnValue(of(-1));
+      mockWorkspaceBackendService.downloadUnits.mockReturnValue(of(-1));
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
         afterClosed: () => of(buildSettings('json'))
       }));
@@ -115,7 +99,7 @@ describe('ExportReviewButtonComponent', () => {
     // Closing the review dialog cancelled the export, whose end alone took the spinner down (#2105)
     it('should take the spinner down when the dialog is closed during the download', () => {
       const download = new Subject<Blob | number | null>();
-      mockWorkspaceBackendService.downloadUnitsJson.mockReturnValue(download);
+      mockWorkspaceBackendService.downloadUnits.mockReturnValue(download);
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
         afterClosed: () => of(buildSettings('json'))
       }));
@@ -136,7 +120,6 @@ describe('ExportReviewButtonComponent', () => {
 
       component.exportReview();
 
-      expect(mockWorkspaceBackendService.downloadUnitsJson).not.toHaveBeenCalled();
       expect(mockWorkspaceBackendService.downloadUnits).not.toHaveBeenCalled();
     });
   });
