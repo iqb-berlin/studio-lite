@@ -39,8 +39,7 @@ export class SelectModuleComponent implements OnDestroy {
   @Input()
   set modules(value: { [key: string]: VeronaModuleClass }) {
     this.allModules = Object.keys(value).map(m => value[m]);
-    this.filterModules();
-    this.setData();
+    this.keepVersionInField();
   }
 
   private _stableOnly = false;
@@ -51,8 +50,7 @@ export class SelectModuleComponent implements OnDestroy {
 
   set stableOnly(value: boolean) {
     this._stableOnly = value;
-    this.filterModules();
-    this.setData();
+    this.keepVersionInField();
   }
 
   @Input()
@@ -102,6 +100,9 @@ export class SelectModuleComponent implements OnDestroy {
   /** Every version the list may offer, and the selected module is checked against */
   private readonly listedModules = signal<VeronaModuleClass[]>([]);
   private readonly substituteKey = signal('');
+  /** The version the substitute stands in for: the unit's, or the one in the field that is no longer installed */
+  private readonly replacedKeyState = signal('');
+  readonly replacedKey = this.replacedKeyState.asReadonly();
   /** The version the form holds: the unit's, or the one chosen since */
   private readonly chosenKey = signal('');
   private readonly showAllState = signal(false);
@@ -136,24 +137,37 @@ export class SelectModuleComponent implements OnDestroy {
     this.hiddenVersionsState.set(this.moduleList.length < listed.length);
   }
 
-  private setData(): void {
+  /**
+   * A new list, or another choice of stable modules only, changes what is offered, not the version in the field.
+   * That one may be chosen and not saved, or saved since: the unit properties set the unit's module only when a
+   * unit is opened, and the form went back to it (#2328). Only where the field holds none is the unit's checked again.
+   */
+  private keepVersionInField(): void {
+    this.filterModules(this.chosenKey());
+    this.setData(this.chosenKey() || this.selectedModuleId);
+  }
+
+  /** Puts `key` into the form, or says why not: no module, none installed, or which one stands in for it */
+  private setData(key = this.selectedModuleId): void {
     let newModuleSelectorValue = '';
     if (this.moduleFormDataChangedSubscription) this.moduleFormDataChangedSubscription.unsubscribe();
     this.hasListEntries = this.listedModules().length > 0;
     this.isValid = true;
     this.moduleSubstitute = '';
     this.substituteKey.set('');
-    this.isEmpty = !this.selectedModuleId;
+    this.replacedKeyState.set('');
+    this.isEmpty = !key;
     if (!this.isEmpty) {
       const allKeys = this.listedModules().map(m => m.key);
-      const checkModuleId = VeronaModuleFactory.isValid(this.selectedModuleId, allKeys);
+      const checkModuleId = VeronaModuleFactory.isValid(key, allKeys);
       if (checkModuleId === false) {
         this.isValid = false;
       } else if (checkModuleId === true) {
-        newModuleSelectorValue = this.selectedModuleId;
+        newModuleSelectorValue = key;
       } else {
         const moduleSubstituteObjects = this.listedModules().filter(m => m.key === checkModuleId);
         this.substituteKey.set(checkModuleId);
+        this.replacedKeyState.set(key);
         this.moduleSubstitute = moduleSubstituteObjects[0].nameAndVersion;
       }
     }
