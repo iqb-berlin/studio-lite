@@ -39,14 +39,17 @@ import {
 import { resourcePackageUseTexts } from '../../../../utils/resource-package-use.utils';
 import { ERRORS_SHOWN_BY_CALLER } from '../../../../interceptors/request-classification';
 
-/** The texts for the reasons the API gives for turning a resource package away (#2318). */
-const UPLOAD_REJECTION_KEYS = new Map<string, string>([
-  ['package-file-name-ending', 'resource-packages.file-name-ending'],
-  ['package-file-name-invalid', 'resource-packages.file-name-invalid'],
-  ['package-type-not-zip', 'resource-packages.type-not-zip'],
-  ['package-not-zip', 'resource-packages.not-zip'],
-  ['package-already-installed', 'resource-packages.already-installed']
-] satisfies [UploadRejection, string][]);
+/**
+ * The texts for the reasons the API gives for turning a resource package away (#2318); a reason without one does not
+ * compile.
+ */
+const UPLOAD_REJECTION_KEYS = new Map<string, string>(Object.entries({
+  'package-file-name-ending': 'resource-packages.file-name-ending',
+  'package-file-name-invalid': 'resource-packages.file-name-invalid',
+  'package-type-not-zip': 'resource-packages.type-not-zip',
+  'package-not-zip': 'resource-packages.not-zip',
+  'package-already-installed': 'resource-packages.already-installed'
+} satisfies Record<Extract<UploadRejection, `package-${string}`>, string>));
 
 /**
  * The administration of the resource packages: upload, package names, defaults, deletion. Several

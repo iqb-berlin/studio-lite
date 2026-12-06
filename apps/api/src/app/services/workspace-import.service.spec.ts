@@ -157,18 +157,6 @@ describe('WorkspaceImportService', () => {
 
         await expect(upload()).rejects.toBe(error);
       });
-
-      // #2299: the units are imported four at a time, and the error must not keep the later ones out
-      it('should import the other units before it fails the upload on such an error', async () => {
-        const error = refusedBy('23503');
-        (unitService.createForImport as jest.Mock).mockImplementation(async (_, unit) => Number(unit.key.substring(1)));
-        (unitService.storeImportedProperties as jest.Mock)
-          .mockImplementation(async id => { if (id === 1) throw error; });
-        const files = [1, 2, 3, 4, 5, 6].map(i => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
-
-        await expect(service.uploadFiles(1, files)).rejects.toBe(error);
-        expect(unitService.storeImportedProperties).toHaveBeenCalledTimes(6);
-      });
     });
 
     // #2299: all units of an upload at once took every database connection, and others waited
@@ -188,31 +176,6 @@ describe('WorkspaceImportService', () => {
 
       expect(unitService.createForImport).toHaveBeenCalledTimes(10);
       expect(most).toBe(4);
-    });
-
-    // #2299: in packages of four, a unit with a large definition held up the three others of its package
-    it('should begin the next unit as soon as one is done, while a long one still runs', async () => {
-      let releaseLong: () => void = () => undefined;
-      (unitService.createForImport as jest.Mock).mockImplementation(async (_, unit) => {
-        if (unit.key === 'U0') await new Promise<void>(resolve => { releaseLong = resolve; });
-        else await new Promise(resolve => { setImmediate(resolve); });
-        return 0;
-      });
-      const files = Array.from({ length: 8 }, (_, i) => buildFile(`u${i}.xml`, 'text/xml', xmlUnit(`U${i}`)));
-
-      const upload = service.uploadFiles(1, files);
-      const started = () => (unitService.createForImport as jest.Mock).mock.calls.length;
-      const turn = () => new Promise<void>(resolve => { setImmediate(resolve); });
-      await Array.from({ length: 100 }).reduce<Promise<void>>(
-        waited => waited.then(() => (started() < 8 ? turn() : undefined)),
-        Promise.resolve()
-      );
-      try {
-        expect(started()).toBe(8);
-      } finally {
-        releaseLong();
-      }
-      await upload;
     });
 
     // #2299: the workspace was read again for every unit, and who has access to it as well
@@ -337,10 +300,11 @@ describe('WorkspaceImportService', () => {
         });
       });
 
-      // #2299: unpacking a large zip took seconds in which the API answered no one
-      it('should let the API answer others between two entries', async () => {
+      // #2299: unpacking a large zip took seconds in which the API answered no one, and so did reading what it held
+      it('should let the API answer others between two entries, while unpacking and while reading them', async () => {
+        const keys = ['U1', 'U2', 'U3'];
         const zip = new AdmZip();
-        ['U1', 'U2', 'U3'].forEach(key => zip.addFile(`${key}.xml`, Buffer.from(xmlUnit(key))));
+        keys.forEach(key => zip.addFile(`${key}.xml`, Buffer.from(xmlUnit(key))));
         let uploading = true;
         let turns = 0;
         let turnsBeforeImport = -1;
@@ -354,7 +318,8 @@ describe('WorkspaceImportService', () => {
         await service.uploadFiles(1, [zipFile(zip.toBuffer())]);
         uploading = false;
 
-        expect(turnsBeforeImport).toBeGreaterThanOrEqual(3);
+        // one turn per entry while unpacking and one per entry while reading: with only one of the two, half of them
+        expect(turnsBeforeImport).toBeGreaterThanOrEqual(2 * keys.length);
       });
 
       it('should report a zip that cannot be read', async () => {

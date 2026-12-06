@@ -279,10 +279,6 @@ describe('Unit Properties Panel', () => {
     const expandModules = () => cy.translate(Cypress.expose('locale')).then(json => {
       cy.contains('mat-expansion-panel-header', json['unit-properties'].modules).click();
     });
-    const openModules = () => {
-      expandModules();
-      cy.get(player).find('mat-select').click();
-    };
 
     before(() => {
       cy.addModuleAPI('verona-test-player-2.0.0.html', base.token).its('status').should('equal', 201);
@@ -295,7 +291,10 @@ describe('Unit Properties Panel', () => {
     });
 
     it('offers the newest version, shows all on request and saves an older one', () => {
-      openModules();
+      expandModules();
+      // the list is opened once the unit's player is in the field, as in the test of #2328
+      cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.1.0');
+      cy.get(player).find('mat-select').click();
       cy.get(options).should('contain.text', 'Verona-Testplayer 2.1.0')
         .and('not.contain.text', 'Verona-Testplayer 2.0.0');
 
