@@ -110,7 +110,8 @@ export class DeleteUnitButtonComponent extends SelectUnitDirective implements On
           buttonLabel: this.translateService.instant('workspace.delete'),
           fromOtherWorkspacesToo: false,
           multiple: true,
-          selectedUnitId: this.selectedUnitId
+          selectedUnitId: this.selectedUnitId,
+          excludeLocked: true
         }
       });
       return lastValueFrom(dialogRef.afterClosed()

@@ -1,21 +1,23 @@
 import { AccessLevel, standardUser } from '../../../support/testData';
 import {
-  FIRST_WORKSPACE_REQUEST_TIMEOUT, login, logout, startEditing
+  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, login, logout, startEditing
 } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
 // A unit opens for reading. Whoever may write starts editing it from the bar above the unit list and
 // holds its lock meanwhile; another session holding the unit is named in a dialog (#87, #2385). The
 // editing ends without the user ending it after 30 minutes without input, or when the server refuses a
-// change for the lock (#2386). The API itself -- who may take a lock, 423, release -- is checked in
-// e2e/api/api-unit-lock.
+// change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
+// for deleting, moving, submitting or returning (#2387). The API itself -- who may take a lock, 423,
+// release -- is checked in e2e/api/api-unit-lock.
 describe('Editing a unit', () => {
   // one unit each for the tests that leave it held by another session
-  const units = ['EDIT1', 'EDIT2', 'EDIT3'];
+  const units = ['EDIT1', 'EDIT2', 'EDIT3', 'EDIT4'];
   let wsId = '';
   let unitId = '';
   let lostUnitId = '';
   let expiredUnitId = '';
+  let markedUnitId = '';
 
   const openUnit = (id = unitId) => {
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${id}/properties`).as('loadProps');
@@ -48,7 +50,7 @@ describe('Editing a unit', () => {
         });
       });
       cy.then(() => {
-        [unitId, lostUnitId, expiredUnitId] = ids;
+        [unitId, lostUnitId, expiredUnitId, markedUnitId] = ids;
       });
     });
   });
@@ -142,5 +144,28 @@ describe('Editing a unit', () => {
       .should((locks: { unitId: number }[]) => {
         expect(locks.map(lock => lock.unitId)).not.to.include(Number(expiredUnitId));
       });
+  });
+
+  it('marks a unit another session edits in the lists, and keeps it out of a deletion and its items', () => {
+    lockForAnotherSession(markedUnitId);
+    openUnit(markedUnitId);
+
+    cy.contains('studio-lite-unit-table mat-row', 'EDIT3')
+      .find('[data-cy="unit-table-lock"]').should('not.exist');
+    cy.contains('studio-lite-unit-table mat-row', 'EDIT4')
+      .find('[data-cy="unit-table-lock"]').trigger('mouseenter');
+    cy.get('.mat-mdc-tooltip').should('contain.text', standardUser.username);
+
+    // a comment can be written, but not linked to items: the server refuses that while the unit is held
+    clickIndexTabWorkspace('comments');
+    cy.get('[data-cy="comment-editor-link-to-item"]').should('contain.text', 'Aufgabe wird bearbeitet');
+
+    cy.get('[data-cy="workspace-delete-unit-button"]').click();
+    cy.contains('studio-lite-select-unit-list mat-row', 'EDIT4')
+      .find('[data-cy="workspace-select-unit-list-lock"]').should('exist');
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-EDIT4"] input').should('be.disabled');
+    cy.get('[data-cy="selection-scope-toggle-all"]').click();
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-EDIT3"] input').should('be.checked');
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-EDIT4"] input').should('not.be.checked');
   });
 });

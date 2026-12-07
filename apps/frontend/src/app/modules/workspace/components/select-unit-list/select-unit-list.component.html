@@ -1,6 +1,6 @@
 <div class="fx-column-start-stretch unit-list-wrapper">
   @let selectionState = tableSelectionCheckboxes | selectionScopeState : objectsDatasource : selectionScope() :
-    objectsDatasource.filteredData : tableSelectionCheckboxes.selected;
+    objectsDatasource.filteredData : tableSelectionCheckboxes.selected : selectable;
   @if (multipleSelection) {
     <div class="selected-units-hint">
       <!-- A flex row, so that the comma follows the count without a space. The hidden part is always
@@ -71,7 +71,7 @@
         }
       </mat-header-cell>
       <mat-cell *matCellDef="let row" class="fx-flex-row-fix-70">
-        <mat-checkbox [disabled]="locked || (disabledUnits | include : row.id)"
+        <mat-checkbox [disabled]="locked || (unselectableUnits | include : row.id)"
                       [checked]="tableSelectionCheckboxes | isSelected: row : tableSelectionCheckboxes.selected"
                       [attr.data-cy]="'workspace-select-unit-list-checkbox-' + row.key"
                       (change)="$event ? tableSelectionCheckboxes.toggle(row) : null"
@@ -83,19 +83,28 @@
     <ng-container matColumnDef="key">
       <mat-header-cell *matHeaderCellDef mat-sort-header="key">{{'workspace.unit-key' | translate}}</mat-header-cell>
       <mat-cell *matCellDef="let element"
-                [class.disabled-element]="disabledUnits | include : element.id"
+                class="fx-gap-5"
+                [class.disabled-element]="unselectableUnits | include : element.id"
                 studioLiteScrollIntoView
                 [rowId]="element.id"
                 [selectedUnitId]="selectedUnitId"
                 data-cy="workspace-select-unit-list-key">
-                {{element.key}}
+        <span>{{element.key}}</span>
+        @let lock = element.id | unitHeldByOther : locks;
+        @if (lock) {
+          <mat-icon class="lock-icon"
+                    data-cy="workspace-select-unit-list-lock"
+                    [matTooltip]="'unit-lock.held-by' | translate : (lock | unitLockHolder)">
+            lock
+          </mat-icon>
+        }
       </mat-cell>
     </ng-container>
 
     <ng-container matColumnDef="name">
       <mat-header-cell *matHeaderCellDef mat-sort-header="name">{{'workspace.unit-name' | translate}}</mat-header-cell>
       <mat-cell *matCellDef="let element"
-                [class.disabled-element]="disabledUnits | include : element.id">
+                [class.disabled-element]="unselectableUnits | include : element.id">
                 {{element.name}}
       </mat-cell>
     </ng-container>
@@ -103,7 +112,7 @@
     <ng-container matColumnDef="groupName">
       <mat-header-cell *matHeaderCellDef mat-sort-header="groupName">{{'workspace.group' | translate}}</mat-header-cell>
       <mat-cell *matCellDef="let element"
-                [class.disabled-element]="disabledUnits | include : element.id">
+                [class.disabled-element]="unselectableUnits | include : element.id">
                 {{element.groupName}}
       </mat-cell>
     </ng-container>

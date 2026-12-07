@@ -8,6 +8,7 @@
       [unitId]="unitId"
       [workspaceId]="workspaceId"
       [adminMode]="workspaceService.isWorkspaceGroupAdmin"
+      [itemsDisabled]="!!unitLock.heldByOther()"
       (onCommentsUpdated)="workspaceService.onCommentsUpdated.emit()">
     </studio-lite-comments>
   }

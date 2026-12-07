@@ -6,20 +6,24 @@ import {
   MatTableDataSource, MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef,
   MatHeaderRow, MatRowDef, MatRow
 } from '@angular/material/table';
-import { State, UnitInListDto } from '@studio-lite-lib/api-dto';
+import { State, UnitInListDto, UnitLockDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { MatTooltip } from '@angular/material/tooltip';
+import { MatIcon } from '@angular/material/icon';
 import { StatePipe } from '../../pipes/state.pipe';
 import { HasNewCommentsPipe } from '../../pipes/has-new-comments.pipe';
 import { UnitDropBoxTooltipPipe } from '../../pipes/unit-dropbox-tooltip.pipe';
+import { UnitHeldByOtherPipe } from '../../pipes/unit-held-by-other.pipe';
+import { UnitLockHolderPipe } from '../../pipes/unit-lock-holder.pipe';
 import { ScrollIntoViewDirective } from '../../directives/scroll-into-view.directive';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 
 /**
  * The unit list of a workspace as a sortable table, with what a row has to say at a glance: its
- * state, whether it carries unseen comments, and where it went or came from in a drop box.
+ * state, whether it carries unseen comments, where it went or came from in a drop box, and whether
+ * someone else edits it (#2387).
  */
 @Component({
   selector: 'studio-lite-unit-table',
@@ -27,7 +31,8 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   styleUrls: ['./unit-table.component.scss'],
   imports: [MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader,
     MatCellDef, MatCell, MatTooltip, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow,
-    TranslateModule, HasNewCommentsPipe, StatePipe, UnitDropBoxTooltipPipe, ScrollIntoViewDirective]
+    MatIcon, TranslateModule, HasNewCommentsPipe, StatePipe, UnitDropBoxTooltipPipe, UnitHeldByOtherPipe,
+    UnitLockHolderPipe, ScrollIntoViewDirective]
 })
 export class UnitTableComponent implements AfterViewInit, OnChanges {
   @ViewChild(MatSort) sortTable!: MatSort;
@@ -37,6 +42,8 @@ export class UnitTableComponent implements AfterViewInit, OnChanges {
   @Input() unitList!: UnitInListDto[];
   @Input() filter!: string;
   @Input() hasSortHeader!: boolean;
+  /** The locks of the workspace's units: a unit another session holds is marked. */
+  @Input() locks: UnitLockDto[] = [];
   @Output() selectUnit: EventEmitter<number> = new EventEmitter<number>();
   @Output() sortChange: EventEmitter<{
     sortState: Sort,

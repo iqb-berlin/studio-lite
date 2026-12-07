@@ -1,14 +1,17 @@
 import { provideHttpClient, HttpParams } from '@angular/common/http';
-import { Component, Input } from '@angular/core';
+import {
+  Component, Input, signal, WritableSignal
+} from '@angular/core';
 import { MatDialogModule, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { BehaviorSubject } from 'rxjs';
-import { AuthDataDto } from '@studio-lite-lib/api-dto';
+import { AuthDataDto, UnitLockDto } from '@studio-lite-lib/api-dto';
 import { MatSelectModule } from '@angular/material/select';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { SelectUnitComponent } from './select-unit.component';
 import { environment } from '../../../../../environments/environment';
 
@@ -26,6 +29,7 @@ describe('SelectUnitComponent', () => {
     @Input() selectionCount!: number;
     @Input() multiple!: boolean;
     @Input() selectedUnitId!: number;
+    @Input() locks!: UnitLockDto[];
   }
 
   const authData: AuthDataDto = {
@@ -57,12 +61,18 @@ describe('SelectUnitComponent', () => {
     ...overrides
   });
 
+  const heldLock: UnitLockDto = {
+    unitId: 5, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+  };
+  let unitLockMock: { locks: WritableSignal<UnitLockDto[]>; refreshLocks: jest.Mock };
+
   const createWorkspaceServiceMock = () => ({
     selectedWorkspaceId: 42,
     selectedUnit$: new BehaviorSubject<number>(0)
   }) as WorkspaceService;
 
   beforeEach(async () => {
+    unitLockMock = { locks: signal([heldLock]), refreshLocks: jest.fn() };
     await TestBed.configureTestingModule({
       declarations: [
         MockSelectUnitListComponent
@@ -90,6 +100,10 @@ describe('SelectUnitComponent', () => {
         {
           provide: WorkspaceService,
           useValue: createWorkspaceServiceMock()
+        },
+        {
+          provide: UnitLockService,
+          useValue: unitLockMock
         }
       ]
     })
@@ -125,6 +139,10 @@ describe('SelectUnitComponent', () => {
         {
           provide: WorkspaceService,
           useValue: createWorkspaceServiceMock()
+        },
+        {
+          provide: UnitLockService,
+          useValue: unitLockMock
         }
       ]
     })
@@ -168,4 +186,15 @@ describe('SelectUnitComponent', () => {
 
     expect(updateSpy).toHaveBeenCalledWith(99);
   });
+
+  // #2387: the units another session edits cannot be deleted, submitted or returned
+  it.each([true, false])(
+    'with excludeLocked %s asks for the locks anew and hands them to the list',
+    async excludeLocked => {
+      await setup({ excludeLocked });
+
+      expect(unitLockMock.refreshLocks).toHaveBeenCalledTimes(excludeLocked ? 1 : 0);
+      expect(component.locks()).toEqual(excludeLocked ? [heldLock] : []);
+    }
+  );
 });

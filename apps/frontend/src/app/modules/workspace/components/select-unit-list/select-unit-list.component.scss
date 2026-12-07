@@ -10,6 +10,13 @@
   color: gray;
 }
 
+.lock-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
 .fx-flex-row-fix-70 {
     flex: 1 1 70px;
     box-sizing: border-box;

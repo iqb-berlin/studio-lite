@@ -3,10 +3,9 @@ import {
   MAT_DIALOG_DATA, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle
 } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button';
-import { DatePipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
-import { I18nService } from '../../../../services/i18n.service';
+import { UnitLockHolderPipe } from '../../pipes/unit-lock-holder.pipe';
 
 /**
  * Why the dialog tells about the unit's edit lock (#87):
@@ -28,7 +27,9 @@ export type UnitLockDialogData =
   selector: 'studio-lite-unit-lock-dialog',
   templateUrl: './unit-lock-dialog.component.html',
   styleUrls: ['./unit-lock-dialog.component.scss'],
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, MatDialogClose, DatePipe, TranslateModule]
+  imports: [
+    MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, MatDialogClose, UnitLockHolderPipe, TranslateModule
+  ]
 })
 export class UnitLockDialogComponent {
   readonly titleKey: string;
@@ -37,8 +38,7 @@ export class UnitLockDialogComponent {
   readonly textKeys: string[];
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) private readonly data: UnitLockDialogData,
-    public i18nService: I18nService
+    @Inject(MAT_DIALOG_DATA) private readonly data: UnitLockDialogData
   ) {
     switch (this.data.reason) {
       case 'held':

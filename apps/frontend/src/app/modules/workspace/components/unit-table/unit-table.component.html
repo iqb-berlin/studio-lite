@@ -26,6 +26,14 @@
            [matTooltip]="(element.state | state:'label': this.states)">
       </div>
       <span class="unit-key">{{element.key}}</span>
+      @let lock = element.id | unitHeldByOther : locks;
+      @if (lock) {
+        <mat-icon class="lock-icon"
+                  data-cy="unit-table-lock"
+                  [matTooltip]="'unit-lock.held-by' | translate : (lock | unitLockHolder)">
+          lock
+        </mat-icon>
+      }
     </mat-cell>
   </ng-container>
 

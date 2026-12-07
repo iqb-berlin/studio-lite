@@ -15,6 +15,7 @@ import { compareText } from '@studio-lite/shared-code';
 import { WorkspaceService } from '../../services/workspace.service';
 import { SelectUnitDirective } from '../../directives/select-unit.directive';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { UnitTableComponent } from '../unit-table/unit-table.component';
 import { UnitGroupComponent } from '../unit-group/unit-group.component';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
@@ -28,7 +29,7 @@ const compareGroups = (
 
 /**
  * The unit list beside the workspace: the units by group, the filter over them, and the selection
- * the action buttons above work on.
+ * the action buttons above work on. A unit another session edits carries a lock (#2387).
  */
 @Component({
   selector: 'studio-lite-unit-selection',
@@ -74,7 +75,8 @@ export class UnitSelectionComponent extends SelectUnitDirective implements OnIni
     public router: Router,
     public route: ActivatedRoute,
     public backendService: WorkspaceBackendService,
-    private translateService: TranslateService
+    private translateService: TranslateService,
+    public unitLock: UnitLockService
   ) {
     super();
     this.workspaceService.onCommentsUpdated

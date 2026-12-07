@@ -53,6 +53,8 @@ export class CommentsComponent implements OnInit, OnDestroy {
   @Input() reviewId = 0;
   @Input() newCommentOnly = false;
   @Input() adminMode = false;
+  /** Whether the items of the comments are kept as they are: another session edits the unit (#2387). */
+  @Input() itemsDisabled = false;
   /** Whether the editor for a new comment takes the focus when it appears (see CommentEditorComponent.autoFocus) */
   @Input() focusEditor = true;
   @Output() onCommentsUpdated = new EventEmitter<void>();

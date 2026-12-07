@@ -10,6 +10,7 @@ import { environment } from '../../../../../environments/environment';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 
 describe('UnitCommentsComponent', () => {
   let component: UnitCommentsComponent;
@@ -54,6 +55,10 @@ describe('UnitCommentsComponent', () => {
         {
           provide: WorkspaceBackendService,
           useValue: backendServiceMock
+        },
+        {
+          provide: UnitLockService,
+          useValue: { heldByOther: () => undefined }
         },
         {
           provide: WorkspaceService,

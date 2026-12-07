@@ -53,6 +53,10 @@ export class CommentComponent implements OnInit {
   @Input() showHiddenComments!: BehaviorSubject<boolean>;
   /** Whether a reply can be written but not sent: a reply carries the author's name, and it is missing (#1797) */
   @Input() replyDisabled = false;
+  /** Whether the items of a comment are kept as they are: another session edits the unit (#2387). */
+  @Input() itemsDisabled = false;
+  // A reply links to no item while the items are kept: linking it to those of the comment is a change.
+  readonly noItems: string[] = [];
 
   @Output() setActiveComment = new EventEmitter<ActiveComment | null>();
   @Output() deleteComment = new EventEmitter<{ commentId: number; numberOfReplies: number }>();

@@ -1,10 +1,10 @@
 import { computed, Injectable, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   forkJoin, Observable, of, ReplaySubject
 } from 'rxjs';
 import {
-  finalize, map, shareReplay, switchMap, tap
+  finalize, map, shareReplay, skip, switchMap, tap
 } from 'rxjs/operators';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { UnitLockAnswer, WorkspaceBackendService } from './workspace-backend.service';
@@ -15,8 +15,9 @@ import { WorkspaceService } from './workspace.service';
  * them whether this session edits the open unit.
  *
  * A unit opens for reading. Whoever may write takes the lock to edit it, and gives it back when the
- * editing ends or the unit is left. The locks are asked for when a unit is opened, not polled: what
- * another session did meanwhile shows when the lock is asked for.
+ * editing ends or the unit is left. The locks are asked for when a unit is opened, when the unit list is
+ * loaded and when a list to choose units from opens, not polled: what another session did meanwhile shows
+ * when the lock is asked for.
  */
 @Injectable({
   providedIn: 'root'
@@ -54,7 +55,12 @@ export class UnitLockService {
   constructor(
     private backendService: WorkspaceBackendService,
     private workspaceService: WorkspaceService
-  ) {}
+  ) {
+    // with every load of the unit list, which marks the units others edit (#2387)
+    toObservable(this.workspaceService.units)
+      .pipe(skip(1))
+      .subscribe(() => this.refreshLocks());
+  }
 
   /**
    * Opens a unit: gives back the lock of the unit left, if this session held it, and asks for the
@@ -75,10 +81,35 @@ export class UnitLockService {
     return released.pipe(
       switchMap(() => this.backendService.getUnitLocks(workspaceId)),
       map(locks => {
-        this.locksState.set(locks);
+        // not known, the unit opens for reading
+        this.locksState.set(locks ?? []);
         this.locksLoadedState.set(true);
       })
     );
+  }
+
+  /**
+   * Asks anew which units other sessions edit (#2387). Whether this session edits a unit stays as taking,
+   * giving back and opening have set it: a unit taken from it shows when it saves (#2386).
+   *
+   * An answer is dropped when the locks changed while it was under way -- a unit opened, a lock taken or
+   * given back --, since it may be older than they are; and when the request failed. A lock of this session
+   * it names is not taken from it, so a lock given back that it still names does no harm.
+   */
+  refreshLocks(): void {
+    const workspaceId = this.workspaceService.selectedWorkspaceId;
+    if (!(workspaceId > 0)) return;
+    const asked = this.locksState();
+    const opening = this.openings;
+    this.backendService.getUnitLocks(workspaceId)
+      .subscribe(locks => {
+        if (!locks || opening !== this.openings || this.locksState() !== asked) return;
+        const own = asked.filter(lock => lock.ownSession);
+        this.locksState.set([
+          ...own,
+          ...locks.filter(lock => !lock.ownSession && !own.some(ownLock => ownLock.unitId === lock.unitId))
+        ]);
+      });
   }
 
   /**

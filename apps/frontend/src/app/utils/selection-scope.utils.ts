@@ -16,8 +16,13 @@ export interface SelectionScopeState {
   hidden: number;
 }
 
-function rowsInScope<T>(dataSource: MatTableDataSource<T>, scope: SelectionScope): T[] {
-  return scope === 'all' ? dataSource.data : dataSource.filteredData;
+/** Whether an entry can be selected; one that cannot -- a unit someone else edits (#2387) -- counts for nothing. */
+export type Selectable<T> = (row: T) => boolean;
+
+const anySelectable = (): boolean => true;
+
+function rowsInScope<T>(dataSource: MatTableDataSource<T>, scope: SelectionScope, selectable: Selectable<T>): T[] {
+  return (scope === 'all' ? dataSource.data : dataSource.filteredData).filter(selectable);
 }
 
 function hiddenSelected<T>(selection: SelectionModel<T>, dataSource: MatTableDataSource<T>): T[] {
@@ -25,13 +30,17 @@ function hiddenSelected<T>(selection: SelectionModel<T>, dataSource: MatTableDat
   return selection.selected.filter(row => !shown.has(row));
 }
 
-/** The state of the header checkbox and the number of selected entries the filter hides. */
+/**
+ * The state of the header checkbox and the number of selected entries the filter hides. Entries that
+ * cannot be selected are not in scope.
+ */
 export function selectionScopeState<T>(
   selection: SelectionModel<T>,
   dataSource: MatTableDataSource<T>,
-  scope: SelectionScope
+  scope: SelectionScope,
+  selectable: Selectable<T> = anySelectable
 ): SelectionScopeState {
-  const rows = rowsInScope(dataSource, scope);
+  const rows = rowsInScope(dataSource, scope, selectable);
   const selectedRows = rows.filter(row => selection.isSelected(row)).length;
   return {
     empty: !rows.length,
@@ -44,14 +53,15 @@ export function selectionScopeState<T>(
 /**
  * The click on the header checkbox: deselects the entries in scope when all of them are selected,
  * and selects all of them otherwise -- a partly ticked box as well. Entries out of scope stay as
- * they are.
+ * they are, and so do entries that cannot be selected.
  */
 export function toggleAllInScope<T>(
   selection: SelectionModel<T>,
   dataSource: MatTableDataSource<T>,
-  scope: SelectionScope
+  scope: SelectionScope,
+  selectable: Selectable<T> = anySelectable
 ): void {
-  const rows = rowsInScope(dataSource, scope);
+  const rows = rowsInScope(dataSource, scope, selectable);
   if (rows.length && rows.every(row => selection.isSelected(row))) {
     selection.deselect(...rows);
   } else {

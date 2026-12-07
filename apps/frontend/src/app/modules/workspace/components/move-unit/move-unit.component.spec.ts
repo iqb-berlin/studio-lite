@@ -3,14 +3,16 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { UntypedFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { Component, Input } from '@angular/core';
+import { Component, Input, signal } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { provideHttpClient } from '@angular/common/http';
+import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { MoveUnitComponent } from './move-unit.component';
 import { environment } from '../../../../../environments/environment';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
 
 describe('MoveUnitComponent', () => {
@@ -26,6 +28,7 @@ describe('MoveUnitComponent', () => {
     @Input() showGroups!: boolean;
     @Input() selectionCount!: number;
     @Input() selectedUnitId!: number;
+    @Input() locks!: UnitLockDto[];
 
     selectedUnitIds: number[] = [100, 200];
   }
@@ -51,11 +54,14 @@ describe('MoveUnitComponent', () => {
     selectedUnit$: { value: 0 }
   };
 
-  const mockData = {
-    currentWorkspaceId: 1
+  const heldLock: UnitLockDto = {
+    unitId: 5, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
+  let unitLockMock: { locks: () => UnitLockDto[]; refreshLocks: jest.Mock };
 
-  beforeEach(async () => {
+  const setup = async (data: { currentWorkspaceId: number; excludeLocked?: boolean }) => {
+    unitLockMock = { locks: signal([heldLock]), refreshLocks: jest.fn() };
+    TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [
         MatSelectModule,
@@ -70,7 +76,7 @@ describe('MoveUnitComponent', () => {
         provideHttpClient(),
         {
           provide: MAT_DIALOG_DATA,
-          useValue: mockData
+          useValue: data
         },
         UntypedFormBuilder,
         {
@@ -80,6 +86,10 @@ describe('MoveUnitComponent', () => {
         {
           provide: WorkspaceService,
           useValue: mockWorkspaceService
+        },
+        {
+          provide: UnitLockService,
+          useValue: unitLockMock
         },
         {
           provide: 'SERVER_URL',
@@ -96,6 +106,10 @@ describe('MoveUnitComponent', () => {
     fixture = TestBed.createComponent(MoveUnitComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    await setup({ currentWorkspaceId: 1 });
   });
 
   it('should initialize workspaceList correctly excluding current workspace and low access level', () => {
@@ -117,4 +131,15 @@ describe('MoveUnitComponent', () => {
     Object.defineProperty(component, 'unitSelectionTable', { value: mockChild });
     expect(component.selectedUnits).toEqual([100, 200]);
   });
+
+  // #2387: a unit another session edits cannot be moved; copying it goes
+  it.each([true, false])(
+    'with excludeLocked %s asks for the locks anew and hands them to the list',
+    async excludeLocked => {
+      await setup({ currentWorkspaceId: 1, excludeLocked });
+
+      expect(unitLockMock.refreshLocks).toHaveBeenCalledTimes(excludeLocked ? 1 : 0);
+      expect(component.locks()).toEqual(excludeLocked ? [heldLock] : []);
+    }
+  );
 });
