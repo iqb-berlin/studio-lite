@@ -37,6 +37,7 @@ describe('UnitsAreaComponent', () => {
     leaveWorkspace: jest.Mock;
     pollLocks: () => Subject<void>;
     editing: WritableSignal<boolean>;
+    editedInOtherTab: WritableSignal<boolean>;
     locksLoaded: WritableSignal<boolean>;
   };
   let lockEnds: Subject<void>;
@@ -83,6 +84,7 @@ describe('UnitsAreaComponent', () => {
       leaveWorkspace: jest.fn(),
       pollLocks: () => lockPolls,
       editing: signal(false),
+      editedInOtherTab: signal(false),
       locksLoaded: signal(true)
     };
     userAccessLevel = signal(AccessLevel.Guest);
@@ -217,6 +219,15 @@ describe('UnitsAreaComponent', () => {
       unitLockMock.editing.set(editing);
 
       expect(bar()).toEqual(expected);
+    });
+
+    // #2408: the hint names the other tab, and "Bearbeiten" stays, for the time that tab is done
+    it('should say that another tab edits the unit, and still offer editing', () => {
+      userAccessLevel.set(AccessLevel.Developer);
+      unitLockMock.editedInOtherTab.set(true);
+
+      expect(bar()).toEqual({ hint: 'unit-lock.other-tab', save: false, editMode: true });
+      expect(fixture.componentInstance.readOnlyHint().tooltip).toBe('unit-lock.other-tab-hint');
     });
 
     it('should offer no editing while no unit is open', () => {

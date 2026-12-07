@@ -1,6 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  Component, Input, OnDestroy, OnInit
+  Component, computed, Input, OnDestroy, OnInit
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -35,6 +35,18 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
   @Input() selectedRouterLink!: number;
   @Input() navLinks!: string[];
   private ngUnsubscribe = new Subject<void>();
+
+  /** Why the open unit is only read, said in the bar, and at more length in its tooltip. */
+  readonly readOnlyHint = computed(() => {
+    if (this.workspaceService.userAccessLevel() < AccessLevel.Developer) {
+      return { label: 'access-rights.no-access-level', tooltip: 'access-rights.no-access-level' };
+    }
+    if (this.unitLock.editedInOtherTab()) {
+      return { label: 'unit-lock.other-tab', tooltip: 'unit-lock.other-tab-hint' };
+    }
+    return { label: 'unit-lock.read-only', tooltip: 'unit-lock.read-only' };
+  });
+
   constructor(
     public workspaceService: WorkspaceService,
     public unitLock: UnitLockService,
