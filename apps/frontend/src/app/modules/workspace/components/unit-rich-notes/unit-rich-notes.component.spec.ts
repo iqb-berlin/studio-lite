@@ -1,3 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -19,6 +21,7 @@ describe('UnitRichNotesComponent', () => {
   let component: UnitRichNotesComponent;
   let fixture: ComponentFixture<UnitRichNotesComponent>;
   let workspaceServiceMock: DeepMocked<WorkspaceService>;
+  let userAccessLevel: WritableSignal<AccessLevel>;
   let workspaceBackendServiceMock: DeepMocked<WorkspaceBackendService>;
   let dialogMock: DeepMocked<MatDialog>;
   let snackBarMock: DeepMocked<MatSnackBar>;
@@ -31,8 +34,9 @@ describe('UnitRichNotesComponent', () => {
 
   beforeEach(async () => {
     richNoteTags = [...mockTags];
+    userAccessLevel = signal(AccessLevel.Developer);
     workspaceServiceMock = createMock<WorkspaceService>({
-      userAccessLevel$: new BehaviorSubject<number>(2),
+      userAccessLevel: userAccessLevel.asReadonly(),
       isWorkspaceGroupAdmin$: new BehaviorSubject<boolean>(false),
       selectedUnit$: new BehaviorSubject<number>(10),
       selectedWorkspaceId: 1,
@@ -157,11 +161,11 @@ describe('UnitRichNotesComponent', () => {
   });
 
   it.each([
-    [2, false, true],
-    [1, true, true],
-    [1, false, false]
+    [AccessLevel.Developer, false, true],
+    [AccessLevel.Commenter, true, true],
+    [AccessLevel.Commenter, false, false]
   ])('should let a user of access level %s, group admin %s, write notes: %s', (level, isAdmin, canWrite) => {
-    (workspaceServiceMock.userAccessLevel$ as BehaviorSubject<number>).next(level);
+    userAccessLevel.set(level);
     (workspaceServiceMock.isWorkspaceGroupAdmin$ as BehaviorSubject<boolean>).next(isAdmin);
     closeDialogWith(undefined);
 

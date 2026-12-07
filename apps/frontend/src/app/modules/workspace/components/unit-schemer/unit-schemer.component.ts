@@ -132,7 +132,7 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
           schemerConfig: {
             definitionReportPolicy: 'eager',
             role: new RolePipe().transform(
-              this.workspaceService.userAccessLevel
+              this.workspaceService.userAccessLevel()
             ),
             directDownloadUrl: this.backendService.getDirectDownloadLink(this.workspaceService.selectedWorkspaceId),
             sharedParameters: this.sharedParameters

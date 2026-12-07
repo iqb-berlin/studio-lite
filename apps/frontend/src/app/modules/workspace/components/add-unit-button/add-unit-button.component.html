@@ -1,4 +1,4 @@
-@if (workspaceService.userAccessLevel >= AccessLevel.Maintainer) {
+@if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer) {
   <button mat-button
           [style.width.%]="100"
           [matMenuTriggerFor]="menuNew"

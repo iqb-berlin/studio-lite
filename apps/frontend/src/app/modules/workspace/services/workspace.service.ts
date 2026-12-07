@@ -73,7 +73,9 @@ export class WorkspaceService {
   private readonly unitListState = signal<{ [key: string]: UnitInListDto[] }>({});
   readonly units = this.unitListState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
-  private _userAccessLevel = new BehaviorSubject<AccessLevel>(AccessLevel.Guest);
+  private readonly userAccessLevelState = signal(AccessLevel.Guest);
+  /** The user's level in the workspace loaded last: set when its data arrives, never reset. */
+  readonly userAccessLevel = this.userAccessLevelState.asReadonly();
 
   get isWorkspaceGroupAdmin(): boolean {
     return this._isWorkspaceGroupAdmin.getValue();
@@ -85,18 +87,6 @@ export class WorkspaceService {
 
   get isWorkspaceGroupAdmin$(): Observable<boolean> {
     return this._isWorkspaceGroupAdmin.asObservable();
-  }
-
-  get userAccessLevel(): AccessLevel {
-    return this._userAccessLevel.getValue();
-  }
-
-  set userAccessLevel(value: AccessLevel) {
-    this._userAccessLevel.next(value);
-  }
-
-  get userAccessLevel$(): Observable<AccessLevel> {
-    return this._userAccessLevel.asObservable();
   }
 
   private readonly lastChangesState = signal<UnitLastChanges>({});
@@ -159,6 +149,10 @@ export class WorkspaceService {
   /** Marks the settings as the workspace's stored ones, or as the defaults it is entered with. */
   setSettingsLoaded(loaded: boolean): void {
     this.settingsLoadedState.set(loaded);
+  }
+
+  setUserAccessLevel(level: AccessLevel): void {
+    this.userAccessLevelState.set(level);
   }
 
   /** Counts a save of the workspace settings as under way, until `endSettingsSave` ends it. */

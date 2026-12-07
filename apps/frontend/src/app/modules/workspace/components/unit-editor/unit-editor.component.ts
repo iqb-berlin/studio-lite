@@ -44,7 +44,7 @@ export class UnitEditorComponent extends VeronaModuleDirective {
   private static readonly ROLE_IN_CAPITALS_FROM = 5;
 
   private role(): string {
-    const role = new RolePipe().transform(this.workspaceService.userAccessLevel);
+    const role = new RolePipe().transform(this.workspaceService.userAccessLevel());
     return this.editorApiVersion >= UnitEditorComponent.ROLE_IN_CAPITALS_FROM ? role.toUpperCase() : role;
   }
 

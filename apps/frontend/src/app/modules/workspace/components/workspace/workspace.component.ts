@@ -167,7 +167,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     this.workspaceService.setWorkspaceGroupStates();
     this.workspaceService.loadRichNoteTags();
 
-    this.workspaceService.userAccessLevel = workspace.userAccessLevel;
+    this.workspaceService.setUserAccessLevel(workspace.userAccessLevel);
     this.workspaceService.isWorkspaceGroupAdmin =
       this.appService.isWorkspaceGroupAdmin(this.workspaceService.selectedWorkspaceId);
     this.moduleService.loadList();

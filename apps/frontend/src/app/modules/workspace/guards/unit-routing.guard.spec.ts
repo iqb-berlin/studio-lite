@@ -1,3 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+import { signal, WritableSignal } from '@angular/core';
 import {
   BehaviorSubject, firstValueFrom, Observable, of
 } from 'rxjs';
@@ -26,7 +28,7 @@ describe('UnitRoutingCanDeactivateGuard', () => {
   let confirmDialog: { open: jest.Mock<DialogRefLike, [unknown, DialogConfig]> };
   let snackBar: { open: jest.Mock<void, [string, string, { duration: number }]> };
   let workspaceService: {
-    userAccessLevel: number;
+    userAccessLevel: WritableSignal<AccessLevel>;
     isValidFormKey: BehaviorSubject<boolean>;
     unitKeyRefused: jest.Mock<boolean, []>;
     saveUnitData: jest.Mock<Promise<boolean>, []>;
@@ -64,7 +66,7 @@ describe('UnitRoutingCanDeactivateGuard', () => {
       open: jest.fn()
     };
     workspaceService = {
-      userAccessLevel: 2,
+      userAccessLevel: signal(AccessLevel.Developer),
       isValidFormKey: new BehaviorSubject<boolean>(true),
       unitKeyRefused: jest.fn(() => false),
       saveUnitData: jest.fn(async () => true)
@@ -92,7 +94,7 @@ describe('UnitRoutingCanDeactivateGuard', () => {
   });
 
   it('allows navigation when access level is too low', async () => {
-    workspaceService.userAccessLevel = 1;
+    workspaceService.userAccessLevel.set(AccessLevel.Commenter);
 
     await expect(getResult()).resolves.toBe(true);
     expect(confirmDialog.open).not.toHaveBeenCalled();

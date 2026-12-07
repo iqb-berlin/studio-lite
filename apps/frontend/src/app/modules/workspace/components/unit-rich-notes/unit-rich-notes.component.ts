@@ -1,14 +1,15 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  Component, OnDestroy, OnInit, signal
+  Component, computed, OnDestroy, OnInit, signal
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {
-  combineLatest, map, Subject, switchMap, takeUntil
+  combineLatest, Subject, switchMap, takeUntil
 } from 'rxjs';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -52,13 +53,17 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   notes: UnitRichNoteDto[] = [];
   displayNodes: RichNoteNode[] = [];
   unitItems: UnitItemDto[] = [];
-  canWrite = false;
   isLoading = true;
   private readonly notesNotLoadedState = signal(false);
   readonly notesNotLoaded = this.notesNotLoadedState.asReadonly();
   private readonly destroyed = signal(false);
 
   private ngUnsubscribe = new Subject<void>();
+
+  private readonly isGroupAdmin = toSignal(this.workspaceService.isWorkspaceGroupAdmin$, { initialValue: false });
+  readonly canWrite = computed(
+    () => this.workspaceService.userAccessLevel() >= AccessLevel.Developer || this.isGroupAdmin()
+  );
 
   constructor(
     public workspaceService: WorkspaceService,
@@ -69,15 +74,6 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    combineLatest([this.workspaceService.userAccessLevel$, this.workspaceService.isWorkspaceGroupAdmin$])
-      .pipe(
-        takeUntil(this.ngUnsubscribe),
-        map(([level, isAdmin]) => level >= AccessLevel.Developer || isAdmin)
-      )
-      .subscribe(canWrite => {
-        this.canWrite = canWrite;
-      });
-
     combineLatest([
       this.workspaceService.selectedUnit$,
       this.workspaceService.richNoteTags$
@@ -164,7 +160,7 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   }
 
   openNoteDialog(note?: UnitRichNoteDto, preSelectedTagId?: string): void {
-    if (!this.canWrite) return;
+    if (!this.canWrite()) return;
 
     let availableTags = this.workspaceService.richNoteTags;
     if (preSelectedTagId) {
@@ -275,7 +271,7 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   }
 
   deleteNote(noteId: number): void {
-    if (!this.canWrite) return;
+    if (!this.canWrite()) return;
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '400px',

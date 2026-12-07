@@ -1,8 +1,9 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal, WritableSignal } from '@angular/core';
 import { of, BehaviorSubject, NEVER } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { UnitEditorComponent } from './unit-editor.component';
@@ -19,6 +20,7 @@ describe('UnitEditorComponent', () => {
 
   let backendServiceMock: jest.Mocked<WorkspaceBackendService>;
   let workspaceServiceMock: WorkspaceService;
+  let userAccessLevel: WritableSignal<AccessLevel>;
   let unitStoresMock: { definitionStore: jest.Mock; propertiesStore: jest.Mock; loadDefinitionStore: jest.Mock };
   let moduleServiceMock: ModuleService;
   let appServiceMock: AppService;
@@ -29,9 +31,10 @@ describe('UnitEditorComponent', () => {
       getDirectDownloadLink: jest.fn().mockReturnValue('link')
     } as unknown as jest.Mocked<WorkspaceBackendService>;
 
+    userAccessLevel = signal(AccessLevel.Guest);
     workspaceServiceMock = {
       selectedWorkspaceId: 1,
-      userAccessLevel: 0,
+      userAccessLevel: userAccessLevel.asReadonly(),
       selectedUnit$: new BehaviorSubject<number>(1)
     } as unknown as WorkspaceService;
 
@@ -337,14 +340,14 @@ describe('UnitEditorComponent', () => {
 
     // Editor spec 5.0 writes the role in capitals (#2065).
     it.each([
-      [4, 1, 'commenter'],
-      [5, 1, 'COMMENTER'],
-      [5, 4, 'SUPER']
+      [4, AccessLevel.Commenter, 'commenter'],
+      [5, AccessLevel.Commenter, 'COMMENTER'],
+      [5, AccessLevel.Super, 'SUPER']
     ])('should give an editor of version %s the access level %s as the role %s', (version, accessLevel, role) => {
       const target = { postMessage: jest.fn() };
       component.postMessageTarget = target as never;
       component.editorApiVersion = version;
-      workspaceServiceMock.userAccessLevel = accessLevel;
+      userAccessLevel.set(accessLevel);
 
       component.postStore(store);
 
