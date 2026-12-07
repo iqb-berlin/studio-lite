@@ -1,13 +1,13 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  forkJoin, Observable, of, ReplaySubject
+  defer, EMPTY, forkJoin, fromEvent, Observable, of, ReplaySubject, timer
 } from 'rxjs';
 import {
-  finalize, map, shareReplay, skip, switchMap, tap
+  distinctUntilChanged, finalize, map, shareReplay, skip, startWith, switchMap, tap
 } from 'rxjs/operators';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
-import { AccessLevel } from '@studio-lite/shared-code';
+import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { UnitLockAnswer, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
 
@@ -17,8 +17,7 @@ import { WorkspaceService } from './workspace.service';
  *
  * A unit opens for reading. Whoever may write takes the lock to edit it, and gives it back when the
  * editing ends or the unit is left. The locks are asked for when a unit is opened, when the unit list is
- * loaded and when a list to choose units from opens, not polled: what another session did meanwhile shows
- * when the lock is asked for.
+ * loaded and when a list to choose units from opens, and every minute while the workspace is open (#2406).
  */
 @Injectable({
   providedIn: 'root'
@@ -113,6 +112,25 @@ export class UnitLockService {
           ...locks.filter(lock => !lock.ownSession && !own.some(ownLock => ownLock.unitId === lock.unitId))
         ]);
       });
+  }
+
+  /**
+   * Asks which units other sessions edit, every minute while the workspace is open and the tab is visible
+   * (#2406): the lock in the unit list comes and goes without a click. A hidden tab does not ask, and asks
+   * at once when it is shown again; the locks were just asked for when the workspace opened. The question
+   * runs in the background, so an open tab keeps neither its session nor its lock alive by asking.
+   */
+  pollLocks(): Observable<void> {
+    return defer(() => fromEvent(document, 'visibilitychange').pipe(
+      map(() => document.visibilityState === 'visible'),
+      startWith(document.visibilityState === 'visible'),
+      distinctUntilChanged(),
+      switchMap((visible, index) => {
+        if (!visible) return EMPTY;
+        return timer(index === 0 ? UNIT_LOCKS_POLL_INTERVAL_MS : 0, UNIT_LOCKS_POLL_INTERVAL_MS);
+      }),
+      map(() => this.refreshLocks())
+    ));
   }
 
   /**

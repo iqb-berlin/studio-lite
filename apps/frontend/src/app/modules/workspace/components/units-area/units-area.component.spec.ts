@@ -35,10 +35,12 @@ describe('UnitsAreaComponent', () => {
   let unitLockMock: {
     openUnit: jest.Mock;
     leaveWorkspace: jest.Mock;
+    pollLocks: () => Subject<void>;
     editing: WritableSignal<boolean>;
     locksLoaded: WritableSignal<boolean>;
   };
   let lockEnds: Subject<void>;
+  let lockPolls: Subject<void>;
 
   @Component({ selector: 'studio-lite-unit-save-button', template: '', standalone: true })
   class MockUnitSaveButtonComponent {}
@@ -75,9 +77,11 @@ describe('UnitsAreaComponent', () => {
   beforeEach(async () => {
     paramsSubject = new BehaviorSubject<Params>({});
     lockEnds = new Subject<void>();
+    lockPolls = new Subject<void>();
     unitLockMock = {
       openUnit: jest.fn(() => of(undefined)),
       leaveWorkspace: jest.fn(),
+      pollLocks: () => lockPolls,
       editing: signal(false),
       locksLoaded: signal(true)
     };
@@ -178,6 +182,14 @@ describe('UnitsAreaComponent', () => {
     fixture.destroy();
 
     expect(lockEnds.observed).toBe(false);
+  });
+
+  it('should ask which units others edit for as long as the workspace is open (#2406)', () => {
+    expect(lockPolls.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(lockPolls.observed).toBe(false);
   });
 
   // A unit opens for reading; whoever may write starts editing it from the bar (#87).
