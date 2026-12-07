@@ -9,16 +9,17 @@ import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 // holds its lock meanwhile; another session holding the unit is named in a dialog (#87, #2385). The
 // editing ends without the user ending it after 30 minutes without input, or when the server refuses a
 // change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
-// for deleting, moving, submitting or returning (#2387). The API itself -- who may take a lock, 423,
-// release -- is checked in e2e/api/api-unit-lock.
+// for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
+// The API itself -- who may take a lock, 423, release -- is checked in e2e/api/api-unit-lock.
 describe('Editing a unit', () => {
   // one unit each for the tests that leave it held by another session
-  const units = ['EDIT1', 'EDIT2', 'EDIT3', 'EDIT4'];
+  const units = ['EDIT1', 'EDIT2', 'EDIT3', 'EDIT4', 'EDIT5'];
   let wsId = '';
   let unitId = '';
   let lostUnitId = '';
   let expiredUnitId = '';
   let markedUnitId = '';
+  let polledUnitId = '';
 
   const openUnit = (id = unitId) => {
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${id}/properties`).as('loadProps');
@@ -51,7 +52,7 @@ describe('Editing a unit', () => {
         });
       });
       cy.then(() => {
-        [unitId, lostUnitId, expiredUnitId, markedUnitId] = ids;
+        [unitId, lostUnitId, expiredUnitId, markedUnitId, polledUnitId] = ids;
       });
     });
   });
@@ -145,6 +146,35 @@ describe('Editing a unit', () => {
       .should((locks: { unitId: number }[]) => {
         expect(locks.map(lock => lock.unitId)).not.to.include(Number(expiredUnitId));
       });
+  });
+
+  // The list asks every minute, and at once when the tab is shown again: that is the way taken here, as a held
+  // clock trips the timers of rxjs. The minute itself is checked in unit-lock.service.spec.
+  it('marks a unit in the list once another session edits it, and unmarks it once it is given back', () => {
+    const showTabAgain = () => cy.document().then(doc => {
+      ['hidden', 'visible'].forEach(state => {
+        Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
+        doc.dispatchEvent(new Event('visibilitychange'));
+      });
+    });
+    openUnit();
+    const lockInTheList = () => cy.contains('studio-lite-unit-table mat-row', 'EDIT5')
+      .find('[data-cy="unit-table-lock"]');
+    lockInTheList().should('not.exist');
+
+    cy.loginAPI(standardUser.username, standardUser.password).then(session => {
+      expect(session.status, 'login of the other session').to.equal(201);
+      const token = session.body.accessToken;
+      cy.requestWorkspaceAPI('POST', `${wsId}/units/${polledUnitId}/lock`, token)
+        .its('status').should('equal', 201);
+      showTabAgain();
+      lockInTheList().should('exist');
+
+      cy.requestWorkspaceAPI('DELETE', `${wsId}/units/${polledUnitId}/lock`, token)
+        .its('status').should('equal', 200);
+      showTabAgain();
+      lockInTheList().should('not.exist');
+    });
   });
 
   it('marks a unit another session edits in the lists, and keeps it out of a deletion and its items', () => {

@@ -47,6 +47,10 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
     this.unitLockEnd.watch()
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe();
+    // the units others edit are marked in the list without a click (#2406)
+    this.unitLock.pollLocks()
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe();
     this.route.params
       .pipe(
         map(params => {

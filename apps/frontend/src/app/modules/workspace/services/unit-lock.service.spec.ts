@@ -1,9 +1,9 @@
 import { signal, WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
-import { AccessLevel } from '@studio-lite/shared-code';
+import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { UnitLockService } from './unit-lock.service';
 import { WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
@@ -202,5 +202,73 @@ describe('UnitLockService', () => {
     loadUnitList();
 
     expect(service.locks()).toEqual([lock(8, true)]);
+  });
+
+  // #2406: the lock in the unit list comes and goes without a click
+  describe('while the workspace is open', () => {
+    let visibility: DocumentVisibilityState;
+
+    const show = (state: DocumentVisibilityState) => {
+      visibility = state;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    beforeEach(() => {
+      visibility = 'visible';
+      jest.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('should ask which units others edit every minute, not at once', fakeAsync(() => {
+      open(7, [lock(7, true)]);
+      backend.getUnitLocks.mockReturnValue(of([lock(8, false)]));
+      backend.getUnitLocks.mockClear();
+      const polling = service.pollLocks().subscribe();
+
+      tick(UNIT_LOCKS_POLL_INTERVAL_MS - 1);
+      expect(backend.getUnitLocks).not.toHaveBeenCalled();
+      tick(1);
+      expect(service.locks()).toEqual([lock(7, true), lock(8, false)]);
+      tick(UNIT_LOCKS_POLL_INTERVAL_MS);
+      expect(backend.getUnitLocks).toHaveBeenCalledTimes(2);
+
+      polling.unsubscribe();
+      tick(UNIT_LOCKS_POLL_INTERVAL_MS);
+      expect(backend.getUnitLocks).toHaveBeenCalledTimes(2);
+    }));
+
+    it('should not ask while the tab is hidden, and ask at once when it is shown again', fakeAsync(() => {
+      open(7, []);
+      backend.getUnitLocks.mockClear();
+      const polling = service.pollLocks().subscribe();
+
+      show('hidden');
+      tick(2 * UNIT_LOCKS_POLL_INTERVAL_MS);
+      expect(backend.getUnitLocks).not.toHaveBeenCalled();
+
+      show('visible');
+      tick();
+      expect(backend.getUnitLocks).toHaveBeenCalledTimes(1);
+      tick(UNIT_LOCKS_POLL_INTERVAL_MS);
+      expect(backend.getUnitLocks).toHaveBeenCalledTimes(2);
+
+      polling.unsubscribe();
+    }));
+
+    it('should not ask in a tab opened hidden until it is shown', fakeAsync(() => {
+      visibility = 'hidden';
+      open(7, []);
+      backend.getUnitLocks.mockClear();
+      const polling = service.pollLocks().subscribe();
+
+      tick(2 * UNIT_LOCKS_POLL_INTERVAL_MS);
+      expect(backend.getUnitLocks).not.toHaveBeenCalled();
+      show('visible');
+      tick();
+      expect(backend.getUnitLocks).toHaveBeenCalledTimes(1);
+
+      polling.unsubscribe();
+    }));
   });
 });
