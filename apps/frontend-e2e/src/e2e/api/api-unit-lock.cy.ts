@@ -3,10 +3,11 @@ import {
   AccessLevel, secondaryUser, standardUser, UnitData
 } from '../../support/testData';
 import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
+import { sessionIdOf } from '../../support/util-api';
 
 // The edit lock of a unit (#87, #2383): one session at a time holds it. Two logins of the same person are
-// two sessions and lock each other out. The expiry after 30 minutes of inactivity is left to the unit tests:
-// a spec cannot wait that long.
+// two sessions and lock each other out. After 30 minutes without activity of its holder another session may
+// take it: the spec moves the holder's last activity back instead of waiting.
 describe('The edit lock of a unit', () => {
   const unit: UnitData = { shortname: 'L2383', name: 'Gesperrt', group: '' };
   const ids = { wsId: '', unitId: '' };
@@ -95,5 +96,22 @@ describe('The edit lock of a unit', () => {
   it('should be free once its holder logs out', () => {
     cy.logoutAPI(sessions.second.accessToken, sessions.second.refreshToken).its('status').should('equal', 201);
     takeLock('first').its('status').should('equal', 201);
+  });
+
+  it('should go to another session only once its holder has been inactive for 30 minutes', () => {
+    const idleFirst = (minutes: number) => cy
+      .task('idleSession', { sessionId: sessionIdOf(sessions.first.accessToken), minutes })
+      .should('equal', 1);
+    // the token of the new login is read once it has come
+    login('second', standardUser).then(() => {
+      idleFirst(29);
+      takeLock('second').its('status').should('equal', 423);
+      idleFirst(31);
+      takeLock('second').then(resp => {
+        expect(resp.status).to.equal(201);
+        expect(resp.body).to.include({ unitId: Number(ids.unitId), ownSession: true });
+      });
+      takeLock('first').its('status').should('equal', 423);
+    });
   });
 });

@@ -17,11 +17,8 @@ const cypressJsonConfig = {
   supportFile: 'src/support/e2e.ts'
 };
 
-/**
- * Empties what a spec builds: users, workspace groups with all they hold, resource packages and the
- * defaults naming them. Modules, other settings and metadata profiles stay.
- */
-async function resetDatabase(): Promise<null> {
+/** A connection to the database the API under test uses; the caller ends it. */
+async function connectDatabase(): Promise<Client> {
   // Destructured instead of accessed: process.env is an index signature,
   // so tsconfig's noPropertyAccessFromIndexSignature forbids the dot while
   // eslint's dot-notation forbids the bracket -- destructuring is the one
@@ -39,7 +36,15 @@ async function resetDatabase(): Promise<null> {
   });
 
   await client.connect();
+  return client;
+}
 
+/**
+ * Empties what a spec builds: users, workspace groups with all they hold, resource packages and the
+ * defaults naming them. Modules, other settings and metadata profiles stay.
+ */
+async function resetDatabase(): Promise<null> {
+  const client = await connectDatabase();
   try {
     await client.query(
       'TRUNCATE TABLE  "public"."resource_package" RESTART IDENTITY;'
@@ -60,6 +65,24 @@ async function resetDatabase(): Promise<null> {
   }
 
   return null;
+}
+
+/**
+ * Moves a session's last activity back by the given minutes, as if its user had left the browser
+ * alone: a spec cannot wait for a session to become inactive (#2383). Answers how many sessions it moved.
+ */
+async function idleSession({ sessionId, minutes }: { sessionId: string; minutes: number }): Promise<number> {
+  const client = await connectDatabase();
+  try {
+    const result = await client.query(
+      'UPDATE "public"."user_session" SET "last_activity" = NOW() - make_interval(mins => $2) ' +
+      'WHERE "session_id" = $1;',
+      [sessionId, minutes]
+    );
+    return result.rowCount ?? 0;
+  } finally {
+    await client.end();
+  }
 }
 
 /**
@@ -114,7 +137,7 @@ export default defineConfig({
         }
         return launchOptions;
       });
-      on('task', { resetDatabase, zipEntryText });
+      on('task', { resetDatabase, idleSession, zipEntryText });
       // Before each spec the hook in support/e2e.ts resets (#2028), so the last spec's data would
       // stay after the run. `cypress open` does not fire this event: there the state stays to be
       // looked at, and the next spec resets it anyway. A failed reset is only reported, as the tests
