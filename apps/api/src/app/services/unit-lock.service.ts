@@ -1,0 +1,152 @@
+import {
+  HttpException, Injectable, NotFoundException, UnauthorizedException
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, QueryFailedError, Repository } from 'typeorm';
+import { UnitLockDto } from '@studio-lite-lib/api-dto';
+import { SESSION_ENDED_MESSAGE } from '@studio-lite/shared-code';
+import { UnitLock } from '../entities/unit-lock.entity';
+import UserSession from '../entities/user-session.entity';
+import User from '../entities/user.entity';
+import Unit from '../entities/unit.entity';
+import { ACTIVE_THRESHOLD_MS } from '../app.constants';
+import { UnitLockedException } from '../exceptions/unit-locked.exception';
+import { userDisplayName } from '../utils/user-display-name';
+
+/** Postgres `foreign_key_violation`. */
+const FOREIGN_KEY_VIOLATION = '23503';
+
+/**
+ * The edit lock of a unit (#87): which session may change it.
+ *
+ * A lock belongs to the session that took it until that session gives it back or another one takes it.
+ * Another session may take it only once the holder has been inactive for longer than the active phase
+ * of a session -- the same 30 minutes after which a session counts as no longer active, measured from
+ * the session's last interaction (`UserSession.lastActivity`, which input in the hosted editor keeps
+ * up as well). No ping and no farewell from the browser is involved: a browser cannot report reliably
+ * that it is gone (see the "Stand" comment of #87).
+ *
+ * Measuring the expiry only when someone else wants the unit leaves no gap between the browser's clock
+ * and the server's: the holder can still save after its 30 minutes, as long as nobody has taken the unit.
+ */
+@Injectable()
+export class UnitLockService {
+  constructor(
+    @InjectRepository(UnitLock)
+    private unitLockRepository: Repository<UnitLock>,
+    @InjectRepository(UserSession)
+    private userSessionRepository: Repository<UserSession>,
+    @InjectRepository(User)
+    private usersRepository: Repository<User>
+  ) {}
+
+  /**
+   * Takes the lock of the unit for the session, or confirms that the session holds it already. Throws
+   * {@link UnitLockedException} with the holder when another session holds it and is still active.
+   *
+   * A second round covers a race lost to a session that gave the unit back at once: the unit is free
+   * again, and the asking session is not to be told otherwise.
+   */
+  async acquire(unitId: number, userId: number, sessionId: string): Promise<UnitLockDto> {
+    const lock = await this.takeOrRead(unitId, userId, sessionId) ??
+      await this.takeOrRead(unitId, userId, sessionId);
+    if (!lock) throw new NotFoundException(`Unit ${unitId} has no lock`);
+    if (lock.sessionId !== sessionId) {
+      throw new UnitLockedException(await this.toDto(lock, sessionId));
+    }
+    return this.toDto(lock, sessionId);
+  }
+
+  /** Takes the lock if it is free or its holder inactive, and reads back who holds it now. */
+  private async takeOrRead(unitId: number, userId: number, sessionId: string): Promise<UnitLock | null> {
+    const current = await this.unitLockRepository.findOne({ where: { unitId } });
+    if (current?.sessionId === sessionId) return current;
+    if (current) {
+      if (await this.isActive(current)) return current;
+      // Conditional on the holder, so that a lock taken by a third session in the meantime stays.
+      await this.unitLockRepository.delete({ unitId, sessionId: current.sessionId });
+    }
+    // Two sessions taking a free unit at once: the primary key lets one row in, the other is dropped
+    // and its session is told who got the unit.
+    try {
+      await this.unitLockRepository
+        .createQueryBuilder()
+        .insert()
+        .values({
+          unitId, userId, sessionId, acquiredAt: new Date()
+        })
+        .orIgnore()
+        .execute();
+    } catch (error) {
+      throw UnitLockService.refusalOfMissingRow(error, unitId) ?? error;
+    }
+    return this.unitLockRepository.findOne({ where: { unitId } });
+  }
+
+  /**
+   * The unit or the session went away between the guards and the insert, and the foreign key refused
+   * the row: answered as if the guards had seen it, not with a 500.
+   */
+  private static refusalOfMissingRow(error: unknown, unitId: number): HttpException | undefined {
+    const driverError = error instanceof QueryFailedError ?
+      error.driverError as { code?: string, constraint?: string } | undefined :
+      undefined;
+    if (driverError?.code !== FOREIGN_KEY_VIOLATION) return undefined;
+    return driverError.constraint === 'fk_unit_lock_user_session' ?
+      new UnauthorizedException(SESSION_ENDED_MESSAGE) :
+      new NotFoundException(`Unit ${unitId} not found`);
+  }
+
+  /** Gives the lock back. Only the session that holds it can; for any other this does nothing. */
+  async release(unitId: number, sessionId: string): Promise<void> {
+    await this.unitLockRepository.delete({ unitId, sessionId });
+  }
+
+  /**
+   * The locks of the units of a workspace that count: the session's own, and those of other sessions
+   * that are still active. A lock whose holder has been inactive too long is left out, since anyone
+   * may take it.
+   */
+  async listForWorkspace(workspaceId: number, sessionId: string): Promise<UnitLockDto[]> {
+    const locks = await this.unitLockRepository
+      .createQueryBuilder('lock')
+      .innerJoin(Unit, 'unit', 'unit.id = lock.unitId')
+      .where('unit.workspaceId = :workspaceId', { workspaceId })
+      .getMany();
+    if (!locks.length) return [];
+    const sessions = await this.userSessionRepository.find({
+      where: { sessionId: In(locks.map(lock => lock.sessionId)) }
+    });
+    const counting = locks.filter(lock => lock.sessionId === sessionId ||
+      UnitLockService.isActiveSession(sessions.find(session => session.sessionId === lock.sessionId)));
+    const users = await this.usersRepository.find({
+      where: { id: In([...new Set(counting.map(lock => lock.userId))]) }
+    });
+    return counting.map(lock => UnitLockService.dto(lock, sessionId, users.find(user => user.id === lock.userId)));
+  }
+
+  private async isActive(lock: UnitLock): Promise<boolean> {
+    const session = await this.userSessionRepository.findOne({
+      where: { userId: lock.userId, sessionId: lock.sessionId }
+    });
+    return UnitLockService.isActiveSession(session);
+  }
+
+  private static isActiveSession(session: UserSession | null | undefined): boolean {
+    return !!session && session.lastActivity.getTime() >= Date.now() - ACTIVE_THRESHOLD_MS;
+  }
+
+  private async toDto(lock: UnitLock, sessionId: string): Promise<UnitLockDto> {
+    const user = await this.usersRepository.findOne({ where: { id: lock.userId } });
+    return UnitLockService.dto(lock, sessionId, user);
+  }
+
+  private static dto(lock: UnitLock, sessionId: string, user: User | null | undefined): UnitLockDto {
+    return {
+      unitId: lock.unitId,
+      userName: user ? userDisplayName(user) : '',
+      acquiredAt: lock.acquiredAt,
+      ownSession: lock.sessionId === sessionId
+    };
+  }
+}

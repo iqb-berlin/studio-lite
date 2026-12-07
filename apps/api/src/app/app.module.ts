@@ -49,6 +49,9 @@ import ReviewUnit from './entities/review-unit.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { UsedRefreshToken } from './entities/used-refresh-token.entity';
 import UserSession from './entities/user-session.entity';
+import { UnitLock } from './entities/unit-lock.entity';
+import { UnitLockService } from './services/unit-lock.service';
+import { WorkspaceUnitLockController } from './controllers/workspace-unit-lock.controller';
 import { ResourcePackageService } from './services/resource-package.service';
 import { UsersService } from './services/users.service';
 import { WorkspaceService } from './services/workspace.service';
@@ -131,6 +134,7 @@ const ENTITIES = [
   RefreshToken,
   UsedRefreshToken,
   UserSession,
+  UnitLock,
   UnitItem,
   UnitItemMetadata,
   UnitMetadata,
@@ -219,6 +223,7 @@ const ENTITIES = [
     WorkspaceUnitController,
     WorkspaceUnitCommentController,
     WorkspaceUnitRichNoteController,
+    WorkspaceUnitLockController,
     WorkspaceReviewController,
     ReviewController,
     ReviewUnitController,
@@ -257,6 +262,7 @@ const ENTITIES = [
     UnitService,
     UnitCommentService,
     UnitRichNoteService,
+    UnitLockService,
     ItemRichNoteService,
     MetadataProfileService,
     ItemCommentService,
