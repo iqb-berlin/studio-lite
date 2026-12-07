@@ -57,4 +57,12 @@ describe('Workspace Unit Move & Copy Operations', () => {
     cy.visitWs(primaryWorkspace);
     cy.contains(moveCopyUnits.copyTarget.shortname).should('exist');
   });
+
+  // #2388: reported as an incomplete submission. The copy above put the unit into both workspaces.
+  it('reports a unit whose key the target workspace has as an incomplete move', () => {
+    moveUnit(primaryWorkspace, secondaryWorkspace, moveCopyUnits.copyTarget);
+
+    cy.get('studio-lite-request-message h1').should('contain.text', 'Aufgaben verschieben - unvollständig');
+    cy.get('studio-lite-request-message').should('contain.text', moveCopyUnits.copyTarget.shortname);
+  });
 });

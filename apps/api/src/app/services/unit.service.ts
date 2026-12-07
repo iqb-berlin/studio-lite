@@ -85,6 +85,13 @@ type ReportMessage = RequestReportDto['messages'][number];
 /** Moving units into another workspace: submitting them to its drop box, returning them, or moving them. */
 export type MoveAction = 'submit' | 'return' | 'moveTo';
 
+/** What the studio names a report on moving units by: an incomplete move was called a submission (#2388). */
+const MOVE_REPORT_SOURCES: Record<MoveAction, string> = {
+  submit: 'unit-submit',
+  return: 'unit-return-submitted',
+  moveTo: 'unit-patch-workspace'
+};
+
 /** The workspace units are moved into, read once for all of them (#2334). */
 type MoveTarget = Pick<Workspace, 'id' | 'groupId' | 'settings'>;
 
@@ -924,7 +931,7 @@ export class UnitService {
       // with the same one (#2335).
       return this.moveUnit(unitId, source, workspaceId, 'return');
     });
-    return { source: 'unit-return-submitted', messages };
+    return { source: MOVE_REPORT_SOURCES.return, messages };
   }
 
   private async notMoved(unitId: number, messageKey: string): Promise<ReportMessage[]> {
@@ -1015,7 +1022,7 @@ export class UnitService {
         keys.get(Number(unitId)),
         () => this.moveUnit(unitId, target, workspaceId, action, groupChange)
       )));
-    return { source: 'unit-submit', messages };
+    return { source: MOVE_REPORT_SOURCES[action], messages };
   }
 
   /**
