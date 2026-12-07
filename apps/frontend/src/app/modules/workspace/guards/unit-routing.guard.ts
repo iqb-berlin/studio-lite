@@ -33,7 +33,7 @@ export class UnitRoutingCanDeactivateGuard {
   ) { }
 
   canDeactivate(): Observable<boolean> | Promise<boolean> | boolean {
-    if (this.unitStores.changed() && this.workspaceService.userAccessLevel >= AccessLevel.Developer) {
+    if (this.unitStores.changed() && this.workspaceService.userAccessLevel() >= AccessLevel.Developer) {
       const isValid = this.workspaceService.isValidFormKey.value;
       const hasWarning = !isValid;
       const content = isValid ?

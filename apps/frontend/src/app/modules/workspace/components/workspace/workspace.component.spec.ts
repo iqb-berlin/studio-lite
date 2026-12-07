@@ -11,12 +11,13 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Observable, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { AuthDataDto, UserWorkspaceFullDto, WorkspaceSettingsDto } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { WorkspaceComponent } from './workspace.component';
 import { AppConfig } from '../../../../classes/app-config.class';
 import { AppService } from '../../../../services/app.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { ModuleService } from '../../../../services/module.service';
-import { WorkspaceService } from '../../services/workspace.service';
+import { NO_RIGHTS_HOLDER, RightsHolder, WorkspaceService } from '../../services/workspace.service';
 import { UnitDataAreaComponent } from '../unit-data-area/unit-data-area.component';
 import { UnitsAreaComponent } from '../units-area/units-area.component';
 import { SplitterPaneComponent } from '../../../splitter/components/splitter-pane/splitter-pane.component';
@@ -66,6 +67,12 @@ class MockWorkspaceService {
   setWorkspaceGroupStates = jest.fn();
   loadRichNoteTags = jest.fn();
   setSettingsLoaded = jest.fn();
+  setUserAccessLevel = jest.fn();
+  // what the service still holds of the workspace open before
+  isWorkspaceGroupAdmin = true;
+  selectedWorkspaceId = 0;
+  rightsHeldFor = signal<RightsHolder>(NO_RIGHTS_HOLDER);
+  setRightsHeldFor = (holder: RightsHolder) => this.rightsHeldFor.set(holder);
   setDropBox = jest.fn();
   hiddenRoutes = signal<string[]>([]);
   settingsSaving = signal(false);
@@ -87,9 +94,11 @@ describe('WorkspaceComponent', () => {
   const configure = async (
     url: string,
     {
-      userId = 1, workspace = loadedWorkspace, answer = of(workspace), settingsSaving = false
+      userId = 1, workspace = loadedWorkspace, answer = of(workspace), settingsSaving = false,
+      heldFor = NO_RIGHTS_HOLDER
     }: {
       userId?: number,
+      heldFor?: RightsHolder,
       workspace?: UserWorkspaceFullDto | null,
       answer?: Observable<UserWorkspaceFullDto | null>,
       settingsSaving?: boolean
@@ -99,6 +108,8 @@ describe('WorkspaceComponent', () => {
     appService = new MockAppService(userId);
     workspaceServiceMock = new MockWorkspaceService();
     workspaceServiceMock.settingsSaving.set(settingsSaving);
+    workspaceServiceMock.rightsHeldFor.set(heldFor);
+    workspaceServiceMock.selectedWorkspaceId = heldFor.workspaceId;
     appBackendService = createMock<AppBackendService>({
       getUserWorkspaceData: jest.fn().mockReturnValue(answer)
     });
@@ -182,6 +193,56 @@ describe('WorkspaceComponent', () => {
     await configure('/a/5/7/editor', { workspace: null });
 
     expect(jest.mocked(TestBed.inject(WorkspaceService).setSettingsLoaded).mock.calls).toEqual([[false], [true]]);
+  });
+
+  // Kept in the service, the rights of the workspace before stood until the next one's had arrived, and
+  // for good when they did not: buttons, menus and the editor's role went by them (#2379).
+  describe('the user\'s rights in the workspace', () => {
+    const setLevel = () => jest.mocked(TestBed.inject(WorkspaceService).setUserAccessLevel);
+
+    it('should be set before the workspace counts as loaded', async () => {
+      await configure('/a/5/7/editor', { workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Super } });
+      const service = TestBed.inject(WorkspaceService);
+
+      expect(setLevel()).toHaveBeenLastCalledWith(AccessLevel.Super);
+      expect(setLevel().mock.invocationCallOrder.at(-1))
+        .toBeLessThan(jest.mocked(service.setSettingsLoaded).mock.invocationCallOrder.at(-1) as number);
+    });
+
+    it('should be held for the user in the workspace once its data has arrived', async () => {
+      await configure('/a/5/7/editor');
+
+      expect(TestBed.inject(WorkspaceService).rightsHeldFor()).toEqual({ userId: 1, workspaceId: 5 });
+    });
+
+    it.each([
+      ['another workspace', { userId: 1, workspaceId: 4 }],
+      // logged out without a reload, the next user saw the buttons of the one before
+      ['the same workspace, held for another user', { userId: 2, workspaceId: 5 }]
+    ])('should be none while the data is on its way, entering %s', async (_case, heldFor) => {
+      await configure('/a/5/7/editor', { heldFor, answer: new Subject<UserWorkspaceFullDto>() });
+
+      expect(setLevel().mock.calls).toEqual([[AccessLevel.Guest]]);
+      expect(TestBed.inject(WorkspaceService).isWorkspaceGroupAdmin).toBe(false);
+    });
+
+    // The overview of a workspace and its units are built anew when going from one to the other: emptied,
+    // the rights showed the guest's view until the data had arrived again.
+    it('should stay while the same workspace\'s data is on its way again for the same user', async () => {
+      await configure('/a/5/7/editor', {
+        heldFor: { userId: 1, workspaceId: 5 }, answer: new Subject<UserWorkspaceFullDto>()
+      });
+
+      expect(setLevel()).not.toHaveBeenCalled();
+      expect(TestBed.inject(WorkspaceService).isWorkspaceGroupAdmin).toBe(true);
+    });
+
+    it('should be none when the workspace could not be loaded', async () => {
+      await configure('/a/5/7/editor', { heldFor: { userId: 1, workspaceId: 5 }, workspace: null });
+
+      expect(setLevel().mock.calls).toEqual([[AccessLevel.Guest]]);
+      expect(TestBed.inject(WorkspaceService).isWorkspaceGroupAdmin).toBe(false);
+    });
   });
 
   // The hidden-route guard took the settings of an earlier visit for current, and a late answer for a

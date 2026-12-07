@@ -9,11 +9,11 @@ import {
 } from 'rxjs';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
-import { compareText } from '@studio-lite/shared-code';
+import { AccessLevel, compareText } from '@studio-lite/shared-code';
 import { ModuleService } from '../../../../services/module.service';
 import { AppService } from '../../../../services/app.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
-import { WorkspaceService } from '../../services/workspace.service';
+import { NO_RIGHTS_HOLDER, WorkspaceService } from '../../services/workspace.service';
 import { UnitDataAreaComponent } from '../unit-data-area/unit-data-area.component';
 import { UnitsAreaComponent } from '../units-area/units-area.component';
 import { SplitterPaneComponent } from '../../../splitter/components/splitter-pane/splitter-pane.component';
@@ -83,8 +83,16 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.workspaceService.resetUnitList([]);
     const workspaceKey = 'ws';
-    this.workspaceService.selectedWorkspaceId = Number(this.route.snapshot.params[workspaceKey]);
+    const workspaceId = Number(this.route.snapshot.params[workspaceKey]);
     this.userId = this.appService.authData.userId;
+    const held = this.workspaceService.rightsHeldFor();
+    if (held.workspaceId !== workspaceId || held.userId !== this.userId) {
+      // the rights in the workspace before, or of the user logged out before, stood until this one's had
+      // arrived, and for good if they did not (#2379); the same user entering the same workspace again from
+      // one of its units keeps them meanwhile
+      this.forgetRights();
+    }
+    this.workspaceService.selectedWorkspaceId = workspaceId;
     if (this.userId === 0) {
       this.appService.authDataChanged
         .pipe(
@@ -127,7 +135,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
         if (wResponse) {
           this.initWorkspace(wResponse);
         } else {
-          // the defaults are all the settings there are: what waits for them must not wait forever
+          // the defaults are all the settings there are: what waits for them must not wait forever,
+          // and it goes on with no rights in the workspace, not with those of one before (#2379)
+          this.forgetRights();
           this.workspaceService.setSettingsLoaded(true);
           this.snackBar.open(
             this.translateService.instant('workspace.workspace-not-loaded'),
@@ -162,14 +172,17 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
           [...workspace.settings.unitGroups || []].sort(compareText)
       };
     }
+    // before the workspace counts as loaded: the editor and the schemer wait for that to send the role (#2379)
+    this.workspaceService.setUserAccessLevel(workspace.userAccessLevel);
+    this.workspaceService.isWorkspaceGroupAdmin =
+      this.appService.isWorkspaceGroupAdmin(this.workspaceService.selectedWorkspaceId);
+    this.workspaceService.setRightsHeldFor({
+      userId: this.appService.authData.userId, workspaceId: this.workspaceService.selectedWorkspaceId
+    });
     // stored or not, the settings are now the workspace's own, not the defaults it was entered with
     this.workspaceService.setSettingsLoaded(true);
     this.workspaceService.setWorkspaceGroupStates();
     this.workspaceService.loadRichNoteTags();
-
-    this.workspaceService.userAccessLevel = workspace.userAccessLevel;
-    this.workspaceService.isWorkspaceGroupAdmin =
-      this.appService.isWorkspaceGroupAdmin(this.workspaceService.selectedWorkspaceId);
     this.moduleService.loadList();
   }
 
@@ -179,5 +192,11 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     // The settings stay in the service, but they count as loaded only while this workspace is open: the
     // hidden-route guard took them for current when the workspace was opened again later (#2223).
     this.workspaceService.setSettingsLoaded(false);
+  }
+
+  private forgetRights(): void {
+    this.workspaceService.setUserAccessLevel(AccessLevel.Guest);
+    this.workspaceService.isWorkspaceGroupAdmin = false;
+    this.workspaceService.setRightsHeldFor(NO_RIGHTS_HOLDER);
   }
 }

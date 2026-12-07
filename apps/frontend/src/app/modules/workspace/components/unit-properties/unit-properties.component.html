@@ -168,7 +168,7 @@
                                     cdkTextareaAutosize
                                     cdkAutosizeMinRows="6"></textarea>
                         </mat-form-field>
-                        @if (workspaceService.userAccessLevel >= AccessLevel.Maintainer) {
+                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer) {
                           <button mat-raised-button
                                   (click)="deleteDeprecatedProperty('transcript')">
                             {{ 'delete' | translate }}
@@ -187,7 +187,7 @@
                                     cdkTextareaAutosize
                                     cdkAutosizeMinRows="6"></textarea>
                         </mat-form-field>
-                        @if (workspaceService.userAccessLevel >= AccessLevel.Maintainer) {
+                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer) {
                           <button mat-raised-button
                                   (click)="deleteDeprecatedProperty('reference')">
                             {{ 'delete' | translate }}

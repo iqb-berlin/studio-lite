@@ -1,11 +1,12 @@
 /* eslint-disable max-classes-per-file */
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   ComponentFixture, fakeAsync, TestBed, tick
 } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { Component, Input } from '@angular/core';
+import { Component, Input, signal } from '@angular/core';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
@@ -54,6 +55,8 @@ describe('UnitsAreaComponent', () => {
   beforeEach(async () => {
     paramsSubject = new BehaviorSubject<Params>({});
     workspaceServiceMock = {
+      // what the template compares the user's level against: none of these specs is about a level (#2379)
+      userAccessLevel: signal(AccessLevel.Guest),
       resetUnitData: jest.fn(),
       selectedUnit$: new BehaviorSubject<number>(0)
     } as unknown as WorkspaceService;
