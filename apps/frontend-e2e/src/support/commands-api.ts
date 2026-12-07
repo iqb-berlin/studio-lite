@@ -404,11 +404,11 @@ Cypress.Commands.add(
       },
       body: [
         {
-          accessLevel: `${l[0].access}`,
+          accessLevel: l[0].access,
           id: `${l[0].id}`
         },
         {
-          accessLevel: `${l[1].access}`,
+          accessLevel: l[1].access,
           id: `${l[1].id}`
         }
       ],

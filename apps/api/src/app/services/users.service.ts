@@ -28,6 +28,7 @@ import UserSession from '../entities/user-session.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { ACTIVE_THRESHOLD_MS, PASSIVE_THRESHOLD_MS } from '../app.constants';
 import { removeLocksWithoutWriteAccess } from '../utils/locks-without-write-access';
+import { assertAccessLevels } from '../utils/access-level';
 
 /**
  * The accounts, their assignments and what the admin list shows about them: who exists, who may
@@ -460,6 +461,7 @@ export class UsersService {
 
   async setUsersByWorkspace(workspaceId: number, users: UserWorkspaceAccessDto[]) {
     this.logger.log(`Adding users for workspaceId: ${workspaceId}`);
+    assertAccessLevels(users);
     const usersBefore = await this.workspaceUsersRepository.find({
       where: { workspaceId },
       select: { userId: true }

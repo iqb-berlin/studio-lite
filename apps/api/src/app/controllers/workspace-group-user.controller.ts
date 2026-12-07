@@ -2,7 +2,8 @@ import {
   Body, Controller, Get, Param, Patch, UseGuards
 } from '@nestjs/common';
 import {
-  ApiBearerAuth, ApiForbiddenResponse, ApiInternalServerErrorResponse, ApiOkResponse, ApiParam, ApiTags
+  ApiBadRequestResponse, ApiBearerAuth, ApiForbiddenResponse, ApiInternalServerErrorResponse, ApiOkResponse, ApiParam,
+  ApiTags
 } from '@nestjs/swagger';
 import { UsersWorkspaceInListDto, UserWorkspaceAccessDto } from '@studio-lite-lib/api-dto';
 import { UsersService } from '../services/users.service';
@@ -48,6 +49,7 @@ export class WorkspaceGroupUserController {
   @ApiParam({ name: 'workspace_group_id', type: Number })
   @ApiParam({ name: 'user_id', type: Number })
   @ApiOkResponse({ description: 'The workspaces of the user in this group updated successfully.' })
+  @ApiBadRequestResponse({ description: 'An access level is no whole number from 0 to 4.' })
   @ApiForbiddenResponse({ description: 'No privileges in the group, or a workspace outside it.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error.' })
   @ApiTags('workspace-group user')
