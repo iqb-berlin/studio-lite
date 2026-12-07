@@ -1,6 +1,7 @@
 import { primaryWorkspace } from '../../../support/testData';
 import { goToWsMenu, workspaceOfPage } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
+import { requestUnderUnitLock } from '../../../support/unit-lock-api';
 
 // Codes need neither rule sets nor a manual instruction of their own. A unit whose codes come without
 // them failed the coding report of its whole workspace, and so did any unit whose scheme throws (#1873).
@@ -13,7 +14,7 @@ describe('The coding report of units with unusual or broken schemes', () => {
       .then(created => {
         expect(created.status).to.equal(201);
         cy.fixture(fixture).then(scheme => {
-          cy.request({
+          requestUnderUnitLock({
             method: 'PATCH',
             url: `/api/workspaces/${wsId}/units/${created.body}/scheme`,
             headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` },

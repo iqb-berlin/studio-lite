@@ -248,4 +248,82 @@ describe('UnitLockService', () => {
       expect(userSessionRepository.find).not.toHaveBeenCalled();
     });
   });
+
+  // #2384: what the guards of the write routes and the bulk actions ask
+  describe('requireHeld', () => {
+    it('should let the session that holds the lock change the unit, however long it has been inactive', async () => {
+      unitLockRepository.findOne.mockResolvedValue(lockOf('mine'));
+      userSessionRepository.findOne.mockResolvedValue(sessionActiveFor('mine', 2 * ACTIVE_THRESHOLD_MS));
+
+      await expect(service.requireHeld(7, 'mine')).resolves.toBeUndefined();
+    });
+
+    it('should refuse another session, naming the one that holds the unit', async () => {
+      unitLockRepository.findOne.mockResolvedValue(lockOf('other', 2));
+
+      const refusal = await service.requireHeld(7, 'mine').catch(error => error);
+
+      expect(refusal).toBeInstanceOf(UnitLockedException);
+      expect(refusal.getStatus()).toBe(423);
+      expect(refusal.getResponse()).toEqual(expect.objectContaining({
+        unitId: 7, userName: 'kim', ownSession: false
+      }));
+    });
+
+    it('should refuse a session when nobody holds the unit, naming nobody', async () => {
+      unitLockRepository.findOne.mockResolvedValue(null);
+
+      const refusal = await service.requireHeld(7, 'mine').catch(error => error);
+
+      expect(refusal).toBeInstanceOf(UnitLockedException);
+      expect(refusal.getResponse()).not.toHaveProperty('userName');
+      expect(refusal.getResponse()).toEqual(expect.objectContaining({ unitId: 7 }));
+    });
+  });
+
+  describe('requireNotHeldByOthers', () => {
+    it('should refuse while another active session holds the unit', async () => {
+      unitLockRepository.find.mockResolvedValue([lockOf('other', 2)]);
+      userSessionRepository.find.mockResolvedValue([sessionActiveFor('other', 1000, 2)]);
+      usersRepository.find.mockResolvedValue([{ id: 2, name: 'kim', description: '' } as User]);
+
+      await expect(service.requireNotHeldByOthers(7, 'mine')).rejects.toThrow(UnitLockedException);
+    });
+
+    it('should let a change pass whose holder anyone may take the unit from', async () => {
+      unitLockRepository.find.mockResolvedValue([lockOf('other', 2)]);
+      userSessionRepository.find.mockResolvedValue([sessionActiveFor('other', ACTIVE_THRESHOLD_MS + 1000, 2)]);
+
+      await expect(service.requireNotHeldByOthers(7, 'mine')).resolves.toBeUndefined();
+    });
+
+    it('should let the session that holds the unit pass', async () => {
+      unitLockRepository.find.mockResolvedValue([lockOf('mine')]);
+
+      await expect(service.requireNotHeldByOthers(7, 'mine')).resolves.toBeUndefined();
+      expect(userSessionRepository.find).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('lockedByOthers', () => {
+    it('should name only the units active other sessions hold', async () => {
+      unitLockRepository.find.mockResolvedValue([
+        lockOf('mine', 1, 7), lockOf('active', 2, 8), lockOf('inactive', 3, 9)
+      ]);
+      userSessionRepository.find.mockResolvedValue([
+        sessionActiveFor('active', 1000, 2),
+        sessionActiveFor('inactive', ACTIVE_THRESHOLD_MS + 1000, 3)
+      ]);
+      usersRepository.find.mockResolvedValue([{ id: 2, name: 'kim', description: '' } as User]);
+
+      const locks = await service.lockedByOthers([7, 8, 9], 'mine');
+
+      expect(locks.map(lock => [lock.unitId, lock.userName])).toEqual([[8, 'kim']]);
+    });
+
+    it('should ask nothing for no units', async () => {
+      expect(await service.lockedByOthers([], 'mine')).toEqual([]);
+      expect(unitLockRepository.find).not.toHaveBeenCalled();
+    });
+  });
 });

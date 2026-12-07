@@ -25,6 +25,7 @@ import {
   ApiOkResponse,
   ApiParam,
   ApiQuery,
+  ApiResponse,
   ApiTags,
   ApiForbiddenResponse
 } from '@nestjs/swagger';
@@ -37,6 +38,7 @@ import {
   IdArrayDto,
   MoveToDto,
   NewNameDto,
+  RequestReportDto,
   UnitDefinitionDto,
   UnitDefinitionSummaryDto,
   UnitFullMetadataDto,
@@ -57,6 +59,7 @@ import { AppVersionGuard } from '../guards/app-version.guard';
 import { WriteAccessGuard } from '../guards/write-access.guard';
 import { DeleteAccessGuard } from '../guards/delete-access.guard';
 import { User } from '../decorators/user.decorator';
+import { SessionId } from '../decorators/session-id.decorator';
 import UserEntity from '../entities/user.entity';
 import { CommentAccessGuard } from '../guards/comment-access.guard';
 import { WorkspaceAccessGuard } from '../guards/workspace-access.guard';
@@ -73,6 +76,8 @@ import { UnitsInWorkspaceGuard } from '../guards/units-in-workspace.guard';
 import { CopySourcesAccessibleGuard } from '../guards/copy-sources-accessible.guard';
 import { MoveTargetAccessGuard } from '../guards/move-target-access.guard';
 import { DropBoxTargetGuard } from '../guards/drop-box-target.guard';
+import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
+import { UnitLockFreeGuard } from '../guards/unit-lock-free.guard';
 import { isCopyBody, isSubmissionBody } from '../utils/unit-request-body';
 import { unitIdsOfList } from '../utils/unit-ids';
 import { codingBookSettingsOf } from '../utils/coding-book-settings';
@@ -361,7 +366,7 @@ export class WorkspaceUnitController {
    * created with their uuids (#2200).
    */
   @Patch(':unit_id/metadata')
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiOkResponse({ type: UnitFullMetadataDto })
@@ -431,7 +436,7 @@ export class WorkspaceUnitController {
    * changed by" -- the unit keeps the name, not the id.
    */
   @Patch(':unit_id/properties')
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
@@ -454,8 +459,9 @@ export class WorkspaceUnitController {
   @ApiTags('workspace unit')
   async moveUnits(@Body() body: MoveToDto,
     @User() user: UserEntity,
-    @Param('workspace_id', ParseIntPipe) workspaceId: number) {
-    return this.unitService.patchWorkspace(body.ids, body.targetId, user, workspaceId, 'moveTo');
+    @Param('workspace_id', ParseIntPipe) workspaceId: number,
+    @SessionId() sessionId: string) {
+    return this.unitService.patchWorkspace(body.ids, body.targetId, user, workspaceId, 'moveTo', sessionId);
   }
 
   /**
@@ -478,11 +484,12 @@ export class WorkspaceUnitController {
   @ApiTags('workspace unit')
   async patchDropBoxHistory(@User() user: UserEntity,
     @Param('workspace_id', ParseIntPipe) workspaceId: number,
-    @Body() body: MoveToDto | IdArrayDto) {
+    @Body() body: MoveToDto | IdArrayDto,
+    @SessionId() sessionId: string) {
     if (isSubmissionBody(body)) {
-      return this.unitService.patchDropBoxHistory(body.ids, body.targetId, workspaceId, user);
+      return this.unitService.patchDropBoxHistory(body.ids, body.targetId, workspaceId, user, sessionId);
     }
-    return this.unitService.patchReturnDropBoxHistory(body.ids, workspaceId);
+    return this.unitService.patchReturnDropBoxHistory(body.ids, workspaceId, sessionId);
   }
 
   @Patch('group-name')
@@ -493,14 +500,15 @@ export class WorkspaceUnitController {
   @ApiOkResponse({ description: 'Unit group name changed' })
   async patchUnitsGroup(
     @WorkspaceId() workspaceId: number,
-    @Body() body: NewNameDto
+    @Body() body: NewNameDto,
+    @SessionId() sessionId: string
   ) {
     return this.unitService
-      .patchUnitGroup(workspaceId, body.name, body.ids);
+      .patchUnitGroup(workspaceId, body.name, body.ids, sessionId);
   }
 
   @Patch(':unit_id/definition')
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiOkResponse()
@@ -519,7 +527,7 @@ export class WorkspaceUnitController {
   }
 
   @Patch(':unit_id/scheme')
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiOkResponse()
@@ -572,13 +580,13 @@ export class WorkspaceUnitController {
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiBody({ type: IdArrayDto })
   @ApiTags('workspace unit')
-  @ApiOkResponse()
+  @ApiOkResponse({ type: RequestReportDto, description: 'Units another session is editing are named.' })
   @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
   @ApiNotFoundResponse({ description: 'A unit of the body is not in the workspace.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error.' })
-  async remove(@Body() body: IdArrayDto): Promise<void> {
+  async remove(@Body() body: IdArrayDto, @SessionId() sessionId: string): Promise<RequestReportDto> {
     // as the guard reads them, which takes an id spelled as text as well
-    return this.unitService.remove(unitIdsOfList(body.ids));
+    return this.unitService.removeAll(unitIdsOfList(body.ids), sessionId);
   }
 
   /**
@@ -586,12 +594,13 @@ export class WorkspaceUnitController {
    * one is for the group admin, who has no access level in it.
    */
   @Delete(':unit_id')
-  @UseGuards(JwtAuthGuard, IsWorkspaceGroupAdminGuard, UnitInWorkspaceGuard)
+  @UseGuards(JwtAuthGuard, IsWorkspaceGroupAdminGuard, UnitInWorkspaceGuard, UnitLockFreeGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiTags('workspace unit')
   @ApiOkResponse()
   @ApiForbiddenResponse({ description: 'No admin privileges in the workspace.' })
+  @ApiResponse({ status: 423, description: 'Another session is editing the unit; the body names it.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error.' })
   async removeUnit(
     @Param('unit_id', ParseIntPipe) unitId: number

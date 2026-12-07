@@ -21,6 +21,8 @@ import { UnitId } from '../decorators/unit-id.decorator';
 import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import UnitCommentUnitItem from '../entities/unit-comment-unit-item.entity';
 import { ItemInUnitGuard } from '../guards/item-in-unit.guard';
+import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
+import { UnitLockHeldOrFreeGuard } from '../guards/unit-lock-held-or-free.guard';
 
 /**
  * `workspaces/:workspace_id/units/:unit_id/items` -- the items of a unit: listing them, adding
@@ -59,7 +61,7 @@ export class WorkspaceUnitItemController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiParam({ name: 'unit_id', type: Number })
@@ -72,7 +74,14 @@ export class WorkspaceUnitItemController {
   }
 
   @Delete(':uuid')
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard, ItemInUnitGuard)
+  @UseGuards(
+    JwtAuthGuard,
+    WorkspaceGuard,
+    UnitInWorkspaceGuard,
+    WriteOrGroupAdminAccessGuard,
+    ItemInUnitGuard,
+    UnitLockHeldOrFreeGuard
+  )
   @ApiBearerAuth()
   @ApiTags('workspace unit item')
   @ApiParam({ name: 'workspace_id', type: Number })

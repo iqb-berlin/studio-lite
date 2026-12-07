@@ -2,7 +2,7 @@
 import {
   ComponentFixture, fakeAsync, TestBed, tick
 } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { By } from '@angular/platform-browser';
 import {
   Component, EventEmitter, Input, Output, Pipe, PipeTransform
@@ -134,7 +134,7 @@ describe('CommentsComponent', () => {
       createComment: jest.fn().mockReturnValue(of(3)),
       updateComment: jest.fn().mockReturnValue(of(true)),
       updateCommentVisibility: jest.fn().mockReturnValue(of(true)),
-      updateCommentItemConnections: jest.fn().mockReturnValue(of(true)),
+      updateCommentItemConnections: jest.fn().mockReturnValue(of([])),
       deleteComment: jest.fn().mockReturnValue(of(true)),
       updateComments: jest.fn().mockReturnValue(of(true)),
       toggleVote: jest.fn().mockReturnValue(of(true)),
@@ -280,6 +280,30 @@ describe('CommentsComponent', () => {
     );
     expect(backendServiceSpy.updateCommentItemConnections).toHaveBeenCalled();
     expect(snackBarSpy.open).toHaveBeenCalledWith('comment.sent', '', expect.any(Object));
+  });
+
+  // #2384: the item was deleted while the comment was written, and the comment is saved without it
+  it('should name the items the comment could not be pointed at, by their id where it is known', () => {
+    const translateService = TestBed.inject(TranslateService);
+    const instant = jest.spyOn(translateService, 'instant');
+    component.userName = 'user1';
+    component.unitItems = [{ uuid: 'u1', id: 'item-1' } as UnitItemDto];
+    backendServiceSpy.updateCommentItemConnections.mockReturnValueOnce(of(['u1', 'u9']));
+
+    component.addComment({ text: 'new', parentId: null, items: ['u1', 'u9'] });
+
+    expect(instant).toHaveBeenCalledWith('comment.items-missing', { items: 'item-1, u9' });
+    expect(snackBarSpy.open).toHaveBeenLastCalledWith('comment.items-missing', '', { duration: 5000 });
+  });
+
+  // #87: another session is editing the unit, and the items are not assigned
+  it('should say that the items were not assigned while another session edits the unit', () => {
+    component.userName = 'user1';
+    backendServiceSpy.updateCommentItemConnections.mockReturnValueOnce(of('locked'));
+
+    component.addComment({ text: 'new', parentId: null, items: ['u1'] });
+
+    expect(snackBarSpy.open).toHaveBeenLastCalledWith('comment.items-locked', '', { duration: 5000 });
   });
 
   it('should delete comment', () => {

@@ -27,6 +27,7 @@ describe('WorkspaceUnitCommentController', () => {
   let unitUserService: UnitUserService;
   let unitCommentService: UnitCommentService;
   let usersService: UsersService;
+  let itemCommentService: ItemCommentService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -79,6 +80,7 @@ describe('WorkspaceUnitCommentController', () => {
     unitUserService = module.get<UnitUserService>(UnitUserService);
     unitCommentService = module.get<UnitCommentService>(UnitCommentService);
     usersService = module.get<UsersService>(UsersService);
+    itemCommentService = module.get<ItemCommentService>(ItemCommentService);
   });
 
   // The access guards ask about the workspace in the path alone; the unit has to be held to it
@@ -155,6 +157,17 @@ describe('WorkspaceUnitCommentController', () => {
       expect(await controller.createComment({ user: { id: 7, name: 'max' } }, 1, dto)).toBe(1);
       expect(usersService.commentAuthorOf).toHaveBeenCalledWith(7);
       expect(unitCommentService.createCommentAs).toHaveBeenCalledWith({ id: 7, name: 'Muster, Max' }, 1, dto);
+    });
+  });
+
+  // #2384: without the session, a change of the items would not be refused while another session edits the unit
+  describe('patchCommentItems', () => {
+    it('should name the session of the request, for the lock of the unit to be asked', async () => {
+      jest.spyOn(itemCommentService, 'updateCommentItems').mockResolvedValue([]);
+
+      await controller.patchCommentItems(3, 1, { userId: 7, unitItemUuids: ['a'] }, 'mine');
+
+      expect(itemCommentService.updateCommentItems).toHaveBeenCalledWith(1, 3, ['a'], 'mine');
     });
   });
 });

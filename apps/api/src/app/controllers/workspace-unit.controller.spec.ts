@@ -39,6 +39,9 @@ import { CopySourcesAccessibleGuard } from '../guards/copy-sources-accessible.gu
 import { AppVersionGuard } from '../guards/app-version.guard';
 import { ManageAccessGuard } from '../guards/manage-access.guard';
 import { WorkspaceAccessGuard } from '../guards/workspace-access.guard';
+import { UnitLockService } from '../services/unit-lock.service';
+import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
+import { UnitLockFreeGuard } from '../guards/unit-lock-free.guard';
 
 describe('WorkspaceUnitController', () => {
   let controller: WorkspaceUnitController;
@@ -91,6 +94,10 @@ describe('WorkspaceUnitController', () => {
         {
           provide: UnitRichNoteService,
           useValue: createMock<UnitRichNoteService>()
+        },
+        {
+          provide: UnitLockService,
+          useValue: createMock<UnitLockService>()
         }
       ]
     }).compile();
@@ -135,15 +142,20 @@ describe('WorkspaceUnitController', () => {
       .toEqual([JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard]);
   });
 
-  // whoever may write the properties may write the metadata, which were saved with them until #2200
-  it('should let only who may write reach patchOnesMetadata, as patchUnitProperties', () => {
-    expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype.patchOnesMetadata))
-      .toEqual([JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard]);
-  });
+  // whoever may write the properties may write the metadata, which were saved with them until #2200;
+  // and only the session that holds the lock of the unit, asked last: whoever may not write gets a 403 (#2384)
+  it.each(['patchUnitProperties', 'patchOnesMetadata', 'patchDefinition', 'patchScheme'] as const)(
+    'should let only who may write and holds the lock of the unit reach %s',
+    method => {
+      expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype[method]))
+        .toEqual([JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard]);
+    }
+  );
 
-  it('should hold the unit of removeUnit to the workspace in its path, after the group admin', () => {
+  // a unit another session is editing is not deleted from under it (#2384)
+  it('should hold the unit of removeUnit to the workspace in its path, after the group admin, and to no lock', () => {
     expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype.removeUnit))
-      .toEqual([JwtAuthGuard, IsWorkspaceGroupAdminGuard, UnitInWorkspaceGuard]);
+      .toEqual([JwtAuthGuard, IsWorkspaceGroupAdminGuard, UnitInWorkspaceGuard, UnitLockFreeGuard]);
   });
 
   // remove since its units come in the body (#2333): a guard that read the query would be shown other units
@@ -315,9 +327,9 @@ describe('WorkspaceUnitController', () => {
       const user = { id: 7 } as UserEntity;
       jest.spyOn(unitService, 'patchWorkspace').mockResolvedValue(undefined);
 
-      await controller.moveUnits(dto, user, 3);
+      await controller.moveUnits(dto, user, 3, 'session-1');
 
-      expect(unitService.patchWorkspace).toHaveBeenCalledWith([1], 2, user, 3, 'moveTo');
+      expect(unitService.patchWorkspace).toHaveBeenCalledWith([1], 2, user, 3, 'moveTo', 'session-1');
     });
   });
 
@@ -327,9 +339,9 @@ describe('WorkspaceUnitController', () => {
       const user = { id: 7 } as UserEntity;
       jest.spyOn(unitService, 'patchDropBoxHistory').mockResolvedValue(undefined);
 
-      await controller.patchDropBoxHistory(user, 3, dto);
+      await controller.patchDropBoxHistory(user, 3, dto, 'session-1');
 
-      expect(unitService.patchDropBoxHistory).toHaveBeenCalledWith([1], 2, 3, user);
+      expect(unitService.patchDropBoxHistory).toHaveBeenCalledWith([1], 2, 3, user, 'session-1');
       expect(unitService.patchReturnDropBoxHistory).not.toHaveBeenCalled();
     });
 
@@ -338,9 +350,9 @@ describe('WorkspaceUnitController', () => {
       const user = { id: 7 } as UserEntity;
       jest.spyOn(unitService, 'patchReturnDropBoxHistory').mockResolvedValue(undefined);
 
-      await controller.patchDropBoxHistory(user, 3, dto);
+      await controller.patchDropBoxHistory(user, 3, dto, 'session-1');
 
-      expect(unitService.patchReturnDropBoxHistory).toHaveBeenCalledWith([1], 3);
+      expect(unitService.patchReturnDropBoxHistory).toHaveBeenCalledWith([1], 3, 'session-1');
       expect(unitService.patchDropBoxHistory).not.toHaveBeenCalled();
     });
   });
@@ -350,8 +362,8 @@ describe('WorkspaceUnitController', () => {
       const dto: NewNameDto = { name: 'New Group', ids: [1] };
       jest.spyOn(unitService, 'patchUnitGroup').mockResolvedValue(undefined);
 
-      await controller.patchUnitsGroup(1, dto);
-      expect(unitService.patchUnitGroup).toHaveBeenCalledWith(1, dto.name, dto.ids);
+      await controller.patchUnitsGroup(1, dto, 'session-1');
+      expect(unitService.patchUnitGroup).toHaveBeenCalledWith(1, dto.name, dto.ids, 'session-1');
     });
   });
 

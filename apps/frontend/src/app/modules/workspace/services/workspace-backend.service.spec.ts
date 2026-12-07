@@ -80,13 +80,16 @@ describe('WorkspaceBackendService', () => {
 
   describe('deleteUnits', () => {
     // the ids in the body: those of a large selection did not fit into the request line (#2333)
-    it('should delete the units of the body and return true', async () => {
-      const resultPromise = expectObservableValue(service.deleteUnits(1, [1, 2, 3]), true);
+    it('should delete the units of the body and return the report', async () => {
+      const report: RequestReportDto = {
+        source: 'unit-delete', messages: [{ objectKey: 'K2', messageKey: 'unit-patch.locked' }]
+      };
+      const resultPromise = expectObservableValue(service.deleteUnits(1, [1, 2, 3]), report);
 
       const req = httpMock.expectOne(`${serverUrl}workspaces/1/units`);
       expect(req.request.method).toBe('DELETE');
       expect(req.request.body).toEqual({ ids: [1, 2, 3] });
-      req.flush(null);
+      req.flush(report);
 
       await resultPromise;
     });
