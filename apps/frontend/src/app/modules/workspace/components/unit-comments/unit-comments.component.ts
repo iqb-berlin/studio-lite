@@ -7,6 +7,7 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { CommentsComponent } from '../../../comments/components/comments/comments.component';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { SortAscendingPipe } from '../../../comments/pipes/sort-ascending.pipe';
+import { UnitLockService } from '../../services/unit-lock.service';
 
 @Component({
   templateUrl: './unit-comments.component.html',
@@ -24,7 +25,8 @@ export class UnitCommentsComponent implements OnDestroy {
   constructor(
     public appService: AppService,
     public workspaceService: WorkspaceService,
-    private workspaceBackendService: WorkspaceBackendService
+    private workspaceBackendService: WorkspaceBackendService,
+    public unitLock: UnitLockService
   ) {
     this.workspaceService.selectedUnit$
       .pipe(

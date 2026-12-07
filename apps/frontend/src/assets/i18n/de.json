@@ -1285,7 +1285,8 @@
     "list-style-upper-roman": "Römische Zahlen (groß)",
     "list-style-lower-greek": "Griechische Buchstaben",
     "image": "Bild",
-    "link-to-item": "Mit Item verbinden"
+    "link-to-item": "Mit Item verbinden",
+    "items-locked": "Mit Item verbinden: Aufgabe wird bearbeitet"
   },
   "comment": {
     "items-locked": "Die Items sind nicht zugeordnet: Die Aufgabe wird gerade in einer anderen Session bearbeitet.",

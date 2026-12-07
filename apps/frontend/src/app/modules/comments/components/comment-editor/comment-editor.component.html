@@ -4,7 +4,8 @@
       class="select-item fx-flex-fill"
       [unitItems]="unitItems"
       [(selectedItems)]="selectedItems"
-      [label]="'comment-editor.link-to-item' | translate"
+      [disabled]="itemsDisabled"
+      [label]="(itemsDisabled ? 'comment-editor.items-locked' : 'comment-editor.link-to-item') | translate"
       (selectedItemsChange)="onSelectedItemChange()"
       data-cy="comment-editor-link-to-item">
     </studio-lite-item-selection>

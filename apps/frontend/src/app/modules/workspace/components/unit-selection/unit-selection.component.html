@@ -30,6 +30,7 @@
           [states]="workspaceService.states"
           [filter]="filterInput.value"
           [selectedUnitId]="selectedUnitId"
+          [locks]="unitLock.locks()"
           (selectUnit)="selectUnit($event)">
         </studio-lite-unit-table>
       </studio-lite-unit-group>

@@ -2,7 +2,7 @@ import {
   MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
 } from '@angular/material/dialog';
 import {
-  Component, OnInit, Inject, ViewChild
+  Component, computed, inject, OnInit, Inject, ViewChild
 } from '@angular/core';
 import {
   UntypedFormBuilder, UntypedFormGroup, FormsModule, ReactiveFormsModule
@@ -18,6 +18,7 @@ import { WorkspaceDataFlat } from '../../../../models/workspace-data-flat.interf
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 
 export interface SelectUnitData {
   title: string;
@@ -26,6 +27,8 @@ export interface SelectUnitData {
   multiple: boolean;
   selectedUnitId: number;
   queryParams: HttpParams;
+  /** Whether a unit another session edits cannot be selected: the server leaves it out (#2387). */
+  excludeLocked?: boolean;
 }
 
 @Component({
@@ -42,6 +45,9 @@ export class SelectUnitComponent implements OnInit {
   @ViewChild('unitSelectionTable') unitSelectionTable: SelectUnitListComponent | undefined;
   workspaceList: WorkspaceDataFlat[] = [];
   selectForm: UntypedFormGroup | null = null;
+  private readonly unitLock = inject(UnitLockService);
+  /** The locks the list marks and keeps from being selected. */
+  readonly locks = computed(() => (this.data.excludeLocked ? this.unitLock.locks() : []));
   get selectedUnitIds(): number[] {
     return this.unitSelectionTable ? this.unitSelectionTable.selectedUnitIds : [];
   }
@@ -66,6 +72,7 @@ export class SelectUnitComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.data.excludeLocked) this.unitLock.refreshLocks();
     if (this.data.fromOtherWorkspacesToo && this.appService.authData.userId > 0) {
       this.appService.authData.workspaces.forEach(wsg => {
         wsg.workspaces.forEach(ws => {

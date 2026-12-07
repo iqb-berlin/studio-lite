@@ -1282,7 +1282,8 @@
     "list-style-upper-roman": "Roman numerals (upper case)",
     "list-style-lower-greek": "Greek letters",
     "image": "Image",
-    "link-to-item": "Link to item"
+    "link-to-item": "Link to item",
+    "items-locked": "Link to item: unit being edited"
   },
   "comment": {
     "items-locked": "The items were not assigned: the unit is being edited in another session.",

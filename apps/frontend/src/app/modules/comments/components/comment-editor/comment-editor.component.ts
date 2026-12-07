@@ -57,6 +57,11 @@ export class CommentEditorComponent extends RichTextEditorDirective implements A
    * an external visitor's comment needs a name, and the comment begun stays while the name changes (#1797).
    */
   @Input() submitDisabled = false;
+  /**
+   * Keeps the items as they are while another session edits the unit: the server refuses to change
+   * which items a comment is linked to then (#2384, #2387). The comment itself can still be written.
+   */
+  @Input() itemsDisabled = false;
 
   ngAfterViewInit() {
     if (this.autoFocus) this.editor.commands.focus();

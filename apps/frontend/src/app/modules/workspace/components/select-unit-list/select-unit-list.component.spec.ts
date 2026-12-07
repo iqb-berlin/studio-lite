@@ -9,7 +9,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Component } from '@angular/core';
 import { provideHttpClient, HttpParams } from '@angular/common/http';
 import { of } from 'rxjs';
-import { UnitInListDto } from '@studio-lite-lib/api-dto';
+import { UnitInListDto, UnitLockDto } from '@studio-lite-lib/api-dto';
 import { environment } from '../../../../../environments/environment';
 import { SelectUnitListComponent } from './select-unit-list.component';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
@@ -228,6 +228,48 @@ describe('SelectUnitListComponent', () => {
       fixture.nativeElement.querySelectorAll('mat-row:first-of-type mat-cell')
     );
     expect(firstRowCells.slice(1).map(cell => cell.textContent?.trim())).toEqual(cells);
+  });
+
+  // #2387: a unit another session edits must not be deleted, moved, submitted or returned
+  describe('locks', () => {
+    const lock = (unitId: number, ownSession: boolean): UnitLockDto => ({
+      unitId, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession
+    });
+    const rows = (selector: string): boolean[] => Array.from(fixture.nativeElement.querySelectorAll('mat-row'))
+      .map(row => !!(row as HTMLElement).querySelector(selector));
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('workspace', 10);
+      fixture.detectChanges();
+    });
+
+    it('marks a unit another session edits, not the one this session edits, and leaves it out of all', () => {
+      fixture.componentRef.setInput('locks', [lock(2, false), lock(3, true)]);
+      fixture.detectChanges();
+
+      expect(rows('[data-cy="workspace-select-unit-list-lock"]')).toEqual([false, true, false]);
+      expect(rows('mat-checkbox input:disabled')).toEqual([false, true, false]);
+
+      (fixture.nativeElement.querySelector('[data-cy="selection-scope-toggle-all"] input') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(component.selectedUnitIds).toEqual([1, 3]);
+      expect(fixture.nativeElement.querySelector('[data-cy="selection-scope-toggle-all"] input').checked).toBe(true);
+    });
+
+    it('deselects a unit once another session edits it, and does not preselect it as the open unit', () => {
+      component.selectedUnitIds = [1, 2];
+
+      fixture.componentRef.setInput('locks', [lock(2, false)]);
+      fixture.detectChanges();
+
+      expect(component.selectedUnitIds).toEqual([1]);
+
+      component.selectedUnitId = 2;
+      component.updateUnitList(10);
+
+      expect(component.selectedUnitIds).toEqual([]);
+    });
   });
 
   it('should deselect disabled units', () => {

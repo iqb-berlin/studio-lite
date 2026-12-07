@@ -6,7 +6,7 @@ import {
   MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow,
   MatRowDef, MatRow
 } from '@angular/material/table';
-import { UnitInListDto } from '@studio-lite-lib/api-dto';
+import { UnitInListDto, UnitLockDto } from '@studio-lite-lib/api-dto';
 import { SelectionModel } from '@angular/cdk/collections';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import { Subscription } from 'rxjs';
@@ -14,20 +14,28 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatTooltip } from '@angular/material/tooltip';
+import { MatIcon } from '@angular/material/icon';
 
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { IsSelectedPipe } from '../../../../pipes/is-selected.pipe';
 import { SelectionScopeStatePipe } from '../../../../pipes/selection-scope-state.pipe';
-import { deselectHidden, SelectionScope, toggleAllInScope } from '../../../../utils/selection-scope.utils';
+import {
+  deselectHidden, Selectable, SelectionScope, toggleAllInScope
+} from '../../../../utils/selection-scope.utils';
 import { IncludePipe } from '../../../../pipes/include.pipe';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { ScrollIntoViewDirective } from '../../directives/scroll-into-view.directive';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { UnitHeldByOtherPipe } from '../../pipes/unit-held-by-other.pipe';
+import { UnitLockHolderPipe } from '../../pipes/unit-lock-holder.pipe';
+
+const anyUnit: Selectable<UnitInListDto> = () => true;
 
 /**
  * A tickable list of units, used wherever a selection has to be made outside the workspace itself --
- * putting units into a review, into a group, into an export.
+ * putting units into a review, into a group, into an export. Given the locks, a unit another session
+ * edits is marked and cannot be selected (#2387).
  */
 @Component({
   selector: 'studio-lite-select-unit-list',
@@ -36,8 +44,9 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
 
   imports: [
     SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCheckbox, MatCellDef,
-    MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatSlideToggle, MatTooltip,
-    IncludePipe, IsSelectedPipe, SelectionScopeStatePipe, TranslateModule, ScrollIntoViewDirective
+    MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatSlideToggle, MatTooltip, MatIcon,
+    IncludePipe, IsSelectedPipe, SelectionScopeStatePipe, TranslateModule, ScrollIntoViewDirective,
+    UnitHeldByOtherPipe, UnitLockHolderPipe
   ]
 })
 export class SelectUnitListComponent implements OnChanges, OnDestroy {
@@ -52,6 +61,10 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   // while the search field keeps its term (#2139).
   private readonly searchTerm = signal('');
   disabledUnits: number[] = [];
+  // The units that cannot be selected: those named in `disabled` and those another session edits.
+  unselectableUnits: number[] = [];
+  // A new function whenever `unselectableUnits` changes, so that the header checkbox is worked out anew.
+  selectable: Selectable<UnitInListDto> = anyUnit;
   selectionChangedSubscription: Subscription | null = null;
 
   @Input() filter!: number[];
@@ -62,6 +75,8 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   // Disables every checkbox, for as long as the selection is about to be set from outside;
   // `disabled` instead names single units that can never be selected.
   @Input() locked = false;
+  /** The locks of the workspace's units, where a unit another session edits must not be selected. */
+  @Input() locks: UnitLockDto[] = [];
 
   // Leaves out the group alone. A list of its own here lost the name when it got a column (#2014).
   @Input('show-groups')
@@ -97,7 +112,7 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
 
     this.objectsDatasource.sort = this.sort;
     this.objectsDatasource.data.forEach(row => {
-      if (row.id === this.selectedUnitId) this.tableSelectionCheckboxes.select(row);
+      if (row.id === this.selectedUnitId && this.selectable(row)) this.tableSelectionCheckboxes.select(row);
     });
   }
 
@@ -118,9 +133,20 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   @Input('disabled')
   set disabled(value: number[]) {
     this.disabledUnits = value;
-    this.objectsDatasource.data.forEach(ud => {
-      if (this.disabledUnits.indexOf(ud.id) >= 0) this.tableSelectionCheckboxes.deselect(ud);
-    });
+    this.setUnselectableUnits();
+  }
+
+  /** Notes which units cannot be selected now, and deselects them. */
+  private setUnselectableUnits(): void {
+    const unselectable = [
+      ...this.disabledUnits,
+      ...this.locks.filter(lock => !lock.ownSession).map(lock => lock.unitId)
+    ];
+    this.unselectableUnits = unselectable;
+    this.selectable = row => !unselectable.includes(row.id);
+    this.tableSelectionCheckboxes.deselect(
+      ...this.tableSelectionCheckboxes.selected.filter(row => unselectable.includes(row.id))
+    );
   }
 
   @Output() selectionChanged = new EventEmitter<number[]>();
@@ -139,7 +165,7 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
     if (this.selectionChangedSubscription) this.selectionChangedSubscription.unsubscribe();
     this.tableSelectionCheckboxes.clear();
     this.objectsDatasource.data.forEach(row => {
-      if (newUnits.includes(row.id)) this.tableSelectionCheckboxes.select(row);
+      if (newUnits.includes(row.id) && this.selectable(row)) this.tableSelectionCheckboxes.select(row);
     });
     this.selectionChangedSubscription = this.tableSelectionCheckboxes.changed.subscribe(() => {
       this.selectionChanged.emit(this.selectedUnitIds);
@@ -171,7 +197,7 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   }
 
   masterToggle(): void {
-    toggleAllInScope(this.tableSelectionCheckboxes, this.objectsDatasource, this.selectionScope());
+    toggleAllInScope(this.tableSelectionCheckboxes, this.objectsDatasource, this.selectionScope(), this.selectable);
   }
 
   deselectHidden(): void {
@@ -183,7 +209,8 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    const { workspace } = changes;
+    const { workspace, locks } = changes;
+    if (locks) this.setUnselectableUnits();
     if (workspace && workspace.currentValue) this.updateUnitList(workspace.currentValue);
   }
 }

@@ -577,16 +577,16 @@ export class WorkspaceBackendService {
   }
 
   /**
-   * The locks of the workspace's units that count (#87). Asked for whenever a unit is opened, so it runs
-   * in the background: it must not keep the session active.
+   * The locks of the workspace's units that count (#87), or null when the request failed. Asked for whenever
+   * a unit is opened, so it runs in the background: it must not keep the session active.
    */
-  getUnitLocks(workspaceId: number): Observable<UnitLockDto[]> {
+  getUnitLocks(workspaceId: number): Observable<UnitLockDto[] | null> {
     return this.http
       .get<UnitLockDto[]>(`${this.serverUrl}workspaces/${workspaceId}/units/locks`, {
         context: backgroundRequestContext()
       })
       .pipe(
-        catchError(() => of([]))
+        catchError(() => of(null))
       );
   }
 

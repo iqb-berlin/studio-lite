@@ -52,6 +52,7 @@
             [latestCommentId]="latestCommentId"
             [adminMode]="adminMode"
             [replyDisabled]="!userName"
+            [itemsDisabled]="itemsDisabled"
             (setActiveComment)="setActiveComment($event)"
             (addComment)="addComment($event)"
             (deleteComment)="deleteComment($event)"
@@ -74,6 +75,7 @@
       [autoFocus]="focusEditor"
       [submitDisabled]="!userName"
       [unitItems]="unitItems"
+      [itemsDisabled]="itemsDisabled"
       [placeholder]="'comments.write-comment' | translate"
       (handleSubmit)="addComment({ text: $event.text, parentId: null, items: $event.items })">
     </studio-lite-comment-editor>

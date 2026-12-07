@@ -136,7 +136,8 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
           buttonLabel: moveOnly ?
             this.translateService.instant('workspace.move') :
             this.translateService.instant('workspace.copy'),
-          currentWorkspaceId: this.workspaceService.selectedWorkspaceId
+          currentWorkspaceId: this.workspaceService.selectedWorkspaceId,
+          excludeLocked: moveOnly
         }
       });
 
@@ -269,7 +270,8 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
         buttonLabel: this.translateService.instant('workspace.submit-units'),
         fromOtherWorkspacesToo: false,
         multiple: true,
-        selectedUnitId: this.workspaceService.selectedUnit$.getValue()
+        selectedUnitId: this.workspaceService.selectedUnit$.getValue(),
+        excludeLocked: true
       }
     });
     return this.handleSelectUnitDialogResult(dialogRef);
@@ -305,7 +307,8 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
         selectedUnitId: this.workspaceService.selectedUnit$.getValue(),
         queryParams: (new HttpParams())
           .append('targetWorkspaceId', this.workspaceService.selectedWorkspaceId.toString())
-          .append('filterTargetWorkspaceId', true)
+          .append('filterTargetWorkspaceId', true),
+        excludeLocked: true
       }
     });
     return this.handleSelectUnitDialogResult(dialogRef);

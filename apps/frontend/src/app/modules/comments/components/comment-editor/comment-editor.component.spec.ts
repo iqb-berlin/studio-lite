@@ -1,6 +1,7 @@
 // eslint-disable-next-line max-classes-per-file
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
+import { By } from '@angular/platform-browser';
 import {
   Component, Input, Pipe, PipeTransform
 } from '@angular/core';
@@ -207,6 +208,16 @@ describe('CommentEditorComponent', () => {
       expect(component.editorHTML).toBe('<p>test</p>');
       expect(mockEditor.commands.clearContent).not.toHaveBeenCalled();
     });
+  });
+
+  // #2387: while another session edits the unit, the server refuses to change the items of a comment
+  it('should keep the items from being chosen, and say why, while they are kept as they are', () => {
+    fixture.componentRef.setInput('itemsDisabled', true);
+    fixture.detectChanges();
+
+    const itemSelection = fixture.debugElement.query(By.css('studio-lite-item-selection')).componentInstance;
+    expect(itemSelection.disabled).toBe(true);
+    expect(itemSelection.label).toBe('comment-editor.items-locked');
   });
 
   it('should emit handleSubmit and clear content onSubmit if content is not empty', () => {

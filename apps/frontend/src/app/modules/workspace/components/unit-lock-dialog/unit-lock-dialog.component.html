@@ -3,10 +3,7 @@
 <mat-dialog-content>
   @if (holder) {
     <p data-cy="unit-lock-dialog-holder">
-      {{ 'unit-lock.held-by' | translate: {
-        name: holder.userName,
-        since: (holder.acquiredAt | date : i18nService.dateTimeFormat : i18nService.timeZone)
-      } }}
+      {{ 'unit-lock.held-by' | translate: (holder | unitLockHolder) }}
     </p>
   }
   @for (textKey of textKeys; track textKey) {

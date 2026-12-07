@@ -1,3 +1,4 @@
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
@@ -15,20 +16,31 @@ describe('UnitLockService', () => {
   let backend: DeepMocked<WorkspaceBackendService>;
   let selectedUnit$: BehaviorSubject<number>;
   let userAccessLevel$: BehaviorSubject<number>;
+  let units: WritableSignal<object>;
 
   beforeEach(() => {
     backend = createMock<WorkspaceBackendService>();
     backend.unlockUnit.mockReturnValue(of(true));
     selectedUnit$ = new BehaviorSubject(7);
     userAccessLevel$ = new BehaviorSubject(3);
+    units = signal({});
+    const workspaceService = {
+      selectedWorkspaceId: 4, selectedUnit$, userAccessLevel$, units
+    };
     TestBed.configureTestingModule({
       providers: [
         { provide: WorkspaceBackendService, useValue: backend },
-        { provide: WorkspaceService, useValue: { selectedWorkspaceId: 4, selectedUnit$, userAccessLevel$ } }
+        { provide: WorkspaceService, useValue: workspaceService }
       ]
     });
     service = TestBed.inject(UnitLockService);
+    TestBed.tick();
   });
+
+  const loadUnitList = () => {
+    units.set({});
+    TestBed.tick();
+  };
 
   const open = (unitId: number, locks: UnitLockDto[]) => {
     backend.getUnitLocks.mockReturnValue(of(locks));
@@ -161,5 +173,33 @@ describe('UnitLockService', () => {
     expect(backend.unlockUnit).toHaveBeenCalledTimes(1);
     expect(backend.unlockUnit).toHaveBeenCalledWith(4, 7);
     expect(service.locks()).toEqual([]);
+  });
+
+  // #2387: the unit list marks the units others edit
+  it('should ask which units others edit with every load of the unit list, and keep its own lock', () => {
+    open(7, [lock(7, true), lock(8, false)]);
+    backend.getUnitLocks.mockReturnValue(of([lock(7, false), lock(9, false)]));
+
+    loadUnitList();
+
+    expect(service.locks()).toEqual([lock(7, true), lock(9, false)]);
+    expect(service.editing()).toBe(true);
+  });
+
+  it('should drop the answer when a unit was opened while it was under way, or when it failed', () => {
+    open(7, []);
+    const answer = new Subject<UnitLockDto[]>();
+    backend.getUnitLocks.mockReturnValue(answer);
+    loadUnitList();
+
+    open(8, [lock(8, true)]);
+    answer.next([lock(9, false)]);
+
+    expect(service.locks()).toEqual([lock(8, true)]);
+
+    backend.getUnitLocks.mockReturnValue(of(null));
+    loadUnitList();
+
+    expect(service.locks()).toEqual([lock(8, true)]);
   });
 });

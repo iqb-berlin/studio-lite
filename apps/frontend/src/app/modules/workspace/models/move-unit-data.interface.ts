@@ -3,5 +3,7 @@ export interface MoveUnitData {
   subtitle?: string,
   commentsOption: boolean,
   buttonLabel: string,
-  currentWorkspaceId: number
+  currentWorkspaceId: number,
+  /** Whether a unit another session edits cannot be selected: the server does not move it (#2387). */
+  excludeLocked?: boolean
 }
