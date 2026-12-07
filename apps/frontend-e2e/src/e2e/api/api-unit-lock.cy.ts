@@ -199,5 +199,21 @@ describe('The edit lock of a unit', () => {
         expect(resp.body).to.deep.equal([deletedItem]);
       });
     });
+
+    // The group admin page deletes items, and no lock can be taken there: a group admin who may also write in
+    // the workspace was refused every time (#2384).
+    it('should let a group admin delete an item while no other session edits the unit', () => {
+      // sent as it is, as the group admin page sends it: without taking the lock first
+      const deleteItem = () => cy.request({
+        method: 'DELETE',
+        url: `/api/workspaces/${ids.wsId}/units/${ids.unitId}/items/${comment.itemUuid}`,
+        headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${ids.adminToken}` },
+        failOnStatusCode: false
+      });
+      takeLock('second').its('status').should('equal', 201);
+      deleteItem().its('status').should('equal', 423);
+      giveLockBack('second').its('status').should('equal', 200);
+      deleteItem().its('status').should('equal', 200);
+    });
   });
 });

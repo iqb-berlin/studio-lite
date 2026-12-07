@@ -6,8 +6,8 @@ import { WorkspaceUserService } from '../services/workspace-user.service';
 import { unitIdOf } from '../utils/unit-ids';
 
 /**
- * The edit lock (#87, #2384) on a route that group admins may use without write access in the workspace --
- * notes and deleting items. Whoever may write takes the lock as for any change ({@link UnitLockHeldGuard}).
+ * The edit lock (#87, #2384) on a route that group admins may use without write access in the workspace:
+ * the notes of a unit. Whoever may write takes the lock as for any change ({@link UnitLockHeldGuard}).
  * A group admin cannot take one, and is only refused while another session holds the unit.
  *
  * It runs after {@link UnitInWorkspaceGuard} and the access guard.
