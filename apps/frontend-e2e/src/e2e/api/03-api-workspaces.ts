@@ -1,5 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel,
   AccessUser
 } from '../../support/testData';
 import {
@@ -274,7 +274,7 @@ describe('Workspace API tests', () => {
     it('500 negative test: should fail to update workspace permissions for a non-existent user', () => {
       cy.updateUsersOfWsAPI(
         Cypress.expose(ws1.id),
-        AccessLevel.Basic,
+        AccessLevel.Commenter,
         noId,
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
@@ -296,11 +296,11 @@ describe('Workspace API tests', () => {
     it('200 positive test: should allow bulk updating user access levels within a workspace', () => {
       const ac: AccessUser = {
         id: Cypress.expose(`id_${Cypress.expose('username')}`),
-        access: AccessLevel.Admin
+        access: AccessLevel.Super
       };
       const ac2: AccessUser = {
         id: Cypress.expose(`id_${userGroupAdmin.username}`),
-        access: AccessLevel.Admin
+        access: AccessLevel.Super
       };
       cy.updateUserListOfWsAPI(
         Cypress.expose(ws1.id),

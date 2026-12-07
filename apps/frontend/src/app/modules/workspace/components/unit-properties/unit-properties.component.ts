@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   Component, OnDestroy, signal, ViewChild
 } from '@angular/core';
@@ -75,6 +76,8 @@ import { UNIT_KEY_MAX_LENGTH, UNIT_KEY_MIN_LENGTH } from '../../utils/unit-key.u
   ]
 })
 export class UnitPropertiesComponent implements OnDestroy {
+  /** The ladder, for the template's thresholds. */
+  protected readonly AccessLevel = AccessLevel;
   @ViewChild('editor') editorSelector: SelectModuleComponent | undefined;
   @ViewChild('player') playerSelector: SelectModuleComponent | undefined;
   @ViewChild('schemer') schemerSelector: SelectModuleComponent | undefined;

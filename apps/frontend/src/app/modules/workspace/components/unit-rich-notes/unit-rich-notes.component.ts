@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   Component, OnDestroy, OnInit, signal
 } from '@angular/core';
@@ -71,7 +72,7 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
     combineLatest([this.workspaceService.userAccessLevel$, this.workspaceService.isWorkspaceGroupAdmin$])
       .pipe(
         takeUntil(this.ngUnsubscribe),
-        map(([level, isAdmin]) => level >= 2 || isAdmin)
+        map(([level, isAdmin]) => level >= AccessLevel.Developer || isAdmin)
       )
       .subscribe(canWrite => {
         this.canWrite = canWrite;

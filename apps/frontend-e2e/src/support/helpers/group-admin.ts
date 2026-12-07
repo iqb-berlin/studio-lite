@@ -1,6 +1,6 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import { clickIndexTabWsgAdmin } from './navigation';
 import { waitForSuccess } from './common';
-import { AccessLevel } from '../testData';
 
 // ---------------------------------------------------------------------------
 // Access-rights panel
@@ -36,7 +36,7 @@ export function getAccessRightsRow(label: string): Cypress.Chainable<JQuery<HTML
 /**
  * Returns the `mat-radio-button` for a specific access level within a row.
  * @param label - Row label (workspace name or username)
- * @param level - AccessLevel (1 = Basic, 2 = Developer, 4 = Admin)
+ * @param level - one of the levels the panel offers (Commenter, Developer, Super)
  */
 export function getRoleRadio(label: string, level: AccessLevel): Cypress.Chainable<JQuery<HTMLElement>> {
   return getAccessRightsRow(label)
@@ -143,7 +143,7 @@ export function createWs(ws: string, group: string): void {
  * @param ws - Workspace name
  * @param rights - Array of access levels corresponding to each user
  * @example
- * grantRemovePrivilegeAtWs(['user1', 'user2'], 'Workspace 1', [AccessLevel.Basic, AccessLevel.Admin]);
+ * grantRemovePrivilegeAtWs(['user1', 'user2'], 'Workspace 1', [AccessLevel.Commenter, AccessLevel.Super]);
  */
 export function grantRemovePrivilegeAtWs(users: string[], ws: string, rights: AccessLevel[]): void {
   cy.get('mat-table')
@@ -161,7 +161,7 @@ export function grantRemovePrivilegeAtWs(users: string[], ws: string, rights: Ac
  * @param wss - Array of workspace names
  * @param rights - Array of access levels corresponding to each workspace
  * @example
- * grantRemovePrivilegeAtUser('user1', ['Workspace 1', 'Workspace 2'], [AccessLevel.Basic, AccessLevel.Developer]);
+ * grantRemovePrivilegeAtUser('user1', ['Workspace 1', 'Workspace 2'], [AccessLevel.Commenter, AccessLevel.Developer]);
  */
 export function grantRemovePrivilegeAtUser(user: string, wss: string[], rights: AccessLevel[]): void {
   cy.get('mat-table')

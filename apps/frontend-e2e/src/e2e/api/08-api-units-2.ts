@@ -1,6 +1,7 @@
 import type {
   UnitInViewDto, UnitPropertiesDto, WorkspaceInListDto, WorkspaceReportDto
 } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   groupVera,
   group2,
@@ -15,7 +16,7 @@ import {
   ws3
 } from '../../support/util-api';
 import { buildDownloadQuery } from '../../support/api';
-import { AccessLevel, MyData, ReviewData } from '../../support/testData';
+import { MyData, ReviewData } from '../../support/testData';
 
 describe('Unit API tests part II', () => {
   describe('75. GET /api/workspaces/{workspace_id}/users/{user_id}', () => {
@@ -175,8 +176,8 @@ describe('Unit API tests part II', () => {
         cy.setUsersOfWsAPI(
           Cypress.expose(ws2.id),
           [
-            { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Admin },
-            { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Admin },
+            { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Super },
+            { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Super },
             { id: Cypress.expose(`id_${user3.username}`), access: AccessLevel.Developer }
           ],
           Cypress.expose(`token_${Cypress.expose('username')}`)
@@ -190,8 +191,8 @@ describe('Unit API tests part II', () => {
         cy.setUsersOfWsAPI(
           Cypress.expose(ws2.id),
           [
-            { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Admin },
-            { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Admin }
+            { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Super },
+            { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Super }
           ],
           Cypress.expose(`token_${Cypress.expose('username')}`)
         ).then(resp => {
@@ -225,7 +226,7 @@ describe('Unit API tests part II', () => {
     before(() => {
       cy.setUsersOfWsAPI(
         Cypress.expose(ws2.id),
-        [{ id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Admin }],
+        [{ id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Super }],
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
         expect(resp.status).to.equal(200);
@@ -237,8 +238,8 @@ describe('Unit API tests part II', () => {
       cy.setUsersOfWsAPI(
         Cypress.expose(ws2.id),
         [
-          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Admin },
-          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Admin }
+          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Super },
+          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Super }
         ],
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
@@ -254,7 +255,7 @@ describe('Unit API tests part II', () => {
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
         expect(resp.status).to.equal(200);
-        expect(resp.body.userAccessLevel).to.equal(AccessLevel.Basic);
+        expect(resp.body.userAccessLevel).to.equal(AccessLevel.Commenter);
       });
     });
 
@@ -301,9 +302,9 @@ describe('Unit API tests part II', () => {
       cy.setUsersOfWsAPI(
         Cypress.expose(ws2.id),
         [
-          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Admin },
-          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Admin },
-          { id: Cypress.expose(`id_${user3.username}`), access: AccessLevel.Basic }
+          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Super },
+          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Super },
+          { id: Cypress.expose(`id_${user3.username}`), access: AccessLevel.Commenter }
         ],
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
@@ -316,8 +317,8 @@ describe('Unit API tests part II', () => {
       cy.setUsersOfWsAPI(
         Cypress.expose(ws2.id),
         [
-          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Admin },
-          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Admin }
+          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Super },
+          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Super }
         ],
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {

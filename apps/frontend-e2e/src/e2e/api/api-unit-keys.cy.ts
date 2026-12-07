@@ -1,5 +1,6 @@
 import type { RequestReportDto, UnitInListDto } from '@studio-lite-lib/api-dto';
-import { AccessLevel, UnitData } from '../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { UnitData } from '../../support/testData';
 import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
 
 // A key a workspace has, in any spelling, is refused on every way into it (#2335): the studio compares
@@ -34,7 +35,7 @@ describe('A key the workspace has in another spelling', () => {
   );
 
   before(() => {
-    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin }).then(base => {
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(base => {
       token = base.token;
       ids.wsId = base.wsId;
       ids.secondaryWsId = base.secondaryWsId;
@@ -52,7 +53,7 @@ describe('A key the workspace has in another spelling', () => {
       });
       cy.getUserIdAPI(token).then(authData => {
         expect(authData.status, 'id of the first user').to.equal(200);
-        const access = [{ id: String(authData.body.userId), access: AccessLevel.Admin }];
+        const access = [{ id: String(authData.body.userId), access: AccessLevel.Super }];
         cy.setUsersOfWsAPI(ids.emptyWsId, access, token).its('status').should('equal', 200);
       });
     });

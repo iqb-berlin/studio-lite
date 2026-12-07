@@ -1,4 +1,4 @@
-import { AccessLevel } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { addFirstUser, FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
 
 // The metadata form shows a profile and its vocabularies in the language of the interface where they
@@ -22,7 +22,7 @@ describe('The metadata form in the English interface', () => {
         cy.createGroupAPI(group, token).then(createdGroup => {
           cy.createWsAPI(String(createdGroup.body), ws, token).then(createdWs => {
             wsId = String(createdWs.body);
-            cy.updateUsersOfWsAPI(wsId, AccessLevel.Admin, String(authData.body.userId), token)
+            cy.updateUsersOfWsAPI(wsId, AccessLevel.Super, String(authData.body.userId), token)
               .its('status').should('equal', 200);
             cy.updateWsSettingsAPI(wsId, {
               defaultEditor: '',

@@ -1,4 +1,5 @@
-import { AccessLevel, standardUser } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { standardUser } from '../../../support/testData';
 import {
   addFirstUser,
   FIRST_WORKSPACE_REQUEST_TIMEOUT,
@@ -28,7 +29,7 @@ describe('A unit link into a workspace without access', () => {
           cy.createWsAPI(groupId, ws, adminToken).then(createdWs => {
             wsId = String(createdWs.body);
             // the administrator becomes a member only to create the unit the link points to
-            cy.updateUsersOfWsAPI(wsId, AccessLevel.Admin, String(authData.body.userId), adminToken)
+            cy.updateUsersOfWsAPI(wsId, AccessLevel.Super, String(authData.body.userId), adminToken)
               .its('status').should('equal', 200);
             cy.createUnitAPI(wsId, unit, adminToken).then(createdUnit => {
               expect(createdUnit.status).to.equal(201);

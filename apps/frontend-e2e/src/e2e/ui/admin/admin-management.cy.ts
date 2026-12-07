@@ -1,5 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel,
   standardUser,
   resource,
   adminGroup,
@@ -44,7 +44,7 @@ describe('UI Administration Management', () => {
 
   it('creates a workspace within a group', () => {
     createWs(ws1, group1);
-    grantRemovePrivilegeAtWs([Cypress.expose('username')], 'Mathematik I', [AccessLevel.Basic]);
+    grantRemovePrivilegeAtWs([Cypress.expose('username')], 'Mathematik I', [AccessLevel.Commenter]);
   });
 
   it('uploads a resource package',

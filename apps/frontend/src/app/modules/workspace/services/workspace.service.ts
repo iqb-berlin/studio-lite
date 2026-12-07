@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   BehaviorSubject, defaultIfEmpty, forkJoin, lastValueFrom, Observable, Subject
 } from 'rxjs';
@@ -72,7 +73,7 @@ export class WorkspaceService {
   private readonly unitListState = signal<{ [key: string]: UnitInListDto[] }>({});
   readonly units = this.unitListState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
-  private _userAccessLevel = new BehaviorSubject<number>(0);
+  private _userAccessLevel = new BehaviorSubject<AccessLevel>(AccessLevel.Guest);
 
   get isWorkspaceGroupAdmin(): boolean {
     return this._isWorkspaceGroupAdmin.getValue();
@@ -86,15 +87,15 @@ export class WorkspaceService {
     return this._isWorkspaceGroupAdmin.asObservable();
   }
 
-  get userAccessLevel(): number {
+  get userAccessLevel(): AccessLevel {
     return this._userAccessLevel.getValue();
   }
 
-  set userAccessLevel(value: number) {
+  set userAccessLevel(value: AccessLevel) {
     this._userAccessLevel.next(value);
   }
 
-  get userAccessLevel$(): Observable<number> {
+  get userAccessLevel$(): Observable<AccessLevel> {
     return this._userAccessLevel.asObservable();
   }
 

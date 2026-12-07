@@ -9,7 +9,7 @@
 </button>
 
 <mat-menu #menuOther>
-  @if (workspaceService.userAccessLevel > 2) {
+  @if (workspaceService.userAccessLevel >= AccessLevel.Maintainer) {
     @if (workspaceService.isWorkspaceGroupAdmin) {
       <button
         [matTooltip]="'workspace-settings.title' | translate"
@@ -70,7 +70,7 @@
     {{ 'workspace.print-preview' | translate }}
   </button>
   <mat-divider></mat-divider>
-  @if (workspaceService.userAccessLevel > 3) {
+  @if (workspaceService.userAccessLevel >= AccessLevel.Super) {
     <button mat-menu-item
       [matTooltip]="'workspace.move-unit' | translate"
       matTooltipPosition="right"
@@ -88,7 +88,7 @@
     <mat-icon>content_copy</mat-icon>
     {{ 'workspace.copy-to' | translate }}
   </button>
-  @if (workspaceService.userAccessLevel > 0) {
+  @if (workspaceService.userAccessLevel >= AccessLevel.Commenter) {
     <button mat-menu-item
             [disabled]="!workspaceService.dropBox()"
             [matTooltip]="'workspace.show-submit-units' | translate"
@@ -99,7 +99,7 @@
       {{ 'workspace.submit-units' | translate }}
     </button>
   }
-  @if (workspaceService.userAccessLevel > 0) {
+  @if (workspaceService.userAccessLevel >= AccessLevel.Commenter) {
     <button mat-menu-item
             [disabled]="!workspaceService.hasDroppedUnits"
             [matTooltip]="'workspace.show-return-submitted-units' | translate"

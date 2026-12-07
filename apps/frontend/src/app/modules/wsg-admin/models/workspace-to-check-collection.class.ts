@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   UsersWorkspaceInListDto,
   UserWorkspaceAccessDto
@@ -35,7 +36,7 @@ export class WorkspaceToCheckCollection extends CheckCollection<WorkspaceChecked
         workspace.accessLevel = userWorkspace.accessLevel;
       } else {
         workspace.isChecked = false;
-        workspace.accessLevel = 0;
+        workspace.accessLevel = AccessLevel.Guest;
       }
     });
     this.sortEntries();

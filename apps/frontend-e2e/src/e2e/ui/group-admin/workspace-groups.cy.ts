@@ -1,5 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel,
   baseGroup,
   standardUser,
   groupAdminUser,
@@ -26,10 +26,10 @@ describe('Workspace Group Administration', () => {
   before(() => {
     createGroupAdminBaseAPI({
       users: [
-        { user: standardUser, access: AccessLevel.Basic },
-        { user: groupAdminUser, access: AccessLevel.Admin, groupAdmin: true }
+        { user: standardUser, access: AccessLevel.Commenter },
+        { user: groupAdminUser, access: AccessLevel.Super, groupAdmin: true }
       ],
-      firstUserAccess: AccessLevel.Admin,
+      firstUserAccess: AccessLevel.Super,
       zip: 'test_studio_units_download.zip'
     });
   });
@@ -96,7 +96,7 @@ describe('Workspace Group Administration', () => {
     grantRemovePrivilegeAtWs(
       [standardUser.username],
       primaryWorkspace,
-      [AccessLevel.Admin]
+      [AccessLevel.Super]
     );
   });
 
@@ -105,7 +105,7 @@ describe('Workspace Group Administration', () => {
     cy.get('[data-cy="wsg-admin-routes-users"]').click();
     grantRemovePrivilegeAtUser(standardUser.username,
       [primaryWorkspace, secondaryWorkspace],
-      [AccessLevel.Basic, AccessLevel.Developer]);
+      [AccessLevel.Commenter, AccessLevel.Developer]);
   });
 
   it('displays the units table and filters by name', () => {

@@ -1,6 +1,7 @@
 import { Interception } from 'cypress/types/net-stubbing';
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  primaryWorkspace, baseGroup, lightUnit, AccessLevel, richNotesTestNames
+  primaryWorkspace, baseGroup, lightUnit, richNotesTestNames
 } from '../../../support/testData';
 import {
   clickIndexTabWorkspace,
@@ -182,7 +183,7 @@ describe('Unit Rich Notes', () => {
             cy.createWsAPI(String(group.body), { id: '', name: richNotesTestNames.customWs }, token).then(ws => {
               expect(ws.status, richNotesTestNames.customWs).to.equal(201);
               cy.setUsersOfWsAPI(String(ws.body), [
-                { id: String(authData.body.userId), access: AccessLevel.Admin }
+                { id: String(authData.body.userId), access: AccessLevel.Super }
               ], token)
                 .its('status').should('equal', 200);
               importZipAPI(String(ws.body), 'test2_studio_units_download.zip', token);

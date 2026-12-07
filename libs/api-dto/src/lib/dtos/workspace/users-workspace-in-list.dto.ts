@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { WorkspaceSettingsDto } from './workspace-settings.dto';
 
 export class UsersWorkspaceInListDto {
@@ -14,8 +15,9 @@ export class UsersWorkspaceInListDto {
   @ApiProperty()
   dropBoxId!: number;
 
-  @ApiProperty()
-  userAccessLevel!: number;
+  // An enum from another file reaches the decorator metadata as Object, so the type is named (#1658)
+  @ApiProperty({ type: Number })
+  userAccessLevel!: AccessLevel;
 
   @ApiProperty()
   unitsCount!: number;

@@ -1,4 +1,5 @@
-import { AccessLevel, baseGroup, primaryWorkspace } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { baseGroup, primaryWorkspace } from '../../../support/testData';
 import { IqbProfile } from '../../../support/metadata/iqbProfile';
 import { clickIndexTabWsgAdmin } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
@@ -10,7 +11,7 @@ describe('Languages of a metadata profile where it is chosen', () => {
   let token = '';
 
   before(() => {
-    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin }).then(base => {
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(base => {
       token = base.token;
     });
   });

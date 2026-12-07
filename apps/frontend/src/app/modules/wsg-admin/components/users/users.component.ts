@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell,
   MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow
@@ -25,7 +26,7 @@ import { WsgAdminService } from '../../services/wsg-admin.service';
 import { IsSelectedIdPipe } from '../../../../pipes/is-selected-id.pipe';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { WorkspaceChecked } from '../../models/workspace-checked.class';
-import { ACCESS_LEVELS } from '../../models/access-levels';
+import { ACCESS_LEVELS, OfferedAccessLevel } from '../../models/access-levels';
 import { RolesHeaderComponent } from '../roles-header/roles-header.component';
 import { EntriesDividerComponent } from '../../../../components/entries-divider/entries-divider.component';
 import { ChangeResultService } from '../../../../services/change-result.service';
@@ -91,17 +92,17 @@ export class UsersComponent implements OnInit, OnDestroy {
     this.createWorkspaceList();
   }
 
-  onRoleChange(workspace: WorkspaceChecked, level: number): void {
+  onRoleChange(workspace: WorkspaceChecked, level: OfferedAccessLevel): void {
     if (!this.selectedUser || this.isLoadingAccessRights || this.accessRightsNotLoaded()) return;
     workspace.accessLevel = level;
     workspace.isChecked = true;
     this.userWorkspaces.updateHasChanged();
   }
 
-  onRoleClick(workspace: WorkspaceChecked, level: number): void {
+  onRoleClick(workspace: WorkspaceChecked, level: OfferedAccessLevel): void {
     if (!this.selectedUser || this.isLoadingAccessRights || this.accessRightsNotLoaded()) return;
     if (workspace.isChecked && workspace.accessLevel === level) {
-      workspace.accessLevel = 0;
+      workspace.accessLevel = AccessLevel.Guest;
       workspace.isChecked = false;
       this.userWorkspaces.updateHasChanged();
     }

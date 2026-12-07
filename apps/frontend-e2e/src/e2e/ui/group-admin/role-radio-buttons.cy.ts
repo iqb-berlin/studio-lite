@@ -1,5 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel,
   baseGroup,
   standardUser,
   secondaryUser,
@@ -49,7 +49,7 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
     // without this assertion, removing that style leaves every deselect test below green.
     it('hides the touch target that would swallow deselect clicks', () => {
       openWsTab(primaryWorkspace);
-      getRoleRadio(`(${standardUser.username})`, AccessLevel.Basic)
+      getRoleRadio(`(${standardUser.username})`, AccessLevel.Commenter)
         .find('.mat-mdc-radio-touch-target')
         .should('not.be.visible');
     });
@@ -69,34 +69,34 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
     // save, so only the panel's own lock can disable both while the second answer is held back.
     it('locks the radio buttons and save while the rights of another workspace load', () => {
       openWsTab(secondaryWorkspace);
-      selectRoleAtWs(standardUser.username, AccessLevel.Basic);
+      selectRoleAtWs(standardUser.username, AccessLevel.Commenter);
       cy.intercept('GET', '**/api/workspaces/*/access', req => {
         req.on('response', res => { res.setDelay(1500); });
       }).as('workspaceUsers');
       cy.contains('mat-row', primaryWorkspace).click();
-      getRoleRadio(`(${standardUser.username})`, AccessLevel.Basic)
+      getRoleRadio(`(${standardUser.username})`, AccessLevel.Commenter)
         .find('input[type="radio"]')
         .should('be.disabled');
       cy.get('[data-cy="wsg-admin-access-rights-save-button"]').should('be.disabled');
       cy.wait('@workspaceUsers');
-      getRoleRadio(`(${standardUser.username})`, AccessLevel.Basic)
+      getRoleRadio(`(${standardUser.username})`, AccessLevel.Commenter)
         .find('input[type="radio"]')
         .should('be.enabled');
     });
 
     it('locks the radio buttons and save while the rights of another user load', () => {
       openUsersTab(standardUser.username);
-      selectRoleAtUser(primaryWorkspace, AccessLevel.Basic);
+      selectRoleAtUser(primaryWorkspace, AccessLevel.Commenter);
       cy.intercept('GET', '**/api/workspace-groups/*/users/*/workspaces', req => {
         req.on('response', res => { res.setDelay(1500); });
       }).as('userWorkspaces');
       cy.contains('mat-row', secondaryUser.username).click();
-      getRoleRadio(primaryWorkspace, AccessLevel.Basic)
+      getRoleRadio(primaryWorkspace, AccessLevel.Commenter)
         .find('input[type="radio"]')
         .should('be.disabled');
       cy.get('[data-cy="wsg-admin-access-rights-save-button"]').should('be.disabled');
       cy.wait('@userWorkspaces');
-      getRoleRadio(primaryWorkspace, AccessLevel.Basic)
+      getRoleRadio(primaryWorkspace, AccessLevel.Commenter)
         .find('input[type="radio"]')
         .should('be.enabled');
     });
@@ -124,29 +124,29 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
     // One walk over all three levels: every level can be picked, and picking the next one
     // unchecks the one before -- the same assertion the three per-level tests each made once.
     it('marks only the clicked level and unchecks the level before it', () => {
-      selectRoleAtWs(standardUser.username, AccessLevel.Basic);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Basic, true);
+      selectRoleAtWs(standardUser.username, AccessLevel.Commenter);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Commenter, true);
       assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Developer, false);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, false);
 
       selectRoleAtWs(standardUser.username, AccessLevel.Developer);
       assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Developer, true);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Basic, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Commenter, false);
 
-      selectRoleAtWs(standardUser.username, AccessLevel.Admin);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, true);
+      selectRoleAtWs(standardUser.username, AccessLevel.Super);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, true);
       assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Developer, false);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Basic, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Commenter, false);
     });
 
     it('leaves the row without a level when the checked radio is clicked again', () => {
-      selectRoleAtWs(standardUser.username, AccessLevel.Admin);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, true);
+      selectRoleAtWs(standardUser.username, AccessLevel.Super);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, true);
 
-      deselectRoleAtWs(standardUser.username, AccessLevel.Admin);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Basic, false);
+      deselectRoleAtWs(standardUser.username, AccessLevel.Super);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Commenter, false);
       assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Developer, false);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, false);
     });
   });
 
@@ -155,20 +155,20 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
   // -------------------------------------------------------------------------
 
   describe('Workspaces panel – save and reload', () => {
-    it('persists an Admin role assignment after save and page reload', () => {
+    it('persists a Super role assignment after save and page reload', () => {
       cy.intercept('PATCH', '/api/workspaces/*/access').as('saveUsers');
       openWsTab(primaryWorkspace);
-      selectRoleAtWs(standardUser.username, AccessLevel.Admin);
+      selectRoleAtWs(standardUser.username, AccessLevel.Super);
       clickAccessRightsSaveButton();
       waitForSuccess('@saveUsers');
 
       cy.visit('/');
       cy.findAdminGroupSettings(baseGroup).click();
       openWsTab(primaryWorkspace);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, true);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, true);
 
       cy.intercept('PATCH', '/api/workspaces/*/access').as('cleanupSave');
-      deselectRoleAtWs(standardUser.username, AccessLevel.Admin);
+      deselectRoleAtWs(standardUser.username, AccessLevel.Super);
       clickAccessRightsSaveButton();
       cy.wait('@cleanupSave');
     });
@@ -177,7 +177,7 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
       // First assign
       cy.intercept('PATCH', '/api/workspaces/*/access').as('saveFirst');
       openWsTab(primaryWorkspace);
-      selectRoleAtWs(standardUser.username, AccessLevel.Basic);
+      selectRoleAtWs(standardUser.username, AccessLevel.Commenter);
       clickAccessRightsSaveButton();
       waitForSuccess('@saveFirst');
 
@@ -186,7 +186,7 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
       cy.findAdminGroupSettings(baseGroup).click();
       cy.intercept('PATCH', '/api/workspaces/*/access').as('saveUsers');
       openWsTab(primaryWorkspace);
-      deselectRoleAtWs(standardUser.username, AccessLevel.Basic);
+      deselectRoleAtWs(standardUser.username, AccessLevel.Commenter);
       clickAccessRightsSaveButton();
       waitForSuccess('@saveUsers');
 
@@ -194,38 +194,38 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
       cy.visit('/');
       cy.findAdminGroupSettings(baseGroup).click();
       openWsTab(primaryWorkspace);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Basic, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Commenter, false);
       assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Developer, false);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, false);
     });
 
-    it('persists a role switch (Basic → Admin) after save', () => {
-      // Assign Basic first
+    it('persists a role switch (Commenter → Super) after save', () => {
+      // Assign Commenter first
       cy.intercept('PATCH', '/api/workspaces/*/access').as('saveFirst');
       openWsTab(primaryWorkspace);
-      selectRoleAtWs(standardUser.username, AccessLevel.Basic);
+      selectRoleAtWs(standardUser.username, AccessLevel.Commenter);
       clickAccessRightsSaveButton();
       waitForSuccess('@saveFirst');
 
-      // Switch to Admin
+      // Switch to Super
       cy.visit('/');
       cy.findAdminGroupSettings(baseGroup).click();
       cy.intercept('PATCH', '/api/workspaces/*/access').as('saveSwitch');
       openWsTab(primaryWorkspace);
-      selectRoleAtWs(standardUser.username, AccessLevel.Admin);
+      selectRoleAtWs(standardUser.username, AccessLevel.Super);
       clickAccessRightsSaveButton();
       waitForSuccess('@saveSwitch');
 
-      // Reload and verify Admin is checked, Basic is not
+      // Reload and verify Super is checked, Commenter is not
       cy.visit('/');
       cy.findAdminGroupSettings(baseGroup).click();
       openWsTab(primaryWorkspace);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, true);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Basic, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, true);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Commenter, false);
 
       // Cleanup
       cy.intercept('PATCH', '/api/workspaces/*/access').as('cleanupSave');
-      deselectRoleAtWs(standardUser.username, AccessLevel.Admin);
+      deselectRoleAtWs(standardUser.username, AccessLevel.Super);
       clickAccessRightsSaveButton();
       cy.wait('@cleanupSave');
     });
@@ -241,29 +241,29 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
     });
 
     it('marks only the clicked level and unchecks the level before it', () => {
-      selectRoleAtUser(primaryWorkspace, AccessLevel.Basic);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Basic, true);
+      selectRoleAtUser(primaryWorkspace, AccessLevel.Commenter);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Commenter, true);
       assertRoleRadioChecked(primaryWorkspace, AccessLevel.Developer, false);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Admin, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Super, false);
 
       selectRoleAtUser(primaryWorkspace, AccessLevel.Developer);
       assertRoleRadioChecked(primaryWorkspace, AccessLevel.Developer, true);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Basic, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Commenter, false);
 
-      selectRoleAtUser(primaryWorkspace, AccessLevel.Admin);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Admin, true);
+      selectRoleAtUser(primaryWorkspace, AccessLevel.Super);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Super, true);
       assertRoleRadioChecked(primaryWorkspace, AccessLevel.Developer, false);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Basic, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Commenter, false);
     });
 
     it('leaves the row without a level when the checked radio is clicked again', () => {
-      selectRoleAtUser(primaryWorkspace, AccessLevel.Admin);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Admin, true);
+      selectRoleAtUser(primaryWorkspace, AccessLevel.Super);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Super, true);
 
-      deselectRoleAtUser(primaryWorkspace, AccessLevel.Admin);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Basic, false);
+      deselectRoleAtUser(primaryWorkspace, AccessLevel.Super);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Commenter, false);
       assertRoleRadioChecked(primaryWorkspace, AccessLevel.Developer, false);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Admin, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Super, false);
     });
   });
 
@@ -272,21 +272,21 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
   // -------------------------------------------------------------------------
 
   describe('Users panel – save and reload', () => {
-    it('persists Basic role via Users panel after save and reload', () => {
+    it('persists Commenter role via Users panel after save and reload', () => {
       cy.intercept('PATCH', '/api/workspace-groups/*/users/*/workspaces').as('saveWorkspaces');
       openUsersTab(standardUser.username);
-      selectRoleAtUser(primaryWorkspace, AccessLevel.Basic);
+      selectRoleAtUser(primaryWorkspace, AccessLevel.Commenter);
       clickAccessRightsSaveButton();
       waitForSuccess('@saveWorkspaces');
 
       cy.visit('/');
       cy.findAdminGroupSettings(baseGroup).click();
       openUsersTab(standardUser.username);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Basic, true);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Commenter, true);
 
       // Cleanup
       cy.intercept('PATCH', '/api/workspace-groups/*/users/*/workspaces').as('cleanupSave');
-      deselectRoleAtUser(primaryWorkspace, AccessLevel.Basic);
+      deselectRoleAtUser(primaryWorkspace, AccessLevel.Commenter);
       clickAccessRightsSaveButton();
       cy.wait('@cleanupSave');
     });
@@ -312,8 +312,8 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
       cy.findAdminGroupSettings(baseGroup).click();
       openUsersTab(standardUser.username);
       assertRoleRadioChecked(primaryWorkspace, AccessLevel.Developer, false);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Basic, false);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Admin, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Commenter, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Super, false);
     });
   });
 
@@ -335,8 +335,8 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
       cy.findAdminGroupSettings(baseGroup).click();
       openUsersTab(standardUser.username);
       assertRoleRadioChecked(primaryWorkspace, AccessLevel.Developer, true);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Basic, false);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Admin, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Commenter, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Super, false);
 
       // Cleanup
       cy.intercept('PATCH', '/api/workspace-groups/*/users/*/workspaces').as('cleanupSave');
@@ -349,7 +349,7 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
       // Assign via Users panel
       cy.intercept('PATCH', '/api/workspace-groups/*/users/*/workspaces').as('saveWs');
       openUsersTab(standardUser.username);
-      selectRoleAtUser(primaryWorkspace, AccessLevel.Admin);
+      selectRoleAtUser(primaryWorkspace, AccessLevel.Super);
       clickAccessRightsSaveButton();
       waitForSuccess('@saveWs');
 
@@ -357,13 +357,13 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
       cy.visit('/');
       cy.findAdminGroupSettings(baseGroup).click();
       openWsTab(primaryWorkspace);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, true);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Basic, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, true);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Commenter, false);
       assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Developer, false);
 
       // Cleanup
       cy.intercept('PATCH', '/api/workspaces/*/access').as('cleanupSave');
-      deselectRoleAtWs(standardUser.username, AccessLevel.Admin);
+      deselectRoleAtWs(standardUser.username, AccessLevel.Super);
       clickAccessRightsSaveButton();
       cy.wait('@cleanupSave');
     });
@@ -377,25 +377,25 @@ describe('Role Radio Buttons – wsg-admin access rights', () => {
     it('two users in the same workspace have independent radio groups', () => {
       openWsTab(primaryWorkspace);
 
-      selectRoleAtWs(standardUser.username, AccessLevel.Basic);
-      selectRoleAtWs(secondaryUser.username, AccessLevel.Admin);
+      selectRoleAtWs(standardUser.username, AccessLevel.Commenter);
+      selectRoleAtWs(secondaryUser.username, AccessLevel.Super);
 
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Basic, true);
-      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Admin, false);
-      assertRoleRadioChecked(`(${secondaryUser.username})`, AccessLevel.Admin, true);
-      assertRoleRadioChecked(`(${secondaryUser.username})`, AccessLevel.Basic, false);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Commenter, true);
+      assertRoleRadioChecked(`(${standardUser.username})`, AccessLevel.Super, false);
+      assertRoleRadioChecked(`(${secondaryUser.username})`, AccessLevel.Super, true);
+      assertRoleRadioChecked(`(${secondaryUser.username})`, AccessLevel.Commenter, false);
     });
 
     it('one user can have different levels across two workspaces', () => {
       openUsersTab(standardUser.username);
 
-      selectRoleAtUser(primaryWorkspace, AccessLevel.Basic);
-      selectRoleAtUser(secondaryWorkspace, AccessLevel.Admin);
+      selectRoleAtUser(primaryWorkspace, AccessLevel.Commenter);
+      selectRoleAtUser(secondaryWorkspace, AccessLevel.Super);
 
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Basic, true);
-      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Admin, false);
-      assertRoleRadioChecked(secondaryWorkspace, AccessLevel.Admin, true);
-      assertRoleRadioChecked(secondaryWorkspace, AccessLevel.Basic, false);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Commenter, true);
+      assertRoleRadioChecked(primaryWorkspace, AccessLevel.Super, false);
+      assertRoleRadioChecked(secondaryWorkspace, AccessLevel.Super, true);
+      assertRoleRadioChecked(secondaryWorkspace, AccessLevel.Commenter, false);
     });
   });
 });
