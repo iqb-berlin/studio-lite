@@ -31,6 +31,13 @@ describe('UnitLockDialogComponent', () => {
       .toEqual({ title: 'unit-lock.held-title', holder: 'unit-lock.held-by', texts: ['unit-lock.held-hint'] });
   });
 
+  it('should say that another tab of the browser edits the unit asked for (#2408)', () => {
+    expect(render({ reason: 'other-tab' }))
+      .toEqual({
+        title: 'unit-lock.held-title', holder: undefined, texts: ['unit-lock.other-tab-hint', 'unit-lock.other-tab-end']
+      });
+  });
+
   it('should tell whether the editing that ran out saved the changes (#2386)', () => {
     expect(render({ reason: 'expired', saved: true }))
       .toEqual({ title: 'unit-lock.expired-title', holder: undefined, texts: ['unit-lock.expired-saved'] });

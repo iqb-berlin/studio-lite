@@ -1,7 +1,7 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { standardUser } from '../../../support/testData';
 import {
-  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, login, logout, startEditing
+  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout, selectUnit, startEditing
 } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
@@ -10,6 +10,7 @@ import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 // editing ends without the user ending it after 30 minutes without input, or when the server refuses a
 // change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
 // for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
+// Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408).
 // The API itself -- who may take a lock, 423, release -- is checked in e2e/api/api-unit-lock.
 describe('Editing a unit', () => {
   // one unit each for the tests that leave it held by another session
@@ -20,6 +21,8 @@ describe('Editing a unit', () => {
   let expiredUnitId = '';
   let markedUnitId = '';
   let polledUnitId = '';
+  // gives back the lock the spec holds as another tab of the browser would
+  let releaseOtherTab: (() => void) | undefined;
 
   const openUnit = (id = unitId) => {
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${id}/properties`).as('loadProps');
@@ -62,6 +65,11 @@ describe('Editing a unit', () => {
     login(Cypress.expose('username'), Cypress.expose('password'));
   });
 
+  afterEach(() => {
+    releaseOtherTab?.();
+    releaseOtherTab = undefined;
+  });
+
   it('opens the unit for reading, and for editing once "Bearbeiten" is clicked, until it is ended', () => {
     openUnit();
     cy.get('[data-cy="units-area-no-access-level"]').should('contain.text', 'Nur lesen');
@@ -91,6 +99,48 @@ describe('Editing a unit', () => {
     cy.get('[data-cy="workspace-unit-end-edit-button"]').should('exist');
     description().should('be.enabled');
   });
+
+  // Which tab edits a unit, the tabs tell each other through the browser's locks, under a name they agree on:
+  // the spec holds one, as another tab would. Browsers have these locks only in a secure context, which the
+  // studio served over plain HTTP -- as by `make dev-test-e2e` -- is not; there the tabs edit side by side.
+  (window.isSecureContext ? it : it.skip)(
+    'opens a unit another tab edits for reading, and keeps its lock when this tab moves on',
+    () => {
+      holdUnitLockAPI(wsId, unitId);
+      cy.then(() => new Cypress.Promise<void>(held => {
+        navigator.locks.request(`studio-lite-unit-${unitId}`, () => new Promise<void>(release => {
+          releaseOtherTab = release;
+          held();
+        }));
+      }));
+      openUnit();
+
+      cy.get('[data-cy="units-area-no-access-level"]').should('contain.text', 'In anderem Tab');
+      description().should('be.disabled');
+      cy.get('[data-cy="workspace-unit-edit-button"]').click();
+      cy.get('[data-cy="unit-lock-dialog-text"]').first()
+        .should('contain.text', 'Sie bearbeiten diese Aufgabe bereits in einem anderen Tab.');
+      cy.get('[data-cy="unit-lock-dialog-close"]').click();
+
+      // given back, the other tab could no longer save the unit
+      cy.intercept('DELETE', `/api/workspaces/${wsId}/units/*/lock`, cy.spy().as('unlock'));
+      cy.intercept('GET', `/api/workspaces/${wsId}/units/${lostUnitId}/properties`).as('loadNextProps');
+      selectUnit('EDIT2');
+      cy.wait('@loadNextProps');
+      cy.get('.logo a').click();
+      cy.get('studio-lite-units-area').should('not.exist');
+      locksOfTheWorkspace().its('body')
+        .should('have.length', 1)
+        .its(0)
+        .should('include', { unitId: Number(unitId), ownSession: true });
+      cy.get('@unlock').should('not.have.been.called');
+
+      cy.then(() => releaseOtherTab?.());
+      openUnit();
+      cy.get('[data-cy="workspace-unit-end-edit-button"]').should('exist');
+      description().should('be.enabled');
+    }
+  );
 
   it('names the session that edits the unit, and stays readable', () => {
     lockForAnotherSession(unitId);

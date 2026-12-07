@@ -63,6 +63,18 @@ describe('UnitEditModeComponent', () => {
     expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
   });
 
+  it('should say that another tab edits the unit, and leave the unit as it is (#2408)', () => {
+    unitLock.acquire.mockReturnValue(of('other-tab'));
+
+    component.startEditing();
+
+    expect(dialog.open).toHaveBeenCalledWith(
+      UnitLockDialogComponent,
+      expect.objectContaining({ data: { reason: 'other-tab' } })
+    );
+    expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
+  });
+
   it('should leave the unit as it is when asking for the lock fails otherwise', () => {
     unitLock.acquire.mockReturnValue(of(null));
 

@@ -15,9 +15,10 @@ import { UnitLockDialogComponent, UnitLockDialogData } from '../unit-lock-dialog
 
 /**
  * Starts and ends the editing of the open unit (#87). Starting takes the unit's lock; another session
- * holding it is named in a dialog. Ending asks about unsaved changes, as leaving the unit does, and
- * gives the lock back. Either way the unit is shown anew: started, with what the server holds now --
- * someone may have saved it while it was only read --, ended, without what was discarded.
+ * holding it is named in a dialog, as is another tab of the browser editing it (#2408). Ending asks about
+ * unsaved changes, as leaving the unit does, and gives the lock back. Either way the unit is shown anew:
+ * started, with what the server holds now -- someone may have saved it while it was only read --, ended,
+ * without what was discarded.
  */
 @Component({
   selector: 'studio-lite-unit-edit-mode',
@@ -42,10 +43,12 @@ export class UnitEditModeComponent implements OnDestroy {
       .subscribe(answer => {
         // a failure of another kind is in the error box already
         if (!answer) return;
-        if (answer.granted) {
+        if (answer !== 'other-tab' && answer.granted) {
           this.workspaceService.showUnitAnew(unitId);
         } else {
-          const data: UnitLockDialogData = { reason: 'held', lock: answer.lock };
+          const data: UnitLockDialogData = answer === 'other-tab' ?
+            { reason: 'other-tab' } :
+            { reason: 'held', lock: answer.lock };
           this.dialog.open(UnitLockDialogComponent, { width: '400px', data });
         }
       });
