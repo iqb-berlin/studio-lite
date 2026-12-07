@@ -11,7 +11,6 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatIcon } from '@angular/material/icon';
 import { StatePipe } from '../../pipes/state.pipe';
 import { HasNewCommentsPipe } from '../../pipes/has-new-comments.pipe';
 import { UnitDropBoxTooltipPipe } from '../../pipes/unit-dropbox-tooltip.pipe';
@@ -31,7 +30,7 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   styleUrls: ['./unit-table.component.scss'],
   imports: [MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader,
     MatCellDef, MatCell, MatTooltip, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow,
-    MatIcon, TranslateModule, HasNewCommentsPipe, StatePipe, UnitDropBoxTooltipPipe, UnitHeldByOtherPipe,
+    TranslateModule, HasNewCommentsPipe, StatePipe, UnitDropBoxTooltipPipe, UnitHeldByOtherPipe,
     UnitLockHolderPipe, ScrollIntoViewDirective]
 })
 export class UnitTableComponent implements AfterViewInit, OnChanges {
