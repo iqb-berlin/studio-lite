@@ -1,7 +1,11 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Observable, of, ReplaySubject } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import {
+  forkJoin, Observable, of, ReplaySubject
+} from 'rxjs';
+import {
+  finalize, map, shareReplay, switchMap, tap
+} from 'rxjs/operators';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { UnitLockAnswer, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
@@ -30,6 +34,8 @@ export class UnitLockService {
   private readonly accessLevel = toSignal(this.workspaceService.userAccessLevel$, { initialValue: 0 });
   // counts the units opened and the workspaces left, so that a lock granted after its unit was left is known
   private openings = 0;
+  // locks given back whose answer has not come yet: until it has, the server may still list them (#2385)
+  private releasing: Observable<boolean>[] = [];
 
   /** Whether this session holds the lock of the open unit, and so may change it. */
   readonly editing = computed(() => this.locks()
@@ -54,17 +60,22 @@ export class UnitLockService {
    * Opens a unit: gives back the lock of the unit left, if this session held it, and asks for the
    * locks anew. A unit whose lock the session still holds -- after a reload of the page -- opens for
    * editing again.
+   *
+   * The locks are asked for once every lock given back has been answered. Asked for side by side, the
+   * list could still name a lock the server removes a moment later, and a unit left and opened again at
+   * once would open for editing without its lock: the server refuses every change then (#2384).
    */
   openUnit(unitId: number): Observable<void> {
     this.openings += 1;
     this.locksLoadedState.set(false);
     const workspaceId = this.workspaceService.selectedWorkspaceId;
     const left = this.locksState().find(lock => lock.ownSession && lock.unitId !== unitId);
-    if (left) this.backendService.unlockUnit(workspaceId, left.unitId).subscribe();
-    return this.backendService.getUnitLocks(workspaceId).pipe(
+    if (left) this.giveBack(workspaceId, left.unitId);
+    const released = this.releasing.length ? forkJoin(this.releasing) : of([]);
+    return released.pipe(
+      switchMap(() => this.backendService.getUnitLocks(workspaceId)),
       map(locks => {
-        // the lock given back above may still be listed when the list was answered first
-        this.locksState.set(left ? locks.filter(lock => !(lock.ownSession && lock.unitId === left.unitId)) : locks);
+        this.locksState.set(locks);
         this.locksLoadedState.set(true);
       })
     );
@@ -84,7 +95,7 @@ export class UnitLockService {
     const answer$ = new ReplaySubject<UnitLockAnswer>(1);
     this.backendService.lockUnit(workspaceId, unitId).subscribe(answer => {
       if (opening !== this.openings) {
-        if (answer?.granted) this.backendService.unlockUnit(workspaceId, unitId).subscribe();
+        if (answer?.granted) this.giveBack(workspaceId, unitId);
         answer$.next(null);
       } else {
         if (answer) this.replaceLock(unitId, answer.lock);
@@ -98,7 +109,7 @@ export class UnitLockService {
   /** Gives back the lock of the unit, if this session holds it. */
   release(unitId: number): Observable<boolean> {
     if (!this.locksState().some(lock => lock.unitId === unitId && lock.ownSession)) return of(true);
-    return this.backendService.unlockUnit(this.workspaceService.selectedWorkspaceId, unitId).pipe(
+    return this.giveBack(this.workspaceService.selectedWorkspaceId, unitId).pipe(
       tap(released => {
         if (released) this.replaceLock(unitId, undefined);
       })
@@ -111,9 +122,25 @@ export class UnitLockService {
     const workspaceId = this.workspaceService.selectedWorkspaceId;
     this.locksState()
       .filter(lock => lock.ownSession)
-      .forEach(lock => this.backendService.unlockUnit(workspaceId, lock.unitId).subscribe());
+      .forEach(lock => this.giveBack(workspaceId, lock.unitId));
     this.locksState.set([]);
     this.locksLoadedState.set(false);
+  }
+
+  /**
+   * Gives the lock back on the server, whether or not anyone waits for the answer, and notes it as
+   * underway until the answer has come.
+   */
+  private giveBack(workspaceId: number, unitId: number): Observable<boolean> {
+    const answer$: Observable<boolean> = this.backendService.unlockUnit(workspaceId, unitId).pipe(
+      finalize(() => {
+        this.releasing = this.releasing.filter(other => other !== answer$);
+      }),
+      shareReplay(1)
+    );
+    this.releasing = [...this.releasing, answer$];
+    answer$.subscribe();
+    return answer$;
   }
 
   private replaceLock(unitId: number, lock: UnitLockDto | undefined): void {

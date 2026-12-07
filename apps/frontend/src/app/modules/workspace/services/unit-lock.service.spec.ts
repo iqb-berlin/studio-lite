@@ -72,13 +72,39 @@ describe('UnitLockService', () => {
     expect(service.locksLoaded()).toBe(true);
   });
 
-  it('should give back the lock of the unit left, and not list it as held any longer', () => {
+  // #2385: asked for side by side, the list named the lock the server removed a moment later
+  it('should give back the lock of the unit left, and ask for the locks only once that is answered', () => {
     open(7, [lock(7, true)]);
+    const released = new Subject<boolean>();
+    backend.unlockUnit.mockReturnValue(released);
+    backend.getUnitLocks.mockClear();
 
-    open(8, [lock(7, true)]);
+    open(8, []);
 
     expect(backend.unlockUnit).toHaveBeenCalledWith(4, 7);
-    expect(service.locks()).toEqual([]);
+    expect(backend.getUnitLocks).not.toHaveBeenCalled();
+    expect(service.locksLoaded()).toBe(false);
+    released.next(true);
+    released.complete();
+    expect(backend.getUnitLocks).toHaveBeenCalledTimes(1);
+    expect(service.locksLoaded()).toBe(true);
+  });
+
+  // #2385: the workspace left and opened again at once, at the unit that was edited
+  it('should ask for the locks only once the locks given back on leaving the workspace are answered', () => {
+    open(7, [lock(7, true)]);
+    const released = new Subject<boolean>();
+    backend.unlockUnit.mockReturnValue(released);
+    service.leaveWorkspace();
+    backend.getUnitLocks.mockClear();
+
+    open(7, []);
+
+    expect(backend.getUnitLocks).not.toHaveBeenCalled();
+    released.next(true);
+    released.complete();
+    expect(backend.getUnitLocks).toHaveBeenCalledTimes(1);
+    expect(service.editing()).toBe(false);
   });
 
   it('should count a lock as held once it is granted, and name the holder when it is refused', () => {
