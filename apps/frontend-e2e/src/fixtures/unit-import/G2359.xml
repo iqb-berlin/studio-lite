@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Unit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://w3id.org/iqb/spec/unit-xml/17.6">
+  <Metadata>
+    <Id>G2359</Id>
+    <Label>G2359 with a note under a tag of its group, moved alone</Label>
+  </Metadata>
+  <Definition player="iqb-player-aspect@3.0" editor="iqb-editor-aspect@3.0">{"type":"aspect-unit-definition"}</Definition>
+  <UnitRichNotesRef>G2359.vorn</UnitRichNotesRef>
+</Unit>

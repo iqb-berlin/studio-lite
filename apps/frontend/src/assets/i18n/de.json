@@ -24,7 +24,8 @@
   "unit-patch": {
     "duplicate-unit-id": "Aufgabe bereits im Arbeitsbereich vorhanden",
     "not-submitted": "Keine Abgabe in diesen Abgabebereich bekannt, Aufgabe kann nicht zurückgegeben werden",
-    "other-group": "Der abgebende Arbeitsbereich liegt in einer anderen Bereichsgruppe, Aufgabe kann nicht zurückgegeben werden"
+    "other-group": "Der abgebende Arbeitsbereich liegt in einer anderen Bereichsgruppe, Aufgabe kann nicht zurückgegeben werden",
+    "save-error": "Nicht ausgeführt: Fehler beim Speichern"
   },
   "unit-upload": {
     "api-error": {
@@ -39,11 +40,14 @@
       "key-too-long": "Kurzname länger als 20 Zeichen, Aufgabe wurde nicht angelegt",
       "name-too-long": "Name länger als 100 Zeichen, auf 100 Zeichen gekürzt",
       "value-too-long": "Ein Wert (etwa eine Item-ID) ist länger als erlaubt, Aufgabe unvollständig angelegt",
-      "resource-package-not-installed": "Paket ist im Studio nicht installiert; installieren kann es nur die Administration"
+      "resource-package-not-installed": "Paket ist im Studio nicht installiert; installieren kann es nur die Administration",
+      "file-unreadable": "Datei konnte nicht gelesen werden",
+      "module-not-installed": "Datei wurde ignoriert; Verona-Module installiert nur die Administration",
+      "zip-entry": "Eintrag konnte nicht entpackt werden",
+      "part-failed": "Fehler beim Speichern, Aufgabe unvollständig angelegt"
     },
     "menu-label": {
-      "import": "Import",
-      "import-tooltip": "Unit-Dateien (*.json, *.xml, *.voud usw.) importieren"
+      "import": "Import"
     },
     "request-error": "Allgemeiner Fehler (Netzverbindung?)"
   },
@@ -663,8 +667,6 @@
     "molecule-editor": "Moleküleditor"
   },
   "files-upload": {
-    "ready": "Bereit",
-    "busy": "Bitte warten",
     "unauthorized": "Fehler: Zugriff verweigert - bitte (neu) anmelden!",
     "server-problem": "Fehler: Server meldet Problem mit Datenbank oder Datei zu groß.",
     "error": "Fehler: {{message}}",
@@ -1082,6 +1084,7 @@
     "delete-rich-note-title": "Begleitmaterial löschen",
     "required": "Pflichtfeld",
     "unassigned-rich-notes": "Uneindeutiges Begleitmaterial",
+    "rich-note-former-tag": "Frühere Kategorie:",
     "rich-notes-not-loaded": "Das Begleitmaterial konnte nicht geladen werden.",
     "rich-note-not-saved": "Das Begleitmaterial konnte nicht gespeichert werden.",
     "rich-note-not-deleted": "Das Begleitmaterial konnte nicht gelöscht werden."
@@ -1542,6 +1545,7 @@
     "packages-selected": "{{count}} Pakete ausgewählt",
     "file-name-ending": "Nicht übernommen: Der Dateiname endet nicht auf „.itcr.zip“.",
     "file-name-invalid": "Nicht übernommen: Dieser Dateiname ist für ein Paket nicht zulässig.",
+    "type-not-zip": "Nicht übernommen: Die Datei wurde nicht als Zip-Datei erkannt.",
     "not-zip": "Nicht übernommen: Die Datei ist kein lesbares Zip-Archiv.",
     "already-installed": "Nicht übernommen: Ein Paket dieses Namens wurde inzwischen installiert."
   },

@@ -207,9 +207,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
         if (result) {
           this.appService.dataLoading = true;
           const settings = result as UnitDownloadSettingsDto;
-          const download$ = settings.exportFormat === 'json' ?
-            this.backendService.downloadUnitsJson(this.workspaceService.selectedWorkspaceId, settings) :
-            this.backendService.downloadUnits(this.workspaceService.selectedWorkspaceId, settings);
+          const download$ = this.backendService.downloadUnits(this.workspaceService.selectedWorkspaceId, settings);
           download$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(b => {
             if (b) {
               if (typeof b === 'number') {

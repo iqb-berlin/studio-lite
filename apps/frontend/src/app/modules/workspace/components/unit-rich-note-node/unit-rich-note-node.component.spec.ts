@@ -25,7 +25,28 @@ describe('UnitRichNoteNodeComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  // #2359
+  it.each([
+    ['show', 'unassigned', 1],
+    ['not show', 'test', 0]
+  ])('should %s the former tag of a note under the tag %s', (_, tagId, shown) => {
+    component.node = {
+      tagId,
+      label: [{ lang: 'de', value: 'Test' }],
+      notes: [{
+        id: 1,
+        unitId: 1,
+        tagId: 'elsewhere',
+        tagLabel: 'Hinweis',
+        content: '<p>Notiz</p>',
+        createdAt: new Date(),
+        changedAt: new Date()
+      }],
+      children: []
+    };
+    fixture.detectChanges();
+
+    const formerTags = fixture.nativeElement.querySelectorAll('[data-cy="rich-note-former-tag"]');
+    expect(formerTags.length).toBe(shown);
   });
 });

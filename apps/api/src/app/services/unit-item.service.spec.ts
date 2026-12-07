@@ -294,7 +294,7 @@ describe('UnitItemService', () => {
 
       await service.patchItemMetadataCurrentProfile([1, 2], 'p1');
 
-      expect(unitItemMetadataService.patchCurrentProfile).toHaveBeenCalledWith(['u1', 'u2'], 'p1');
+      expect(unitItemMetadataService.patchCurrentProfile).toHaveBeenCalledWith(['u1', 'u2'], 'p1', undefined);
     });
   });
 

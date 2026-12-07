@@ -32,6 +32,13 @@ import { UnitKeyExistsException } from '../exceptions/unit-key-exists.exception'
 import { groupedByUnit } from '../utils/grouped-by-unit';
 import { assertFitsColumn } from '../utils/column-length';
 import { shownSubmission } from '../utils/shown-submission';
+import { eachWithLimit, UNITS_AT_ONCE } from '../utils/each-with-limit';
+import { isTakenKeyError, sameKey } from '../utils/unit-key';
+import { KeyTurns } from '../utils/key-turns';
+import { GroupChange, keepRichNoteTagLabels } from '../utils/rich-note-tag-labels';
+import { userDisplayName } from '../utils/user-display-name';
+import { SettingService } from './setting.service';
+import UnitRichNote from '../entities/unit-rich-note.entity';
 
 /** The columns of a unit's properties, its metadata aside (#2200). */
 const PROPERTY_COLUMNS = {
@@ -69,6 +76,15 @@ export interface WorkspaceUnitSummary {
   players: Record<string, number>;
   schemers: Record<string, number>;
 }
+
+/** What a report says about one unit. */
+type ReportMessage = RequestReportDto['messages'][number];
+
+/** Moving units into another workspace: submitting them to its drop box, returning them, or moving them. */
+export type MoveAction = 'submit' | 'return' | 'moveTo';
+
+/** The workspace units are moved into, read once for all of them (#2334). */
+type MoveTarget = Pick<Workspace, 'id' | 'groupId' | 'settings'>;
 
 /**
  * A unit as the coding report and the codebook read it: its coding scheme and variables, and which
@@ -113,7 +129,8 @@ export class UnitService {
     private unitMetadataService: UnitMetadataService,
     private unitItemService: UnitItemService,
     private unitMetadataToDeleteService: UnitMetadataToDeleteService,
-    private unitDefinitionService: UnitDefinitionService
+    private unitDefinitionService: UnitDefinitionService,
+    private settingService: SettingService
   ) {}
 
   async findOne(id: number): Promise<Unit> {
@@ -391,8 +408,8 @@ export class UnitService {
   }
 
   /**
-   * Refuses what no unit is created with, and says whether the workspace already has a unit with the key --
-   * for a new unit, a copy and an import alike.
+   * Refuses what no unit is created with, and says whether the workspace already has a unit with the key, in
+   * any spelling (#2335) -- for a new unit, a copy and an import alike.
    */
   private async isKeyTaken(workspaceId: number, unit: CreateUnitDto): Promise<boolean> {
     // TypeORM throws on an undefined key in the lookup below; a request without one is the caller's error
@@ -403,11 +420,7 @@ export class UnitService {
     assertFitsColumn('key', unit.key, UNIT_KEY_MAX_LENGTH);
     assertFitsColumn('name', unit.name, UNIT_NAME_MAX_LENGTH);
     assertFitsColumn('group', unit.groupName, UNIT_GROUP_NAME_MAX_LENGTH);
-    const existingUnitId = await this.unitsRepository.findOne({
-      where: { workspaceId: workspaceId, key: unit.key },
-      select: { id: true }
-    });
-    return !!existingUnitId;
+    return this.unitsRepository.exists({ where: { workspaceId, key: sameKey(unit.key) } });
   }
 
   /**
@@ -418,13 +431,29 @@ export class UnitService {
    */
   async createForImport(workspaceId: number, unit: CreateUnitDto, userIds: number[]): Promise<number> {
     if (await this.isKeyTaken(workspaceId, unit)) return 0;
-    // created as an entity, so that its empty metadata and variables are written as on creating: the columns
-    // have no default
-    const { identifiers } = await this.unitsRepository.insert(this.unitsRepository.create({
-      workspaceId, key: unit.key, name: unit.name, uuid: crypto.randomUUID()
-    }));
-    const unitId: number = identifiers[0].id;
-    await this.unitUserService.addUsersOfNewUnit(unitId, userIds);
+    let unitId: number;
+    try {
+      // created as an entity, so that its empty metadata and variables are written as on creating: the
+      // columns have no default
+      const { identifiers } = await this.unitsRepository.insert(this.unitsRepository.create({
+        workspaceId, key: unit.key, name: unit.name, uuid: crypto.randomUUID()
+      }));
+      unitId = identifiers[0].id;
+    } catch (error) {
+      // written by another request since the check (#2335)
+      if (isTakenKeyError(error)) return 0;
+      throw error;
+    }
+    try {
+      await this.unitUserService.addUsersOfNewUnit(unitId, userIds);
+    } catch (error) {
+      // No half unit stays behind, as on creating (#2334): the import reports it as not created, and a second upload
+      // has to be able to create it (#2357). The users are read once for an upload, and one deleted since fails here.
+      await this.unitsRepository.delete(unitId).catch(deleteError => this.logger.error(
+        `Unit ${unitId}, created halfway, could not be removed: ${deleteError}`
+      ));
+      throw error;
+    }
     return unitId;
   }
 
@@ -454,8 +483,34 @@ export class UnitService {
     newUnit.workspaceId = workspaceId;
     newUnit.groupName = unit.groupName;
     newUnit.uuid = crypto.randomUUID();
-    await this.unitsRepository.save(newUnit);
+    try {
+      await this.unitsRepository.save(newUnit);
+    } catch (error) {
+      // written by another request since the check (#2335)
+      if (isTakenKeyError(error)) return 0;
+      throw error;
+    }
+    try {
+      await this.completeNewUnit(newUnit, workspaceId, unit, user, addComments);
+    } catch (error) {
+      // No half unit stays behind (#2334): the database deletes its items, definition, metadata and
+      // comments with it.
+      await this.unitsRepository.delete(newUnit.id).catch(deleteError => this.logger.error(
+        `Unit ${newUnit.id}, created halfway, could not be removed: ${deleteError}`
+      ));
+      throw error;
+    }
+    return newUnit.id;
+  }
 
+  /** What {@link create} writes of a unit after its first statement. */
+  private async completeNewUnit(
+    newUnit: Unit,
+    workspaceId: number,
+    unit: CreateUnitDto,
+    user: User,
+    addComments: boolean
+  ): Promise<void> {
     if (unit.createFrom) {
       const unitSourceData = await this.unitsRepository.findOne({
         where: { id: unit.createFrom },
@@ -527,25 +582,22 @@ export class UnitService {
       await this.unitsRepository.save(newUnit);
     }
 
-    // unit_user-Einträge NACH copyComments bzw. Erstellung anlegen, damit
-    // createUnitUser die kopierten/neuen Kommentare sieht.
-    // Für den kopierenden User: lastSeenCommentChangedAt aus dem Quell-Workspace übernehmen
-    // (spiegelt sein bisheriges Icon-Verhalten). Für alle anderen: Standard aus createUnitUser.
-    const workspaceUsers = await this.workspaceUserRepository
-      .find({ where: { workspaceId: workspaceId } });
-    const initiatingUserLastSeen = unit.createFrom ?
-      await this.unitUserService.findLastSeenCommentTimestamp(user.id, unit.createFrom) :
-      undefined;
-    await Promise.all(workspaceUsers.map(async workspaceUser => {
-      if (unit.createFrom && workspaceUser.userId === user.id && initiatingUserLastSeen !== undefined) {
-        // Kopierender User: Status aus Quell-Workspace übernehmen
-        await this.unitUserService.createUnitUser(workspaceUser.userId, newUnit.id, initiatingUserLastSeen);
-      } else {
-        // Alle anderen: standardmäßig new Date(2022, 6)
-        await this.unitUserService.createUnitUser(workspaceUser.userId, newUnit.id);
-      }
-    }));
-    return newUnit.id;
+    // What each user has seen of the comments, written after the comments are copied. Whoever copies keeps
+    // what they had seen of the source; for everyone else every comment is new -- one statement for all of
+    // them, where each row was written on its own (#2334).
+    const userIds = await this.userIdsOfWorkspace(workspaceId);
+    const copierKeepsSeen = !!unit.createFrom && userIds.includes(user.id);
+    if (copierKeepsSeen) {
+      await this.unitUserService.createUnitUser(
+        user.id,
+        newUnit.id,
+        await this.unitUserService.findLastSeenCommentTimestamp(user.id, unit.createFrom)
+      );
+    }
+    await this.unitUserService.addUsersOfNewUnit(
+      newUnit.id,
+      copierKeepsSeen ? userIds.filter(userId => userId !== user.id) : userIds
+    );
   }
 
   /**
@@ -744,12 +796,7 @@ export class UnitService {
     const user = await this.usersRepository.findOne({
       where: { id: id }
     });
-    return user ? UnitService.getUserDisplayName(user) : 'unknown';
-  }
-
-  static getUserDisplayName(user: User): string {
-    const displayName = user.lastName && user.lastName.trim() ? user.lastName.trim() : user.name.trim();
-    return user.firstName && user.firstName.trim() ? `${displayName}, ${user.firstName.trim()}` : displayName;
+    return user ? userDisplayName(user) : 'unknown';
   }
 
   /**
@@ -808,7 +855,13 @@ export class UnitService {
       unit.lastChangedScheme = newData.lastChangedScheme;
       unit.lastChangedSchemeUser = userName;
     }
-    await this.unitsRepository.save(unit);
+    try {
+      await this.unitsRepository.save(unit);
+    } catch (error) {
+      // taken by another request since the check (#2335)
+      if (isTakenKeyError(error)) throw new UnitKeyExistsException(unit.id, unit.workspaceId, newData.key);
+      throw error;
+    }
   }
 
   /**
@@ -817,14 +870,10 @@ export class UnitService {
    * ignoring case and surrounding blanks.
    */
   private async assertKeyIsFree(unit: Unit, key: string): Promise<void> {
-    const normalisedKey = key.toUpperCase().trim();
-    const unitsOfWorkspace = await this.unitsRepository.find({
-      where: { workspaceId: unit.workspaceId },
-      select: { id: true, key: true }
+    const taken = await this.unitsRepository.exists({
+      where: { workspaceId: unit.workspaceId, key: sameKey(key), id: Not(unit.id) }
     });
-    if (unitsOfWorkspace.some(other => other.id !== unit.id && other.key?.toUpperCase().trim() === normalisedKey)) {
-      throw new UnitKeyExistsException(unit.id, unit.workspaceId, key);
-    }
+    if (taken) throw new UnitKeyExistsException(unit.id, unit.workspaceId, key);
   }
 
   async patchDropBoxHistory(units: number[],
@@ -834,10 +883,22 @@ export class UnitService {
     return this.patchWorkspace(units, dropBoxId, user, workspaceId, 'submit');
   }
 
-  async patchReturnDropBoxHistory(units: number[],
-                                  workspaceId: number,
-                                  user: User): Promise<RequestReportDto> {
-    const reports = await Promise.all(units.map(async unitId => {
+  /**
+   * Sends submitted units back to the workspaces they came from. Each unit can come from another one; each
+   * workspace is read once for the whole request, where every unit read its own (#2334).
+   */
+  async patchReturnDropBoxHistory(units: number[], workspaceId: number): Promise<RequestReportDto> {
+    const workspaces = new Map<number, Promise<MoveTarget | null>>();
+    const workspaceOf = (id: number): Promise<MoveTarget | null> => {
+      if (!workspaces.has(id)) {
+        workspaces.set(id, this.workspaceRepository.findOne({
+          where: { id },
+          select: { id: true, groupId: true, settings: true }
+        }));
+      }
+      return workspaces.get(id);
+    };
+    const messages = await this.reportEach(units, async unitId => {
       // The submission to undo is the latest one not yet returned. A unit can have been submitted
       // here before, from another workspace, and returned there; that older row used to be picked
       // just as well and sent the unit back to the wrong workspace (#1806).
@@ -850,142 +911,193 @@ export class UnitService {
       if (!submission) return this.notReturned(unitId, 'unit-patch.not-submitted');
       // Submitting and returning stay within a group (#1805). After either workspace has been moved
       // into another group the unit stays in the drop box; moving it is what crosses groups (#2027).
-      if (!await this.inSameGroup(submission.sourceWorkspaceId, workspaceId)) {
-        return this.notReturned(unitId, 'unit-patch.other-group');
-      }
-      return this.patchWorkspace([unitId], submission.sourceWorkspaceId, user, workspaceId, 'return');
-    }));
-    return {
-      source: 'unit-return-submitted',
-      messages: reports.map(r => r.messages).flat()
-    };
-  }
-
-  private async notReturned(unitId: number, messageKey: string): Promise<RequestReportDto> {
-    const unit = await this.unitsRepository.findOne({ where: { id: unitId }, select: { key: true } });
-    return {
-      source: 'unit-return-submitted',
-      messages: [{ objectKey: unit?.key ?? `${unitId}`, messageKey }]
-    };
-  }
-
-  /** Whether the two workspaces belong to one group -- trivially so when they are the same. */
-  private async inSameGroup(workspaceId: number, otherWorkspaceId: number): Promise<boolean> {
-    const workspaces = await this.workspaceRepository.find({
-      where: { id: In([workspaceId, otherWorkspaceId]) },
-      select: { id: true, groupId: true }
+      const source = await workspaceOf(submission.sourceWorkspaceId);
+      const dropBox = await workspaceOf(workspaceId);
+      if (!source || source.groupId !== dropBox?.groupId) return this.notReturned(unitId, 'unit-patch.other-group');
+      // No turns as on moving: the drop box holds each key once, so no two of its units return to a workspace
+      // with the same one (#2335).
+      return this.moveUnit(unitId, source, workspaceId, 'return');
     });
-    return new Set(workspaces.map(workspace => workspace.groupId)).size === 1;
+    return { source: 'unit-return-submitted', messages };
   }
 
+  private async notReturned(unitId: number, messageKey: string): Promise<ReportMessage[]> {
+    return [{ objectKey: await this.keyOf(unitId), messageKey }];
+  }
+
+  /** The key of the unit to name it in a report, its id where it has none. */
+  private async keyOf(unitId: number): Promise<string> {
+    const unit = await this.unitsRepository.findOne({ where: { id: unitId }, select: { key: true } });
+    return unit?.key ?? `${unitId}`;
+  }
+
+  /**
+   * Does `work` for each of the units, UNITS_AT_ONCE at a time, and returns what it reports in the order of the
+   * units. A unit whose work fails is logged and named in the report, and the others are done (#2334): with all
+   * units at once, the first failure answered the request while the others were still being worked on.
+   */
+  private async reportEach(
+    unitIds: number[],
+    work: (unitId: number) => Promise<ReportMessage[]>
+  ): Promise<ReportMessage[]> {
+    const messages: ReportMessage[][] = unitIds.map(() => []);
+    await eachWithLimit([...unitIds.keys()], UNITS_AT_ONCE, async index => {
+      const unitId = unitIds[index];
+      try {
+        messages[index] = await work(unitId);
+      } catch (error) {
+        this.logger.error(`Unit ${unitId}: ${error instanceof Error ? error.message : error}`,
+          error instanceof Error ? error.stack : undefined);
+        messages[index] = [{
+          objectKey: await this.keyOf(unitId).catch(() => `${unitId}`),
+          messageKey: 'unit-patch.save-error'
+        }];
+      }
+    });
+    return messages.flat();
+  }
+
+  /**
+   * Moves units into another workspace: submits them to a drop box, returns them from one, or moves them, as
+   * `action` says. UNITS_AT_ONCE at a time, and the workspaces are read once for all of them (#2334).
+   */
   async patchWorkspace(unitIds: number[],
                        newWorkspaceId: number,
                        user: User,
                        workspaceId: number,
-                       action: string
+                       action: MoveAction
   ): Promise<RequestReportDto> {
-    const reports = await Promise.all(unitIds.map(async unitId => {
-      const unit = await this.unitsRepository.findOne({
-        where: { id: unitId },
-        select: {
-          id: true, key: true, workspaceId: true, variables: true, metadata: true
-        }
+    const target = await this.workspaceRepository.findOne({
+      where: { id: newWorkspaceId },
+      select: { id: true, groupId: true, settings: true }
+    });
+    // States and rich note tags are defined per group: a unit moved into another one loses its state, and its
+    // notes keep the names of the tags the group does not know (#2359). Submitting and returning stay within one.
+    let groupChange: GroupChange | undefined;
+    if (action === 'moveTo') {
+      const source = await this.workspaceRepository.findOne({
+        where: { id: workspaceId },
+        select: { groupId: true }
       });
-      const existingUnit = await this.unitsRepository.findOne({
-        where: { workspaceId: newWorkspaceId, key: unit.key },
-        select: { id: true }
-      });
-      if (existingUnit) {
-        return <RequestReportDto>{
-          source: 'unit-submit',
-          messages: [
-            {
-              objectKey: unit.key,
-              messageKey: 'unit-patch.duplicate-unit-id'
-            }
-          ]
+      if (source?.groupId !== target.groupId) {
+        groupChange = {
+          sourceTags: await this.settingService.findUnitRichNoteTags(source?.groupId),
+          targetTags: await this.settingService.findUnitRichNoteTags(target.groupId)
         };
       }
-      unit.workspaceId = newWorkspaceId;
-      unit.groupName = '';
-      const newWorkspace = await this.workspaceRepository.findOne({
-        where: { id: newWorkspaceId },
-        select: { groupId: true, settings: true }
-      });
-      if ((action === 'submit' || action === 'return') && workspaceId) {
-        await this.unitDropBoxHistoryRepository.upsert({
-          unitId: unit.id,
-          sourceWorkspaceId: action === 'return' ? newWorkspaceId : workspaceId,
-          returned: action === 'return',
-          targetWorkspaceId: action === 'return' ? workspaceId : newWorkspaceId,
-          changedAt: new Date()
-        }, ['unitId', 'sourceWorkspaceId', 'targetWorkspaceId']);
-      } else if (action === 'moveTo') {
-        await this.unitDropBoxHistoryRepository.delete({ unitId: unit.id });
-        const workspace = await this.workspaceRepository.findOne({
-          where: { id: workspaceId },
-          select: { groupId: true }
-        });
-        if (workspace.groupId !== newWorkspace.groupId) {
-          unit.state = '0';
-        }
-      }
-
-      await this.unitMetadataService.patchMetadataCurrentProfile(
-        [unit.id], newWorkspace.settings?.unitMDProfile, newWorkspace.settings?.itemMDProfile
-      );
-      await this.unitsRepository.save(unit);
-      return <RequestReportDto>{
-        source: 'unit-submit',
-        messages: []
-      };
-    }));
-    const report = <RequestReportDto>{
-      source: 'unit-submit',
-      messages: []
-    };
-    reports.forEach(r => {
-      if (r.messages.length > 0) report.messages = [...report.messages, ...r.messages];
-    });
-    return report;
+    }
+    // Units with the same key in some spelling take their turns in the order of the selection, as on copying: the
+    // first is moved, and the next finds the key taken, or free again where moving the one before it failed (#2335).
+    const keys = await this.keysOf(unitIds);
+    const turns = new KeyTurns();
+    const messages = await this.reportEach(unitIds, unitId => turns.inTurn(
+      newWorkspaceId,
+      keys.get(Number(unitId)),
+      () => this.moveUnit(unitId, target, workspaceId, action, groupChange)
+    ));
+    return { source: 'unit-submit', messages };
   }
 
-  async copy(unitIds: number[], newWorkspace: number, user: User, addComments: boolean): Promise<RequestReportDto> {
-    const reports = await Promise.all(unitIds.map(async unitId => {
-      const unitToCopy = await this.unitsRepository.findOne({
-        where: { id: unitId }
+  /**
+   * One unit into the target workspace, in a transaction: its drop-box history, the current profiles of its
+   * metadata, the tag names of its notes in another group (#2359) and the unit itself are written together or not
+   * at all (#2334). The history used to be written on its own first, and stayed when moving the unit failed.
+   * The unit stays where it is if the target has its key in some spelling (#2335).
+   */
+  private async moveUnit(
+    unitId: number,
+    target: MoveTarget,
+    workspaceId: number,
+    action: MoveAction,
+    groupChange?: GroupChange
+  ): Promise<ReportMessage[]> {
+    let key: string;
+    const duplicate = (): ReportMessage[] => [{ objectKey: key, messageKey: 'unit-patch.duplicate-unit-id' }];
+    try {
+      return await this.unitsRepository.manager.transaction(async manager => {
+        const units = manager.getRepository(Unit);
+        ({ key } = await units.findOne({ where: { id: unitId }, select: { id: true, key: true } }));
+        if (await units.exists({ where: { workspaceId: target.id, key: sameKey(key) } })) return duplicate();
+        const history = manager.getRepository(UnitDropBoxHistory);
+        if (action === 'moveTo') {
+          await history.delete({ unitId });
+        } else if (workspaceId) {
+          await history.upsert({
+            unitId,
+            sourceWorkspaceId: action === 'return' ? target.id : workspaceId,
+            returned: action === 'return',
+            targetWorkspaceId: action === 'return' ? workspaceId : target.id,
+            changedAt: new Date()
+          }, ['unitId', 'sourceWorkspaceId', 'targetWorkspaceId']);
+        }
+        await this.unitMetadataService.patchMetadataCurrentProfile(
+          [unitId], target.settings?.unitMDProfile, target.settings?.itemMDProfile, manager
+        );
+        if (groupChange) await keepRichNoteTagLabels(manager.getRepository(UnitRichNote), [unitId], groupChange);
+        await units.update(unitId, { workspaceId: target.id, groupName: '', ...(groupChange && { state: '0' }) });
+        return [];
       });
-      const keysToIgnore = ['id', 'groupName', 'key', 'state', 'uuid'];
-      const keysToCopy = Object.keys(unitToCopy)
-        .filter(key => !keysToIgnore.includes(key))
-        .reduce((obj, key) => {
-          obj[key] = unitToCopy[key];
-          return obj;
-        }, { key: unitToCopy.key, groupName: '', createFrom: unitToCopy.id });
-      const newUnitId = await this.create(
-        newWorkspace,
-        { ...keysToCopy, createFrom: unitToCopy.id, createFromKey: unitToCopy.key },
-        user,
-        addComments);
-      return <RequestReportDto>{
-        source: 'unit-copy',
-        messages: newUnitId > 0 ? [] : [{
-          objectKey: unitToCopy.key,
-          messageKey: 'unit-patch.duplicate-unit-id'
-        }]
-      };
-    }));
-    const report = <RequestReportDto>{
-      source: 'unit-copy',
-      messages: []
-    };
-    reports.forEach(r => {
-      if (r.messages.length > 0) report.messages = [...report.messages, ...r.messages];
+    } catch (error) {
+      // written into the target by another request since the check; nothing of the unit has moved (#2335)
+      if (isTakenKeyError(error)) return duplicate();
+      throw error;
+    }
+  }
+
+  /**
+   * Copies the units into the workspace, UNITS_AT_ONCE at a time (#2334). A copy that fails is named in the
+   * report; {@link create} has removed what it had written of it. Units with the same key in some spelling
+   * take their turns in the order of the selection: the first is copied, and the next finds the key taken, or
+   * free again where the copy before it failed (#2335).
+   */
+  async copy(unitIds: number[], newWorkspace: number, user: User, addComments: boolean): Promise<RequestReportDto> {
+    // read before the copies start, which ask for their turns as they start: in the order of the selection
+    const keys = await this.keysOf(unitIds);
+    const turns = new KeyTurns();
+    const messages = await this.reportEach(unitIds, unitId => turns.inTurn(
+      newWorkspace,
+      // the guard takes an id spelled as text as well
+      keys.get(Number(unitId)),
+      () => this.copyUnit(unitId, newWorkspace, user, addComments)
+    ));
+    return { source: 'unit-copy', messages };
+  }
+
+  /** The keys of the units, by id, with one query. */
+  private async keysOf(unitIds: number[]): Promise<Map<number, string>> {
+    if (!unitIds.length) return new Map();
+    const units = await this.unitsRepository.find({ where: { id: In(unitIds) }, select: { id: true, key: true } });
+    return new Map(units.map(unit => [unit.id, unit.key]));
+  }
+
+  /** One unit of {@link copy}: what it reports of it. */
+  private async copyUnit(
+    unitId: number,
+    newWorkspace: number,
+    user: User,
+    addComments: boolean
+  ): Promise<ReportMessage[]> {
+    const unitToCopy = await this.unitsRepository.findOne({
+      where: { id: unitId }
     });
-    return report;
+    const keysToIgnore = ['id', 'groupName', 'key', 'state', 'uuid'];
+    const keysToCopy = Object.keys(unitToCopy)
+      .filter(key => !keysToIgnore.includes(key))
+      .reduce((obj, key) => {
+        obj[key] = unitToCopy[key];
+        return obj;
+      }, { key: unitToCopy.key, groupName: '', createFrom: unitToCopy.id });
+    const newUnitId = await this.create(
+      newWorkspace,
+      { ...keysToCopy, createFrom: unitToCopy.id, createFromKey: unitToCopy.key },
+      user,
+      addComments);
+    return newUnitId > 0 ? [] : [{ objectKey: unitToCopy.key, messageKey: 'unit-patch.duplicate-unit-id' }];
   }
 
   async remove(id: number | number[]): Promise<void> {
+    // a body with an empty list passes the guard, and TypeORM refuses a delete without criteria (#2333)
+    if (Array.isArray(id) && !id.length) return;
     await this.unitsRepository.delete(id);
   }
 

@@ -7,6 +7,7 @@ import { Title } from '@angular/platform-browser';
 import { AppHttpError } from '../classes/app-http-error.class';
 import { AppConfig } from '../classes/app-config.class';
 import { isNoAnswerStatus } from '../utils/no-answer.utils';
+import { httpErrorTextKey } from '../pipes/http-error-text-key.pipe';
 
 export const standardLogo: AppLogoDto = {
   data: 'assets/studio-logo-144.png',
@@ -123,7 +124,10 @@ export class AppService {
   addErrorMessage(error: AppHttpError) {
     if (this.noAnswerHintShownState() && isNoAnswerStatus(error.status)) return;
     if (!this.errorMessagesDisabled) {
-      const alikeErrors = this.errorMessages.filter(e => e.status === error.status);
+      // Grouped by the text the box shows: statuses without a text of their own share one, and by
+      // status they stood there twice (#2337).
+      const textKey = httpErrorTextKey(error.status);
+      const alikeErrors = this.errorMessages.filter(e => httpErrorTextKey(e.status) === textKey);
       if (alikeErrors.length > 0) {
         alikeErrors[0].message += `; ${error.message}`;
       } else {

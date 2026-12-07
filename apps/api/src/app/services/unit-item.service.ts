@@ -101,9 +101,9 @@ export class UnitItemService {
   }
 
   /** The items of all the given units, without their metadata, in one query. */
-  async getAllByUnitIds(unitIds: number[]): Promise<UnitItemDto[]> {
+  async getAllByUnitIds(unitIds: number[], manager?: EntityManager): Promise<UnitItemDto[]> {
     if (!unitIds.length) return [];
-    return this.repo().find({ where: { unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds }) } });
+    return this.repo(manager).find({ where: { unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds }) } });
   }
 
   /**
@@ -202,10 +202,14 @@ export class UnitItemService {
     });
   }
 
-  /** Marks which profile of the metadata of the units' items is the current one (#2288). */
-  async patchItemMetadataCurrentProfile(unitIds: number[], itemProfile: string): Promise<void> {
-    const items = await this.getAllByUnitIds(unitIds);
-    await this.unitItemMetadataService.patchCurrentProfile(items.map(item => item.uuid), itemProfile);
+  /** Marks which profile of the metadata of the units' items is the current one (#2288), within the transaction. */
+  async patchItemMetadataCurrentProfile(
+    unitIds: number[],
+    itemProfile: string,
+    manager?: EntityManager
+  ): Promise<void> {
+    const items = await this.getAllByUnitIds(unitIds, manager);
+    await this.unitItemMetadataService.patchCurrentProfile(items.map(item => item.uuid), itemProfile, manager);
   }
 
   async addItem(unitId: number, item: UnitItemWithMetadataDto, manager?: EntityManager): Promise<string> {

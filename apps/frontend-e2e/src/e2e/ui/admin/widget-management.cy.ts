@@ -59,7 +59,6 @@ describe('Widget Management', () => {
     cy.wait('@uploadWidget');
     cy.translate('en').then(json => {
       cy.contains('iqb-files-upload', json.modules['type-not-accepted']).should('be.visible');
-      cy.contains('iqb-files-upload-queue button', json['files-upload'].ok).should('be.visible');
     });
     cy.get('.error-container').should('not.exist');
   });

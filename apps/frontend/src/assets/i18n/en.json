@@ -24,7 +24,8 @@
   "unit-patch": {
     "duplicate-unit-id": "Unit already exists in the workspace",
     "not-submitted": "No submission to this drop box known, unit cannot be returned",
-    "other-group": "The submitting workspace is in another workspace group, unit cannot be returned"
+    "other-group": "The submitting workspace is in another workspace group, unit cannot be returned",
+    "save-error": "Not done: an error occurred while saving"
   },
   "unit-upload": {
     "api-error": {
@@ -39,11 +40,14 @@
       "key-too-long": "Key longer than 20 characters, unit was not created",
       "name-too-long": "Name longer than 100 characters, shortened to 100 characters",
       "value-too-long": "A value (such as an item ID) is longer than allowed, unit created incompletely",
-      "resource-package-not-installed": "Resource package is not installed in the studio; only a system administrator can install it"
+      "resource-package-not-installed": "Resource package is not installed in the studio; only a system administrator can install it",
+      "file-unreadable": "File could not be read",
+      "module-not-installed": "File was ignored; only a system administrator can install Verona modules",
+      "zip-entry": "Entry could not be extracted",
+      "part-failed": "An error occurred while saving, unit created incompletely"
     },
     "menu-label": {
-      "import": "Import",
-      "import-tooltip": "Import unit files (*.json, *.xml, *.voud etc.)"
+      "import": "Import"
     },
     "request-error": "General error (network connection?)"
   },
@@ -663,8 +667,6 @@
     "molecule-editor": "Molecule editor"
   },
   "files-upload": {
-    "ready": "Ready",
-    "busy": "Please wait",
     "unauthorized": "Error: access denied - please log in (again).",
     "server-problem": "Error: the server reports a problem with the database, or the file is too large.",
     "error": "Error: {{message}}",
@@ -1080,6 +1082,7 @@
     "delete-rich-note-title": "Delete supplementary material",
     "required": "Required",
     "unassigned-rich-notes": "Supplementary material without a category",
+    "rich-note-former-tag": "Former category:",
     "rich-notes-not-loaded": "The supplementary material could not be loaded.",
     "rich-note-not-saved": "The supplementary material could not be saved.",
     "rich-note-not-deleted": "The supplementary material could not be deleted."
@@ -1539,6 +1542,7 @@
     "packages-selected": "{{count}} resource packages selected",
     "file-name-ending": "Not installed: the file name does not end with \".itcr.zip\".",
     "file-name-invalid": "Not installed: this file name is not allowed for a resource package.",
+    "type-not-zip": "Not installed: the file was not recognised as a zip file.",
     "not-zip": "Not installed: the file is not a readable zip archive.",
     "already-installed": "Not installed: a resource package of this name has been installed in the meantime."
   },

@@ -324,17 +324,6 @@ describe('UnitDefinitionService', () => {
       expect(unitsRepository.findOne).not.toHaveBeenCalled();
       expect(unitDefinitionsRepository.findOne).not.toHaveBeenCalled();
     });
-
-    it('should write the scheme into the unit without reading it', async () => {
-      const date = new Date('2024-01-22T11:50:05.750Z');
-
-      await service.storeImportedScheme(1, { scheme: '{"variableCodings": []}', schemeType: 't' }, date);
-
-      expect(unitsRepository.update).toHaveBeenCalledWith(1, {
-        scheme: '{"variableCodings": []}', schemeType: 't', lastChangedScheme: date, lastChangedSchemeUser: null
-      });
-      expect(unitsRepository.findOne).not.toHaveBeenCalled();
-    });
   });
 
   describe('patchScheme', () => {

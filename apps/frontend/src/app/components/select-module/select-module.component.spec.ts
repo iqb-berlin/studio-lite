@@ -122,6 +122,26 @@ describe('SelectModuleComponent', () => {
       expect(component.moduleSubstitute).toContain('Editor 1.1');
       expect(component.moduleForm.get('moduleSelector')?.value).toBe('');
     });
+
+    // #2336: the hints are about the version in the field, and they stood on after a choice
+    it('should no longer call the module invalid once one is chosen', () => {
+      component.value = 'unknown-module';
+      component.moduleForm.setValue({ moduleSelector: 'mod-1' });
+
+      expect(component.isValid).toBe(true);
+    });
+
+    it('should no longer name a substitute once a module is chosen', () => {
+      component.modules = {
+        'editor@1.1': createModule('editor@1.1', 'Editor', '1.1', true),
+        'editor@1.2': createModule('editor@1.2', 'Editor', '1.2', true)
+      };
+      component.value = 'editor@1.0';
+      component.moduleForm.setValue({ moduleSelector: 'editor@1.1' });
+
+      expect(component.moduleSubstitute).toBe('');
+      expect(component.replacedKey()).toBe('');
+    });
   });
 
   describe('Outputs', () => {

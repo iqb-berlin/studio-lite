@@ -1,6 +1,7 @@
 import { defineConfig } from 'cypress';
 import { nxE2EPreset } from '@nx/cypress/plugins/cypress-preset';
 import { Client } from 'pg';
+import AdmZip from 'adm-zip';
 import coverageTask from '@cypress/code-coverage/task';
 // The release version, sent as the `app-version` header the API compares against (#1643)
 import packageJson from '../../package.json';
@@ -61,6 +62,14 @@ async function resetDatabase(): Promise<null> {
   return null;
 }
 
+/**
+ * The text of one file in a zip the API sent, which a spec holds as a binary string: the files inside are
+ * compressed, only their names can be read from the zip itself. Empty if the zip has no such file.
+ */
+function zipEntryText({ zip, name }: { zip: string; name: string }): string {
+  return new AdmZip(Buffer.from(zip, 'binary')).readAsText(name);
+}
+
 export default defineConfig({
   allowCypressEnv: false,
   env: {
@@ -105,7 +114,7 @@ export default defineConfig({
         }
         return launchOptions;
       });
-      on('task', { resetDatabase });
+      on('task', { resetDatabase, zipEntryText });
       // Before each spec the hook in support/e2e.ts resets (#2028), so the last spec's data would
       // stay after the run. `cypress open` does not fire this event: there the state stays to be
       // looked at, and the next spec resets it anyway. A failed reset is only reported, as the tests

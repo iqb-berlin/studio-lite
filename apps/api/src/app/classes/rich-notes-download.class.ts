@@ -82,7 +82,8 @@ export class RichNotesDownloadClass {
         tagId: tag ? tag.id : note.tagId,
         content: note.content
       };
-      const tagLabel = RichNotesDownloadClass.getLabelString(tag?.label);
+      // the group's name for the tag, else the one the note keeps from where it came from (#2359)
+      const tagLabel = RichNotesDownloadClass.getLabelString(tag?.label) ?? note.tagLabel;
       if (tagLabel) transformed.tagLabel = tagLabel;
       if (note.links?.length) transformed.links = note.links;
       if (note.itemReferences?.length) transformed.itemUuids = note.itemReferences;

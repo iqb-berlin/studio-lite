@@ -21,6 +21,10 @@ class UnitRichNote {
   })
   tagId: string;
 
+  /** The tag's name for a group that does not know the tag: from the import, or from the group it left (#2359) */
+  @Column('text', { name: 'tag_label', nullable: true })
+  tagLabel: string | null;
+
   @Column('text')
   content: string;
 

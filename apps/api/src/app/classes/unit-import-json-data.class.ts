@@ -4,6 +4,7 @@ import { UnitDependency } from '@studio-lite/shared-code';
 import { FileIo } from '../interfaces/file-io.interface';
 import { UnitIndexJson } from '../interfaces/unit-json-specs.interface';
 import { fromUnitIndexDependencies } from '../utils/unit-dependencies';
+import { readImportDate } from '../utils/import-date';
 
 export class UnitImportJsonData {
   key: string;
@@ -41,11 +42,13 @@ export class UnitImportJsonData {
     this.fileName = fileIo.originalname;
     const folder = this.getFolder();
     const index: UnitIndexJson = JSON.parse(fileIo.buffer.toString());
-    // a blank id counts as none: creating refuses it, and the whole upload would fail with it (#2131)
-    if (!index.id || (typeof index.id === 'string' && !index.id.trim())) throw new Error('unit id missing');
+    // A blank id counts as none: creating refuses it, and the whole upload would fail with it (#2131). So does
+    // a number, which is no key (#2357).
+    if (typeof index.id !== 'string' || !index.id.trim()) throw new Error('unit id missing');
     if (!index.userInterface) throw new Error('userInterface missing');
 
-    this.key = index.id;
+    // without blanks or line breaks around it, as the XML import takes it (#2335)
+    this.key = index.id.trim();
     this.name = index.label ?? '';
     this.uuid = index.uuid ?? '';
     this.description = index.description ?? '';
@@ -68,9 +71,10 @@ export class UnitImportJsonData {
     this.codingSchemeFileName = index.codingScheme?.id ? folder + index.codingScheme.id : '';
     this.variablesFileName = index.variables?.id ? folder + index.variables.id : '';
 
-    if (index.modifiedAt) this.lastChangedMetadata = new Date(index.modifiedAt);
-    if (index.userInterface.modifiedAt) this.lastChangedDefinition = new Date(index.userInterface.modifiedAt);
-    if (index.codingScheme?.modifiedAt) this.lastChangedScheme = new Date(index.codingScheme.modifiedAt);
+    // a date it cannot read counts as none (#2357)
+    this.lastChangedMetadata = readImportDate(index.modifiedAt);
+    this.lastChangedDefinition = readImportDate(index.userInterface.modifiedAt);
+    this.lastChangedScheme = readImportDate(index.codingScheme?.modifiedAt);
   }
 
   private getFolder(): string {

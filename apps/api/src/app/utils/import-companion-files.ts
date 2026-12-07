@@ -10,6 +10,7 @@ import { orderFromCurrent } from '@studio-lite/shared-code';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import { FileIo } from '../interfaces/file-io.interface';
 import { readXsdBoolean } from './xsd-boolean';
+import { readImportDate } from './import-date';
 import {
   LanguageCodedText,
   MetadataEntryJson,
@@ -42,19 +43,71 @@ export interface ImportedComment {
   itemUuids?: string[];
 }
 
+/** The names of the companion files of a unit, as its unit file or index gives them. */
+export type CompanionFileNames = Partial<Record<
+  'definitionFileName' | 'codingSchemeFileName' | 'metadataFileName' | 'itemsFileName' |
+  'commentsFileName' | 'richNotesFileName' | 'variablesFileName',
+  string
+>>;
+
+/** The companion files a unit names: in an upload, they belong to it, whether it is imported or not (#2358). */
+export function companionFileNames(unit: CompanionFileNames): string[] {
+  return [
+    unit.definitionFileName, unit.codingSchemeFileName, unit.metadataFileName, unit.itemsFileName,
+    unit.commentsFileName, unit.richNotesFileName, unit.variablesFileName
+  ].filter((fileName): fileName is string => !!fileName);
+}
+
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 // Parses a companion JSON file (vocs/voco/vorn/vomd/voit/vova). A broken
-// file must not abort the whole upload: report a json-parse warning for
-// the file and import the unit without this block.
+// file must not abort the whole upload: report the file as unreadable and
+// import the unit without this block. It has a text of its own: the one for
+// a broken index said the file was taken for an index, which it was not (#2358).
+// A file that holds a list -- comments, rich notes, items -- and holds something
+// else is just as unreadable: comments failed the whole upload, rich notes were
+// left out without a word (#2357).
 export function parseCompanionJson<T>(
   file: FileIo,
-  functionReturn: RequestReportDto
+  functionReturn: RequestReportDto,
+  shape?: 'list'
 ): T | undefined {
+  const parsed = parsedJson(file.buffer.toString());
+  if (parsed === undefined || (shape === 'list' && !Array.isArray(parsed))) {
+    functionReturn.messages.push({
+      objectKey: file.originalname,
+      messageKey: 'unit-upload.api-warning.file-unreadable'
+    });
+    return undefined;
+  }
+  return parsed as T;
+}
+
+/**
+ * A companion file read into what the import stores. One whose content has another shape -- `entries` that are no
+ * list -- cannot be read either, and is reported as such. Read in the step that stored it, its error was named for
+ * another file of that step (#2357).
+ */
+export function readCompanionJson<T>(
+  file: FileIo,
+  functionReturn: RequestReportDto,
+  read: (parsed: unknown) => T,
+  shape?: 'list'
+): T | undefined {
+  const parsed = parseCompanionJson<unknown>(file, functionReturn, shape);
+  if (parsed === undefined) return undefined;
   try {
-    return JSON.parse(file.buffer.toString()) as T;
+    return read(parsed);
   } catch {
     functionReturn.messages.push({
       objectKey: file.originalname,
-      messageKey: 'unit-upload.api-warning.json-parse'
+      messageKey: 'unit-upload.api-warning.file-unreadable'
     });
     return undefined;
   }
@@ -170,8 +223,8 @@ export function mapImportedItems(items: UnitItemJson[]): ItemsMetadataValues[] {
       order: item.order,
       variableId: item.sourceVariableId ?? null,
       variableReadOnlyId: item.sourceVariableUuid ?? null,
-      createdAt: item.createdAt ? new Date(item.createdAt) : undefined,
-      changedAt: item.changedAt ? new Date(item.changedAt) : undefined,
+      createdAt: readImportDate(item.createdAt),
+      changedAt: readImportDate(item.changedAt),
       profiles: mapMetadataValuesJson(item.metadata ?? [])
     }));
 }
@@ -201,8 +254,8 @@ export function mapImportedComment(comment: ImportedComment): UnitCommentDto {
     userId: -1,
     parentId: comment.parentComment ?? comment.parentId ?? null,
     hidden: comment.isHidden ?? comment.hidden ?? false,
-    createdAt: comment.createdAt ? new Date(comment.createdAt) : undefined,
-    changedAt: comment.changedAt ? new Date(comment.changedAt) : undefined,
+    createdAt: readImportDate(comment.createdAt),
+    changedAt: readImportDate(comment.changedAt),
     itemUuids: comment.itemUuids
   };
 }

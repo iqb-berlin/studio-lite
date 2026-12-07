@@ -108,10 +108,9 @@ export class WorkspaceBackendService {
   }
 
   deleteUnits(workspaceId: number, units: number[]): Observable<boolean> {
-    let queryParams = new HttpParams();
-    units.forEach(id => { queryParams = queryParams.append('id', id); });
+    // in the body: the ids of a large selection do not fit into the request line (#2333)
     return this.http
-      .delete(`${this.serverUrl}workspaces/${workspaceId}/units`, { params: queryParams })
+      .delete(`${this.serverUrl}workspaces/${workspaceId}/units`, { body: { ids: units } })
       .pipe(succeeded());
   }
 
@@ -173,25 +172,11 @@ export class WorkspaceBackendService {
     return -1;
   }
 
+  /**
+   * The units in the format of the settings, XML or JSON. The settings go in the body for both: the
+   * ids of a large selection do not fit into the request line (#2333).
+   */
   downloadUnits(
-    workspaceId: number, settings: UnitDownloadSettingsDto
-  ): Observable<Blob | number | null> {
-    let queryParams = new HttpParams();
-    queryParams = queryParams.append('download', true);
-    queryParams = queryParams.append('settings', JSON.stringify(settings));
-    return this.http.get(`${this.serverUrl}workspaces/${workspaceId}`, {
-      headers: { Accept: 'application/zip' },
-      params: queryParams,
-      responseType: 'blob',
-      reportProgress: true,
-      observe: 'events'
-    }).pipe(
-      map(WorkspaceBackendService.mapDownloadEvent),
-      catchError(() => of(-1))
-    );
-  }
-
-  downloadUnitsJson(
     workspaceId: number, settings: UnitDownloadSettingsDto
   ): Observable<Blob | number | null> {
     return this.http.post<Blob>(

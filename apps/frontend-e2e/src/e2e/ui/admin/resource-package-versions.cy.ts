@@ -136,5 +136,19 @@ describe('Versions of a resource package in the administration (#1358)', () => {
       cy.contains('iqb-files-upload', json['resource-packages']['file-name-ending']).should('be.visible');
     });
     cy.get('.error-container').should('not.exist');
+
+    // turned away by the type the browser reports, before the name is read: the row gave the English
+    // message of the API, and the box said it again (#2332)
+    cy.get('[data-cy="admin-packages-file-input"]').selectFile(
+      { contents: Cypress.Buffer.from('no package'), fileName: 'TestPackage.txt', mimeType: 'text/plain' },
+      { action: 'select', force: true }
+    );
+    cy.get('[data-cy="resource-package-dialog-confirm"]').click();
+
+    cy.wait('@upload').its('response.statusCode').should('equal', 415);
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.contains('iqb-files-upload', json['resource-packages']['type-not-zip']).should('be.visible');
+    });
+    cy.get('.error-container').should('not.exist');
   });
 });

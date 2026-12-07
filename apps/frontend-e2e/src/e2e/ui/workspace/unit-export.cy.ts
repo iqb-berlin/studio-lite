@@ -103,12 +103,12 @@ describe('Workspace Unit Export & Reports', () => {
     cy.get('mat-radio-button[value="xml"]').click();
     cy.get('[data-cy="export-file-addComments"] input').should('be.disabled');
 
-    cy.intercept('GET', '/api/workspaces/*?download=true*').as('downloadFilteredReq');
+    // in the body, as the JSON export: the ids of a large selection did not fit into the query (#2333)
+    cy.intercept('POST', '/api/workspaces/*/download-units').as('downloadFilteredReq');
     cy.get('[data-cy="workspace-export-unit-button"]').click();
     waitForSuccess('@downloadFilteredReq');
     cy.get<Interception>('@downloadFilteredReq').then(interception => {
-      const settings = JSON.parse(new URL(interception.request.url).searchParams.get('settings') ?? '{}');
-      expect(settings).to.include({ addComments: false, addRichNotes: false });
+      expect(interception.request.body).to.include({ exportFormat: 'xml', addComments: false, addRichNotes: false });
     });
   });
 

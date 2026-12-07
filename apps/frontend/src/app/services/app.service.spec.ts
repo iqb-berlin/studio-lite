@@ -249,6 +249,30 @@ describe('AppService', () => {
       expect(service.errorMessages[0].message).toBe('Message 1; Message 2');
     });
 
+    describe('errors with different statuses', () => {
+      const errorOf = (status: number, message: string): AppHttpError => ({
+        id: 0, status, message, method: 'GET', urlWithParams: '/test'
+      });
+
+      it.each([
+        [502, 503],
+        [406, 413]
+      ])('should combine %i and %i, which show the same text (#2337)', (firstStatus, secondStatus) => {
+        service.addErrorMessage(errorOf(firstStatus, 'Message 1'));
+        service.addErrorMessage(errorOf(secondStatus, 'Message 2'));
+
+        expect(service.errorMessages.length).toBe(1);
+        expect(service.errorMessages[0].message).toBe('Message 1; Message 2');
+      });
+
+      it('should keep errors with different texts apart', () => {
+        service.addErrorMessage(errorOf(500, 'Message 1'));
+        service.addErrorMessage(errorOf(502, 'Message 2'));
+
+        expect(service.errorMessages.map(error => error.message)).toEqual(['Message 1', 'Message 2']);
+      });
+    });
+
     it('should increment errorMessageCounter for new errors', () => {
       const initialCounter = service.errorMessageCounter;
       const error: AppHttpError = {

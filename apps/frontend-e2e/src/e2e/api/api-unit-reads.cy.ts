@@ -147,27 +147,49 @@ describe('What the reports and the unit list read of the units of a workspace', 
   // The interface sends the ids in the body. In the request line of the GET, a selection of about
   // 1,500 six-digit ids was refused with 431, as Node takes no more than 16 KB with the headers (#2300).
   describe('POST /api/workspaces/{workspace_id}/units/coding-book', () => {
+    const contentSetting = {
+      exportFormat: 'json',
+      missingsProfile: '',
+      hasOnlyManualCoding: false,
+      hasOnlyVarsWithCodes: false,
+      hasGeneralInstructions: false,
+      hasDerivedVars: false,
+      hasClosedVars: false,
+      showScore: false,
+      hideItemVarRelation: false,
+      codeLabelToUpper: false
+    };
+    // sent as a docx whatever the format, so not taken for JSON on the way, an error as well
+    const bodyOf = (resp: Cypress.Response<unknown>) => (
+      typeof resp.body === 'string' ? JSON.parse(resp.body) : resp.body
+    );
+
     it('200 positive test: should hold the chosen units of the workspace out of 2,000 ids', () => {
       const ofNoUnit = Array.from({ length: 2000 }, (_, index) => 900000 + index);
       const chosen = [unitC, unitD, unitA].map(unit => Number(unitIds[unit.shortname]));
       cy.requestWorkspaceAPI('POST', `${ids.wsId}/units/coding-book`, tokens.developer, {
         ids: [...chosen, ...ofNoUnit],
-        contentSetting: {
-          exportFormat: 'json',
-          missingsProfile: '',
-          hasOnlyManualCoding: false,
-          hasOnlyVarsWithCodes: false,
-          hasGeneralInstructions: false,
-          hasDerivedVars: false,
-          hasClosedVars: false,
-          showScore: false,
-          hideItemVarRelation: false,
-          codeLabelToUpper: false
-        }
+        contentSetting
       }).then(resp => {
         expect(resp.status).to.equal(200);
-        const book = (typeof resp.body === 'string' ? JSON.parse(resp.body) : resp.body) as { key: string }[];
+        const book = bodyOf(resp) as { key: string }[];
         expect(book.map(({ key }) => key)).to.deep.equal([unitA.shortname, unitC.shortname]);
+      });
+    });
+
+    // Taken unchecked, such settings made another book than asked for (#2338)
+    [
+      { name: 'without a switch', change: { hasDerivedVars: undefined }, field: 'hasDerivedVars' },
+      { name: 'with a switch as text', change: { showScore: 'false' }, field: 'showScore' }
+    ].forEach(({ name, change, field }) => {
+      it(`400 negative test: should refuse settings ${name}, naming the field`, () => {
+        cy.requestWorkspaceAPI('POST', `${ids.wsId}/units/coding-book`, tokens.developer, {
+          ids: [Number(unitIds[unitA.shortname])],
+          contentSetting: { ...contentSetting, ...change }
+        }).then(resp => {
+          expect(resp.status).to.equal(400);
+          expect((bodyOf(resp) as { message: string }).message).to.contain(`contentSetting.${field}`);
+        });
       });
     });
   });
@@ -362,6 +384,48 @@ describe('What the reports and the unit list read of the units of a workspace', 
         expect(timeOf(unit?.lastSeenCommentChangedAt), 'seen after reading')
           .to.equal(timeOf(unit?.lastCommentChangedAt));
       });
+    });
+  });
+
+  // An admin outside a workspace has a row of what they have seen there as well (#2297). Saving who is
+  // in the workspace, or the workspaces of the admin in the group, forgot it as if they had left it
+  // (#2331). Last, as it takes the admin out of the second workspace.
+  describe('What an admin outside the workspace has seen of its comments', () => {
+    let groupId = '';
+    const unitDPath = () => `${ids.secondaryWsId}/units/${unitIds[unitD.shortname]}`;
+    const lastSeenOfAdmin = () => cy.requestWorkspaceAPI('GET', `${unitDPath()}/comments/last-seen`, tokens.admin);
+    const readAsAdmin = (seen: string) => {
+      cy.requestWorkspaceAPI(
+        'PATCH',
+        `${unitDPath()}/comments`,
+        tokens.admin,
+        { userId: Number(userIds.admin), lastSeenCommentChangedAt: seen }
+      ).its('status').should('equal', 200);
+      lastSeenOfAdmin().its('body').should('equal', seen);
+    };
+    const onlyTheDeveloper = (): AccessUser[] => [{ id: userIds.developer, access: AccessLevel.Developer }];
+
+    before(() => {
+      cy.setUsersOfWsAPI(ids.secondaryWsId, onlyTheDeveloper(), tokens.admin).its('status').should('equal', 200);
+      cy.requestWorkspaceAPI('GET', ids.wsId, tokens.admin).then(resp => {
+        expect(resp.status, 'group of the workspace').to.equal(200);
+        groupId = String(resp.body.groupId);
+      });
+    });
+
+    it('200 positive test: should keep it when the access to the workspace is saved', () => {
+      const seen = '2026-03-05T10:00:00.000Z';
+      readAsAdmin(seen);
+      cy.setUsersOfWsAPI(ids.secondaryWsId, onlyTheDeveloper(), tokens.admin).its('status').should('equal', 200);
+      lastSeenOfAdmin().its('body').should('equal', seen);
+    });
+
+    it('200 positive test: should keep it when the workspaces of the admin in the group are saved', () => {
+      const seen = '2026-03-06T10:00:00.000Z';
+      readAsAdmin(seen);
+      cy.updateWsByUserAPI(userIds.admin, groupId, [AccessLevel.Admin], [ids.wsId], tokens.admin)
+        .its('status').should('equal', 200);
+      lastSeenOfAdmin().its('body').should('equal', seen);
     });
   });
 });

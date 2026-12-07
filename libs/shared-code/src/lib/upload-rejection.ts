@@ -8,5 +8,7 @@ export type UploadRejection =
   'module-metadata-invalid' |
   'package-file-name-ending' |
   'package-file-name-invalid' |
+  // the type the browser reports for the file, not its content: that is 'package-not-zip' (#2332)
+  'package-type-not-zip' |
   'package-not-zip' |
   'package-already-installed';

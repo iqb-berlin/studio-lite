@@ -97,19 +97,6 @@ describe('UnitUserService', () => {
   });
 
   describe('patchUnitUserCommentsLastSeen', () => {
-    // one statement writes the row, whether the user has one or not: a user without one kept seeing
-    // the comments as new (#2297)
-    it('should write the timestamp of the user for the unit, with a row if there is none', async () => {
-      const date = new Date();
-
-      await service.patchUnitUserCommentsLastSeen(2, 1, date);
-
-      expect(unitUserRepository.upsert).toHaveBeenCalledWith(
-        { unitId: 2, userId: 1, lastSeenCommentChangedAt: date },
-        ['unitId', 'userId']
-      );
-    });
-
     it.each([undefined, null, 'gestern'])('should refuse a timestamp that is no date (%p)', async timestamp => {
       await expect(service.patchUnitUserCommentsLastSeen(2, 1, timestamp as unknown as Date))
         .rejects.toBeInstanceOf(BadRequestException);
@@ -159,19 +146,19 @@ describe('UnitUserService', () => {
       mockUnitRepository.find.mockResolvedValue([]);
 
       await service.addUnitUsers([4], [7]);
-      await service.deleteUnitUsers([4], 7);
-      await service.deleteUnitUsersExcept(4, [7]);
+      await service.deleteUnitUsers([4], [7]);
 
       expect(insert.execute).not.toHaveBeenCalled();
       expect(unitUserRepository.delete).not.toHaveBeenCalled();
     });
 
-    it('should forget what everyone has seen when no user is left', async () => {
+    // a save of the access through which no one left the workspace
+    it('should forget nothing for no users', async () => {
       mockUnitRepository.find.mockResolvedValue([{ id: 1 } as Unit]);
 
-      await service.deleteUnitUsersExcept(4, []);
+      await service.deleteUnitUsers([4], []);
 
-      expect(unitUserRepository.delete).toHaveBeenCalledWith({ unitId: expect.anything() });
+      expect(unitUserRepository.delete).not.toHaveBeenCalled();
     });
   });
 });

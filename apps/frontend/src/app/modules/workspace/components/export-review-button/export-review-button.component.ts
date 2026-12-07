@@ -54,9 +54,7 @@ export class ExportReviewButtonComponent implements OnDestroy {
         if (result && typeof result === 'object') {
           this.appService.dataLoading = true;
           const settings = result;
-          const download$ = settings.exportFormat === 'json' ?
-            this.backendService.downloadUnitsJson(this.workspaceService.selectedWorkspaceId, settings) :
-            this.backendService.downloadUnits(this.workspaceService.selectedWorkspaceId, settings);
+          const download$ = this.backendService.downloadUnits(this.workspaceService.selectedWorkspaceId, settings);
           download$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(b => {
             if (b) {
               if (typeof b === 'number') {

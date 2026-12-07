@@ -173,6 +173,16 @@ describe('UnitImportData', () => {
     expect(() => new UnitImportData(blankId)).toThrow('unit id missing');
   });
 
+  // #2335: stored with the line breaks of an indented <Id>, the key was another than "R5" in one line
+  it('should take the id without the blanks and line breaks around it', () => {
+    const indentedId = createMock<FileIo>({
+      originalname: 'test.xml',
+      buffer: Buffer.from('<Unit><Metadata><Id>\n      R5\t\n    </Id></Metadata></Unit>')
+    });
+
+    expect(new UnitImportData(indentedId).key).toBe('R5');
+  });
+
   it('should read a unit behind an XML declaration', () => {
     const data = new UnitImportData(createMock<FileIo>({
       originalname: 'unit01.xml',
@@ -306,6 +316,20 @@ describe('UnitImportData', () => {
       expect(data.lastChangedMetadata).toEqual(new Date('2024-05-01T00:00:00.000Z'));
       expect(data.lastChangedDefinition).toEqual(new Date('2020-01-01T00:00:00.000Z'));
       expect(data.lastChangedScheme).toEqual(new Date('2020-01-01T00:00:00.000Z'));
+    });
+
+    // #2357: the database refused an invalid date, and the error failed the whole upload
+    it('should take a date it cannot read for none, and keep the one of the older file instead', () => {
+      const data = read('<Metadata lastChange="morgen"><Id>U</Id><Lastchange>13.12.2025</Lastchange></Metadata>' +
+        '<DefinitionRef lastChange="">u.voud</DefinitionRef>' +
+        '<CodingSchemeRef schemer="s" lastChange="2024-03-01T00:00:00.000Z">u.vocs</CodingSchemeRef>');
+      const olderFile = read('<Metadata><Id>U</Id><Lastchange>2020-01-01T00:00:00.000Z</Lastchange></Metadata>' +
+        '<DefinitionRef lastChange="13.12.2025">u.voud</DefinitionRef>');
+
+      expect(data.lastChangedMetadata).toBeUndefined();
+      expect(data.lastChangedDefinition).toBeUndefined();
+      expect(data.lastChangedScheme).toEqual(new Date('2024-03-01T00:00:00.000Z'));
+      expect(olderFile.lastChangedDefinition).toEqual(new Date('2020-01-01T00:00:00.000Z'));
     });
 
     it.each(['<Metadata><Label>L</Label></Metadata>', '<Metadata><Id></Id></Metadata>'])(

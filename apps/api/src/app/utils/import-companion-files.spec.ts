@@ -1,20 +1,20 @@
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import {
-  mapImportedComment, mapImportedItems, mapImportedMetadata, mapImportedVariables, parseCompanionJson
+  mapImportedComment, mapImportedItems, mapImportedMetadata, mapImportedVariables, parseCompanionJson, readCompanionJson
 } from './import-companion-files';
 import { FileIo } from '../interfaces/file-io.interface';
 
 describe('import companion files', () => {
-  describe('parseCompanionJson', () => {
-    const fileOf = (content: string): FileIo => ({
-      originalname: 'U1.vomd.json',
-      mimetype: 'application/json',
-      buffer: Buffer.from(content),
-      fieldname: 'files',
-      encoding: '7bit',
-      size: content.length
-    });
+  const fileOf = (content: string): FileIo => ({
+    originalname: 'U1.vomd.json',
+    mimetype: 'application/json',
+    buffer: Buffer.from(content),
+    fieldname: 'files',
+    encoding: '7bit',
+    size: content.length
+  });
 
+  describe('parseCompanionJson', () => {
     it('returns the parsed content', () => {
       const report = { source: 'upload-units', messages: [] };
 
@@ -22,14 +22,43 @@ describe('import companion files', () => {
       expect(report.messages).toEqual([]);
     });
 
+    // #2358: as unreadable, no longer with the text of a broken index
     it('reports a broken file and returns nothing', () => {
       const report = { source: 'upload-units', messages: [] };
 
       expect(parseCompanionJson(fileOf('{broken'), report)).toBeUndefined();
       expect(report.messages).toEqual([{
         objectKey: 'U1.vomd.json',
-        messageKey: 'unit-upload.api-warning.json-parse'
+        messageKey: 'unit-upload.api-warning.file-unreadable'
       }]);
+    });
+
+    // #2357: comments that were no list failed the whole upload, rich notes were left out without a word
+    it('reports a file that should hold a list and holds something else', () => {
+      const report = { source: 'upload-units', messages: [] };
+
+      expect(parseCompanionJson(fileOf('{}'), report, 'list')).toBeUndefined();
+      expect(parseCompanionJson(fileOf('null'), report, 'list')).toBeUndefined();
+      expect(parseCompanionJson(fileOf('[]'), report, 'list')).toEqual([]);
+      expect(report.messages).toEqual([
+        { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' },
+        { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' }
+      ]);
+    });
+  });
+
+  describe('readCompanionJson', () => {
+    // #2357: read where it was stored, a file of another shape was named as another file that failed
+    it('reports a file whose content cannot be read as what it should hold, and returns nothing', () => {
+      const report = { source: 'upload-units', messages: [] };
+
+      expect(readCompanionJson(fileOf('{"a":1}'), report, parsed => (parsed as { a: number }).a)).toBe(1);
+      expect(readCompanionJson(fileOf('{"a":1}'), report, () => {
+        throw new TypeError('entries.filter is not a function');
+      })).toBeUndefined();
+      expect(report.messages).toEqual([
+        { objectKey: 'U1.vomd.json', messageKey: 'unit-upload.api-warning.file-unreadable' }
+      ]);
     });
   });
 
@@ -84,6 +113,16 @@ describe('import companion files', () => {
 
       expect(mapped.parentId).toBeNull();
       expect(mapped.hidden).toBe(false);
+    });
+
+    // #2357: the database refused an invalid date, and the error failed the whole upload
+    it('takes a date it cannot read for none', () => {
+      const mapped = mapImportedComment({
+        id: 1, body: 'root', createdAt: '13.12.2025', changedAt: ''
+      });
+
+      expect(mapped.createdAt).toBeUndefined();
+      expect(mapped.changedAt).toBeUndefined();
     });
   });
 
@@ -284,6 +323,14 @@ describe('import companion files', () => {
 
       expect(mapped).toHaveLength(1);
       expect(mapped[0].id).toBe('ITEM1');
+    });
+
+    // #2357: the database refused an invalid date, and the error failed the whole upload
+    it('takes a date it cannot read for none', () => {
+      const [mapped] = mapImportedItems([{ id: 'ITEM1', createdAt: '13.12.2025', changedAt: 'gestern' }]);
+
+      expect(mapped.createdAt).toBeUndefined();
+      expect(mapped.changedAt).toBeUndefined();
     });
   });
 

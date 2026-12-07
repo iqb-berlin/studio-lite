@@ -15,11 +15,15 @@ import {
   setRouteVisibility,
   verifyModuleConfiguration
 } from '../../../support/helpers';
-import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
+import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
 describe('Workspace Settings & Verona Modules', () => {
+  let base: TestBase;
+
   before(() => {
-    createTestBaseAPI();
+    createTestBaseAPI().then(created => {
+      base = created;
+    });
   });
 
   after(() => {
@@ -147,5 +151,33 @@ describe('Workspace Settings & Verona Modules', () => {
     saveWorkspaceSettings();
 
     cy.get('[data-cy="workspace-routes-notes"]').should('not.exist');
+  });
+
+  // The lists of the default modules offered betas even with the checkbox ticked (#2313). They follow it at once,
+  // before the settings are saved. The base has no beta; the teardown removes this one with the other modules.
+  it('offers a beta as default player only while the checkbox allows betas', () => {
+    const stableOnly = '[data-cy="edit-workspace-settings-stable-only"] input';
+    const openPlayers = () => {
+      cy.get('[data-cy="edit-workspace-settings-player"]').find('mat-select').click();
+      return cy.get('mat-option');
+    };
+    cy.addModuleVersionAPI('verona-test-player-2.1.0.html', '2.2.0-beta', base.token)
+      .its('status').should('equal', 201);
+    cy.visitWs(primaryWorkspace);
+    cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
+    cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+
+    cy.get(stableOnly).check({ force: true });
+    openPlayers().should('contain.text', 'IQB-Player (Aspect) 3.1.0')
+      .and('not.contain.text', 'Verona-Testplayer 2.2.0-beta');
+    cy.get('body').type('{esc}');
+
+    cy.get(stableOnly).uncheck({ force: true });
+    openPlayers().should('contain.text', 'Verona-Testplayer 2.2.0-beta');
+    cy.get('body').type('{esc}');
+
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.clickDialogButton(json.cancel || json.close);
+    });
   });
 });

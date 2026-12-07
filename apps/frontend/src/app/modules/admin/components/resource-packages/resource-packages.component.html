@@ -1,6 +1,7 @@
 <div>
   <input #hiddenInput
          type="file"
+         accept=".zip"
          data-cy="admin-packages-file-input"
          [hidden]="true"
          (change)="uploadSelected(hiddenInput)"/>

@@ -3,14 +3,15 @@ import { BadRequestException, Logger } from '@nestjs/common';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
-  EntityManager, FindOperator, FindOptionsWhere, In, Not, QueryFailedError, Repository
+  EntityManager, In, Not, QueryFailedError, Repository
 } from 'typeorm';
 import {
   CreateUnitDto,
   UnitItemDto,
   UnitMetadataDto,
   UnitPropertiesDto,
-  UnitDefinitionDto
+  UnitDefinitionDto,
+  UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
 import { UnitService } from './unit.service';
 import { UnitUserService } from './unit-user.service';
@@ -26,6 +27,9 @@ import { UnitMetadataToDeleteService } from './unit-metadata-to-delete.service';
 import { UnitDefinitionService } from './unit-definition.service';
 import { UnitNotFoundException } from '../exceptions/unit-not-found.exception';
 import { UnitKeyExistsException } from '../exceptions/unit-key-exists.exception';
+import { UNIT_KEY_INDEX } from '../utils/unit-key';
+import { SettingService } from './setting.service';
+import UnitRichNote from '../entities/unit-rich-note.entity';
 
 describe('UnitService', () => {
   let service: UnitService;
@@ -40,6 +44,7 @@ describe('UnitService', () => {
   let unitItemService: DeepMocked<UnitItemService>;
   let unitMetadataToDeleteService: DeepMocked<UnitMetadataToDeleteService>;
   let unitDefinitionService: DeepMocked<UnitDefinitionService>;
+  let settingService: DeepMocked<SettingService>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -68,6 +73,10 @@ describe('UnitService', () => {
         {
           provide: UnitDefinitionService,
           useValue: createMock<UnitDefinitionService>()
+        },
+        {
+          provide: SettingService,
+          useValue: createMock<SettingService>()
         },
         {
           provide: getRepositoryToken(Unit),
@@ -104,7 +113,19 @@ describe('UnitService', () => {
     unitItemService = module.get(UnitItemService);
     unitMetadataToDeleteService = module.get(UnitMetadataToDeleteService);
     unitDefinitionService = module.get(UnitDefinitionService);
+    settingService = module.get(SettingService);
+    // no unit of the key in the workspace, unless a test gives one
+    unitsRepository.exists.mockResolvedValue(false);
   });
+
+  // #2335: the key as the database is asked for it, in any spelling
+  const anySpelling = (key: string) => expect.objectContaining({ type: 'raw', objectLiteralParameters: { key } });
+  // #2335: another request wrote the key between the check and the write
+  const takenKeyError = () => new QueryFailedError(
+    'INSERT',
+    [],
+    Object.assign(new Error('duplicate key'), { code: '23505', constraint: UNIT_KEY_INDEX })
+  );
 
   describe('findOne', () => {
     it('should throw for an unknown unit', async () => {
@@ -384,16 +405,28 @@ describe('UnitService', () => {
     });
 
     it('should return 0 if unit exists', async () => {
-      unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
+      unitsRepository.exists.mockResolvedValue(true);
       const result = await service.create(1, { key: 'u1' } as CreateUnitDto, { id: 1 } as User, false);
       expect(result).toBe(0);
+      expect(unitsRepository.exists).toHaveBeenCalledWith({ where: { workspaceId: 1, key: anySpelling('u1') } });
+    });
+
+    it('should return 0 for a key the index refuses, and write nothing more (#2335)', async () => {
+      unitsRepository.create.mockReturnValue({ id: 2 } as Unit);
+      unitsRepository.save.mockRejectedValue(takenKeyError());
+
+      const result = await service.create(1, { key: 'u1' } as CreateUnitDto, { id: 1 } as User, false);
+
+      expect(result).toBe(0);
+      expect(unitsRepository.save).toHaveBeenCalled();
+      expect(unitUserService.addUsersOfNewUnit).not.toHaveBeenCalled();
     });
 
     // TypeORM 1 throws on an undefined value in a where (#2095)
     it('should refuse a unit without a key before looking for a duplicate', async () => {
       await expect(service.create(1, {} as CreateUnitDto, { id: 1 } as User, false))
         .rejects.toBeInstanceOf(BadRequestException);
-      expect(unitsRepository.findOne).not.toHaveBeenCalled();
+      expect(unitsRepository.exists).not.toHaveBeenCalled();
       expect(unitsRepository.save).not.toHaveBeenCalled();
     });
 
@@ -401,7 +434,7 @@ describe('UnitService', () => {
     it('should refuse a key longer than the 20 characters of its column', async () => {
       await expect(service.create(1, { key: 'M1_002_ABCDEFGHIJKLMN' } as CreateUnitDto, { id: 1 } as User, false))
         .rejects.toBeInstanceOf(BadRequestException);
-      expect(unitsRepository.findOne).not.toHaveBeenCalled();
+      expect(unitsRepository.exists).not.toHaveBeenCalled();
       expect(unitsRepository.save).not.toHaveBeenCalled();
     });
 
@@ -530,7 +563,20 @@ describe('UnitService', () => {
         await copyAs('K');
 
         expect(unitUserService.findLastSeenCommentTimestamp).toHaveBeenCalledWith(1, 7);
-        expect(unitUserService.createUnitUser.mock.calls).toEqual([[1, 2, seen], [3, 2]]);
+        expect(unitUserService.createUnitUser.mock.calls).toEqual([[1, 2, seen]]);
+        // #2334: one statement for all the others, where each row was written on its own
+        expect(unitUserService.addUsersOfNewUnit.mock.calls).toEqual([[2, [3]]]);
+      });
+
+      // #2334: the half copy stayed in the target
+      it('should remove the new unit when copying it fails after its first statement', async () => {
+        givenSource({});
+        const lost = new QueryFailedError('INSERT', [], new Error('lost'));
+        unitMetadataService.copyItemsWithMetadata.mockRejectedValue(lost);
+
+        await expect(copyAs('K')).rejects.toBe(lost);
+
+        expect(unitsRepository.delete).toHaveBeenCalledWith(2);
       });
     });
   });
@@ -560,11 +606,29 @@ describe('UnitService', () => {
     });
 
     it('should create nothing for a key the workspace already has', async () => {
-      unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
+      unitsRepository.exists.mockResolvedValue(true);
 
       expect(await service.createForImport(1, { key: 'u1' }, [7])).toBe(0);
       expect(unitsRepository.insert).not.toHaveBeenCalled();
       expect(unitUserService.addUsersOfNewUnit).not.toHaveBeenCalled();
+    });
+
+    it('should create nothing for a key the index refuses (#2335)', async () => {
+      unitsRepository.insert.mockRejectedValue(takenKeyError());
+
+      expect(await service.createForImport(1, { key: 'u1' }, [7])).toBe(0);
+      expect(unitsRepository.insert).toHaveBeenCalled();
+      expect(unitUserService.addUsersOfNewUnit).not.toHaveBeenCalled();
+    });
+
+    // #2357: the import reports such a unit as not created, but it stayed, and a second upload called it a duplicate
+    it('should remove the unit again when the rows of its users cannot be written', async () => {
+      unitsRepository.insert.mockResolvedValue({ identifiers: [{ id: 2 }], generatedMaps: [], raw: [] });
+      unitsRepository.delete.mockResolvedValue({ raw: [], affected: 1 });
+      unitUserService.addUsersOfNewUnit.mockRejectedValue(new Error('violates foreign key constraint'));
+
+      await expect(service.createForImport(1, { key: 'u1' }, [7])).rejects.toThrow('violates foreign key constraint');
+      expect(unitsRepository.delete).toHaveBeenCalledWith(2);
     });
 
     it('should refuse a blank key, as creating does', async () => {
@@ -712,13 +776,6 @@ describe('UnitService', () => {
     });
   });
 
-  describe('getUserDisplayName', () => {
-    it('should format name', () => {
-      const user = { firstName: 'John', lastName: 'Doe', name: 'user' } as User;
-      expect(UnitService.getUserDisplayName(user)).toBe('Doe, John');
-    });
-  });
-
   describe('patchUnit', () => {
     it('should patch unit props', async () => {
       const unit = { id: 1 } as Unit;
@@ -824,16 +881,26 @@ describe('UnitService', () => {
     describe('with a new key', () => {
       beforeEach(() => {
         unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'OLD', workspaceId: 7 } as Unit);
-        unitsRepository.find.mockResolvedValue([
-          { id: 1, key: 'OLD' }, { id: 2, key: 'M1_001' }
-        ] as Unit[]);
       });
 
-      it.each(['M1_001', 'm1_001', ' M1_001 '])('refuses %p, which another unit carries', async key => {
-        await expect(service.patchUnit(1, { id: 1, key } as UnitPropertiesDto, 'user'))
+      // compared in the database, in any spelling, with every other unit of the workspace (#2335)
+      it('refuses a key another unit of the workspace carries', async () => {
+        unitsRepository.exists.mockResolvedValue(true);
+
+        await expect(service.patchUnit(1, { id: 1, key: 'm1_001' } as UnitPropertiesDto, 'user'))
           .rejects.toBeInstanceOf(UnitKeyExistsException);
-        expect(unitsRepository.find).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: 7 } }));
+        expect(unitsRepository.exists).toHaveBeenCalledWith({
+          where: { workspaceId: 7, key: anySpelling('m1_001'), id: Not(1) }
+        });
         expect(unitsRepository.save).not.toHaveBeenCalled();
+      });
+
+      it('refuses a key the index refuses (#2335)', async () => {
+        unitsRepository.save.mockRejectedValue(takenKeyError());
+
+        await expect(service.patchUnit(1, { id: 1, key: 'M1_001' } as UnitPropertiesDto, 'user'))
+          .rejects.toBeInstanceOf(UnitKeyExistsException);
+        expect(unitsRepository.save).toHaveBeenCalled();
       });
 
       it.each(['M1_002', 'M1_002_ABCDEFGHIJKLM'])('takes %p, which no other unit carries', async key => {
@@ -865,7 +932,7 @@ describe('UnitService', () => {
       it('does not look at the other keys when the key is sent unchanged', async () => {
         await service.patchUnit(1, { id: 1, key: 'OLD', name: 'n' } as UnitPropertiesDto, 'user');
 
-        expect(unitsRepository.find).not.toHaveBeenCalled();
+        expect(unitsRepository.exists).not.toHaveBeenCalled();
         expect(unitsRepository.save).toHaveBeenCalled();
       });
     });
@@ -897,35 +964,75 @@ describe('UnitService', () => {
     });
   });
 
-  describe('patchDropBoxHistory', () => {
-    it('should patch workspace for drop box', async () => {
-      const unit = { id: 1, key: 'k' } as Unit;
-      // findOne is called in patchWorkspace for unit, then for existing unit check
-      unitsRepository.findOne
-        .mockResolvedValueOnce(unit) // First call: find unit
-        .mockResolvedValueOnce(null); // Second call: find existing (return null to proceed)
+  // Each transaction runs on the repositories of the test, as the database runs it on one connection.
+  let richNotesRepository: DeepMocked<Repository<UnitRichNote>>;
+  const givenTransactions = (): EntityManager => {
+    const manager = createMock<EntityManager>();
+    richNotesRepository = createMock<Repository<UnitRichNote>>();
+    richNotesRepository.find.mockResolvedValue([]);
+    const repositoryOf = (entity: unknown) => {
+      if (entity === UnitDropBoxHistory) return unitDropBoxHistoryRepository;
+      return entity === UnitRichNote ? richNotesRepository : unitsRepository;
+    };
+    manager.getRepository.mockImplementation(repositoryOf as unknown as EntityManager['getRepository']);
+    Object.defineProperty(unitsRepository, 'manager', {
+      value: { transaction: jest.fn((work: (transaction: EntityManager) => Promise<unknown>) => work(manager)) },
+      configurable: true
+    });
+    return manager;
+  };
 
-      workspaceRepository.findOne.mockResolvedValue({ id: 2 } as Workspace);
+  // How many units are worked on at the same time: each read of a unit takes a turn of the event loop.
+  const atOnce = { now: 0, most: 0 };
+  const slowly = async <T>(value: T): Promise<T> => {
+    atOnce.now += 1;
+    atOnce.most = Math.max(atOnce.most, atOnce.now);
+    await new Promise(resolve => { setImmediate(resolve); });
+    atOnce.now -= 1;
+    return value;
+  };
+  const tenUnits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  beforeEach(() => {
+    atOnce.now = 0;
+    atOnce.most = 0;
+  });
+
+  describe('patchDropBoxHistory', () => {
+    it('should move the units into the drop box and record the submission', async () => {
+      givenTransactions();
+      unitsRepository.find.mockResolvedValue([{ id: 1, key: 'k' } as Unit]);
+      unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'k' } as Unit);
+      workspaceRepository.findOne.mockResolvedValue({ id: 2, groupId: 10 } as Workspace);
 
       await service.patchDropBoxHistory([1], 2, 1, { id: 1 } as User);
-      expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledWith([1], undefined, undefined);
-      expect(unitsRepository.save).toHaveBeenCalled();
+
+      expect(unitDropBoxHistoryRepository.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          unitId: 1, sourceWorkspaceId: 1, targetWorkspaceId: 2, returned: false
+        }),
+        ['unitId', 'sourceWorkspaceId', 'targetWorkspaceId']
+      );
+      expect(unitsRepository.update).toHaveBeenCalledWith(1, { workspaceId: 2, groupName: '' });
     });
   });
 
   describe('patchWorkspace', () => {
-    // Unit 1 under key K, workspace 1 in group 10, workspace 2 in the group given. The unit is read
-    // without its state, so a save leaves the stored state alone unless the move sets one.
-    const given = ({ unitInTarget = false, targetGroupId = 10 } = {}) => {
-      const unitOfTheKeyInTarget = unitInTarget ? { id: 9 } as Unit : null;
-      unitsRepository.findOne.mockImplementation(async ({ where }) => (
-        (where as { key?: string }).key ? unitOfTheKeyInTarget : { id: 1, key: 'K' } as Unit
-      ));
+    // Unit n under key Kn, workspace 1 in group 10, workspace 2 in the group given.
+    const given = ({ unitInTarget = false, targetGroupId = 10, keyOf = (id: number) => `K${id}` } = {}) => {
+      const manager = givenTransactions();
+      unitsRepository.exists.mockResolvedValue(unitInTarget);
+      // the keys of the units, read for all of them before they are moved (#2335)
+      unitsRepository.find.mockResolvedValue(tenUnits.map(id => ({ id, key: keyOf(id) }) as Unit));
+      unitsRepository.findOne.mockImplementation(async ({ where }) => {
+        const { id } = where as { id?: number };
+        return slowly({ id, key: keyOf(id) } as Unit);
+      });
       workspaceRepository.findOne.mockImplementation(async ({ where }) => (
         (where as { id: number }).id === 2 ?
-          { groupId: targetGroupId, settings: {} } as Workspace :
-          { groupId: 10 } as Workspace
+          { id: 2, groupId: targetGroupId, settings: {} } as Workspace :
+          { id: 1, groupId: 10 } as Workspace
       ));
+      return manager;
     };
 
     it('should refuse a unit whose key the target already carries', async () => {
@@ -933,60 +1040,163 @@ describe('UnitService', () => {
 
       const report = await service.patchWorkspace([1], 2, { id: 1 } as User, 1, 'moveTo');
 
-      expect(report.messages).toEqual([{ objectKey: 'K', messageKey: 'unit-patch.duplicate-unit-id' }]);
-      expect(unitsRepository.save).not.toHaveBeenCalled();
+      expect(report.messages).toEqual([{ objectKey: 'K1', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitsRepository.exists).toHaveBeenCalledWith({ where: { workspaceId: 2, key: anySpelling('K1') } });
+      expect(unitsRepository.update).not.toHaveBeenCalled();
+    });
+
+    // #2335: both found the key free in the target, and both were moved
+    it('should refuse a unit whose key an earlier one of the request has taken, in any spelling', async () => {
+      given({ keyOf: id => (id === 1 ? 'M1' : 'm1') });
+      // the target has the key once the first is moved, and only then
+      let moved = false;
+      unitsRepository.update.mockImplementation(async () => {
+        moved = true;
+        return undefined;
+      });
+      unitsRepository.exists.mockImplementation(async () => moved);
+
+      const report = await service.patchWorkspace([1, 2], 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(report.messages).toEqual([{ objectKey: 'm1', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitsRepository.update).toHaveBeenCalledTimes(1);
+    });
+
+    // #2335: the key stayed claimed by the first, and the second was reported as there already
+    it('should move the second of two units with the same key when moving the first fails', async () => {
+      given({ keyOf: id => (id === 1 ? 'M1' : 'm1') });
+      unitsRepository.update.mockImplementation(async id => {
+        if (id === 1) throw new QueryFailedError('UPDATE', [], new Error('lost'));
+        return undefined;
+      });
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const report = await service.patchWorkspace([1, 2], 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(report.messages).toEqual([{ objectKey: 'M1', messageKey: 'unit-patch.save-error' }]);
+      expect(unitsRepository.update).toHaveBeenCalledWith(2, { workspaceId: 2, groupName: '' });
+    });
+
+    // #2335: written into the target by another request between the check and the move
+    it('should report a unit the key index refuses as there already', async () => {
+      given();
+      unitsRepository.update.mockRejectedValue(takenKeyError());
+
+      const report = await service.patchWorkspace([1], 2, { id: 1 } as User, 1, 'submit');
+
+      expect(report.messages).toEqual([{ objectKey: 'K1', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitsRepository.update).toHaveBeenCalled();
     });
 
     // The states are defined per group; a moved unit is no longer in any submission.
     it.each([
-      ['reset the state of a unit moved into another group', 20, '0'],
-      ['leave the state of a unit moved within its group alone', 10, undefined]
+      ['reset the state of a unit moved into another group', 20, { state: '0' }],
+      ['leave the state of a unit moved within its group alone', 10, {}]
     ])('should %s', async (_, targetGroupId, state) => {
       given({ targetGroupId });
 
       await service.patchWorkspace([1], 2, { id: 1 } as User, 1, 'moveTo');
 
-      const saved = unitsRepository.save.mock.calls[0][0] as Unit;
-      expect(saved.workspaceId).toBe(2);
-      expect(saved.state).toBe(state);
+      expect(unitsRepository.update).toHaveBeenCalledWith(1, { workspaceId: 2, groupName: '', ...state });
       expect(unitDropBoxHistoryRepository.delete).toHaveBeenCalledWith({ unitId: 1 });
+    });
+
+    // #2359: the notes stood under "unassigned" in the other group, with nothing to say what their tag had been
+    it('should give the notes of a unit moved into another group the names of the tags it does not know', async () => {
+      given({ targetGroupId: 20 });
+      const tags = (groupId: number) => (groupId === 10 ?
+        [{ id: 'own', label: [{ lang: 'de', value: 'Own tag' }] }] as UnitRichNoteTagDto[] : []);
+      settingService.findUnitRichNoteTags.mockImplementation(async groupId => tags(groupId));
+      richNotesRepository.find.mockResolvedValue([{ id: 5, tagId: 'own', tagLabel: null }] as UnitRichNote[]);
+
+      await service.patchWorkspace([1], 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(richNotesRepository.update).toHaveBeenCalledWith({ id: In([5]) }, { tagLabel: 'Own tag' });
+    });
+
+    // #2334: all units at once took every connection of the pool
+    it('should move at most four units at the same time', async () => {
+      given();
+
+      await service.patchWorkspace(tenUnits, 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(atOnce.most).toBe(4);
+      expect(unitsRepository.update).toHaveBeenCalledTimes(10);
+    });
+
+    // #2334: every unit read the target, and on moving the source as well
+    it('should read the workspaces once for all units', async () => {
+      given();
+
+      await service.patchWorkspace(tenUnits, 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(workspaceRepository.findOne).toHaveBeenCalledTimes(2);
+    });
+
+    // #2334: the history was written on its own, before the unit, and stayed when moving it failed
+    it('should write the metadata within the transaction of the unit', async () => {
+      const manager = given();
+
+      await service.patchWorkspace([1], 2, { id: 1 } as User, 1, 'submit');
+
+      expect(unitMetadataService.patchMetadataCurrentProfile).toHaveBeenCalledWith([1], undefined, undefined, manager);
+    });
+
+    // #2334: the first failure answered the request while the other units were still being moved
+    it('should name a unit that fails in the report, after all units have had their turn', async () => {
+      given();
+      unitsRepository.update.mockImplementation(async id => {
+        if (id === 3) throw new QueryFailedError('UPDATE', [], new Error('lost'));
+        return undefined;
+      });
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const report = await service.patchWorkspace(tenUnits, 2, { id: 1 } as User, 1, 'submit');
+
+      expect(report.messages).toEqual([{ objectKey: 'K3', messageKey: 'unit-patch.save-error' }]);
+      expect(unitsRepository.update).toHaveBeenCalledTimes(10);
+    });
+
+    it('should report in the order of the units, also when an earlier one finishes last', async () => {
+      given({ unitInTarget: true });
+      const units = unitsRepository.findOne.getMockImplementation();
+      unitsRepository.findOne.mockImplementation(async options => {
+        const { id } = options.where as { id?: number };
+        if (id === 1) await new Promise(resolve => { setTimeout(resolve, 20); });
+        return units(options);
+      });
+
+      const report = await service.patchWorkspace([1, 2, 3], 2, { id: 1 } as User, 1, 'moveTo');
+
+      expect(report.messages.map(message => message.objectKey)).toEqual(['K1', 'K2', 'K3']);
     });
   });
 
   describe('patchReturnDropBoxHistory', () => {
-    // Answers only the workspaces asked for, so a question about the wrong ones gets the wrong groups
-    const givenWorkspaces = (workspaces: Workspace[]) => workspaceRepository.find.mockImplementation(
-      async options => {
-        const { id } = options?.where as FindOptionsWhere<Workspace>;
-        const asked: unknown = (id as FindOperator<number>).value;
-        return workspaces.filter(workspace => Array.isArray(asked) && asked.includes(workspace.id));
-      }
-    );
-
+    // Workspaces 5 and 9 in group 1, workspace 7 in group 2; unit 1 was submitted from 5 to 9, unit 2 never.
     beforeEach(() => {
+      givenTransactions();
+      // no unit of the same key in the source
       unitsRepository.findOne.mockImplementation(async ({ where }) => {
-        const { id, key } = where as { id?: number; key?: string };
-        if (key) return null; // no unit of the same key in the source
-        return { id, key: id === 1 ? 'SUBMITTED' : 'NEVER' } as Unit;
+        const { id } = where as { id?: number };
+        return slowly({ id, key: id === 2 ? 'NEVER' : `SUBMITTED${id}` } as Unit);
       });
-      unitDropBoxHistoryRepository.findOne.mockImplementation(async ({ where }) => (
-        (where as { unitId: number }).unitId === 1 ?
-          { unitId: 1, sourceWorkspaceId: 5, targetWorkspaceId: 9 } as UnitDropBoxHistory :
-          null
-      ));
-      workspaceRepository.findOne.mockResolvedValue({ id: 5 } as Workspace);
-      givenWorkspaces([
-        createMock<Workspace>({ id: 5, groupId: 1 }),
-        createMock<Workspace>({ id: 9, groupId: 1 }),
-        createMock<Workspace>({ id: 7, groupId: 2 })
-      ]);
+      unitDropBoxHistoryRepository.findOne.mockImplementation(async ({ where }) => {
+        const { unitId } = where as { unitId: number };
+        return unitId === 2 ? null : { unitId, sourceWorkspaceId: 5, targetWorkspaceId: 9 } as UnitDropBoxHistory;
+      });
+      const groups: Record<number, number> = { 5: 1, 9: 1, 7: 2 };
+      workspaceRepository.findOne.mockImplementation(async ({ where }) => {
+        const { id } = where as { id: number };
+        return groups[id] ? { id, groupId: groups[id], settings: {} } as Workspace : null;
+      });
     });
 
     it('should return a submitted unit to where it came from', async () => {
-      const report = await service.patchReturnDropBoxHistory([1], 9, { id: 1 } as User);
+      const report = await service.patchReturnDropBoxHistory([1], 9);
 
       expect(report.messages).toEqual([]);
-      expect(unitsRepository.save).toHaveBeenCalledWith(expect.objectContaining({ id: 1, workspaceId: 5 }));
+      expect(unitsRepository.update).toHaveBeenCalledWith(1, { workspaceId: 5, groupName: '' });
       expect(unitDropBoxHistoryRepository.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           unitId: 1, sourceWorkspaceId: 5, targetWorkspaceId: 9, returned: true
@@ -997,11 +1207,11 @@ describe('UnitService', () => {
 
     // #1793: a unit created in the drop box, or moved into it, has no submission to undo
     it('should report a unit that was never submitted, and return the others', async () => {
-      const report = await service.patchReturnDropBoxHistory([1, 2], 9, { id: 1 } as User);
+      const report = await service.patchReturnDropBoxHistory([1, 2], 9);
 
       expect(report.messages).toEqual([{ objectKey: 'NEVER', messageKey: 'unit-patch.not-submitted' }]);
-      expect(unitsRepository.save).toHaveBeenCalledTimes(1);
-      expect(unitsRepository.save).toHaveBeenCalledWith(expect.objectContaining({ id: 1, workspaceId: 5 }));
+      expect(unitsRepository.update).toHaveBeenCalledTimes(1);
+      expect(unitsRepository.update).toHaveBeenCalledWith(1, { workspaceId: 5, groupName: '' });
       expect(unitDropBoxHistoryRepository.upsert).toHaveBeenCalledTimes(1);
     });
 
@@ -1011,10 +1221,10 @@ describe('UnitService', () => {
         createMock<UnitDropBoxHistory>({ unitId: 1, sourceWorkspaceId: 7, targetWorkspaceId: 9 })
       );
 
-      const report = await service.patchReturnDropBoxHistory([1], 9, { id: 1 } as User);
+      const report = await service.patchReturnDropBoxHistory([1], 9);
 
-      expect(report.messages).toEqual([{ objectKey: 'SUBMITTED', messageKey: 'unit-patch.other-group' }]);
-      expect(unitsRepository.save).not.toHaveBeenCalled();
+      expect(report.messages).toEqual([{ objectKey: 'SUBMITTED1', messageKey: 'unit-patch.other-group' }]);
+      expect(unitsRepository.update).not.toHaveBeenCalled();
       expect(unitDropBoxHistoryRepository.upsert).not.toHaveBeenCalled();
     });
 
@@ -1024,80 +1234,78 @@ describe('UnitService', () => {
         createMock<UnitDropBoxHistory>({ unitId: 1, sourceWorkspaceId: 9, targetWorkspaceId: 9 })
       );
 
-      const report = await service.patchReturnDropBoxHistory([1], 9, { id: 1 } as User);
+      const report = await service.patchReturnDropBoxHistory([1], 9);
 
       expect(report.messages).not.toContainEqual(expect.objectContaining({ messageKey: 'unit-patch.other-group' }));
     });
 
     // #1806: an older, already returned submission from another workspace must not decide the target
     it('should look for the latest submission not yet returned', async () => {
-      await service.patchReturnDropBoxHistory([1], 9, { id: 1 } as User);
+      await service.patchReturnDropBoxHistory([1], 9);
 
       expect(unitDropBoxHistoryRepository.findOne).toHaveBeenCalledWith({
         where: { unitId: 1, targetWorkspaceId: 9, returned: false },
         order: { changedAt: 'DESC' }
       });
     });
+
+    // #2334: every unit read both workspaces, and the one it returned to once more
+    it('should return at most four units at the same time, reading each workspace once', async () => {
+      const units = [1, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+      await service.patchReturnDropBoxHistory(units, 9);
+
+      expect(atOnce.most).toBe(4);
+      expect(unitsRepository.update).toHaveBeenCalledTimes(10);
+      expect(workspaceRepository.findOne).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('copy', () => {
-    it('should copy units', async () => {
-      const unit = {
-        id: 1,
-        key: 'k',
-        scheme: '{"variableCodings": []}',
-        variables: []
-      } as unknown as Unit;
-
-      // Sequence:
-      // 1. copy: findOne -> unit
-      // 2. create: findOne(existing) -> null
-      // 3. create: findOne(source) -> unit
-      // The definition is copied through UnitDefinitionService.
-      unitsRepository.findOne
-        .mockResolvedValueOnce(unit)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValue(unit);
-
-      unitsRepository.create.mockReturnValue({ id: 2 } as Unit);
-      unitsRepository.save.mockResolvedValue({ id: 2 } as Unit);
+    // the keys of the units, read for all of them before they are copied (#2335)
+    const givenKeys = (keyOf: (id: number) => string) => {
+      unitsRepository.find.mockResolvedValue(tenUnits.map(id => ({ id, key: keyOf(id) }) as Unit));
+    };
+    // Unit n under key Kn; no unit of the key in the target yet.
+    const givenSources = (keyOf = (id: number) => `K${id}`) => {
+      givenKeys(keyOf);
+      unitsRepository.findOne.mockImplementation(async ({ where }) => {
+        const { id } = where as { id?: number };
+        return slowly({
+          id, key: keyOf(id), scheme: '{"variableCodings": []}', variables: []
+        } as unknown as Unit);
+      });
+      let nextId = 100;
+      unitsRepository.create.mockImplementation((dto: Partial<Unit>) => {
+        nextId += 1;
+        return { ...dto, id: nextId } as Unit;
+      });
       workspaceUserRepository.find.mockResolvedValue([]);
       usersRepository.findOne.mockResolvedValue({ firstName: 'F', lastName: 'L', name: 'N' } as User);
       unitMetadataService.getMetadataOfUnit.mockResolvedValue({ profiles: [], items: [] });
       unitDefinitionService.findOnesDefinition.mockResolvedValue({ definition: 'xml' } as UnitDefinitionDto);
+    };
+
+    it('should copy units', async () => {
+      givenSources();
 
       await service.copy([1], 2, { id: 1, name: 'u' } as User, false);
+
       expect(unitsRepository.create).toHaveBeenCalled();
       expect(unitDefinitionService.findOnesDefinition).toHaveBeenCalledWith(1);
       expect(unitDefinitionService.patchDefinition)
-        .toHaveBeenCalledWith(2, { definition: 'xml' }, undefined, null);
-      expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(2, { profiles: [], items: [] });
+        .toHaveBeenCalledWith(101, { definition: 'xml' }, undefined, null);
+      expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(101, { profiles: [], items: [] });
     });
 
     it('should not copy uuid to the new unit', async () => {
-      const sourceUnit = {
-        id: 1,
-        key: 'k',
-        uuid: 'original-uuid',
-        scheme: '{"variableCodings": []}',
-        variables: []
-      } as unknown as Unit;
-
-      unitsRepository.findOne
-        .mockResolvedValueOnce(sourceUnit)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValue(sourceUnit);
-
+      givenSources();
       const capturedCreateArg: Partial<Unit> = {};
+      const create = unitsRepository.create.getMockImplementation();
       unitsRepository.create.mockImplementation((dto: Partial<Unit>) => {
         Object.assign(capturedCreateArg, dto);
-        return { id: 2 } as Unit;
+        return create(dto);
       });
-      unitsRepository.save.mockResolvedValue({ id: 2 } as Unit);
-      workspaceUserRepository.find.mockResolvedValue([]);
-      usersRepository.findOne.mockResolvedValue({ firstName: 'F', lastName: 'L', name: 'N' } as User);
-      unitMetadataService.getMetadataOfUnit.mockResolvedValue({ profiles: [], items: [] });
-      unitDefinitionService.findOnesDefinition.mockResolvedValue({ definition: 'xml' } as UnitDefinitionDto);
 
       await service.copy([1], 2, { id: 1, name: 'u' } as User, false);
 
@@ -1105,14 +1313,76 @@ describe('UnitService', () => {
     });
 
     it('should report a unit whose key the target already carries', async () => {
-      unitsRepository.findOne.mockImplementation(async ({ where }) => (
-        (where as { key?: string }).key ? { id: 9 } as Unit : { id: 1, key: 'K' } as Unit
-      ));
+      givenKeys(() => 'K');
+      unitsRepository.findOne.mockResolvedValue({ id: 1, key: 'K' } as Unit);
+      unitsRepository.exists.mockResolvedValue(true);
 
       const report = await service.copy([1], 2, { id: 1 } as User, false);
 
       expect(report.messages).toEqual([{ objectKey: 'K', messageKey: 'unit-patch.duplicate-unit-id' }]);
       expect(unitsRepository.create).not.toHaveBeenCalled();
+    });
+
+    // #2334: all units at once took every connection of the pool
+    it('should copy at most four units at the same time', async () => {
+      givenSources();
+
+      await service.copy(tenUnits, 2, { id: 1 } as User, false);
+
+      expect(atOnce.most).toBe(4);
+      expect(unitsRepository.create).toHaveBeenCalledTimes(10);
+    });
+
+    // #2334: the first failure answered the request while the other units were still being copied
+    it('should name a copy that fails in the report, and copy the others', async () => {
+      givenSources();
+      unitDefinitionService.findOnesDefinition.mockImplementation(async unitId => {
+        if (unitId === 3) throw new QueryFailedError('SELECT', [], new Error('lost'));
+        return { definition: 'xml' } as UnitDefinitionDto;
+      });
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const report = await service.copy(tenUnits, 2, { id: 1 } as User, false);
+
+      expect(report.messages).toEqual([{ objectKey: 'K3', messageKey: 'unit-patch.save-error' }]);
+      expect(unitDefinitionService.patchDefinition).toHaveBeenCalledTimes(9);
+    });
+
+    // #2335: of two units with the same key, whichever was read first was copied
+    it('should copy the first of two units with the same key in the selection, though it is read last', async () => {
+      givenSources(id => (id === 1 ? 'M1' : 'm1'));
+      const read = unitsRepository.findOne.getMockImplementation();
+      unitsRepository.findOne.mockImplementation(async options => {
+        if ((options.where as { id?: number }).id === 1) await slowly(null);
+        return read(options);
+      });
+      let copied = false;
+      unitsRepository.save.mockImplementation(async unit => {
+        copied = true;
+        return unit as Unit;
+      });
+      unitsRepository.exists.mockImplementation(async () => copied);
+
+      const report = await service.copy([1, 2], 2, { id: 1 } as User, false);
+
+      expect(report.messages).toEqual([{ objectKey: 'm1', messageKey: 'unit-patch.duplicate-unit-id' }]);
+      expect(unitDefinitionService.findOnesDefinition).toHaveBeenCalledTimes(1);
+      expect(unitDefinitionService.findOnesDefinition).toHaveBeenCalledWith(1);
+    });
+
+    // #2335: the key stayed claimed by the failed copy, and the second unit was reported as there already
+    it('should copy the second of two units with the same key when the copy of the first fails', async () => {
+      givenSources(id => (id === 1 ? 'M1' : 'm1'));
+      unitDefinitionService.findOnesDefinition.mockImplementation(async unitId => {
+        if (unitId === 1) throw new QueryFailedError('SELECT', [], new Error('lost'));
+        return { definition: 'xml' } as UnitDefinitionDto;
+      });
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const report = await service.copy([1, 2], 2, { id: 1 } as User, false);
+
+      expect(report.messages).toEqual([{ objectKey: 'M1', messageKey: 'unit-patch.save-error' }]);
+      expect(unitDefinitionService.patchDefinition).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1197,6 +1467,15 @@ describe('UnitService', () => {
 
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('connection lost'));
       warnSpy.mockRestore();
+    });
+  });
+
+  // the units of the route come in the body since #2333, and an empty list passes its guard
+  describe('remove', () => {
+    it('should delete nothing for an empty list', async () => {
+      await service.remove([]);
+
+      expect(unitsRepository.delete).not.toHaveBeenCalled();
     });
   });
 
