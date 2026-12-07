@@ -186,7 +186,8 @@
       "unit-copy": "Copy units - incomplete",
       "unit-submit": "Submit units - incomplete",
       "unit-return-submitted": "Return units - incomplete",
-      "unit-delete": "Delete units - incomplete"
+      "unit-delete": "Delete units - incomplete",
+      "unit-group": "Save group - incomplete"
     }
   },
   "directives": {

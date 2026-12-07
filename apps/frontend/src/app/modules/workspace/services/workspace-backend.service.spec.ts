@@ -259,13 +259,14 @@ describe('WorkspaceBackendService', () => {
   });
 
   describe('setGroupUnits', () => {
-    it('should set units for a group and return true', async () => {
-      const resultPromise = expectObservableValue(service.setGroupUnits(1, 'Group 1', [1, 2, 3]), true);
+    it('should set units for a group and return the report', async () => {
+      const report = { source: 'unit-group', messages: [{ objectKey: 'U2', messageKey: 'unit-patch.locked' }] };
+      const resultPromise = expectObservableValue(service.setGroupUnits(1, 'Group 1', [1, 2, 3]), report);
 
       const req = httpMock.expectOne(`${serverUrl}workspaces/1/units/group-name`);
       expect(req.request.method).toBe('PATCH');
       expect(req.request.body).toEqual({ name: 'Group 1', ids: [1, 2, 3] });
-      req.flush(null);
+      req.flush(report);
 
       await resultPromise;
     });

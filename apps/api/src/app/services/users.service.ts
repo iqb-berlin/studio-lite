@@ -27,6 +27,7 @@ import { UnitUserService } from './unit-user.service';
 import UserSession from '../entities/user-session.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { ACTIVE_THRESHOLD_MS, PASSIVE_THRESHOLD_MS } from '../app.constants';
+import { removeLocksWithoutWriteAccess } from '../utils/locks-without-write-access';
 
 /**
  * The accounts, their assignments and what the admin list shows about them: who exists, who may
@@ -479,6 +480,7 @@ export class UsersService {
       usersBefore.map(user => user.userId).filter(userId => !userIds.includes(userId))
     );
     await this.unitUserService.addUnitUsers([workspaceId], userIds);
+    await removeLocksWithoutWriteAccess(this.workspaceUsersRepository.manager, [Number(workspaceId)]);
   }
 
   // TODO: mit Dtos

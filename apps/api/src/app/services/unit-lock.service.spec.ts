@@ -2,13 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import {
-  DeleteQueryBuilder, InsertQueryBuilder, QueryFailedError, Repository, SelectQueryBuilder
+  DeleteQueryBuilder, EntityManager, InsertQueryBuilder, QueryFailedError, Repository, SelectQueryBuilder
 } from 'typeorm';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { UnitLockService } from './unit-lock.service';
 import { UnitLock } from '../entities/unit-lock.entity';
 import UserSession from '../entities/user-session.entity';
 import User from '../entities/user.entity';
+import Unit from '../entities/unit.entity';
 import { UnitLockedException } from '../exceptions/unit-locked.exception';
 import { ACTIVE_THRESHOLD_MS } from '../app.constants';
 import { UsersService } from './users.service';
@@ -29,6 +30,7 @@ describe('UnitLockService', () => {
   let unitLockRepository: DeepMocked<Repository<UnitLock>>;
   let userSessionRepository: DeepMocked<Repository<UserSession>>;
   let usersRepository: DeepMocked<Repository<User>>;
+  let unitsRepository: DeepMocked<Repository<Unit>>;
   let usersService: DeepMocked<UsersService>;
   let insertQuery: DeepMocked<InsertQueryBuilder<UnitLock>>;
   let deleteQuery: DeepMocked<DeleteQueryBuilder<UnitLock>>;
@@ -44,6 +46,7 @@ describe('UnitLockService', () => {
         { provide: getRepositoryToken(UnitLock), useValue: createMock<Repository<UnitLock>>() },
         { provide: getRepositoryToken(UserSession), useValue: createMock<Repository<UserSession>>() },
         { provide: getRepositoryToken(User), useValue: createMock<Repository<User>>() },
+        { provide: getRepositoryToken(Unit), useValue: createMock<Repository<Unit>>() },
         { provide: UsersService, useValue: createMock<UsersService>() }
       ]
     }).compile();
@@ -52,7 +55,10 @@ describe('UnitLockService', () => {
     unitLockRepository = module.get(getRepositoryToken(UnitLock));
     userSessionRepository = module.get(getRepositoryToken(UserSession));
     usersRepository = module.get(getRepositoryToken(User));
+    unitsRepository = module.get(getRepositoryToken(Unit));
     usersService = module.get(UsersService);
+    // the unit is still in the workspace of the request, unless a test moves it
+    unitsRepository.exists.mockResolvedValue(true);
 
     insertQuery = createMock<InsertQueryBuilder<UnitLock>>();
     insertQuery.values.mockReturnValue(insertQuery);
@@ -84,7 +90,7 @@ describe('UnitLockService', () => {
     it('should take a free unit', async () => {
       unitLockRepository.findOne.mockResolvedValueOnce(null);
 
-      const lock = await service.acquire(7, 1, 'mine');
+      const lock = await service.acquire(7, 1, 'mine', 3);
 
       expect(insertQuery.values).toHaveBeenCalledWith({
         unitId: 7, userId: 1, sessionId: 'mine', acquiredAt: expect.any(Date)
@@ -97,7 +103,7 @@ describe('UnitLockService', () => {
     it('should mark the session active before it looks at the lock', async () => {
       unitLockRepository.findOne.mockResolvedValue(lockOf('mine'));
 
-      await service.acquire(7, 1, 'mine');
+      await service.acquire(7, 1, 'mine', 3);
 
       expect(usersService.updateLastActivity).toHaveBeenCalledWith(1, 'mine');
       expect(usersService.updateLastActivity.mock.invocationCallOrder[0])
@@ -108,7 +114,7 @@ describe('UnitLockService', () => {
     it('should hold a unit taken, without reading the lock back', async () => {
       unitLockRepository.findOne.mockResolvedValue(null);
 
-      const lock = await service.acquire(7, 1, 'mine');
+      const lock = await service.acquire(7, 1, 'mine', 3);
 
       expect(insertQuery.execute).toHaveBeenCalledTimes(1);
       expect(unitLockRepository.findOne).toHaveBeenCalledTimes(1);
@@ -119,7 +125,7 @@ describe('UnitLockService', () => {
       unitLockRepository.findOne.mockResolvedValue(lockOf('mine'));
       userSessionRepository.findOne.mockResolvedValue(sessionActiveFor('mine', 2 * ACTIVE_THRESHOLD_MS));
 
-      const lock = await service.acquire(7, 1, 'mine');
+      const lock = await service.acquire(7, 1, 'mine', 3);
 
       expect(insertQuery.execute).not.toHaveBeenCalled();
       expect(deleteQuery.execute).not.toHaveBeenCalled();
@@ -130,7 +136,7 @@ describe('UnitLockService', () => {
       unitLockRepository.findOne.mockResolvedValue(lockOf('other', 2));
       userSessionRepository.findOne.mockResolvedValue(sessionActiveFor('other', ACTIVE_THRESHOLD_MS - 1000, 2));
 
-      const attempt = service.acquire(7, 1, 'mine');
+      const attempt = service.acquire(7, 1, 'mine', 3);
 
       await expect(attempt).rejects.toThrow(UnitLockedException);
       await expect(attempt).rejects.toMatchObject({
@@ -146,7 +152,7 @@ describe('UnitLockService', () => {
       unitLockRepository.findOne.mockResolvedValueOnce(lockOf('other', 2));
       userSessionRepository.findOne.mockResolvedValue(sessionActiveFor('other', ACTIVE_THRESHOLD_MS + 1000, 2));
 
-      const lock = await service.acquire(7, 1, 'mine');
+      const lock = await service.acquire(7, 1, 'mine', 3);
 
       expect(deleteQuery.where).toHaveBeenCalledWith(expect.any(String), { unitId: 7, holder: 'other' });
       expect(deleteQuery.setParameter).toHaveBeenCalledWith('activeSince', new Date(NOW - ACTIVE_THRESHOLD_MS));
@@ -158,7 +164,7 @@ describe('UnitLockService', () => {
       unitLockRepository.findOne.mockResolvedValueOnce(lockOf('other', 2));
       userSessionRepository.findOne.mockResolvedValue(null);
 
-      const lock = await service.acquire(7, 1, 'mine');
+      const lock = await service.acquire(7, 1, 'mine', 3);
 
       expect(deleteQuery.execute).toHaveBeenCalled();
       expect(lock.ownSession).toBe(true);
@@ -170,14 +176,14 @@ describe('UnitLockService', () => {
         .mockResolvedValueOnce(lockOf('other', 2));
       insertQuery.execute.mockResolvedValueOnce({ ...ignored, identifiers: [], generatedMaps: [] });
 
-      await expect(service.acquire(7, 1, 'mine')).rejects.toThrow(UnitLockedException);
+      await expect(service.acquire(7, 1, 'mine', 3)).rejects.toThrow(UnitLockedException);
     });
 
     it('should try again when the session that won the race gave the unit back at once', async () => {
       unitLockRepository.findOne.mockResolvedValue(null);
       insertQuery.execute.mockResolvedValueOnce({ ...ignored, identifiers: [], generatedMaps: [] });
 
-      const lock = await service.acquire(7, 1, 'mine');
+      const lock = await service.acquire(7, 1, 'mine', 3);
 
       expect(insertQuery.execute).toHaveBeenCalledTimes(2);
       expect(lock.ownSession).toBe(true);
@@ -193,7 +199,28 @@ describe('UnitLockService', () => {
         { code: '23503', constraint }
       )));
 
-      await expect(service.acquire(7, 1, 'mine')).rejects.toThrow(refusal);
+      await expect(service.acquire(7, 1, 'mine', 3)).rejects.toThrow(refusal);
+    });
+
+    // #2384: a move holds the unit, and a lock asked for meanwhile was written after it, onto the unit in the
+    // other workspace -- where its holder could not give it back, and nobody else could take it
+    it('should give the lock back and answer 404 when the unit has left the workspace meanwhile', async () => {
+      unitLockRepository.findOne.mockResolvedValueOnce(null);
+      unitsRepository.exists.mockResolvedValue(false);
+
+      await expect(service.acquire(7, 1, 'mine', 3)).rejects.toThrow(NotFoundException);
+      expect(unitsRepository.exists).toHaveBeenCalledWith({ where: { id: 7, workspaceId: 3 } });
+      expect(unitLockRepository.delete).toHaveBeenCalledWith({ unitId: 7, sessionId: 'mine' });
+    });
+
+    // #2384: moved meanwhile, the unit is gone from here, and who edits it there is none of the asker's business
+    it('should answer 404 for a unit moved meanwhile without naming its holder there', async () => {
+      unitLockRepository.findOne.mockResolvedValue(lockOf('other', 2));
+      userSessionRepository.findOne.mockResolvedValue(sessionActiveFor('other', 1000, 2));
+      unitsRepository.exists.mockResolvedValue(false);
+
+      await expect(service.acquire(7, 1, 'mine', 3)).rejects.toThrow(NotFoundException);
+      expect(unitLockRepository.delete).not.toHaveBeenCalled();
     });
   });
 
@@ -324,6 +351,29 @@ describe('UnitLockService', () => {
     it('should ask nothing for no units', async () => {
       expect(await service.lockedByOthers([], 'mine')).toEqual([]);
       expect(unitLockRepository.find).not.toHaveBeenCalled();
+    });
+
+    // #2384: asked with a connection of its own while a transaction holds one, every connection of the pool
+    // could end up waiting for another
+    it('should ask within the transaction it is given', async () => {
+      const manager = createMock<EntityManager>();
+      const locks = createMock<Repository<UnitLock>>();
+      const sessions = createMock<Repository<UserSession>>();
+      const users = createMock<Repository<User>>();
+      manager.getRepository.mockImplementation((entity => {
+        if (entity === UnitLock) return locks;
+        return entity === UserSession ? sessions : users;
+      }) as EntityManager['getRepository']);
+      locks.find.mockResolvedValue([lockOf('active', 2, 8)]);
+      sessions.find.mockResolvedValue([sessionActiveFor('active', 1000, 2)]);
+      users.find.mockResolvedValue([{ id: 2, name: 'kim', description: '' } as User]);
+
+      const found = await service.lockedByOthers([8], 'mine', manager);
+
+      expect(found.map(lock => [lock.unitId, lock.userName])).toEqual([[8, 'kim']]);
+      expect(unitLockRepository.find).not.toHaveBeenCalled();
+      expect(userSessionRepository.find).not.toHaveBeenCalled();
+      expect(usersRepository.find).not.toHaveBeenCalled();
     });
   });
 });

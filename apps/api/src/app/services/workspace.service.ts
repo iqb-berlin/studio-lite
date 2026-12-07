@@ -35,6 +35,7 @@ import { assertFitsColumn } from '../utils/column-length';
 import { eachWithLimit } from '../utils/each-with-limit';
 import { keepRichNoteTagLabelsInWorkspaces } from '../utils/rich-note-tag-labels';
 import { SettingService } from './setting.service';
+import { removeLocksWithoutWriteAccess } from '../utils/locks-without-write-access';
 
 /**
  * The workspaces: creating and deleting them, moving them between groups, their settings, their
@@ -129,6 +130,14 @@ export class WorkspaceService {
     // What the user has seen of the units stays in the workspaces they keep; in those they join,
     // every unit starts as not seen yet (#2290)
     await this.unitUserService.addUnitUsers(workspaceIds, [userId]);
+    const groupWorkspaces = await this.workspacesRepository.find({
+      where: { groupId: workspaceGroupId },
+      select: { id: true }
+    });
+    await removeLocksWithoutWriteAccess(
+      this.workspaceUsersRepository.manager,
+      groupWorkspaces.map(workspace => workspace.id)
+    );
   }
 
   /**

@@ -1069,15 +1069,40 @@ describe('UnitService', () => {
 
     // #2384: the session editing it would save into a unit gone from its workspace
     it('should leave out a unit another session is editing, and name it', async () => {
-      given({});
-      unitLockService.lockedByOthers.mockResolvedValue([lockOf(2)]);
+      const manager = given({});
+      unitLockService.lockedByOthers.mockImplementation(async ids => (ids.includes(2) ? [lockOf(2)] : []));
 
       const report = await service.patchWorkspace([1, 2], 2, { id: 1 } as User, 1, 'moveTo', 'session-1');
 
-      expect(unitLockService.lockedByOthers).toHaveBeenCalledWith([1, 2], 'session-1');
+      expect(unitLockService.lockedByOthers).toHaveBeenCalledWith([2], 'session-1', expect.anything());
+      // within the transaction of the move: a connection of its own could leave the pool waiting for itself.
+      // Compared by identity, as a mock of createMock passes for any value in toHaveBeenCalledWith.
+      unitLockService.lockedByOthers.mock.calls.forEach(([, , used]) => expect(used).toBe(manager));
       expect(report.messages).toEqual([{ objectKey: 'K2', messageKey: 'unit-patch.locked' }]);
       expect(unitsRepository.update).toHaveBeenCalledTimes(1);
       expect(unitsRepository.update).toHaveBeenCalledWith(1, expect.objectContaining({ workspaceId: 2 }));
+    });
+
+    // #2384: the locks were asked for once before all the units, and a lock taken while the units were
+    // moved went with its unit: its holder lost what they had not saved
+    it('should leave out a unit whose lock another session took after the move began', async () => {
+      given({});
+      let moving = false;
+      unitsRepository.findOne.mockImplementation(async ({ where }) => {
+        const { id } = where as { id: number };
+        moving = true;
+        return slowly({ id, key: `K${id}` } as Unit);
+      });
+      unitLockService.lockedByOthers.mockImplementation(async ids => (moving && ids.includes(2) ? [lockOf(2)] : []));
+
+      const report = await service.patchWorkspace([1, 2], 2, { id: 1 } as User, 1, 'moveTo', 'session-1');
+
+      expect(report.messages).toEqual([{ objectKey: 'K2', messageKey: 'unit-patch.locked' }]);
+      expect(unitsRepository.update).not.toHaveBeenCalledWith(2, expect.anything());
+      // held until the move is written: a session taking the lock meanwhile waits for it
+      expect(unitsRepository.findOne).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 2 }, lock: { mode: 'pessimistic_write' }
+      }));
     });
 
     // #2384: a lock left with the unit would let its holder save into the other workspace
@@ -1545,20 +1570,42 @@ describe('UnitService', () => {
 
     // #2384: the session editing it would save into a unit that has gone
     it('should leave out the units another session is editing, and name them', async () => {
+      const manager = givenTransactions();
       unitLockService.lockedByOthers.mockResolvedValue([lockOf(2)]);
       unitsRepository.findOne.mockResolvedValue({ key: 'K2' } as Unit);
 
       const report = await service.removeAll([1, 2, 3], 'session-1');
 
-      expect(unitLockService.lockedByOthers).toHaveBeenCalledWith([1, 2, 3], 'session-1');
+      expect(unitLockService.lockedByOthers).toHaveBeenCalledWith([1, 2, 3], 'session-1', expect.anything());
+      expect(unitLockService.lockedByOthers.mock.calls[0][2]).toBe(manager);
       expect(unitsRepository.delete).toHaveBeenCalledWith([1, 3]);
       expect(report).toEqual({
         source: 'unit-delete', messages: [{ objectKey: 'K2', messageKey: 'unit-patch.locked' }]
       });
     });
+
+    // #2384: a lock taken between the question and the delete went with its unit, and with it what its
+    // holder had not saved. Held first, the units keep a session that takes a lock waiting until they are gone.
+    it('should ask who edits the units only once it holds them', async () => {
+      givenTransactions();
+
+      await service.removeAll([1, 2], 'session-1');
+
+      expect(unitsRepository.find).toHaveBeenCalledWith(expect.objectContaining({
+        lock: { mode: 'pessimistic_write' }
+      }));
+      expect(unitsRepository.find.mock.invocationCallOrder[0])
+        .toBeLessThan(unitLockService.lockedByOthers.mock.invocationCallOrder[0]);
+    });
   });
 
   describe('patchUnitGroup', () => {
+    let manager: EntityManager;
+
+    beforeEach(() => {
+      manager = givenTransactions();
+    });
+
     // The ids come from the body unchecked, and the route's guard asks about the workspace alone:
     // only the workspace in both conditions keeps the units of other workspaces out of reach (#1957).
     it('should limit both updates to the workspace of the path', async () => {
@@ -1577,10 +1624,18 @@ describe('UnitService', () => {
     // #2384: the session editing it would save its own group over the one given here
     it('should keep the group of a unit another session is editing, joining and leaving alike', async () => {
       unitLockService.listForWorkspace.mockResolvedValue([lockOf(2), { ...lockOf(4), ownSession: true }]);
+      unitsRepository.find.mockResolvedValue([]);
 
       await service.patchUnitGroup(3, 'Gruppe', [1, 2], 'session-1');
 
-      expect(unitLockService.listForWorkspace).toHaveBeenCalledWith(3, 'session-1');
+      expect(unitLockService.listForWorkspace).toHaveBeenCalledWith(3, 'session-1', expect.anything());
+      expect(unitLockService.listForWorkspace.mock.calls[0][2]).toBe(manager);
+      // held first, the units keep a session that takes a lock waiting until the groups are written
+      expect(unitsRepository.find).toHaveBeenCalledWith(expect.objectContaining({
+        where: { workspaceId: 3 }, lock: { mode: 'pessimistic_write' }
+      }));
+      expect(unitsRepository.find.mock.invocationCallOrder[0])
+        .toBeLessThan(unitLockService.listForWorkspace.mock.invocationCallOrder[0]);
       expect(unitsRepository.update).toHaveBeenCalledWith(
         { workspaceId: 3, groupName: 'Gruppe', id: Not(In([1, 2, 2])) },
         { groupName: '' }
@@ -1589,6 +1644,26 @@ describe('UnitService', () => {
         { workspaceId: 3, id: In([1]) },
         { groupName: 'Gruppe' }
       );
+    });
+
+    // #2384: the dialog said the group was saved, and the unit was missing from it after the next load
+    it('should name the units another session is editing that keep their group otherwise than asked', async () => {
+      unitLockService.listForWorkspace.mockResolvedValue([lockOf(2), lockOf(5), lockOf(6)]);
+      unitsRepository.find.mockResolvedValue([
+        { id: 2, key: 'U2', groupName: '' } as Unit, // asked to join
+        { id: 5, key: 'U5', groupName: 'Gruppe' } as Unit, // asked to leave
+        { id: 6, key: 'U6', groupName: '' } as Unit // not in the group, and not asked to join
+      ]);
+
+      const report = await service.patchUnitGroup(3, 'Gruppe', [1, 2], 'session-1');
+
+      expect(report).toEqual({
+        source: 'unit-group',
+        messages: [
+          { objectKey: 'U2', messageKey: 'unit-patch.locked' },
+          { objectKey: 'U5', messageKey: 'unit-patch.locked' }
+        ]
+      });
     });
 
     // #2131: the column holds 50 characters, and the second update failed with a server problem

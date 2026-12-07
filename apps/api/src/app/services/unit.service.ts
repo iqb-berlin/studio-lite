@@ -1,7 +1,7 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  In, Not, QueryFailedError, Raw, Repository
+  EntityManager, In, Not, QueryFailedError, Raw, Repository
 } from 'typeorm';
 import {
   CreateUnitDto,
@@ -909,9 +909,7 @@ export class UnitService {
       }
       return workspaces.get(id);
     };
-    const locked = await this.lockedByOthers(units, sessionId);
     const messages = await this.reportEach(units, async unitId => {
-      if (locked.has(Number(unitId))) return this.notMoved(unitId, 'unit-patch.locked');
       // The submission to undo is the latest one not yet returned. A unit can have been submitted
       // here before, from another workspace, and returned there; that older row used to be picked
       // just as well and sent the unit back to the wrong workspace (#1806).
@@ -929,7 +927,7 @@ export class UnitService {
       if (!source || source.groupId !== dropBox?.groupId) return this.notMoved(unitId, 'unit-patch.other-group');
       // No turns as on moving: the drop box holds each key once, so no two of its units return to a workspace
       // with the same one (#2335).
-      return this.moveUnit(unitId, source, workspaceId, 'return');
+      return this.moveUnit(unitId, source, workspaceId, 'return', sessionId);
     });
     return { source: MOVE_REPORT_SOURCES.return, messages };
   }
@@ -941,10 +939,12 @@ export class UnitService {
   /**
    * Those of the units that another active session is editing (#2384). Moving, submitting, returning and
    * deleting leave them out and name them, as the editor would otherwise save into a unit that has gone.
+   * Asked with the rows of the units held, within the transaction that holds them, so that no session takes a
+   * lock between the question and the change: taking one waits for the change, and finds the unit gone or moved.
    */
-  private async lockedByOthers(unitIds: number[], sessionId: string): Promise<Set<number>> {
+  private async lockedByOthers(unitIds: number[], sessionId: string, manager: EntityManager): Promise<Set<number>> {
     // the guards take an id spelled as text as well
-    const locks = await this.unitLockService.lockedByOthers(unitIds.map(Number), sessionId);
+    const locks = await this.unitLockService.lockedByOthers(unitIds.map(Number), sessionId, manager);
     return new Set(locks.map(lock => lock.unitId));
   }
 
@@ -1013,15 +1013,12 @@ export class UnitService {
     // Units with the same key in some spelling take their turns in the order of the selection, as on copying: the
     // first is moved, and the next finds the key taken, or free again where moving the one before it failed (#2335).
     const keys = await this.keysOf(unitIds);
-    const locked = await this.lockedByOthers(unitIds, sessionId);
     const turns = new KeyTurns();
-    const messages = await this.reportEach(unitIds, unitId => (locked.has(Number(unitId)) ?
-      this.notMoved(unitId, 'unit-patch.locked') :
-      turns.inTurn(
-        newWorkspaceId,
-        keys.get(Number(unitId)),
-        () => this.moveUnit(unitId, target, workspaceId, action, groupChange)
-      )));
+    const messages = await this.reportEach(unitIds, unitId => turns.inTurn(
+      newWorkspaceId,
+      keys.get(Number(unitId)),
+      () => this.moveUnit(unitId, target, workspaceId, action, sessionId, groupChange)
+    ));
     return { source: MOVE_REPORT_SOURCES[action], messages };
   }
 
@@ -1029,13 +1026,15 @@ export class UnitService {
    * One unit into the target workspace, in a transaction: its drop-box history, the current profiles of its
    * metadata, the tag names of its notes in another group (#2359) and the unit itself are written together or not
    * at all (#2334). The history used to be written on its own first, and stayed when moving the unit failed.
-   * The unit stays where it is if the target has its key in some spelling (#2335).
+   * The unit stays where it is if the target has its key in some spelling (#2335), and if another session
+   * edits it (#2384).
    */
   private async moveUnit(
     unitId: number,
     target: MoveTarget,
     workspaceId: number,
     action: MoveAction,
+    sessionId: string,
     groupChange?: GroupChange
   ): Promise<ReportMessage[]> {
     let key: string;
@@ -1043,7 +1042,14 @@ export class UnitService {
     try {
       return await this.unitsRepository.manager.transaction(async manager => {
         const units = manager.getRepository(Unit);
-        ({ key } = await units.findOne({ where: { id: unitId }, select: { id: true, key: true } }));
+        ({ key } = await units.findOne({
+          where: { id: unitId },
+          select: { id: true, key: true },
+          lock: { mode: 'pessimistic_write' }
+        }));
+        if ((await this.lockedByOthers([unitId], sessionId, manager)).size) {
+          return [{ objectKey: key, messageKey: 'unit-patch.locked' }];
+        }
         if (await units.exists({ where: { workspaceId: target.id, key: sameKey(key) } })) return duplicate();
         const history = manager.getRepository(UnitDropBoxHistory);
         if (action === 'moveTo') {
@@ -1061,7 +1067,8 @@ export class UnitService {
           [unitId], target.settings?.unitMDProfile, target.settings?.itemMDProfile, manager
         );
         if (groupChange) await keepRichNoteTagLabels(manager.getRepository(UnitRichNote), [unitId], groupChange);
-        // a lock left would let its holder save into the unit in the other workspace (#2384)
+        // the session's own lock, or one whose holder is inactive: left, it would let its holder save into
+        // the unit in the other workspace (#2384)
         await manager.getRepository(UnitLock).delete({ unitId });
         await units.update(unitId, { workspaceId: target.id, groupName: '', ...(groupChange && { state: '0' }) });
         return [];
@@ -1130,37 +1137,72 @@ export class UnitService {
 
   /** Deletes the units but those another active session is editing (#2384), which are named in the report. */
   async removeAll(unitIds: number[], sessionId: string): Promise<RequestReportDto> {
-    const locked = await this.lockedByOthers(unitIds, sessionId);
-    const deletable = unitIds.filter(unitId => !locked.has(unitId));
     // a body with an empty list passes the guard, and TypeORM refuses a delete without criteria (#2333)
-    if (deletable.length) await this.unitsRepository.delete(deletable);
-    const messages = await Promise.all(unitIds.filter(unitId => locked.has(unitId)).map(async unitId => ({
+    if (!unitIds.length) return { source: 'unit-delete', messages: [] };
+    const locked = await this.unitsRepository.manager.transaction(async manager => {
+      const units = manager.getRepository(Unit);
+      // in the order of their ids, so that two requests holding some of the same units do not wait for each other
+      await units.find({
+        where: { id: In(unitIds) }, select: { id: true }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' }
+      });
+      const lockedNow = await this.lockedByOthers(unitIds, sessionId, manager);
+      const deletable = unitIds.filter(unitId => !lockedNow.has(Number(unitId)));
+      if (deletable.length) await units.delete(deletable);
+      return lockedNow;
+    });
+    const messages = await Promise.all(unitIds.filter(unitId => locked.has(Number(unitId))).map(async unitId => ({
       objectKey: await this.keyOf(unitId), messageKey: 'unit-patch.locked'
     })));
     return { source: 'unit-delete', messages };
   }
 
-  async patchUnitGroup(id: number, groupName: string, units: number[], sessionId: string): Promise<void> {
+  /**
+   * Puts the units into the group, and the other units of the workspace out of it. The group is a property of
+   * each unit: one that another session is editing keeps its group, joining and leaving alike, as the editing
+   * session would save its own over it (#2384). The report names those that keep it otherwise than asked.
+   *
+   * The units of the workspace are held while it is asked who edits them: a session that takes a lock meanwhile
+   * waits until the groups are written, and then edits the group it finds.
+   */
+  async patchUnitGroup(id: number, groupName: string, units: number[], sessionId: string): Promise<RequestReportDto> {
     assertFitsColumn('group', groupName, UNIT_GROUP_NAME_MAX_LENGTH);
-    // The group is a property of each unit: one that another session is editing keeps its group, joining
-    // and leaving alike, as the editing session would save its own over it (#2384).
-    const locked = (await this.unitLockService.listForWorkspace(id, sessionId))
-      .filter(lock => !lock.ownSession)
-      .map(lock => lock.unitId);
-    await this.unitsRepository.update({
-      workspaceId: id,
-      groupName: groupName,
-      id: Not(In([...units, ...locked]))
-    },
-    {
-      groupName: ''
+    // nothing validates the body, so its ids may come as strings
+    const asked = units.map(Number);
+    const kept = await this.unitsRepository.manager.transaction(async manager => {
+      const unitsOfWorkspace = manager.getRepository(Unit);
+      // in the order of their ids, as deleting holds them
+      await unitsOfWorkspace.find({
+        where: { workspaceId: id }, select: { id: true }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' }
+      });
+      const locked = (await this.unitLockService.listForWorkspace(id, sessionId, manager))
+        .filter(lock => !lock.ownSession)
+        .map(lock => lock.unitId);
+      const lockedUnits = locked.length ? await unitsOfWorkspace.find({
+        where: { workspaceId: id, id: In(locked) },
+        select: { id: true, key: true, groupName: true }
+      }) : [];
+      await unitsOfWorkspace.update({
+        workspaceId: id,
+        groupName: groupName,
+        id: Not(In([...asked, ...locked]))
+      },
+      {
+        groupName: ''
+      });
+      await unitsOfWorkspace.update({
+        workspaceId: id,
+        id: In(asked.filter(unitId => !locked.includes(unitId)))
+      },
+      {
+        groupName: groupName
+      });
+      return lockedUnits.filter(unit => asked.includes(unit.id) !== (unit.groupName === groupName));
     });
-    await this.unitsRepository.update({
-      workspaceId: id,
-      id: In(units.filter(unitId => !locked.includes(Number(unitId))))
-    },
-    {
-      groupName: groupName
-    });
+    return {
+      source: 'unit-group',
+      messages: kept
+        .sort(byText(unit => unit.key))
+        .map(unit => ({ objectKey: unit.key, messageKey: 'unit-patch.locked' }))
+    };
   }
 }

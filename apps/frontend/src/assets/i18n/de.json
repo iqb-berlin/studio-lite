@@ -186,7 +186,8 @@
       "unit-copy": "Aufgaben kopieren - unvollständig",
       "unit-submit": "Aufgaben abgeben - unvollständig",
       "unit-return-submitted": "Aufgaben zurückgeben - unvollständig",
-      "unit-delete": "Aufgaben löschen - unvollständig"
+      "unit-delete": "Aufgaben löschen - unvollständig",
+      "unit-group": "Gruppe speichern - unvollständig"
     }
   },
   "directives": {
