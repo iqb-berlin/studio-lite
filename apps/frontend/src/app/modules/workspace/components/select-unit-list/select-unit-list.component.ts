@@ -14,7 +14,6 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatIcon } from '@angular/material/icon';
 
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
@@ -44,7 +43,7 @@ const anyUnit: Selectable<UnitInListDto> = () => true;
 
   imports: [
     SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCheckbox, MatCellDef,
-    MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatSlideToggle, MatTooltip, MatIcon,
+    MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatSlideToggle, MatTooltip,
     IncludePipe, IsSelectedPipe, SelectionScopeStatePipe, TranslateModule, ScrollIntoViewDirective,
     UnitHeldByOtherPipe, UnitLockHolderPipe
   ]

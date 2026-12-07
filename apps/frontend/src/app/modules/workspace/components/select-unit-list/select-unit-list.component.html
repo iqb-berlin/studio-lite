@@ -92,11 +92,10 @@
         <span>{{element.key}}</span>
         @let lock = element.id | unitHeldByOther : locks;
         @if (lock) {
-          <mat-icon class="lock-icon"
-                    data-cy="workspace-select-unit-list-lock"
-                    [matTooltip]="'unit-lock.held-by' | translate : (lock | unitLockHolder)">
-            lock
-          </mat-icon>
+          <div class="unit-lock-mark"
+               data-cy="workspace-select-unit-list-lock"
+               [matTooltip]="'unit-lock.held-by' | translate : (lock | unitLockHolder)">
+          </div>
         }
       </mat-cell>
     </ng-container>

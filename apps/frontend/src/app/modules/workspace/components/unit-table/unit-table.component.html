@@ -25,15 +25,16 @@
            class="state"
            [matTooltip]="(element.state | state:'label': this.states)">
       </div>
-      <span class="unit-key">{{element.key}}</span>
       @let lock = element.id | unitHeldByOther : locks;
-      @if (lock) {
-        <mat-icon class="lock-icon"
-                  data-cy="unit-table-lock"
-                  [matTooltip]="'unit-lock.held-by' | translate : (lock | unitLockHolder)">
-          lock
-        </mat-icon>
-      }
+      <div class="lock-slot">
+        @if (lock) {
+          <div class="unit-lock-mark"
+               data-cy="unit-table-lock"
+               [matTooltip]="'unit-lock.held-by' | translate : (lock | unitLockHolder)">
+          </div>
+        }
+      </div>
+      <span class="unit-key">{{element.key}}</span>
     </mat-cell>
   </ng-container>
 
