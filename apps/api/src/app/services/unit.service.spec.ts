@@ -14,7 +14,7 @@ import {
   UnitLockDto,
   UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
-import { UnitService } from './unit.service';
+import { MoveAction, UnitService } from './unit.service';
 import { UnitUserService } from './unit-user.service';
 import { UnitCommentService } from './unit-comment.service';
 import Unit from '../entities/unit.entity';
@@ -1054,6 +1054,18 @@ describe('UnitService', () => {
       ));
       return manager;
     };
+
+    // #2388: an incomplete move was reported as an incomplete submission
+    it.each<[MoveAction, string]>([
+      ['moveTo', 'unit-patch-workspace'],
+      ['submit', 'unit-submit']
+    ])('should name the report on %s by its action', async (action, source) => {
+      given({ unitInTarget: true });
+
+      const report = await service.patchWorkspace([1], 2, { id: 1 } as User, 1, action, 'session-1');
+
+      expect(report.source).toBe(source);
+    });
 
     // #2384: the session editing it would save into a unit gone from its workspace
     it('should leave out a unit another session is editing, and name it', async () => {
