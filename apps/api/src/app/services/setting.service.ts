@@ -14,6 +14,7 @@ import Setting from '../entities/setting.entity';
 import WorkspaceGroup from '../entities/workspace-group.entity';
 import { UsersService } from './users.service';
 import { MetadataVocabularyService } from './metadata-vocabulary.service';
+import { GroupChange, keepRichNoteTagLabelsInGroups } from '../utils/rich-note-tag-labels';
 
 /**
  * The settings key the missings profiles are stored under. Written out once because reading and
@@ -36,6 +37,15 @@ function withLocalizedTexts<T extends object>(setting: T, keys: readonly (keyof 
     ...setting,
     ...Object.fromEntries(keys.map(key => [key, toLocalizedText(setting[key])]))
   };
+}
+
+/** The rich note tags as configured: a list of tags, or the URL or URLs of vocabularies that hold them. */
+type RichNoteTagsConfig = string[] | UnitRichNoteTagDto[] | string | null;
+
+/** Whether a group names tags of its own; one that names none, or an empty list, has the global ones. */
+function hasOwnRichNoteTags(groupSettings: unknown): boolean {
+  const tags = (groupSettings as { richNoteTags?: unknown } | null | undefined)?.richNoteTags;
+  return !!tags && (typeof tags === 'string' || (Array.isArray(tags) && tags.length > 0));
 }
 
 /**
@@ -295,62 +305,62 @@ export class SettingService {
   async findUnitRichNoteTags(workspaceGroupId?: number): Promise<UnitRichNoteTagDto[]> {
     this.logger.log(`Returning unit rich note tags settings${
       workspaceGroupId ? ` for group ${workspaceGroupId}` : ''}`);
-    let urlOrTags: string[] | UnitRichNoteTagDto[] | string | null = null;
-    let isConfiguredForGroup = false;
+    const group = workspaceGroupId ?
+      await this.workspaceGroupRepository.findOneBy({ id: workspaceGroupId }) :
+      null;
+    return this.findUnitRichNoteTagsFor(group?.settings);
+  }
 
-    if (workspaceGroupId) {
-      const group = await this.workspaceGroupRepository.findOneBy({ id: workspaceGroupId });
-      const settings = group?.settings as Record<string, unknown> | undefined;
-      if (settings && 'richNoteTags' in settings && settings.richNoteTags !== undefined) {
-        const groupTags = settings.richNoteTags as string[] | UnitRichNoteTagDto[];
-        if (groupTags && (typeof groupTags === 'string' || (Array.isArray(groupTags) && groupTags.length > 0))) {
-          urlOrTags = groupTags;
-          isConfiguredForGroup = true;
-        }
-      }
+  /**
+   * The tags of a group with these settings, as {@link findUnitRichNoteTags} resolves them: its own, else the
+   * global ones, else the IQB vocabulary. Asked with the settings a group is about to get, it says which tags the
+   * group will have (#2368).
+   */
+  async findUnitRichNoteTagsFor(groupSettings?: unknown): Promise<UnitRichNoteTagDto[]> {
+    if (hasOwnRichNoteTags(groupSettings)) {
+      return this.resolveRichNoteTags((groupSettings as { richNoteTags: RichNoteTagsConfig }).richNoteTags);
     }
+    return this.resolveRichNoteTags(await this.findGlobalRichNoteTags());
+  }
 
-    let isConfiguredGlobally = false;
-    if (!isConfiguredForGroup) {
-      const setting = await this.settingsRepository.findOne({ where: { key: 'unit-rich-note-tags' } });
-      if (setting) {
-        try {
-          urlOrTags = JSON.parse(setting.content);
-          isConfiguredGlobally = true;
-        } catch (e) {
-          this.logger.error('Could not parse global unit-rich-note-tags setting', e);
-        }
-      }
-    }
-
-    if (!isConfiguredForGroup && !isConfiguredGlobally) {
-      urlOrTags = this.DEFAULT_RICH_NOTE_TAGS_URL;
-    }
-
-    if (urlOrTags) {
+  /** The global setting as stored, or the IQB vocabulary where there is none or it cannot be read. */
+  private async findGlobalRichNoteTags(): Promise<RichNoteTagsConfig> {
+    const setting = await this.settingsRepository.findOne({ where: { key: 'unit-rich-note-tags' } });
+    if (setting) {
       try {
-        if (Array.isArray(urlOrTags) && urlOrTags.length > 0 && typeof urlOrTags[0] === 'string') {
-          const allTags: UnitRichNoteTagDto[] = [];
-          await Promise.all(urlOrTags.map(async url => {
-            if (url.startsWith('http')) {
-              const vocabulary = await this.metadataVocabularyService.getStoredMetadataVocabularyById(url);
-              if (vocabulary && vocabulary.hasTopConcept) {
-                allTags.push(...vocabulary.hasTopConcept.map(concept => this.mapConceptToTag(concept, vocabulary.id)));
-              }
-            }
-          }));
-          return allTags;
-        }
-        if (typeof urlOrTags === 'string' && urlOrTags.startsWith('http')) {
-          const vocabulary = await this.metadataVocabularyService.getStoredMetadataVocabularyById(urlOrTags);
-          if (vocabulary && vocabulary.hasTopConcept) {
-            return vocabulary.hasTopConcept.map(concept => this.mapConceptToTag(concept, vocabulary.id));
-          }
-        }
-        return Array.isArray(urlOrTags) ? urlOrTags as UnitRichNoteTagDto[] : [];
+        return JSON.parse(setting.content);
       } catch (e) {
-        this.logger.error('Could not fetch vocabulary for unit-rich-note-tags', e);
+        this.logger.error('Could not parse global unit-rich-note-tags setting', e);
       }
+    }
+    return this.DEFAULT_RICH_NOTE_TAGS_URL;
+  }
+
+  /** The tags a configuration names: the tags themselves, or the top concepts of the vocabularies at its URLs. */
+  private async resolveRichNoteTags(urlOrTags: RichNoteTagsConfig): Promise<UnitRichNoteTagDto[]> {
+    if (!urlOrTags) return [];
+    try {
+      if (Array.isArray(urlOrTags) && urlOrTags.length > 0 && typeof urlOrTags[0] === 'string') {
+        const allTags: UnitRichNoteTagDto[] = [];
+        await Promise.all((urlOrTags as string[]).map(async url => {
+          if (url.startsWith('http')) {
+            const vocabulary = await this.metadataVocabularyService.getStoredMetadataVocabularyById(url);
+            if (vocabulary && vocabulary.hasTopConcept) {
+              allTags.push(...vocabulary.hasTopConcept.map(concept => this.mapConceptToTag(concept, vocabulary.id)));
+            }
+          }
+        }));
+        return allTags;
+      }
+      if (typeof urlOrTags === 'string' && urlOrTags.startsWith('http')) {
+        const vocabulary = await this.metadataVocabularyService.getStoredMetadataVocabularyById(urlOrTags);
+        if (vocabulary && vocabulary.hasTopConcept) {
+          return vocabulary.hasTopConcept.map(concept => this.mapConceptToTag(concept, vocabulary.id));
+        }
+      }
+      return Array.isArray(urlOrTags) ? urlOrTags as UnitRichNoteTagDto[] : [];
+    } catch (e) {
+      this.logger.error('Could not fetch vocabulary for unit-rich-note-tags', e);
     }
     return [];
   }
@@ -373,19 +383,22 @@ export class SettingService {
     return [this.DEFAULT_RICH_NOTE_TAGS_URL];
   }
 
+  /**
+   * Saves the global tags. The notes of every group without tags of its own keep the names of the tags that go, as
+   * they do when their unit moves into another group (#2368).
+   */
   async patchUnitRichNoteTags(tags: UnitRichNoteTagDto[] | string) {
     this.logger.log('Updating unit rich note tags settings.');
-    const settingToUpdate = await this.settingsRepository.findOne({ where: { key: 'unit-rich-note-tags' } });
-    if (settingToUpdate) {
-      settingToUpdate.content = JSON.stringify(tags);
-      await this.settingsRepository.save(settingToUpdate);
-    } else {
-      const newSetting = this.settingsRepository.create({
-        key: 'unit-rich-note-tags',
-        content: JSON.stringify(tags)
-      });
-      await this.settingsRepository.save(newSetting);
-    }
+    const change: GroupChange = {
+      sourceTags: await this.findUnitRichNoteTagsFor(),
+      targetTags: await this.resolveRichNoteTags(tags)
+    };
+    const groups = await this.workspaceGroupRepository.find({ select: { id: true, settings: true } });
+    const groupIds = groups.filter(group => !hasOwnRichNoteTags(group.settings)).map(group => group.id);
+    await this.settingsRepository.manager.transaction(async manager => {
+      await keepRichNoteTagLabelsInGroups(manager, groupIds, change);
+      await manager.save(Setting, { key: 'unit-rich-note-tags', content: JSON.stringify(tags) });
+    });
   }
 
   private mapConceptToTag(concept: TopConcept, baseUri?: string): UnitRichNoteTagDto {

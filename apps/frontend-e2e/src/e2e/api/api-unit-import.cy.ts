@@ -31,6 +31,16 @@ describe('The unit import', () => {
     });
   });
 
+  // the names a unit's notes give their tags where the group does not know them (#2359)
+  const unitIdIn = (workspaceId: string, key: string) => cy.getUnitsByWsAPI(workspaceId, token)
+    .then(units => String((units.body as UnitInListDto[]).find(unit => unit.key === key)?.id ?? ''));
+  const tagLabelsOf = (workspaceId: string, key: string) => unitIdIn(workspaceId, key)
+    .then(unitId => cy.getUnitRichNotesAPI(workspaceId, unitId, token))
+    .then(notes => {
+      expect(notes.status, `rich notes of ${key}`).to.equal(200);
+      return (notes.body as UnitRichNotesDto).notes.map(note => note.tagLabel);
+    });
+
   before(() => {
     createTestBaseAPI().then(base => {
       ({ token, userId, wsId } = base);
@@ -197,14 +207,6 @@ describe('The unit import', () => {
   describe('a note under a tag of another group', () => {
     const ownTag = { id: 'own-tag', label: [{ lang: 'de', value: 'Eigene Kategorie' }] };
     let otherWsId = '';
-    const unitIdIn = (workspaceId: string, key: string) => cy.getUnitsByWsAPI(workspaceId, token)
-      .then(units => String((units.body as UnitInListDto[]).find(unit => unit.key === key)?.id ?? ''));
-    const tagLabelsOf = (workspaceId: string, key: string) => unitIdIn(workspaceId, key)
-      .then(unitId => cy.getUnitRichNotesAPI(workspaceId, unitId, token))
-      .then(notes => {
-        expect(notes.status, `rich notes of ${key}`).to.equal(200);
-        return (notes.body as UnitRichNotesDto).notes.map(note => note.tagLabel);
-      });
 
     // a group with a tag of its own, and a workspace in it with two units whose notes are filed under it
     before(() => {
@@ -247,6 +249,49 @@ describe('The unit import', () => {
         cy.moveWsAPI(otherWsId, String(group.body), token).its('status').should('equal', 200);
       });
       tagLabelsOf(otherWsId, 'W2359').should('deep.equal', ['Eigene Kategorie']);
+    });
+  });
+
+  // #2368: a note whose tag its group gives up stood under "unassigned", with nothing to say what it had been
+  describe('a note whose group gives up its tag', () => {
+    const ownTag = { id: 'own-tag-2368', label: [{ lang: 'de', value: 'Bisherige Kategorie' }] };
+    const newTag = { id: 'new-tag-2368', label: [{ lang: 'de', value: 'Neue Kategorie' }] };
+    let globalTags: string[] | object[] | undefined;
+
+    // the reset before each spec leaves the settings
+    before(() => {
+      cy.getRichNoteTagsConfigAPI(token).then(config => {
+        expect(config.status, 'global tags').to.equal(200);
+        globalTags = config.body;
+      });
+    });
+    after(() => {
+      if (globalTags) cy.patchRichNoteTagsConfigAPI(globalTags, token).its('status').should('equal', 200);
+    });
+
+    it('keeps the name when the group admin gives up the tag of the group', () => {
+      cy.createGroupAPI({ id: '', name: 'Gruppe 2368' }, token, { richNoteTags: [ownTag] }).then(group => {
+        expect(group.status, 'group with a tag of its own').to.equal(201);
+        const groupId = String(group.body);
+        cy.createWsAPI(groupId, { id: '', name: 'Bereich 2368' }, token).then(ws => {
+          expect(ws.status, 'workspace in it').to.equal(201);
+          const groupWsId = String(ws.body);
+          cy.setUsersOfWsAPI(groupWsId, [{ id: userId, access: AccessLevel.Admin }], token)
+            .its('status').should('equal', 200);
+          cy.uploadUnitFilesAPI(groupWsId, ['unit-import/B2368.xml', 'unit-import/B2368.vorn'], token)
+            .its('body.messages').should('deep.equal', []);
+          cy.updateGroupSettingsAPI(groupId, { richNoteTags: [newTag] }, token).its('status').should('equal', 200);
+          tagLabelsOf(groupWsId, 'B2368').should('deep.equal', ['Bisherige Kategorie']);
+        });
+      });
+    });
+
+    it('keeps the name when the administrator gives up a tag of the groups without tags of their own', () => {
+      cy.patchRichNoteTagsConfigAPI([ownTag], token).its('status').should('equal', 200);
+      cy.uploadUnitFilesAPI(wsId, ['unit-import/S2368.xml', 'unit-import/S2368.vorn'], token)
+        .its('body.messages').should('deep.equal', []);
+      cy.patchRichNoteTagsConfigAPI([newTag], token).its('status').should('equal', 200);
+      tagLabelsOf(wsId, 'S2368').should('deep.equal', ['Bisherige Kategorie']);
     });
   });
 });
