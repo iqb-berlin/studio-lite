@@ -1074,10 +1074,11 @@ describe('UnitService', () => {
 
       const report = await service.patchWorkspace([1, 2], 2, { id: 1 } as User, 1, 'moveTo', 'session-1');
 
-      expect(unitLockService.lockedByOthers).toHaveBeenCalledWith([2], 'session-1', expect.anything());
       // within the transaction of the move: a connection of its own could leave the pool waiting for itself.
-      // Compared by identity, as a mock of createMock passes for any value in toHaveBeenCalledWith.
-      unitLockService.lockedByOthers.mock.calls.forEach(([, , used]) => expect(used).toBe(manager));
+      // Read from the calls, as a mock of createMock compares wrongly in toHaveBeenCalledWith, either way round.
+      const calls = unitLockService.lockedByOthers.mock.calls;
+      expect(calls.map(([ids, session]) => [ids, session])).toContainEqual([[2], 'session-1']);
+      calls.forEach(([, , used]) => expect(used).toBe(manager));
       expect(report.messages).toEqual([{ objectKey: 'K2', messageKey: 'unit-patch.locked' }]);
       expect(unitsRepository.update).toHaveBeenCalledTimes(1);
       expect(unitsRepository.update).toHaveBeenCalledWith(1, expect.objectContaining({ workspaceId: 2 }));
@@ -1576,8 +1577,9 @@ describe('UnitService', () => {
 
       const report = await service.removeAll([1, 2, 3], 'session-1');
 
-      expect(unitLockService.lockedByOthers).toHaveBeenCalledWith([1, 2, 3], 'session-1', expect.anything());
-      expect(unitLockService.lockedByOthers.mock.calls[0][2]).toBe(manager);
+      const [ids, session, used] = unitLockService.lockedByOthers.mock.calls[0];
+      expect([ids, session]).toEqual([[1, 2, 3], 'session-1']);
+      expect(used).toBe(manager);
       expect(unitsRepository.delete).toHaveBeenCalledWith([1, 3]);
       expect(report).toEqual({
         source: 'unit-delete', messages: [{ objectKey: 'K2', messageKey: 'unit-patch.locked' }]
@@ -1628,8 +1630,9 @@ describe('UnitService', () => {
 
       await service.patchUnitGroup(3, 'Gruppe', [1, 2], 'session-1');
 
-      expect(unitLockService.listForWorkspace).toHaveBeenCalledWith(3, 'session-1', expect.anything());
-      expect(unitLockService.listForWorkspace.mock.calls[0][2]).toBe(manager);
+      const [workspaceId, session, used] = unitLockService.listForWorkspace.mock.calls[0];
+      expect([workspaceId, session]).toEqual([3, 'session-1']);
+      expect(used).toBe(manager);
       // held first, the units keep a session that takes a lock waiting until the groups are written
       expect(unitsRepository.find).toHaveBeenCalledWith(expect.objectContaining({
         where: { workspaceId: 3 }, lock: { mode: 'pessimistic_write' }
