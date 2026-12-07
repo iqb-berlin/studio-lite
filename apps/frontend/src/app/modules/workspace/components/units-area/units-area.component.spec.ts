@@ -1,4 +1,5 @@
 /* eslint-disable max-classes-per-file */
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   ComponentFixture, fakeAsync, TestBed, tick
 } from '@angular/core/testing';
@@ -29,6 +30,7 @@ import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-
 describe('UnitsAreaComponent', () => {
   let fixture: ComponentFixture<UnitsAreaComponent>;
   let workspaceServiceMock: WorkspaceService;
+  let userAccessLevel: WritableSignal<AccessLevel>;
   let paramsSubject: BehaviorSubject<Params>;
   let unitLockMock: {
     openUnit: jest.Mock;
@@ -79,7 +81,9 @@ describe('UnitsAreaComponent', () => {
       editing: signal(false),
       locksLoaded: signal(true)
     };
+    userAccessLevel = signal(AccessLevel.Guest);
     workspaceServiceMock = {
+      userAccessLevel,
       resetUnitData: jest.fn(),
       selectedUnit$: new BehaviorSubject<number>(0)
     } as unknown as WorkspaceService;
@@ -193,25 +197,25 @@ describe('UnitsAreaComponent', () => {
     });
 
     it.each([
-      [1, false, { hint: 'access-rights.no-access-level', save: false, editMode: false }],
-      [2, false, { hint: 'unit-lock.read-only', save: false, editMode: true }],
-      [2, true, { hint: undefined, save: true, editMode: true }]
+      [AccessLevel.Commenter, false, { hint: 'access-rights.no-access-level', save: false, editMode: false }],
+      [AccessLevel.Developer, false, { hint: 'unit-lock.read-only', save: false, editMode: true }],
+      [AccessLevel.Developer, true, { hint: undefined, save: true, editMode: true }]
     ])('should show a user of access level %s, editing %s: %j', (level, editing, expected) => {
-      workspaceServiceMock.userAccessLevel = level;
+      userAccessLevel.set(level);
       unitLockMock.editing.set(editing);
 
       expect(bar()).toEqual(expected);
     });
 
     it('should offer no editing while no unit is open', () => {
-      workspaceServiceMock.userAccessLevel = 2;
+      userAccessLevel.set(AccessLevel.Developer);
       workspaceServiceMock.selectedUnit$.next(0);
 
       expect(bar().editMode).toBe(false);
     });
 
     it('should offer editing only once the locks of the unit are known', () => {
-      workspaceServiceMock.userAccessLevel = 2;
+      userAccessLevel.set(AccessLevel.Developer);
       unitLockMock.locksLoaded.set(false);
 
       expect(bar().editMode).toBe(false);

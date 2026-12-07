@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   Component, computed, OnDestroy, OnInit, signal
 } from '@angular/core';
@@ -53,23 +54,22 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   notes: UnitRichNoteDto[] = [];
   displayNodes: RichNoteNode[] = [];
   unitItems: UnitItemDto[] = [];
-  private readonly accessLevel = toSignal(this.workspaceService.userAccessLevel$, { initialValue: 0 });
-  private readonly isGroupAdmin = toSignal(this.workspaceService.isWorkspaceGroupAdmin$, { initialValue: false });
-  /**
-   * Whether the notes may be changed. A note belongs to the unit, and two people changing it overwrite
-   * each other as with its properties: whoever may write edits them with the unit's lock (#87). A group
-   * admin without write access can take no lock and changes them while no other session holds the unit.
-   */
-  readonly canWrite = computed(() => (this.accessLevel() >= 2 ?
-    this.unitLock.editing() :
-    this.isGroupAdmin() && !this.unitLock.heldByOther()));
-
   isLoading = true;
   private readonly notesNotLoadedState = signal(false);
   readonly notesNotLoaded = this.notesNotLoadedState.asReadonly();
   private readonly destroyed = signal(false);
 
   private ngUnsubscribe = new Subject<void>();
+
+  private readonly isGroupAdmin = toSignal(this.workspaceService.isWorkspaceGroupAdmin$, { initialValue: false });
+  /**
+   * Whether the notes may be changed. A note belongs to the unit, and two people changing it overwrite
+   * each other as with its properties: whoever may write edits them with the unit's lock (#87). A group
+   * admin without write access can take no lock and changes them while no other session holds the unit.
+   */
+  readonly canWrite = computed(() => (this.workspaceService.userAccessLevel() >= AccessLevel.Developer ?
+    this.unitLock.editing() :
+    this.isGroupAdmin() && !this.unitLock.heldByOther()));
 
   constructor(
     public workspaceService: WorkspaceService,

@@ -15,12 +15,17 @@ import {
   MatTable,
   MatTableModule
 } from '@angular/material/table';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { ACCESS_LEVEL_ICONS, ACCESS_LEVELS } from '../../models/access-levels';
 
+/**
+ * A functionality, and the lowest of the offered levels that may use it: every level above may too.
+ * Not necessarily the lowest step of the ladder -- the API lets `Maintainer`, which no panel offers,
+ * manage reviews and unit groups as well.
+ */
 interface RoleAccess {
   functionality: string;
-  commenter: boolean;
-  developer: boolean;
-  super: boolean;
+  minLevel: AccessLevel;
 }
 
 @Component({
@@ -35,59 +40,28 @@ interface RoleAccess {
 })
 
 export class RolesMatrixComponent {
-  dataSource: RoleAccess[] = [
-    {
-      functionality: 'unit-create', commenter: false, developer: true, super: true
-    },
-    {
-      functionality: 'unit-edit', commenter: false, developer: true, super: true
-    },
-    {
-      functionality: 'rich-note-edit', commenter: false, developer: true, super: true
-    },
-    {
-      functionality: 'unit-copy', commenter: true, developer: true, super: true
-    },
-    {
-      functionality: 'unit-move', commenter: false, developer: false, super: true
-    },
-    {
-      functionality: 'unit-delete', commenter: false, developer: false, super: true
-    },
-    {
-      functionality: 'unit-export', commenter: true, developer: true, super: true
-    },
-    {
-      functionality: 'unit-import', commenter: false, developer: false, super: true
-    },
-    {
-      functionality: 'unit-copy-from', commenter: false, developer: false, super: true
-    },
-    {
-      functionality: 'unit-submit', commenter: true, developer: true, super: true
-    },
-    {
-      functionality: 'unit-return', commenter: true, developer: true, super: true
-    },
-    {
-      functionality: 'review-create', commenter: false, developer: false, super: true
-    },
-    {
-      functionality: 'review-delete', commenter: false, developer: false, super: true
-    },
-    {
-      functionality: 'manage-unit-group', commenter: false, developer: false, super: true
-    },
-    {
-      functionality: 'comment', commenter: true, developer: true, super: true
-    },
-    {
-      functionality: 'reports-create', commenter: true, developer: true, super: true
-    },
-    {
-      functionality: 'print-create', commenter: true, developer: true, super: true
-    }
+  readonly accessLevels = ACCESS_LEVELS;
+  readonly accessLevelIcons = ACCESS_LEVEL_ICONS;
+
+  readonly dataSource: RoleAccess[] = [
+    { functionality: 'unit-create', minLevel: AccessLevel.Developer },
+    { functionality: 'unit-edit', minLevel: AccessLevel.Developer },
+    { functionality: 'rich-note-edit', minLevel: AccessLevel.Developer },
+    { functionality: 'unit-copy', minLevel: AccessLevel.Commenter },
+    { functionality: 'unit-move', minLevel: AccessLevel.Super },
+    { functionality: 'unit-delete', minLevel: AccessLevel.Super },
+    { functionality: 'unit-export', minLevel: AccessLevel.Commenter },
+    { functionality: 'unit-import', minLevel: AccessLevel.Super },
+    { functionality: 'unit-copy-from', minLevel: AccessLevel.Super },
+    { functionality: 'unit-submit', minLevel: AccessLevel.Commenter },
+    { functionality: 'unit-return', minLevel: AccessLevel.Commenter },
+    { functionality: 'review-create', minLevel: AccessLevel.Super },
+    { functionality: 'review-delete', minLevel: AccessLevel.Super },
+    { functionality: 'manage-unit-group', minLevel: AccessLevel.Super },
+    { functionality: 'comment', minLevel: AccessLevel.Commenter },
+    { functionality: 'reports-create', minLevel: AccessLevel.Commenter },
+    { functionality: 'print-create', minLevel: AccessLevel.Commenter }
   ];
 
-  displayedColumns: string[] = ['functionality', 'commenter', 'developer', 'super'];
+  readonly displayedColumns: string[] = ['functionality', ...ACCESS_LEVELS.map(level => `level-${level}`)];
 }

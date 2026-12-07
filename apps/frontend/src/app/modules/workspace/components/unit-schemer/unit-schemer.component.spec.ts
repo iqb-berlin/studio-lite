@@ -5,6 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { createMock } from '@golevelup/ts-jest';
 import { NEVER, of } from 'rxjs';
 import { signal } from '@angular/core';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitDefinitionDto, UnitSchemeDto } from '@studio-lite-lib/api-dto';
 import { environment } from '../../../../../environments/environment';
 import { UnitSchemerComponent } from './unit-schemer.component';
@@ -18,10 +19,11 @@ describe('UnitSchemerComponent', () => {
   let component: UnitSchemerComponent;
   let fixture: ComponentFixture<UnitSchemerComponent>;
   let unitStores: UnitStoresService;
-  const unitLock = { editing: signal(true), unitAccessLevel: signal(2) };
+  const unitLock = { editing: signal(true), unitAccessLevel: signal(AccessLevel.Developer) };
 
   beforeEach(async () => {
     unitLock.editing.set(true);
+    unitLock.unitAccessLevel.set(AccessLevel.Developer);
     await TestBed.configureTestingModule({
       imports: [
         MatSnackBarModule,
@@ -112,6 +114,7 @@ describe('UnitSchemerComponent', () => {
       toSchemer = jest.spyOn(schemerWindow, 'postMessage').mockImplementation();
       jest.spyOn(TestBed.inject(WorkspaceService).selectedUnit$, 'getValue').mockReturnValue(5);
       jest.spyOn(component.backendService, 'getDirectDownloadLink').mockReturnValue('');
+      TestBed.inject(WorkspaceService).setSettingsLoaded(true);
     });
 
     const loadSchemeStoreWith = (store: UnitSchemeStore | undefined) => jest
@@ -131,6 +134,45 @@ describe('UnitSchemerComponent', () => {
         codingScheme: scheme,
         codingSchemeType: 'iqb@3.4'
       }), '*');
+    });
+
+    // Ready before the workspace had arrived, the schemer was started as a guest, or with the role of the
+    // workspace before, and kept it until a reload (#2379).
+    it('waits for the workspace before it starts a schemer with the user\'s role', () => {
+      const workspaceService = TestBed.inject(WorkspaceService);
+      workspaceService.setSettingsLoaded(false);
+      loadSchemeStoreWith(new UnitSchemeStore(5, { scheme: '', schemeType: 'iqb@3.4' }));
+      unitLock.unitAccessLevel.set(AccessLevel.Guest);
+
+      fromSchemer({ type: 'vosReadyNotification' });
+      fixture.detectChanges();
+      expect(toSchemer).not.toHaveBeenCalled();
+
+      unitLock.unitAccessLevel.set(AccessLevel.Developer);
+      workspaceService.setSettingsLoaded(true);
+      fixture.detectChanges();
+
+      expect(toSchemer).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'vosStartCommand',
+        schemerConfig: expect.objectContaining({ role: 'developer' })
+      }), '*');
+    });
+
+    // A changed definition sent the scheme at once, beside the start still waiting for the workspace
+    it('starts a schemer once, after the workspace, when the definition changes meanwhile', () => {
+      const workspaceService = TestBed.inject(WorkspaceService);
+      workspaceService.setSettingsLoaded(false);
+      loadSchemeStoreWith(new UnitSchemeStore(5, { scheme: '', schemeType: 'iqb@3.4' }));
+
+      fromSchemer({ type: 'vosReadyNotification' });
+      component.sendChangeData();
+      fixture.detectChanges();
+      expect(toSchemer).not.toHaveBeenCalled();
+
+      workspaceService.setSettingsLoaded(true);
+      fixture.detectChanges();
+
+      expect(toSchemer.mock.calls.filter(([message]) => message.type === 'vosStartCommand')).toHaveLength(1);
     });
 
     // the schemer stayed with the scheme of the unit before, and its reports still counted (#2085)

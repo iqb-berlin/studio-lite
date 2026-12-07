@@ -1,3 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+
 /**
  * Workspace data structure
  */
@@ -178,18 +180,6 @@ export interface UnitExport {
   bookletXsdUrl: string;
   /** Test takers XSD URL */
   testTakersXsdUrl: string;
-}
-
-/**
- * Access level enumeration
- */
-export enum AccessLevel {
-  /** Basic access level */
-  Basic = 1,
-  /** Developer access level */
-  Developer = 2,
-  /** Admin access level */
-  Admin = 4
 }
 
 /**

@@ -1,6 +1,6 @@
 import { Interception } from 'cypress/types/net-stubbing';
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel,
   baseGroup,
   standardUser,
   reviewTestNames,
@@ -106,7 +106,7 @@ describe('Unit Reviews', () => {
   it('permits users with basic access to view and enter the review', () => {
     cy.findAdminGroupSettings(baseGroup).click();
     clickIndexTabWsgAdmin('workspaces');
-    grantRemovePrivilegeAtWs([standardUser.username], primaryWorkspace, [AccessLevel.Basic]);
+    grantRemovePrivilegeAtWs([standardUser.username], primaryWorkspace, [AccessLevel.Commenter]);
     logout();
     login(standardUser.username, standardUser.password);
     cy.get('studio-lite-user-reviews-area').within(() => {

@@ -1,8 +1,9 @@
 import type {
   UnitExportContentsDto, UnitInListDto, UnitMetadataReportDto, UnitPropertiesDto
 } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel, AccessUser, secondaryUser, standardUser, UnitData
+  AccessUser, secondaryUser, standardUser, UnitData
 } from '../../support/testData';
 import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
 
@@ -39,7 +40,7 @@ describe('What the reports and the unit list read of the units of a workspace', 
   before(() => {
     createGroupAdminBaseAPI({
       users: [{ user: standardUser, access: AccessLevel.Developer }, { user: secondaryUser }],
-      firstUserAccess: AccessLevel.Admin
+      firstUserAccess: AccessLevel.Super
     }).then(base => {
       tokens.admin = base.token;
       ids.wsId = base.wsId;
@@ -312,7 +313,7 @@ describe('What the reports and the unit list read of the units of a workspace', 
   describe('PATCH /api/workspaces/{workspace_id}/access', () => {
     const seen = '2026-03-03T10:00:00.000Z';
     const access = (withDeveloper: boolean): AccessUser[] => [
-      { id: userIds.admin, access: AccessLevel.Admin },
+      { id: userIds.admin, access: AccessLevel.Super },
       ...(withDeveloper ? [{ id: userIds.developer, access: AccessLevel.Developer }] : [])
     ];
     const lastSeenOfDeveloper = () => cy
@@ -354,7 +355,7 @@ describe('What the reports and the unit list read of the units of a workspace', 
       });
 
     before(() => {
-      cy.setUsersOfWsAPI(ids.secondaryWsId, [{ id: userIds.admin, access: AccessLevel.Admin }], tokens.admin)
+      cy.setUsersOfWsAPI(ids.secondaryWsId, [{ id: userIds.admin, access: AccessLevel.Super }], tokens.admin)
         .its('status').should('equal', 200);
       createUnit(ids.secondaryWsId, unitE);
       cy.then(() => {
@@ -423,7 +424,7 @@ describe('What the reports and the unit list read of the units of a workspace', 
     it('200 positive test: should keep it when the workspaces of the admin in the group are saved', () => {
       const seen = '2026-03-06T10:00:00.000Z';
       readAsAdmin(seen);
-      cy.updateWsByUserAPI(userIds.admin, groupId, [AccessLevel.Admin], [ids.wsId], tokens.admin)
+      cy.updateWsByUserAPI(userIds.admin, groupId, [AccessLevel.Super], [ids.wsId], tokens.admin)
         .its('status').should('equal', 200);
       lastSeenOfAdmin().its('body').should('equal', seen);
     });

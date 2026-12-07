@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { WorkspaceSettingsDto } from './workspace-settings.dto';
 
 export class UserWorkspaceFullDto {
@@ -14,8 +15,9 @@ export class UserWorkspaceFullDto {
   @ApiProperty({ example: 'Hörverstehen' })
   groupName?: string;
 
-  @ApiProperty()
-  userAccessLevel!: number;
+  // An enum from another file reaches the decorator metadata as Object, so the type is named (#1658)
+  @ApiProperty({ type: Number })
+  userAccessLevel!: AccessLevel;
 
   /** The workspace units from here are submitted to; null where there is none the server accepts (#1805). */
   @ApiProperty()

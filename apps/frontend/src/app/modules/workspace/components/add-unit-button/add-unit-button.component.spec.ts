@@ -1,3 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+import { Signal, signal } from '@angular/core';
 import {
   ComponentFixture, TestBed, fakeAsync, flushMicrotasks
 } from '@angular/core/testing';
@@ -36,6 +38,7 @@ describe('AddUnitButtonComponent', () => {
     setWorkspaceSettings: jest.Mock<Observable<boolean>, [number, unknown]>;
   };
   let workspaceService: {
+    userAccessLevel: Signal<AccessLevel>;
     beginSettingsSave: jest.Mock<void, []>;
     endSettingsSave: jest.Mock<void, []>;
     selectedWorkspaceId: number;
@@ -63,6 +66,8 @@ describe('AddUnitButtonComponent', () => {
       setWorkspaceSettings: jest.fn<Observable<boolean>, [number, unknown]>(() => of(true))
     };
     workspaceService = {
+      // what the template compares the user's level against: none of these specs is about a level (#2379)
+      userAccessLevel: signal(AccessLevel.Guest),
       beginSettingsSave: jest.fn(),
       endSettingsSave: jest.fn(),
       selectedWorkspaceId: 5,

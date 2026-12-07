@@ -1,4 +1,5 @@
 import type { UnitMetadataValues } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   getItem,
   getStructure,
@@ -7,7 +8,6 @@ import {
   selectProfileForGroup
 } from '../../../support/metadata/metadata-util';
 import {
-  AccessLevel,
   baseGroup,
   primaryWorkspace,
   secondaryWorkspace,
@@ -45,7 +45,7 @@ describe('Metadata Management', () => {
   ].flat().map(text => text.value);
 
   before(() => {
-    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin }).then(base => {
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(base => {
       token = base.token;
       germanAreaId = base.wsId;
       mathAreaId = base.secondaryWsId;

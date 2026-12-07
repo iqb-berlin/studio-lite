@@ -1,4 +1,5 @@
-import { AccessLevel, CommentData } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { CommentData } from '../../../support/testData';
 import { addFirstUser, FIRST_WORKSPACE_REQUEST_TIMEOUT, startEditing } from '../../../support/helpers';
 
 // A new item gets its uuid from the server when the unit is saved. Until #1830 the frontend did not
@@ -24,7 +25,7 @@ describe('An item saved a second time in the same view', () => {
           const groupId = String(createdGroup.body);
           cy.createWsAPI(groupId, ws, token).then(createdWs => {
             wsId = String(createdWs.body);
-            cy.updateUsersOfWsAPI(wsId, AccessLevel.Admin, String(userId), token)
+            cy.updateUsersOfWsAPI(wsId, AccessLevel.Super, String(userId), token)
               .its('status').should('equal', 200);
             cy.createUnitAPI(wsId, unit, token).then(createdUnit => {
               expect(createdUnit.status).to.equal(201);

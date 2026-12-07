@@ -1,4 +1,5 @@
 // eslint-disable-next-line max-classes-per-file
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   ComponentFixture, fakeAsync, flush, TestBed
 } from '@angular/core/testing';
@@ -57,6 +58,8 @@ describe('UnitPropertiesComponent', () => {
   beforeEach(async () => {
     unitLock.editing.set(true);
     const workspaceServiceStub = {
+      // what the template compares the user's level against: none of these specs is about a level (#2379)
+      userAccessLevel: signal(AccessLevel.Guest),
       selectedUnit$: new BehaviorSubject<number>(0),
       selectedWorkspaceId: 1,
       workspaceSettings: {

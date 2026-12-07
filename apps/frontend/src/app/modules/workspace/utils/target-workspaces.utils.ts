@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import { WorkspaceGroupDto } from '@studio-lite-lib/api-dto';
 
 /** A workspace units can be copied or moved to, with the group it belongs to. */
@@ -16,7 +17,7 @@ export interface TargetWorkspace {
  */
 export function targetWorkspaces(groups: WorkspaceGroupDto[], currentWorkspaceId: number): TargetWorkspace[] {
   return groups.flatMap(group => group.workspaces
-    .filter(workspace => workspace.id !== currentWorkspaceId && workspace.userAccessLevel > 2)
+    .filter(workspace => workspace.id !== currentWorkspaceId && workspace.userAccessLevel >= AccessLevel.Maintainer)
     .map(workspace => ({
       id: workspace.id, name: workspace.name, groupId: group.id, groupName: group.name
     })));

@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import { RolePipe } from './role.pipe';
 
 describe('RolePipe', () => {
@@ -28,14 +29,14 @@ describe('RolePipe', () => {
   });
 
   it('should return undefined for access level 5 (out of bounds)', () => {
-    expect(pipe.transform(5)).toBeUndefined();
+    expect(pipe.transform(5 as AccessLevel)).toBeUndefined();
   });
 
   it('should return undefined for negative access level', () => {
-    expect(pipe.transform(-1)).toBeUndefined();
+    expect(pipe.transform(-1 as AccessLevel)).toBeUndefined();
   });
 
   it('should return undefined for access level 10 (out of bounds)', () => {
-    expect(pipe.transform(10)).toBeUndefined();
+    expect(pipe.transform(10 as AccessLevel)).toBeUndefined();
   });
 });

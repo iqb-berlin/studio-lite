@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitLockService } from './unit-lock.service';
 import { WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
@@ -15,17 +16,17 @@ describe('UnitLockService', () => {
   let service: UnitLockService;
   let backend: DeepMocked<WorkspaceBackendService>;
   let selectedUnit$: BehaviorSubject<number>;
-  let userAccessLevel$: BehaviorSubject<number>;
+  let userAccessLevel: WritableSignal<AccessLevel>;
   let units: WritableSignal<object>;
 
   beforeEach(() => {
     backend = createMock<WorkspaceBackendService>();
     backend.unlockUnit.mockReturnValue(of(true));
     selectedUnit$ = new BehaviorSubject(7);
-    userAccessLevel$ = new BehaviorSubject(3);
+    userAccessLevel = signal(AccessLevel.Maintainer);
     units = signal({});
     const workspaceService = {
-      selectedWorkspaceId: 4, selectedUnit$, userAccessLevel$, units
+      selectedWorkspaceId: 4, selectedUnit$, userAccessLevel, units
     };
     TestBed.configureTestingModule({
       providers: [
@@ -63,14 +64,14 @@ describe('UnitLockService', () => {
   // The editor and the schemer have no reading mode of their own (#87).
   it('should show a unit only read with at most the access level of a commenter', () => {
     open(7, []);
-    expect(service.unitAccessLevel()).toBe(1);
+    expect(service.unitAccessLevel()).toBe(AccessLevel.Commenter);
 
     open(7, [lock(7, true)]);
-    expect(service.unitAccessLevel()).toBe(3);
+    expect(service.unitAccessLevel()).toBe(AccessLevel.Maintainer);
 
-    userAccessLevel$.next(0);
+    userAccessLevel.set(AccessLevel.Guest);
     open(7, []);
-    expect(service.unitAccessLevel()).toBe(0);
+    expect(service.unitAccessLevel()).toBe(AccessLevel.Guest);
   });
 
   it('should know whether the open unit is edited only once its locks have come', () => {

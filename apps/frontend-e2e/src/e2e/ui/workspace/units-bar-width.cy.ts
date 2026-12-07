@@ -1,4 +1,5 @@
-import { AccessLevel, standardUser } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { standardUser } from '../../../support/testData';
 import {
   FIRST_WORKSPACE_REQUEST_TIMEOUT, login, logout, startEditing
 } from '../../../support/helpers';
@@ -38,8 +39,8 @@ describe('The bar above a narrowed unit list', () => {
 
   before(() => {
     createGroupAdminBaseAPI({
-      users: [{ user: standardUser, access: AccessLevel.Basic }],
-      firstUserAccess: AccessLevel.Admin
+      users: [{ user: standardUser, access: AccessLevel.Commenter }],
+      firstUserAccess: AccessLevel.Super
     }).then(base => {
       wsId = base.wsId;
       cy.createUnitAPI(base.wsId, unit, base.token).then(created => {

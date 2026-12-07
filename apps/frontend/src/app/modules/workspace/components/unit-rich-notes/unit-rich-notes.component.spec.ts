@@ -1,3 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -9,7 +11,6 @@ import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
   UnitLockDto, UnitRichNoteDto, UnitRichNotesDto, UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
-import { signal } from '@angular/core';
 import { UnitRichNotesComponent } from './unit-rich-notes.component';
 import { UnitLockService } from '../../services/unit-lock.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -22,6 +23,7 @@ describe('UnitRichNotesComponent', () => {
   let component: UnitRichNotesComponent;
   let fixture: ComponentFixture<UnitRichNotesComponent>;
   let workspaceServiceMock: DeepMocked<WorkspaceService>;
+  let userAccessLevel: WritableSignal<AccessLevel>;
   let workspaceBackendServiceMock: DeepMocked<WorkspaceBackendService>;
   let dialogMock: DeepMocked<MatDialog>;
   let snackBarMock: DeepMocked<MatSnackBar>;
@@ -36,8 +38,9 @@ describe('UnitRichNotesComponent', () => {
     unitLockMock.editing.set(true);
     unitLockMock.heldByOther.set(undefined);
     richNoteTags = [...mockTags];
+    userAccessLevel = signal(AccessLevel.Developer);
     workspaceServiceMock = createMock<WorkspaceService>({
-      userAccessLevel$: new BehaviorSubject<number>(2),
+      userAccessLevel: userAccessLevel.asReadonly(),
       isWorkspaceGroupAdmin$: new BehaviorSubject<boolean>(false),
       selectedUnit$: new BehaviorSubject<number>(10),
       selectedWorkspaceId: 1,
@@ -165,15 +168,15 @@ describe('UnitRichNotesComponent', () => {
   // Whoever may write edits the notes with the unit's lock; a group admin without write access while
   // no other session holds the unit (#87).
   it.each([
-    [2, false, 'editing', true],
-    [2, false, 'free', false],
-    [1, true, 'free', true],
-    [1, true, 'held by another session', false],
-    [1, false, 'free', false]
+    [AccessLevel.Developer, false, 'editing', true],
+    [AccessLevel.Developer, false, 'free', false],
+    [AccessLevel.Commenter, true, 'free', true],
+    [AccessLevel.Commenter, true, 'held by another session', false],
+    [AccessLevel.Commenter, false, 'free', false]
   ])('should let a user of access level %s, group admin %s, write notes of a unit %s: %s', (
     level, isAdmin, lockState, canWrite
   ) => {
-    (workspaceServiceMock.userAccessLevel$ as BehaviorSubject<number>).next(level);
+    userAccessLevel.set(level);
     (workspaceServiceMock.isWorkspaceGroupAdmin$ as BehaviorSubject<boolean>).next(isAdmin);
     unitLockMock.editing.set(lockState === 'editing');
     unitLockMock.heldByOther.set(lockState === 'held by another session' ?

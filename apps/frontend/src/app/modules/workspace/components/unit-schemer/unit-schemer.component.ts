@@ -1,7 +1,8 @@
 import {
   Component, ElementRef, inject, ViewChild
 } from '@angular/core';
-import { takeUntil } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { Subscription, takeUntil } from 'rxjs';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { toVariableInfoListV1 } from '@studio-lite/shared-code';
 import { UnitSchemeStore } from '../../classes/unit-scheme-store';
@@ -12,6 +13,7 @@ import { VeronaModuleDirective } from '../../../../directives/verona-module.dire
 import { RolePipe } from '../../pipes/role.pipe';
 import { TrackIframeActivityDirective } from '../../../../directives/track-iframe-activity.directive';
 import { UnitLockService } from '../../services/unit-lock.service';
+import { whenTrue } from '../../../../utils/when-true.utils';
 
 /**
  * Hosts the SCHEMER a unit names -- where the coding scheme is built. It follows the definition
@@ -26,6 +28,21 @@ import { UnitLockService } from '../../services/unit-lock.service';
   imports: [MatProgressSpinner, TrackIframeActivityDirective]
 })
 export class UnitSchemerComponent extends UnitDefinitionDirective {
+  private readonly settingsLoaded$ = toObservable(this.workspaceService.settingsLoaded);
+
+  private pendingStart = Subscription.EMPTY;
+
+  /**
+   * Starts the schemer once the open workspace's data is in, for the role it carries, as
+   * `UnitEditorComponent` starts the editor: the two must not start under different conditions (#2379).
+   */
+  private startWhenWorkspaceLoaded(): void {
+    this.pendingStart.unsubscribe();
+    this.pendingStart = whenTrue(this.workspaceService.settingsLoaded, this.settingsLoaded$)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.sendScheme(this.workspaceService.selectedUnit$.getValue()));
+  }
+
   @ViewChild('hostingIframe') hostingIframe!: ElementRef;
   private readonly unitLock = inject(UnitLockService);
   // whether the schemer running was started for editing; it is started anew when that changes (#87)
@@ -57,7 +74,7 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
     switch (msgType) {
       case 'vosReadyNotification':
         this.postMessageTarget = m.source as Window;
-        this.sendScheme(this.workspaceService.selectedUnit$.getValue());
+        this.startWhenWorkspaceLoaded();
         break;
 
       case 'vosSchemeChangedNotification':
@@ -87,7 +104,7 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
   }
 
   sendChangeData(): void {
-    this.sendScheme(this.workspaceService.selectedUnit$.getValue());
+    this.startWhenWorkspaceLoaded();
   }
 
   private sendScheme(unitId: number) {
@@ -118,7 +135,7 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
       .subscribe(schemerId => this.showVeronaModule(
         this.forEditMode(schemerId),
         'schemer',
-        () => this.sendScheme(this.workspaceService.selectedUnit$.getValue())
+        () => this.startWhenWorkspaceLoaded()
       ));
   }
 

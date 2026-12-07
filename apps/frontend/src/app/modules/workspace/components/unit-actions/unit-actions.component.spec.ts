@@ -53,7 +53,7 @@ describe('UnitActionsComponent', () => {
           useValue: {
             selectedWorkspaceId: 1,
             selectedUnit$: new BehaviorSubject(5),
-            userAccessLevel$: new BehaviorSubject(accessLevel),
+            userAccessLevel: signal(accessLevel),
             units: units.asReadonly(),
             dropBox: dropBox.asReadonly(),
             // what reading the list again after a change touches

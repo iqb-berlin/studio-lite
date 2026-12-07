@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   Component, Input, OnDestroy, OnInit
 } from '@angular/core';
@@ -29,6 +30,8 @@ import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.componen
     MatTooltip]
 })
 export class UnitsAreaComponent implements OnInit, OnDestroy {
+  /** The ladder, for the template's thresholds. */
+  protected readonly AccessLevel = AccessLevel;
   @Input() selectedRouterLink!: number;
   @Input() navLinks!: string[];
   private ngUnsubscribe = new Subject<void>();

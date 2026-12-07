@@ -1,4 +1,5 @@
-import { AccessLevel, standardUser } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { standardUser } from '../../../support/testData';
 import {
   clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, login, logout, startEditing
 } from '../../../support/helpers';
@@ -39,7 +40,7 @@ describe('Editing a unit', () => {
   before(() => {
     createGroupAdminBaseAPI({
       users: [{ user: standardUser, access: AccessLevel.Developer }],
-      firstUserAccess: AccessLevel.Admin
+      firstUserAccess: AccessLevel.Super
     }).then(base => {
       wsId = base.wsId;
       const ids: string[] = [];

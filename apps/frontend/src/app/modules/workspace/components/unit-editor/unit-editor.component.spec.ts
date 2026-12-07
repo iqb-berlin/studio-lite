@@ -1,8 +1,10 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA, signal, WritableSignal } from '@angular/core';
+import { createMock } from '@golevelup/ts-jest';
 import { of, BehaviorSubject, NEVER } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { UnitEditorComponent } from './unit-editor.component';
@@ -13,6 +15,7 @@ import { ModuleService } from '../../../../services/module.service';
 import { AppService } from '../../../../services/app.service';
 import { UnitDefinitionStore } from '../../classes/unit-definition-store';
 import { UnitLockService } from '../../services/unit-lock.service';
+import { VeronaModuleClass } from '../../../../models/verona-module.class';
 
 describe('UnitEditorComponent', () => {
   let component: UnitEditorComponent;
@@ -20,20 +23,22 @@ describe('UnitEditorComponent', () => {
 
   let backendServiceMock: jest.Mocked<WorkspaceBackendService>;
   let workspaceServiceMock: WorkspaceService;
+  let settingsLoaded: WritableSignal<boolean>;
   let unitStoresMock: { definitionStore: jest.Mock; propertiesStore: jest.Mock; loadDefinitionStore: jest.Mock };
   let moduleServiceMock: ModuleService;
   let appServiceMock: AppService;
   let translateServiceMock: TranslateService;
-  let unitLockMock: { editing: WritableSignal<boolean>; unitAccessLevel: WritableSignal<number> };
+  let unitLockMock: { editing: WritableSignal<boolean>; unitAccessLevel: WritableSignal<AccessLevel> };
 
   beforeEach(async () => {
     backendServiceMock = {
       getDirectDownloadLink: jest.fn().mockReturnValue('link')
     } as unknown as jest.Mocked<WorkspaceBackendService>;
 
+    settingsLoaded = signal(true);
     workspaceServiceMock = {
       selectedWorkspaceId: 1,
-      userAccessLevel: 0,
+      settingsLoaded: settingsLoaded.asReadonly(),
       selectedUnit$: new BehaviorSubject<number>(1)
     } as unknown as WorkspaceService;
 
@@ -60,7 +65,7 @@ describe('UnitEditorComponent', () => {
       instant: jest.fn().mockReturnValue('')
     } as unknown as TranslateService;
 
-    unitLockMock = { editing: signal(true), unitAccessLevel: signal(0) };
+    unitLockMock = { editing: signal(true), unitAccessLevel: signal(AccessLevel.Guest) };
 
     await TestBed.configureTestingModule({
       imports: [
@@ -345,9 +350,9 @@ describe('UnitEditorComponent', () => {
 
     // Editor spec 5.0 writes the role in capitals (#2065).
     it.each([
-      [4, 1, 'commenter'],
-      [5, 1, 'COMMENTER'],
-      [5, 4, 'SUPER']
+      [4, AccessLevel.Commenter, 'commenter'],
+      [5, AccessLevel.Commenter, 'COMMENTER'],
+      [5, AccessLevel.Super, 'SUPER']
     ])('should give an editor of version %s the access level %s as the role %s', (version, accessLevel, role) => {
       const target = { postMessage: jest.fn() };
       component.postMessageTarget = target as never;
@@ -457,6 +462,71 @@ describe('UnitEditorComponent', () => {
         expect.objectContaining({
           type: 'voeStartCommand',
           editorConfig: expect.objectContaining({ definitionReportPolicy: 'eager' })
+        }),
+        '*'
+      );
+    });
+
+    // Ready before the workspace had arrived, the editor was started as a guest, or with the role of the
+    // workspace before, and kept it until a reload (#2379).
+    it('should wait for the workspace before it starts an editor with the user\'s role', () => {
+      settingsLoaded.set(false);
+
+      fromEditor({ type: 'voeReadyNotification', metadata: { specVersion: '4.0' } });
+      fixture.detectChanges();
+      expect(toEditor).not.toHaveBeenCalled();
+
+      unitLockMock.unitAccessLevel.set(AccessLevel.Developer);
+      settingsLoaded.set(true);
+      fixture.detectChanges();
+
+      expect(toEditor).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'voeStartCommand',
+          editorConfig: expect.objectContaining({ role: 'developer' })
+        }),
+        '*'
+      );
+    });
+
+    // A second ready notification, or a unit chosen while the first start waited: each start went out
+    it('should start an editor only once when asked again while waiting for the workspace', () => {
+      settingsLoaded.set(false);
+      fromEditor({ type: 'voeReadyNotification', metadata: { specVersion: '4.0' } });
+      fromEditor({ type: 'voeReadyNotification', metadata: { specVersion: '4.0' } });
+
+      settingsLoaded.set(true);
+      fixture.detectChanges();
+
+      expect(toEditor.mock.calls.filter(([message]) => message.type === 'voeStartCommand')).toHaveLength(1);
+    });
+
+    // The editor kept for the next unit was started at once, without waiting for the workspace
+    it('should wait for the workspace before it hands the next unit to the running editor', () => {
+      const editorId = 'iqb-editor-aspect@2.4';
+      moduleServiceMock.editors = { [editorId]: createMock<VeronaModuleClass>() };
+      unitStoresMock.propertiesStore.mockReturnValue({ getData: () => ({ editor: editorId }) });
+      workspaceServiceMock.loadUnitProperties = jest.fn(() => of(undefined));
+      component.editorApiVersion = 4;
+      component.lastVeronaModuleId = editorId;
+      component.postMessageTarget = editorWindow;
+      component.unitLoaded.next(true);
+      // the running editor was started for editing, as the unit is edited (#87)
+      (component as unknown as { startedForEditing: boolean }).startedForEditing = true;
+      settingsLoaded.set(false);
+
+      component.onSelectedUnitChange();
+      fixture.detectChanges();
+      expect(toEditor).not.toHaveBeenCalled();
+
+      unitLockMock.unitAccessLevel.set(AccessLevel.Developer);
+      settingsLoaded.set(true);
+      fixture.detectChanges();
+
+      expect(toEditor).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'voeStartCommand',
+          editorConfig: expect.objectContaining({ role: 'developer' })
         }),
         '*'
       );

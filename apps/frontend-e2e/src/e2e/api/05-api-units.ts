@@ -1,6 +1,6 @@
 import type { CodingReportDto, UnitInViewDto, WorkspaceGroupFullDto } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel,
   DefinitionUnit,
   CopyUnit,
   UnitData,
@@ -1105,7 +1105,7 @@ describe('Unit API tests', () => {
     before(() => {
       cy.setUsersOfWsAPI(
         Cypress.expose(ws3.id),
-        [{ id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Admin }],
+        [{ id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Super }],
         adminToken()
       ).its('status').should('equal', 200);
       cy.createUnitAPI(Cypress.expose(ws3.id), foreignUnit, adminToken()).then(resp => {
@@ -1204,7 +1204,7 @@ describe('Unit API tests', () => {
         expect(resp.status).to.equal(201);
         assign(`${resp.body}`);
         const adminId = Cypress.expose(`id_${Cypress.expose('username')}`);
-        cy.updateUsersOfWsAPI(`${resp.body}`, AccessLevel.Admin, adminId, token());
+        cy.updateUsersOfWsAPI(`${resp.body}`, AccessLevel.Super, adminId, token());
       });
     const submit = (from: string, to: string) => cy.submitUnitsAPI(from, to, ids.unit, token())
       .its('status').should('equal', 200);
@@ -1299,7 +1299,7 @@ describe('Unit API tests', () => {
         expect(resp.status).to.equal(201);
         assign(`${resp.body}`);
         const adminId = Cypress.expose(`id_${Cypress.expose('username')}`);
-        cy.updateUsersOfWsAPI(`${resp.body}`, AccessLevel.Admin, adminId, token())
+        cy.updateUsersOfWsAPI(`${resp.body}`, AccessLevel.Super, adminId, token())
           .its('status').should('equal', 200);
       });
     const unitKeysOf = (wsId: string) => cy.getUnitsByWsAPI(wsId, token())
@@ -1350,7 +1350,7 @@ describe('Unit API tests', () => {
       .then(resp => {
         expect(resp.status).to.equal(201);
         assign(`${resp.body}`);
-        cy.updateUsersOfWsAPI(`${resp.body}`, AccessLevel.Admin, userId(), token())
+        cy.updateUsersOfWsAPI(`${resp.body}`, AccessLevel.Super, userId(), token())
           .its('status').should('equal', 200);
       });
     // a target of '' returns the unit to where it came from

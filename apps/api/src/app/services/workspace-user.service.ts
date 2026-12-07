@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { AccessLevel } from '@studio-lite/shared-code';
 import Workspace from '../entities/workspace.entity';
 import WorkspaceUser from '../entities/workspace-user.entity';
 import User from '../entities/user.entity';
@@ -10,7 +11,7 @@ import { UnitUserService } from './unit-user.service';
  * The level an administrator holds in every workspace without being assigned to it: commenter,
  * the lowest level that opens a unit (#1571). An assignment with a higher level still counts.
  */
-export const ADMIN_IMPLICIT_ACCESS_LEVEL = 1;
+export const ADMIN_IMPLICIT_ACCESS_LEVEL = AccessLevel.Commenter;
 
 /**
  * The access ladder in one place: whether a user is assigned to a workspace at all, and whether
@@ -44,7 +45,7 @@ export class WorkspaceUserService {
    * assigned nor an administrator -- and for a workspace that does not exist, which an
    * administrator must not be let into either.
    */
-  async accessLevel(userId: number, workspaceId: number): Promise<number | null> {
+  async accessLevel(userId: number, workspaceId: number): Promise<AccessLevel | null> {
     const workspaceUser = await this.workspaceUserRepository.findOne({
       where: {
         userId: userId,
@@ -112,7 +113,7 @@ export class WorkspaceUserService {
   }
 
   async canComment(userId: number, workspaceId: number) {
-    return ((await this.accessLevel(userId, workspaceId)) ?? 0) > 0;
+    return ((await this.accessLevel(userId, workspaceId)) ?? AccessLevel.Guest) >= AccessLevel.Commenter;
   }
 
   async canWrite(userId: number, workspaceId: number) {
@@ -122,7 +123,7 @@ export class WorkspaceUserService {
         workspaceId: workspaceId
       }
     });
-    return (workspaceUser?.accessLevel || 0) > 1;
+    return (workspaceUser?.accessLevel || AccessLevel.Guest) >= AccessLevel.Developer;
   }
 
   async canDelete(userId: number, workspaceId: number) {
@@ -132,7 +133,7 @@ export class WorkspaceUserService {
         workspaceId: workspaceId
       }
     });
-    return (workspaceUser?.accessLevel || 0) === 4;
+    return (workspaceUser?.accessLevel || AccessLevel.Guest) === AccessLevel.Super;
   }
 
   async canManage(userId: number, workspaceId: number) {
@@ -142,6 +143,6 @@ export class WorkspaceUserService {
         workspaceId: workspaceId
       }
     });
-    return (workspaceUser?.accessLevel || 0) > 2;
+    return (workspaceUser?.accessLevel || AccessLevel.Guest) >= AccessLevel.Maintainer;
   }
 }

@@ -2,14 +2,14 @@
 
   <div class="fx-row-space-between-center mat-elevation-z3 save-area">
     <!-- a unit opens for reading; whoever may write edits it with its lock (#87) -->
-    @if (workspaceService.userAccessLevel > 1 && unitLock.editing()) {
+    @if (workspaceService.userAccessLevel() >= AccessLevel.Developer && unitLock.editing()) {
       <studio-lite-unit-save-button></studio-lite-unit-save-button>
       @if (unitLock.locksLoaded()) {
         <studio-lite-unit-edit-mode></studio-lite-unit-edit-mode>
       }
     } @else {
-      @let readOnlyLabel = (workspaceService.userAccessLevel > 1 ? 'unit-lock.read-only' : 'access-rights.no-access-level')
-        | translate;
+      @let readOnlyLabel = (workspaceService.userAccessLevel() >= AccessLevel.Developer ?
+        'unit-lock.read-only' : 'access-rights.no-access-level') | translate;
       <div class="no-access-level-hint fx-row-start-center fx-gap-10"
            [matTooltip]="readOnlyLabel">
         <mat-icon data-cy="units-area-no-access-level-icon">lock</mat-icon>
@@ -17,7 +17,8 @@
               data-cy="units-area-no-access-level">{{ readOnlyLabel }}</span>
       </div>
       <!-- offered once the locks of the unit opened are known: until then, the bar is that of the unit left -->
-      @if (workspaceService.userAccessLevel > 1 && (workspaceService.selectedUnit$ | async) && unitLock.locksLoaded()) {
+      @if (workspaceService.userAccessLevel() >= AccessLevel.Developer && (workspaceService.selectedUnit$ | async) &&
+        unitLock.locksLoaded()) {
         <studio-lite-unit-edit-mode></studio-lite-unit-edit-mode>
       }
     }
@@ -32,7 +33,7 @@
 
   <div class="fx-row-start-stretch unit-menu">
     <studio-lite-add-unit-button class="unit-crud-button"
-                                 [disabled] = "workspaceService.userAccessLevel < 2"
+                                 [disabled] = "workspaceService.userAccessLevel() < AccessLevel.Developer"
                                  [navLinks]="navLinks"
                                  [selectedRouterLink]="selectedRouterLink"
                                  [selectedUnitId]="(workspaceService.selectedUnit$ | async) || 0">
@@ -40,7 +41,7 @@
     </studio-lite-add-unit-button>
 
     <studio-lite-delete-unit-button class="unit-crud-button"
-                                    [disabled] = "workspaceService.userAccessLevel < 4"
+                                    [disabled] = "workspaceService.userAccessLevel() < AccessLevel.Super"
                                     [navLinks]="navLinks"
                                     [selectedRouterLink]="selectedRouterLink"
                                     [selectedUnitId]="(workspaceService.selectedUnit$ | async) || 0">

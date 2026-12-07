@@ -1,7 +1,6 @@
 import type { UnitLockDto } from '@studio-lite-lib/api-dto';
-import {
-  AccessLevel, secondaryUser, standardUser, UnitData
-} from '../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { secondaryUser, standardUser, UnitData } from '../../support/testData';
 import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
 import { sessionIdOf } from '../../support/util-api';
 
@@ -35,9 +34,9 @@ describe('The edit lock of a unit', () => {
     createGroupAdminBaseAPI({
       users: [
         { user: standardUser, access: AccessLevel.Developer },
-        { user: secondaryUser, access: AccessLevel.Basic }
+        { user: secondaryUser, access: AccessLevel.Commenter }
       ],
-      firstUserAccess: AccessLevel.Admin
+      firstUserAccess: AccessLevel.Super
     }).then(base => {
       ids.wsId = base.wsId;
       ids.adminToken = base.token;

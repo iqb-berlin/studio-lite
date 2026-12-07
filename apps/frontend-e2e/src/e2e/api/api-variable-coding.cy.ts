@@ -1,5 +1,6 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel, GroupData, modules, WsData, WsSettings
+  GroupData, modules, WsData, WsSettings
 } from '../../support/testData';
 import {
   clickIndexTabWorkspace, deleteAllModules, goToItem, goToWsMenu, login, logout, selectUnit, startEditing
@@ -70,7 +71,7 @@ describe('API variable coherence in Scheme, Aspect and Metadata', () => {
 
   it('should authorize the current administrator to manage the new workspace', () => {
     cy.updateUsersOfWsAPI(Cypress.expose(ws1.id),
-      AccessLevel.Admin,
+      AccessLevel.Super,
       Cypress.expose(`id_${Cypress.expose('username')}`),
       Cypress.expose(`token_${Cypress.expose('username')}`))
       .then(resp => {

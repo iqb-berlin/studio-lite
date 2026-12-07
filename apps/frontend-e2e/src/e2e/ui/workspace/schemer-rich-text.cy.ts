@@ -1,4 +1,4 @@
-import { AccessLevel } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { addFirstUser, holdUnitLockAPI } from '../../../support/helpers';
 
 describe('Coding instructions saved through the Schemer', () => {
@@ -27,7 +27,7 @@ describe('Coding instructions saved through the Schemer', () => {
           const groupId = String(createdGroup.body);
           cy.createWsAPI(groupId, workspace, token).then(createdWorkspace => {
             workspaceId = String(createdWorkspace.body);
-            cy.updateUsersOfWsAPI(workspaceId, AccessLevel.Admin, String(authData.body.userId), token)
+            cy.updateUsersOfWsAPI(workspaceId, AccessLevel.Super, String(authData.body.userId), token)
               .its('status').should('equal', 200);
             cy.request({
               method: 'POST',

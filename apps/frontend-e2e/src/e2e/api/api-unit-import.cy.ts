@@ -1,7 +1,7 @@
 import type { RequestReportDto, UnitInListDto, UnitRichNotesDto } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { buildDownloadQuery } from '../../support/api';
 import { createTestBaseAPI } from '../../support/helpers/test-base';
-import { AccessLevel } from '../../support/testData';
 
 // What the import of unit files reports, and what it creates. Each block has keys of its own.
 describe('The unit import', () => {
@@ -215,7 +215,7 @@ describe('The unit import', () => {
         cy.createWsAPI(String(group.body), { id: '', name: 'Bereich 2359' }, token).then(ws => {
           expect(ws.status, 'workspace in it').to.equal(201);
           otherWsId = String(ws.body);
-          cy.setUsersOfWsAPI(otherWsId, [{ id: userId, access: AccessLevel.Admin }], token)
+          cy.setUsersOfWsAPI(otherWsId, [{ id: userId, access: AccessLevel.Super }], token)
             .its('status').should('equal', 200);
           const files = ['G2359', 'W2359'].flatMap(key => [`unit-import/${key}.xml`, `unit-import/${key}.vorn`]);
           cy.uploadUnitFilesAPI(otherWsId, files, token).then(imported => {
@@ -276,7 +276,7 @@ describe('The unit import', () => {
         cy.createWsAPI(groupId, { id: '', name: 'Bereich 2368' }, token).then(ws => {
           expect(ws.status, 'workspace in it').to.equal(201);
           const groupWsId = String(ws.body);
-          cy.setUsersOfWsAPI(groupWsId, [{ id: userId, access: AccessLevel.Admin }], token)
+          cy.setUsersOfWsAPI(groupWsId, [{ id: userId, access: AccessLevel.Super }], token)
             .its('status').should('equal', 200);
           cy.uploadUnitFilesAPI(groupWsId, ['unit-import/B2368.xml', 'unit-import/B2368.vorn'], token)
             .its('body.messages').should('deep.equal', []);

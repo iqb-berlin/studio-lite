@@ -1,4 +1,5 @@
-import { AccessLevel, primaryWorkspace, secondaryWorkspace } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { primaryWorkspace, secondaryWorkspace } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
 import { createGroupAdminBaseAPI, GroupAdminBase } from '../../../support/helpers/test-base';
 
@@ -11,7 +12,7 @@ describe('Opening a unit of another workspace by its address', () => {
   let secondaryUnitId = '';
 
   before(() => {
-    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin }).then(created => {
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(created => {
       base = created;
       cy.createUnitAPI(base.wsId, { shortname: 'ADDRESS1', name: 'Erste', group: '' }, base.token)
         .then(unit => {

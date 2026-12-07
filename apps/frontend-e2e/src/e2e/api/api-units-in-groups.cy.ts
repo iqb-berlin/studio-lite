@@ -1,6 +1,7 @@
 import type { UnitInViewDto, WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel, baseGroup, groupAdminUser, primaryWorkspace, secondaryWorkspace, standardUser, UnitData
+  baseGroup, groupAdminUser, primaryWorkspace, secondaryWorkspace, standardUser, UnitData
 } from '../../support/testData';
 import { buildDownloadQuery } from '../../support/api';
 import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
@@ -38,7 +39,7 @@ describe('Units and items of a group and of a workspace', () => {
   before(() => {
     createGroupAdminBaseAPI({
       users: [{ user: groupAdminUser, groupAdmin: true }, { user: standardUser, access: AccessLevel.Developer }],
-      firstUserAccess: AccessLevel.Admin
+      firstUserAccess: AccessLevel.Super
     }).then(base => {
       tokens.admin = base.token;
       ids.wsId = base.wsId;
@@ -64,7 +65,7 @@ describe('Units and items of a group and of a workspace', () => {
             expect(authData.status, 'id of the first user').to.equal(200);
             cy.setUsersOfWsAPI(
               ids.otherWsId,
-              [{ id: String(authData.body.userId), access: AccessLevel.Admin }],
+              [{ id: String(authData.body.userId), access: AccessLevel.Super }],
               tokens.admin
             ).its('status').should('equal', 200);
           });

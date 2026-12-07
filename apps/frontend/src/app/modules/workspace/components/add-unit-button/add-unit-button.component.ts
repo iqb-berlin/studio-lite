@@ -1,4 +1,4 @@
-import { compareText } from '@studio-lite/shared-code';
+import { AccessLevel, compareText } from '@studio-lite/shared-code';
 import {
   Component, OnDestroy, Input, inject
 } from '@angular/core';
@@ -48,6 +48,8 @@ import { ChangeResultService } from '../../../../services/change-result.service'
   ]
 })
 export class AddUnitButtonComponent extends SelectUnitDirective implements OnDestroy {
+  /** The ladder, for the template's thresholds. */
+  protected readonly AccessLevel = AccessLevel;
   ngUnsubscribe = new Subject<void>();
   private uploadSubscription: Subscription | null = null;
 

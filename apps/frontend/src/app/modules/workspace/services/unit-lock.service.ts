@@ -7,6 +7,7 @@ import {
   finalize, map, shareReplay, skip, switchMap, tap
 } from 'rxjs/operators';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitLockAnswer, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
 
@@ -32,7 +33,6 @@ export class UnitLockService {
    */
   readonly locksLoaded = this.locksLoadedState.asReadonly();
   private readonly unitId = toSignal(this.workspaceService.selectedUnit$, { initialValue: 0 });
-  private readonly accessLevel = toSignal(this.workspaceService.userAccessLevel$, { initialValue: 0 });
   // counts the units opened and the workspaces left, so that a lock granted after its unit was left is known
   private openings = 0;
   // locks given back whose answer has not come yet: until it has, the server may still list them (#2385)
@@ -50,7 +50,10 @@ export class UnitLockService {
    * The access level the open unit is shown with: the user's own while editing, otherwise at most
    * that of a commenter -- as the editor and the schemer are told, which have no reading mode of their own.
    */
-  readonly unitAccessLevel = computed(() => (this.editing() ? this.accessLevel() : Math.min(this.accessLevel(), 1)));
+  readonly unitAccessLevel = computed(() => {
+    const accessLevel = this.workspaceService.userAccessLevel();
+    return this.editing() || accessLevel < AccessLevel.Commenter ? accessLevel : AccessLevel.Commenter;
+  });
 
   constructor(
     private backendService: WorkspaceBackendService,

@@ -1,3 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+import { signal } from '@angular/core';
 import {
   ComponentFixture, fakeAsync, flush, TestBed
 } from '@angular/core/testing';
@@ -55,6 +57,8 @@ describe('EditUnitButtonComponent', () => {
 
   beforeEach(async () => {
     mockWorkspaceService = createMock<WorkspaceService>({
+      // what the template compares the user's level against: none of these specs is about a level (#2379)
+      userAccessLevel: signal(AccessLevel.Guest),
       selectedWorkspaceName: 'Test Workspace',
       selectedWorkspaceId: 1,
       workspaceSettings: {
