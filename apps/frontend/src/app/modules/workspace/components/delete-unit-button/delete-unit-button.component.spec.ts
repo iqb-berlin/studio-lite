@@ -11,7 +11,9 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
+import { RequestReportDto } from '@studio-lite-lib/api-dto';
 import { DeleteUnitButtonComponent } from './delete-unit-button.component';
+import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -21,7 +23,7 @@ describe('DeleteUnitButtonComponent', () => {
   let fixture: ComponentFixture<DeleteUnitButtonComponent>;
 
   let backendService: {
-    deleteUnits: jest.Mock<Observable<boolean>, [number, number[]]>;
+    deleteUnits: jest.Mock<Observable<boolean | RequestReportDto>, [number, number[]]>;
   };
   let snackBar: { open: jest.Mock<void, [string, string, { duration: number }]> };
   let translateService: TranslateService;
@@ -39,7 +41,9 @@ describe('DeleteUnitButtonComponent', () => {
   beforeEach(async () => {
     dialog = { open: jest.fn(() => ({ afterClosed: () => of(true) })) };
     backendService = {
-      deleteUnits: jest.fn<Observable<boolean>, [number, number[]]>(() => of(true))
+      deleteUnits: jest.fn<Observable<boolean | RequestReportDto>, [number, number[]]>(
+        () => of({ source: 'unit-delete', messages: [] })
+      )
     };
     snackBar = { open: jest.fn() };
     appService = { dataLoading: false };
@@ -90,6 +94,26 @@ describe('DeleteUnitButtonComponent', () => {
 
     expect(backendService.deleteUnits).toHaveBeenCalledWith(3, [4, 5]);
     expect(snackBar.open).toHaveBeenCalledWith('workspace.unit-deleted', '', { duration: 1000 });
+    expect(updateUnitListSpy).toHaveBeenCalled();
+  }));
+
+  // #2384: a unit another session is editing stays, and the report says which
+  it('names the units left in a report, and shows the list as it is', fakeAsync(() => {
+    const report: RequestReportDto = {
+      source: 'unit-delete', messages: [{ objectKey: 'K5', messageKey: 'unit-patch.locked' }]
+    };
+    backendService.deleteUnits.mockReturnValueOnce(of(report));
+    jest.spyOn(
+      component as unknown as { deleteUnitDialog: () => Promise<number[] | boolean> },
+      'deleteUnitDialog'
+    ).mockResolvedValue([4, 5]);
+    const updateUnitListSpy = jest.spyOn(component, 'updateUnitList').mockImplementation(() => {});
+
+    component.deleteUnit();
+    flushMicrotasks();
+
+    expect(dialog.open).toHaveBeenLastCalledWith(RequestMessageComponent, { width: '500px', data: report });
+    expect(snackBar.open).not.toHaveBeenCalled();
     expect(updateUnitListSpy).toHaveBeenCalled();
   }));
 

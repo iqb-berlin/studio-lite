@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpStatusCode, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { UpdateUnitCommentUnitItemsDto } from '@studio-lite-lib/api-dto';
 import { Observable } from 'rxjs';
 import { Comment } from '../models/comment.interface';
 import { BackendService } from './backend.service';
+import { ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
 
 describe('Comments BackendService', () => {
   let service: BackendService;
@@ -35,7 +36,7 @@ describe('Comments BackendService', () => {
     };
 
     service.updateCommentItemConnections(dto, 11, 22, 33, 44).subscribe(result => {
-      expect(result).toBe(true);
+      expect(result).toEqual([]);
       done();
     });
 
@@ -44,7 +45,7 @@ describe('Comments BackendService', () => {
     );
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual(dto);
-    req.flush({});
+    req.flush(null);
   });
 
   it('should update item connections for workspaces when reviewId is 0', done => {
@@ -53,8 +54,9 @@ describe('Comments BackendService', () => {
       userId: 3
     };
 
+    // #2384: the items the unit no longer has come back, to be named
     service.updateCommentItemConnections(dto, 10, 20, 0, 30).subscribe(result => {
-      expect(result).toBe(true);
+      expect(result).toEqual(['item-9']);
       done();
     });
 
@@ -63,7 +65,19 @@ describe('Comments BackendService', () => {
     );
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual(dto);
-    req.flush({});
+    req.flush(['item-9']);
+  });
+
+  // #87: another session is editing the unit; the caller says so instead of the error box
+  it('should answer locked to a 423 when updating item connections, and keep it from the error box', done => {
+    service.updateCommentItemConnections({ unitItemUuids: ['u1'], userId: 3 }, 10, 20, 0, 30).subscribe(result => {
+      expect(result).toBe('locked');
+      done();
+    });
+
+    const req = httpMock.expectOne(`${serverUrl}workspaces/10/units/20/comments/30/items`);
+    expect(req.request.context.get(ERRORS_SHOWN_BY_CALLER)).toEqual([HttpStatusCode.Locked]);
+    req.flush({}, { status: HttpStatusCode.Locked, statusText: 'Locked' });
   });
 
   it('should get comments for reviews', done => {

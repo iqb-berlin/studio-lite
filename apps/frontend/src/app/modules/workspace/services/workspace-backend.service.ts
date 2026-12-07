@@ -116,11 +116,14 @@ export class WorkspaceBackendService {
       );
   }
 
-  deleteUnits(workspaceId: number, units: number[]): Observable<boolean> {
+  /** Deletes the units; the report names those another session is editing, which stay (#2384). */
+  deleteUnits(workspaceId: number, units: number[]): Observable<boolean | RequestReportDto> {
     // in the body: the ids of a large selection do not fit into the request line (#2333)
     return this.http
-      .delete(`${this.serverUrl}workspaces/${workspaceId}/units`, { body: { ids: units } })
-      .pipe(succeeded());
+      .delete<RequestReportDto>(`${this.serverUrl}workspaces/${workspaceId}/units`, { body: { ids: units } })
+      .pipe(
+        catchError(() => of(false))
+      );
   }
 
   submitUnits(workspaceId: number, dropBoxId: number, units: number[]): Observable<boolean | RequestReportDto> {

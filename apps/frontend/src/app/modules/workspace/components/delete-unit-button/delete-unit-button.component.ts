@@ -17,6 +17,7 @@ import { SelectUnitDirective } from '../../directives/select-unit.directive';
 import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 import { DeleteDialogComponent } from '../../../../components/delete-dialog/delete-dialog.component';
 import { ChangeResultService } from '../../../../services/change-result.service';
+import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 
 /**
  * Deletes the selected units after a confirmation, and leaves the unit that was open -- the view
@@ -73,13 +74,19 @@ export class DeleteUnitButtonComponent extends SelectUnitDirective implements On
                 unitsToDelete
               ).pipe(takeUntil(this.ngUnsubscribe))
                 .subscribe(
-                  ok => {
-                    this.changeResult.show(
-                      ok,
-                      'workspace.unit-deleted',
-                      'workspace.unit-not-deleted',
-                      'workspace.error'
-                    );
+                  report => {
+                    const ok = report !== false;
+                    if (typeof report !== 'boolean' && report.messages.length) {
+                      // units another session is editing stay, and are named (#2384)
+                      this.dialog.open(RequestMessageComponent, { width: '500px', data: report });
+                    } else {
+                      this.changeResult.show(
+                        ok,
+                        'workspace.unit-deleted',
+                        'workspace.unit-not-deleted',
+                        'workspace.error'
+                      );
+                    }
                     if (ok) {
                       this.updateUnitList();
                     } else {

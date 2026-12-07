@@ -20,7 +20,6 @@ import { WorkspaceBackendService } from '../../services/workspace-backend.servic
 import { UnitStoresService } from '../../services/unit-stores.service';
 import { RequestMessageDirective } from '../../directives/request-message.directive';
 import { AppService } from '../../../../services/app.service';
-import { ChangeResultService } from '../../../../services/change-result.service';
 import { DeleteDialogComponent } from '../../../../components/delete-dialog/delete-dialog.component';
 import { targetWorkspaces } from '../../utils/target-workspaces.utils';
 import {
@@ -70,7 +69,6 @@ export class UnitActionsComponent extends RequestMessageDirective implements OnD
   readonly selectUnitDialog = inject(MatDialog);
   readonly uploadReportDialog = this.selectUnitDialog;
   private readonly unitStores = inject(UnitStoresService);
-  private readonly changeResult = inject(ChangeResultService);
   private readonly appService = inject(AppService);
 
   private readonly accessLevel = toSignal(this.workspaceService.userAccessLevel$, { initialValue: 0 });
@@ -195,11 +193,9 @@ export class UnitActionsComponent extends RequestMessageDirective implements OnD
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(async confirmed => {
         if (confirmed !== true || !await this.selectUnit(0)) return;
+        // a unit another session is editing stays, and is named (#2384)
         this.backendService.deleteUnits(workspaceId, [unit.id])
-          .subscribe(ok => {
-            this.changeResult.show(ok, 'unit-actions.deleted', 'unit-actions.not-deleted', 'workspace.error');
-            if (ok) this.updateUnitList();
-          });
+          .subscribe(report => this.showRequestMessage(report, 'unit-actions.not-deleted', 'unit-actions.deleted'));
       });
   }
 

@@ -1,6 +1,7 @@
 import { primaryWorkspace } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT, selectUnit, startEditing } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
+import { requestUnderUnitLock } from '../../../support/unit-lock-api';
 
 // A unit renamed in its properties must not take the key of another unit of the workspace (#1842).
 // Creating and copying already refused that. A key that only breaks the format rules stays savable:
@@ -78,7 +79,7 @@ describe('The key of a unit renamed in its properties', () => {
   });
 
   it('is refused by the server when another unit carries it', () => {
-    cy.request({
+    requestUnderUnitLock({
       method: 'PATCH',
       url: `/api/workspaces/${wsId}/units/${secondId}/properties`,
       headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` },

@@ -10,7 +10,7 @@ import { sessionIdOf } from '../../support/util-api';
 // take it: the spec moves the holder's last activity back instead of waiting.
 describe('The edit lock of a unit', () => {
   const unit: UnitData = { shortname: 'L2383', name: 'Gesperrt', group: '' };
-  const ids = { wsId: '', unitId: '' };
+  const ids = { wsId: '', unitId: '', adminToken: '' };
   const sessions = {
     first: { accessToken: '', refreshToken: '' },
     second: { accessToken: '', refreshToken: '' },
@@ -40,6 +40,7 @@ describe('The edit lock of a unit', () => {
       firstUserAccess: AccessLevel.Admin
     }).then(base => {
       ids.wsId = base.wsId;
+      ids.adminToken = base.token;
       cy.createUnitAPI(base.wsId, unit, base.token).then(resp => {
         expect(resp.status, unit.shortname).to.equal(201);
         ids.unitId = String(resp.body);
@@ -112,6 +113,92 @@ describe('The edit lock of a unit', () => {
         expect(resp.body).to.include({ unitId: Number(ids.unitId), ownSession: true });
       });
       takeLock('first').its('status').should('equal', 423);
+    });
+  });
+
+  // #2384: what changes the unit takes its lock; what is done in passing leaves out a unit another session edits.
+  // At this point the second session holds the unit.
+  describe('guarding the changes of the unit (#2384)', () => {
+    // sent as it is: the commands in support take the lock for a change, as the studio does after "Bearbeiten"
+    const patchDescription = (session: SessionName) => cy.request({
+      method: 'PATCH',
+      url: `/api/workspaces/${ids.wsId}/units/${ids.unitId}/properties`,
+      headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${sessions[session].accessToken}` },
+      body: { id: Number(ids.unitId), description: `von ${session}` },
+      failOnStatusCode: false
+    });
+    const comment = { id: '', itemUuid: '' };
+
+    it('should let only the session that holds the lock change the unit, naming the holder to any other', () => {
+      patchDescription('first').then(resp => {
+        expect(resp.status).to.equal(423);
+        expect(resp.body.custom).to.include({ unitId: Number(ids.unitId), userName: standardUser.username });
+      });
+      patchDescription('second').its('status').should('equal', 200);
+    });
+
+    it('should refuse a change while no session holds the unit, naming none', () => {
+      giveLockBack('second').its('status').should('equal', 200);
+      patchDescription('second').then(resp => {
+        expect(resp.status).to.equal(423);
+        expect(resp.body.custom).to.deep.include({ unitId: Number(ids.unitId) });
+        expect(resp.body.custom).not.to.have.property('userName');
+      });
+      takeLock('second').its('status').should('equal', 201);
+    });
+
+    it('should leave out of a deletion the unit another session edits, and name it', () => {
+      cy.requestWorkspaceAPI('DELETE', `${ids.wsId}/units`, ids.adminToken, { ids: [Number(ids.unitId)] })
+        .then(resp => {
+          expect(resp.status).to.equal(200);
+          expect(resp.body).to.deep.equal({
+            source: 'unit-delete', messages: [{ objectKey: unit.shortname, messageKey: 'unit-patch.locked' }]
+          });
+        });
+      cy.requestWorkspaceAPI('DELETE', `${ids.wsId}/units/${ids.unitId}`, ids.adminToken)
+        .its('status').should('equal', 423);
+      cy.requestWorkspaceAPI('GET', `${ids.wsId}/units/${ids.unitId}/properties`, ids.adminToken)
+        .its('status').should('equal', 200);
+    });
+
+    it('should refuse to change the items of a comment while another session edits the unit', () => {
+      cy.requestWorkspaceAPI('POST', `${ids.wsId}/units/${ids.unitId}/items`, sessions.second.accessToken, {
+        id: 'item_2384'
+      }).then(resp => {
+        expect(resp.status).to.equal(201);
+        comment.itemUuid = resp.body;
+      });
+      cy.getUserIdAPI(sessions.first.accessToken).then(auth => {
+        const newComment = {
+          body: 'Zum Item',
+          userName: standardUser.username,
+          userId: Number(auth.body.userId),
+          unitId: Number(ids.unitId)
+        };
+        cy.postCommentAPI(ids.wsId, ids.unitId, newComment, sessions.first.accessToken).then(resp => {
+          expect(resp.status).to.equal(201);
+          comment.id = String(resp.body);
+        });
+      });
+      cy.then(() => {
+        cy.patchCommentItemsAPI(ids.wsId, ids.unitId, comment.id, [comment.itemUuid], sessions.first.accessToken)
+          .its('status').should('equal', 423);
+        // every new comment sends its items, most of them none: that changes nothing and passes
+        cy.patchCommentItemsAPI(ids.wsId, ids.unitId, comment.id, [], sessions.first.accessToken)
+          .its('status').should('equal', 200);
+      });
+    });
+
+    it('should name the items a comment could not be pointed at, once no other session edits the unit', () => {
+      giveLockBack('second').its('status').should('equal', 200);
+      // the uuid of an item deleted meanwhile: well formed, but the unit has no such item
+      const deletedItem = '00000000-0000-4000-8000-000000000000';
+      cy.patchCommentItemsAPI(
+        ids.wsId, ids.unitId, comment.id, [comment.itemUuid, deletedItem], sessions.first.accessToken
+      ).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body).to.deep.equal([deletedItem]);
+      });
     });
   });
 });

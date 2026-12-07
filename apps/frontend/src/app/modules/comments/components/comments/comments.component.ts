@@ -145,7 +145,10 @@ export class CommentsComponent implements OnInit, OnDestroy {
                 commentId
               );
           }),
-          tap(() => this.setActiveComment(null)),
+          tap(result => {
+            this.reportItems(result);
+            this.setActiveComment(null);
+          }),
           switchMap(() => this.getUpdatedComments())
         )
         .subscribe(() => {
@@ -153,6 +156,22 @@ export class CommentsComponent implements OnInit, OnDestroy {
           this.isCommentProcessing = false;
         });
     }
+  }
+
+  /**
+   * Says what became of the comment's items (#2384): which were deleted while it was written, so that it is saved
+   * without them, or that none were assigned, since another session is editing the unit.
+   */
+  private reportItems(result: string[] | 'locked' | false | null): void {
+    if (result === 'locked') {
+      this.snackBar.open(this.translateService.instant('comment.items-locked'), '', { duration: 5000 });
+      return;
+    }
+    if (!Array.isArray(result) || !result.length) return;
+    const items = result
+      .map(uuid => this.unitItems?.find(item => item.uuid === uuid)?.id || uuid)
+      .join(', ');
+    this.snackBar.open(this.translateService.instant('comment.items-missing', { items }), '', { duration: 5000 });
   }
 
   deleteComment({ commentId, numberOfReplies }: { commentId: number; numberOfReplies: number; }): void {
@@ -235,7 +254,8 @@ export class CommentsComponent implements OnInit, OnDestroy {
               commentId
             );
         }),
-        tap(() => {
+        tap(result => {
+          this.reportItems(result);
           this.setActiveComment(null);
           if (this.newCommentOnly) {
             this.onCommentsUpdated.emit();

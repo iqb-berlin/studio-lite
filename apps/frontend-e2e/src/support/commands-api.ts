@@ -15,6 +15,7 @@ import {
   UnitExport
 } from './testData';
 import { buildQueryParameters, buildQueryParametersComplex } from './api';
+import { requestUnderUnitLock } from './unit-lock-api';
 
 // 1
 Cypress.Commands.add('addFirstUserAPI', (username: string, password: string) => {
@@ -637,7 +638,7 @@ Cypress.Commands.add(
   (wsId: string, unitId: string, entry: DefinitionUnit, token: string) => {
     const authorization = `bearer ${token}`;
     const nu = parseInt(`${unitId}`, 10);
-    cy.request({
+    requestUnderUnitLock({
       method: 'PATCH',
       url: `/api/workspaces/${wsId}/units/${unitId}/properties`,
       headers: {
@@ -808,7 +809,7 @@ Cypress.Commands.add(
   'updateUnitVariablesAPI',
   (unitId: string, wsId: string, variables: Record<string, unknown>[], token: string) => {
     const authorization = `bearer ${token}`;
-    cy.request({
+    requestUnderUnitLock({
       method: 'PATCH',
       url: `/api/workspaces/${wsId}/units/${unitId}/definition`,
       headers: {
@@ -864,7 +865,7 @@ Cypress.Commands.add('updateUnitDefinitionAPI', (
 ) => {
   const authorization = `bearer ${token}`;
 
-  cy.request({
+  requestUnderUnitLock({
     method: 'PATCH',
     url: `/api/workspaces/${wsId}/units/${unitId}/definition`,
     headers: {
@@ -1443,7 +1444,7 @@ Cypress.Commands.add('updateUnitSchemeAPI', (unitId: string, wsId: string, token
     ],
     version: '3.0'
   });
-  cy.request({
+  requestUnderUnitLock({
     method: 'PATCH',
     url: `/api/workspaces/${wsId}/units/${unitId}/scheme`,
     headers: {
@@ -1585,7 +1586,7 @@ Cypress.Commands.add('getGroupPropertiesAPI', (groupId: string, token:string) =>
 Cypress.Commands.add('updateUnitStateAPI', (wsId: string, unitId: string, state: string, token:string) => {
   const authorization = `bearer ${token}`;
   const nu = parseInt(`${unitId}`, 10);
-  cy.request({
+  requestUnderUnitLock({
     method: 'PATCH',
     url: `/api/workspaces/${wsId}/units/${unitId}/properties`,
     headers: {
@@ -1777,10 +1778,11 @@ Cypress.Commands.add('patchCommentVisibilityAPI',
   });
 
 // Any request below /api/workspaces, for routes that need nothing but the call itself (#1775)
+// A change of a unit is sent under its edit lock (#2384), see requestUnderUnitLock.
 Cypress.Commands.add('requestWorkspaceAPI',
   (method: string, path: string, token: string, body?: object) => {
     const authorization = `bearer ${token}`;
-    cy.request({
+    requestUnderUnitLock({
       method,
       url: `/api/workspaces/${path}`,
       headers: {

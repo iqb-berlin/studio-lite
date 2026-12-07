@@ -25,7 +25,8 @@
     "duplicate-unit-id": "Unit already exists in the workspace",
     "not-submitted": "No submission to this drop box known, unit cannot be returned",
     "other-group": "The submitting workspace is in another workspace group, unit cannot be returned",
-    "save-error": "Not done: an error occurred while saving"
+    "save-error": "Not done: an error occurred while saving",
+    "locked": "Being edited in another session, not done"
   },
   "unit-upload": {
     "api-error": {
@@ -184,7 +185,8 @@
       "unit-patch-workspace": "Move units - incomplete",
       "unit-copy": "Copy units - incomplete",
       "unit-submit": "Submit units - incomplete",
-      "unit-return-submitted": "Return units - incomplete"
+      "unit-return-submitted": "Return units - incomplete",
+      "unit-delete": "Delete units - incomplete"
     }
   },
   "directives": {
@@ -1283,6 +1285,8 @@
     "link-to-item": "Link to item"
   },
   "comment": {
+    "items-locked": "The items were not assigned: the unit is being edited in another session.",
+    "items-missing": "These items no longer exist; the comment was saved without them: {{items}}",
     "edit": "Edit",
     "reply": "Reply",
     "delete": "Delete",

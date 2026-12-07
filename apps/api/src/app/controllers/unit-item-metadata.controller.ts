@@ -20,6 +20,7 @@ import { ItemUuid } from '../decorators/item-uuid.decorator';
 import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import { ItemInUnitGuard } from '../guards/item-in-unit.guard';
 import { ItemMetadataInItemGuard } from '../guards/item-metadata-in-item.guard';
+import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
 
 /**
  * `workspaces/:workspace_id/units/:unit_id/items/:item_uuid/metadata` -- the metadata rows of one
@@ -59,7 +60,7 @@ export class UnitItemMetadataController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, ItemInUnitGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, ItemInUnitGuard, UnitLockHeldGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiParam({ name: 'unit_id', type: Number })
@@ -79,7 +80,8 @@ export class UnitItemMetadataController {
     UnitInWorkspaceGuard,
     WriteAccessGuard,
     ItemInUnitGuard,
-    ItemMetadataInItemGuard
+    ItemMetadataInItemGuard,
+    UnitLockHeldGuard
   )
   @ApiBearerAuth()
   @ApiTags('item metadata')

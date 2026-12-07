@@ -149,12 +149,44 @@ export class UnitLockService {
       .innerJoin(Unit, 'unit', 'unit.id = lock.unitId')
       .where('unit.workspaceId = :workspaceId', { workspaceId })
       .getMany();
+    return this.counting(locks, sessionId);
+  }
+
+  /**
+   * Refuses a change of the unit unless the session holds its lock (#2384), however long ago the session
+   * was last active: until another session has taken the unit, it is still the holder's.
+   */
+  async requireHeld(unitId: number, sessionId: string): Promise<void> {
+    const lock = await this.unitLockRepository.findOne({ where: { unitId } });
+    if (lock?.sessionId === sessionId) return;
+    throw new UnitLockedException(lock ? await this.toDto(lock, sessionId) : { unitId });
+  }
+
+  /**
+   * Refuses a change of the unit while another active session holds its lock (#2384): for what needs no
+   * lock of its own, since it is done by people who cannot take one, or in passing, as deleting is.
+   */
+  async requireNotHeldByOthers(unitId: number, sessionId: string): Promise<void> {
+    const [lock] = await this.lockedByOthers([unitId], sessionId);
+    if (lock) throw new UnitLockedException(lock);
+  }
+
+  /** The locks of those of the units that other sessions hold and are still active in. */
+  async lockedByOthers(unitIds: number[], sessionId: string): Promise<UnitLockDto[]> {
+    if (!unitIds.length) return [];
+    const locks = await this.unitLockRepository.find({ where: { unitId: In(unitIds) } });
+    return this.counting(locks.filter(lock => lock.sessionId !== sessionId), sessionId);
+  }
+
+  /** Of the locks, those that count -- the session's own and those of active sessions -- with their holders. */
+  private async counting(locks: UnitLock[], sessionId: string): Promise<UnitLockDto[]> {
     if (!locks.length) return [];
     const sessions = await this.userSessionRepository.find({
       where: { sessionId: In(locks.map(lock => lock.sessionId)) }
     });
     const counting = locks.filter(lock => lock.sessionId === sessionId ||
       UnitLockService.isActiveSession(sessions.find(session => session.sessionId === lock.sessionId)));
+    if (!counting.length) return [];
     const users = await this.usersRepository.find({
       where: { id: In([...new Set(counting.map(lock => lock.userId))]) }
     });

@@ -12,7 +12,6 @@ import { DropBox, WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { UnitStoresService } from '../../services/unit-stores.service';
 import { AppService } from '../../../../services/app.service';
-import { ChangeResultService } from '../../../../services/change-result.service';
 import { SelectTargetWorkspaceData } from '../select-target-workspace/select-target-workspace.component';
 
 describe('UnitActionsComponent', () => {
@@ -77,8 +76,7 @@ describe('UnitActionsComponent', () => {
           }
         },
         { provide: WorkspaceBackendService, useValue: backend },
-        { provide: UnitStoresService, useValue: { changed: changed.asReadonly() } },
-        { provide: ChangeResultService, useValue: { show: jest.fn() } }
+        { provide: UnitStoresService, useValue: { changed: changed.asReadonly() } }
       ]
     });
     fixture = TestBed.createComponent(UnitActionsComponent);
@@ -105,7 +103,7 @@ describe('UnitActionsComponent', () => {
       returnSubmittedUnits: jest.fn(() => of({ messages: [] })),
       copyUnits: jest.fn(() => of({ messages: [] })),
       moveUnits: jest.fn(() => of({ messages: [] })),
-      deleteUnits: jest.fn(() => of(true)),
+      deleteUnits: jest.fn(() => of({ messages: [] })),
       // the list is read again after a change
       getUnitGroups: jest.fn(() => of([])),
       getUnitList: jest.fn(() => of([unit]))

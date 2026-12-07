@@ -1,3 +1,5 @@
+import { requestUnderUnitLock } from '../unit-lock-api';
+
 /**
  * Test data helper functions for API tests
  * Contains functions for manipulating test data and fixtures
@@ -13,7 +15,7 @@
  */
 export function deleteTextField(wsId: string, unitId: string): void {
   const authorization = `bearer ${Cypress.expose(`token_${Cypress.expose('username')}`)}`;
-  cy.request({
+  requestUnderUnitLock({
     method: 'PATCH',
     url: `/api/workspaces/${wsId}/units/${unitId}/definition`,
     headers: {
