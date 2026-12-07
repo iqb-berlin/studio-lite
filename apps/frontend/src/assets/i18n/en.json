@@ -1572,6 +1572,38 @@
     "close": "Hide error message",
     "login": "Login"
   },
+  "human-verification": {
+    "title": "Confirm that you are a human",
+    "intro": "Before you continue in this session, please confirm once that a human is working here. Then you carry on where you were.",
+    "failed": "The confirmation did not succeed. Please try again.",
+    "load-failed": "The confirmation could not be loaded. Until then, nothing is loaded or saved.",
+    "reload-needed": "If it still does not succeed, reload the page – anything not yet saved will be lost.",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "refusal-title": "Not carried out",
+    "automation-detected": "The browser is controlled by automation. Only humans may read and enter data here; nothing was loaded or saved.",
+    "not-verified": "It was not confirmed that a human is working here; nothing was loaded or saved. Please try again in a minute.",
+    "close": "Close",
+    "widget": {
+      "ariaLinkLabel": "Visit altcha.org",
+      "cancel": "Cancel",
+      "enterCode": "Enter code",
+      "enterCodeAria": "Enter the code you hear. Press Space to play the audio.",
+      "enterCodeFromImage": "To continue, please enter the code from the image below.",
+      "error": "Verification failed. Please try again later.",
+      "expired": "Verification expired. Please try again.",
+      "footer": "Protected by ALTCHA",
+      "getAudioChallenge": "Play audio challenge",
+      "label": "I am a human",
+      "loading": "Loading...",
+      "reload": "Reload",
+      "verify": "Verify",
+      "verificationRequired": "Verification required!",
+      "verified": "Verified",
+      "verifying": "Verifying...",
+      "waitAlert": "Verifying... please wait."
+    }
+  },
   "print": {
     "stateLabel": "Status",
     "printOptions": "Print options",
