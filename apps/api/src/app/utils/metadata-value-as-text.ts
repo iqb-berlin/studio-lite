@@ -65,22 +65,20 @@ function rawOf(value: MetadataValuesEntry['value']): string | undefined {
 }
 
 /**
- * The term as its vocabulary names it. An older value carries its numbering in the stored text, and the
- * numbering would go with that text (#2362): where the value has no numbering of its own, it takes the
- * vocabulary's, as the form does on saving.
+ * The term as its vocabulary names and numbers it, as the form shows and saves it. The stored numbering is
+ * only a copy: an older value carries it in the stored text, which the label replaces, and a vocabulary may
+ * number its terms anew (#2362).
  */
 function withTerm(
   item: VocabularyValueEntry,
   label: LanguageCodedText[],
   notation: string[] = []
 ): VocabularyValueEntry {
-  // decided on the first, as the display text takes it; imported metadata is not validated
-  const hasNumbering = Array.isArray(item.annotation) && !!item.annotation[0]?.value;
   return {
     ...item,
     label,
-    // the first numbering only, which is what the form shows and saves
-    ...(!hasNumbering && notation.length && { annotation: [{ lang: label[0].lang, value: notation[0] }] })
+    // the first numbering only, and none where the vocabulary has none, as the form does
+    annotation: notation.length ? [{ lang: label[0].lang, value: notation[0] }] : []
   };
 }
 
