@@ -424,7 +424,7 @@ describe('What the reports and the unit list read of the units of a workspace', 
     it('200 positive test: should keep it when the workspaces of the admin in the group are saved', () => {
       const seen = '2026-03-06T10:00:00.000Z';
       readAsAdmin(seen);
-      cy.updateWsByUserAPI(userIds.admin, groupId, [AccessLevel.Admin], [ids.wsId], tokens.admin)
+      cy.updateWsByUserAPI(userIds.admin, groupId, [AccessLevel.Super], [ids.wsId], tokens.admin)
         .its('status').should('equal', 200);
       lastSeenOfAdmin().its('body').should('equal', seen);
     });

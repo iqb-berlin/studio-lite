@@ -1,4 +1,5 @@
-import { AccessLevel, UnitData } from '../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { UnitData } from '../../support/testData';
 import { buildDownloadQuery } from '../../support/api';
 import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
 
@@ -15,7 +16,7 @@ describe('The booklet of an export (#2351)', () => {
   let token = '';
 
   before(() => {
-    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin }).then(base => {
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(base => {
       token = base.token;
       wsId = base.wsId;
     });
