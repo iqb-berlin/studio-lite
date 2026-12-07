@@ -1,5 +1,6 @@
 import { Component, ElementRef, ViewChild } from '@angular/core';
-import { takeUntil } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { Subscription, takeUntil } from 'rxjs';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { toUnitDependencies } from '@studio-lite/shared-code';
 import { ReportedDependencies, UnitDefinitionStore } from '../../classes/unit-definition-store';
@@ -7,6 +8,7 @@ import { RolePipe } from '../../pipes/role.pipe';
 import { VeronaModuleDirective } from '../../../../directives/verona-module.directive';
 import { TrackIframeActivityDirective } from '../../../../directives/track-iframe-activity.directive';
 import { readSpecVersion } from '../../../../utils/spec-version.utils';
+import { whenTrue } from '../../../../utils/when-true.utils';
 
 /**
  * Hosts the EDITOR a unit names and keeps the definition store in step with what it reports.
@@ -23,6 +25,23 @@ import { readSpecVersion } from '../../../../utils/spec-version.utils';
   imports: [MatProgressSpinner, TrackIframeActivityDirective]
 })
 export class UnitEditorComponent extends VeronaModuleDirective {
+  private readonly settingsLoaded$ = toObservable(this.workspaceService.settingsLoaded);
+
+  private pendingStart = Subscription.EMPTY;
+
+  /**
+   * Starts the module once the open workspace's data is in: it carries the user's level, which goes to the
+   * module as its role once, at the start. Started earlier, the module kept the role of a guest or of the
+   * workspace before until a reload (#2379). Every start goes through here, and a later request replaces
+   * one still waiting, so the module is started once. `UnitSchemerComponent` starts the schemer alike.
+   */
+  private startWhenWorkspaceLoaded(): void {
+    this.pendingStart.unsubscribe();
+    this.pendingStart = whenTrue(this.workspaceService.settingsLoaded, this.settingsLoaded$)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.sendUnitDefinition(this.workspaceService.selectedUnit$.getValue()));
+  }
+
   @ViewChild('hostingIframe') hostingIframe!: ElementRef;
   editorApiVersion = 1;
 
@@ -99,7 +118,7 @@ export class UnitEditorComponent extends VeronaModuleDirective {
         } else {
           this.editorApiVersion = 1;
         }
-        this.sendUnitDefinition(this.workspaceService.selectedUnit$.getValue());
+        this.startWhenWorkspaceLoaded();
         break;
 
       case 'voeDefinitionChangedNotification':
@@ -160,7 +179,7 @@ export class UnitEditorComponent extends VeronaModuleDirective {
       .subscribe(editorId => this.showVeronaModule(
         editorId,
         'editor',
-        () => this.sendUnitDefinition(this.workspaceService.selectedUnit$.getValue())
+        () => this.startWhenWorkspaceLoaded()
       ));
   }
 

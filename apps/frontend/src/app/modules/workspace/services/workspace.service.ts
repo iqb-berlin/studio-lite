@@ -74,7 +74,10 @@ export class WorkspaceService {
   readonly units = this.unitListState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
   private readonly userAccessLevelState = signal(AccessLevel.Guest);
-  /** The user's level in the workspace loaded last: set when its data arrives, never reset. */
+  /**
+   * The user's level in the workspace open last. Entering another one sets it to `Guest` until that one's data
+   * has arrived, and leaves it there if it does not; entering the same one again keeps it meanwhile.
+   */
   readonly userAccessLevel = this.userAccessLevelState.asReadonly();
 
   get isWorkspaceGroupAdmin(): boolean {
