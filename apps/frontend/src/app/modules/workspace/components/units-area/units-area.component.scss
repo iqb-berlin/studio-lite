@@ -1,25 +1,46 @@
+// The area does not clip: below a few pixels of width the bar above the list floats over the gutter
+// instead of disappearing (#2382). The list and the menu below it clip themselves.
 .area-container {
   background-color: white;
   height: 100%;
   margin: 0;
-  overflow: hidden;
+  min-width: 0;
+  overflow: visible;
+  position: relative;
+  container: units-area / inline-size;
+}
+
+.save-area {
+  margin: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--primary) 6%, white);
+  // above the gutter's line (z-index 3), which the floating bar overlaps
+  z-index: 4;
 }
 
 .no-access-level-hint {
   color: #333;
-  width: 100%;
-  height: 36px;
-  line-height: 36px;
+  min-height: 36px;
   box-sizing: border-box;
-  padding-left: 15px;
+  padding-left: 11px;
   padding-right: 10px;
 }
 
+// The tab bar of the unit data area beside the list is 48 pixels high; the floating bar starts below it.
+@container units-area (width < 64px) {
+  .save-area {
+    position: absolute;
+    top: 48px;
+    left: 0;
+    width: max-content;
+  }
+}
 
-.save-area {
-  padding-top: 5px;
-  padding-bottom: 6px;
-  z-index: 2;
+@container units-area (width < 208px) {
+  .no-access-level-text {
+    display: none;
+  }
 }
 
 .unit-list {
@@ -31,7 +52,7 @@
 }
 
 .unit-crud-button {
-  flex-basis: 33%;
+  flex-basis: 25%;
   max-width: 200px;
   box-sizing: border-box;
 }

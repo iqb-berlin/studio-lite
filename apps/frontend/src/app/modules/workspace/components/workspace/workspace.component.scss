@@ -31,3 +31,10 @@ mat-button-toggle {
 .active-link {
   color: black;
 }
+
+// The unit list area lets the bar above the list float over the gutter instead of clipping it (#2382);
+// without `min-width: 0` that bar would keep the pane from being dragged narrower than itself.
+.units-pane {
+  overflow: visible;
+  min-width: 0;
+}
