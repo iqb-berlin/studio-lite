@@ -237,6 +237,31 @@ describe('WorkspaceService', () => {
     });
   });
 
+  describe('showUnitAnew', () => {
+    it('should drop what is unsaved and load the unit again', () => {
+      service.selectedUnit$.next(7);
+      const shown: number[] = [];
+      service.selectedUnit$.subscribe(unitId => shown.push(unitId));
+
+      service.showUnitAnew(7);
+
+      expect(unitStores.reset).toHaveBeenCalled();
+      expect(shown).toEqual([7, 7]);
+    });
+
+    // the editing of the unit left ends, and the unit open meanwhile stays as it is
+    it('should leave another unit open meanwhile as it is', () => {
+      service.selectedUnit$.next(8);
+      const shown: number[] = [];
+      service.selectedUnit$.subscribe(unitId => shown.push(unitId));
+
+      service.showUnitAnew(7);
+
+      expect(unitStores.reset).not.toHaveBeenCalled();
+      expect(shown).toEqual([8]);
+    });
+  });
+
   describe('resetUnitList', () => {
     // a computed that derives from the list sees it only through the signal; the list may come after the unit
     it('hands the list it builds out as a signal as well (#1842)', () => {

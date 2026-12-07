@@ -11,6 +11,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitLockService } from '../../services/unit-lock.service';
+import { UnitLockEndService } from '../../services/unit-lock-end.service';
 import { EditUnitButtonComponent } from '../edit-unit-button/edit-unit-button.component';
 import { DeleteUnitButtonComponent } from '../delete-unit-button/delete-unit-button.component';
 import { AddUnitButtonComponent } from '../add-unit-button/add-unit-button.component';
@@ -34,10 +35,15 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
   constructor(
     public workspaceService: WorkspaceService,
     public unitLock: UnitLockService,
+    private unitLockEnd: UnitLockEndService,
     private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
+    // the editing of a unit may end without the user ending it, for as long as the workspace is open (#2386)
+    this.unitLockEnd.watch()
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe();
     this.route.params
       .pipe(
         map(params => {

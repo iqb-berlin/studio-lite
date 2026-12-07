@@ -17,6 +17,7 @@ import { environment } from '../../../../../environments/environment';
 import { UnitsAreaComponent } from './units-area.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitLockService } from '../../services/unit-lock.service';
+import { UnitLockEndService } from '../../services/unit-lock-end.service';
 import { UnitSelectionComponent } from '../unit-selection/unit-selection.component';
 import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
 import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
@@ -35,6 +36,7 @@ describe('UnitsAreaComponent', () => {
     editing: WritableSignal<boolean>;
     locksLoaded: WritableSignal<boolean>;
   };
+  let lockEnds: Subject<void>;
 
   @Component({ selector: 'studio-lite-unit-save-button', template: '', standalone: true })
   class MockUnitSaveButtonComponent {}
@@ -70,6 +72,7 @@ describe('UnitsAreaComponent', () => {
 
   beforeEach(async () => {
     paramsSubject = new BehaviorSubject<Params>({});
+    lockEnds = new Subject<void>();
     unitLockMock = {
       openUnit: jest.fn(() => of(undefined)),
       leaveWorkspace: jest.fn(),
@@ -108,6 +111,10 @@ describe('UnitsAreaComponent', () => {
         {
           provide: UnitLockService,
           useValue: unitLockMock
+        },
+        {
+          provide: UnitLockEndService,
+          useValue: { watch: () => lockEnds }
         },
         {
           provide: 'SERVER_URL',
@@ -159,6 +166,14 @@ describe('UnitsAreaComponent', () => {
     expect(shown).toEqual([0]);
     locks.next();
     expect(shown).toEqual([0, 123]);
+  });
+
+  it('should watch for the end of the editing for as long as the workspace is open (#2386)', () => {
+    expect(lockEnds.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(lockEnds.observed).toBe(false);
   });
 
   // A unit opens for reading; whoever may write starts editing it from the bar (#87).

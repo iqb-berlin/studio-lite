@@ -17,14 +17,13 @@ describe('UnitEditModeComponent', () => {
     unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
   let unitLock: { editing: WritableSignal<boolean>; acquire: jest.Mock; release: jest.Mock };
-  let workspaceService: { selectedUnit$: BehaviorSubject<number>; resetUnitData: jest.Mock };
+  let workspaceService: { selectedUnit$: BehaviorSubject<number>; showUnitAnew: jest.Mock };
   let guard: { canDeactivate: jest.Mock };
   let dialog: { open: jest.Mock };
-  let shown: number[];
 
   beforeEach(async () => {
     unitLock = { editing: signal(false), acquire: jest.fn(), release: jest.fn(() => of(true)) };
-    workspaceService = { selectedUnit$: new BehaviorSubject(7), resetUnitData: jest.fn() };
+    workspaceService = { selectedUnit$: new BehaviorSubject(7), showUnitAnew: jest.fn() };
     guard = { canDeactivate: jest.fn(() => of(true)) };
     dialog = { open: jest.fn() };
     await TestBed.configureTestingModule({
@@ -39,8 +38,6 @@ describe('UnitEditModeComponent', () => {
     fixture = TestBed.createComponent(UnitEditModeComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    shown = [];
-    workspaceService.selectedUnit$.subscribe(unitId => shown.push(unitId));
   });
 
   // Someone may have saved the unit while it was only read: it is shown as the server holds it now.
@@ -50,8 +47,7 @@ describe('UnitEditModeComponent', () => {
     component.startEditing();
 
     expect(unitLock.acquire).toHaveBeenCalledWith(7);
-    expect(workspaceService.resetUnitData).toHaveBeenCalled();
-    expect(shown).toEqual([7, 7]);
+    expect(workspaceService.showUnitAnew).toHaveBeenCalledWith(7);
     expect(dialog.open).not.toHaveBeenCalled();
   });
 
@@ -60,8 +56,11 @@ describe('UnitEditModeComponent', () => {
 
     component.startEditing();
 
-    expect(dialog.open).toHaveBeenCalledWith(UnitLockDialogComponent, expect.objectContaining({ data: holder }));
-    expect(workspaceService.resetUnitData).not.toHaveBeenCalled();
+    expect(dialog.open).toHaveBeenCalledWith(
+      UnitLockDialogComponent,
+      expect.objectContaining({ data: { reason: 'held', lock: holder } })
+    );
+    expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
   });
 
   it('should leave the unit as it is when asking for the lock fails otherwise', () => {
@@ -70,15 +69,14 @@ describe('UnitEditModeComponent', () => {
     component.startEditing();
 
     expect(dialog.open).not.toHaveBeenCalled();
-    expect(workspaceService.resetUnitData).not.toHaveBeenCalled();
+    expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
   });
 
   it('should give the lock back and show the unit anew once unsaved changes are answered', () => {
     component.endEditing();
 
     expect(unitLock.release).toHaveBeenCalledWith(7);
-    expect(workspaceService.resetUnitData).toHaveBeenCalled();
-    expect(shown).toEqual([7, 7]);
+    expect(workspaceService.showUnitAnew).toHaveBeenCalledWith(7);
   });
 
   it('should keep the lock when the question about unsaved changes is cancelled', () => {
@@ -87,6 +85,6 @@ describe('UnitEditModeComponent', () => {
     component.endEditing();
 
     expect(unitLock.release).not.toHaveBeenCalled();
-    expect(workspaceService.resetUnitData).not.toHaveBeenCalled();
+    expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
   });
 });

@@ -11,7 +11,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitLockService } from '../../services/unit-lock.service';
 import { UnitRoutingCanDeactivateGuard } from '../../guards/unit-routing.guard';
-import { UnitLockDialogComponent } from '../unit-lock-dialog/unit-lock-dialog.component';
+import { UnitLockDialogComponent, UnitLockDialogData } from '../unit-lock-dialog/unit-lock-dialog.component';
 
 /**
  * Starts and ends the editing of the open unit (#87). Starting takes the unit's lock; another session
@@ -43,9 +43,10 @@ export class UnitEditModeComponent implements OnDestroy {
         // a failure of another kind is in the error box already
         if (!answer) return;
         if (answer.granted) {
-          this.showUnitAnew(unitId);
+          this.workspaceService.showUnitAnew(unitId);
         } else {
-          this.dialog.open(UnitLockDialogComponent, { width: '400px', data: answer.lock });
+          const data: UnitLockDialogData = { reason: 'held', lock: answer.lock };
+          this.dialog.open(UnitLockDialogComponent, { width: '400px', data });
         }
       });
   }
@@ -58,14 +59,7 @@ export class UnitEditModeComponent implements OnDestroy {
         switchMap(() => this.unitLock.release(unitId)),
         takeUntil(this.ngUnsubscribe)
       )
-      .subscribe(() => this.showUnitAnew(unitId));
-  }
-
-  private showUnitAnew(unitId: number): void {
-    // the unit has been left meanwhile
-    if (this.workspaceService.selectedUnit$.getValue() !== unitId) return;
-    this.workspaceService.resetUnitData();
-    this.workspaceService.selectedUnit$.next(unitId);
+      .subscribe(() => this.workspaceService.showUnitAnew(unitId));
   }
 
   private static asObservable(answer: Observable<boolean> | Promise<boolean> | boolean): Observable<boolean> {

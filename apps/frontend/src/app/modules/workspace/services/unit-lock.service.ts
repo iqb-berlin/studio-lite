@@ -116,6 +116,14 @@ export class UnitLockService {
     );
   }
 
+  /**
+   * Notes that the server refused a change of the unit for its lock (#2386): this session holds it no
+   * longer, and the session named holds it now, if any does.
+   */
+  noteRefused(unitId: number, holder: UnitLockDto | undefined): void {
+    this.replaceLock(unitId, holder);
+  }
+
   /** Leaves the workspace: gives back the lock this session holds in it and forgets the others. */
   leaveWorkspace(): void {
     this.openings += 1;
