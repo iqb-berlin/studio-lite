@@ -262,7 +262,8 @@ export class UnitCheckComponent implements OnInit, OnDestroy {
       .pipe(
         switchMap(unitId => {
           this.sources.set(undefined);
-          return this.load(unitId);
+          // no unit yet: a unit is set only once its locks are known (#2385), and the server knows no unit 0
+          return unitId > 0 ? this.load(unitId) : EMPTY;
         }),
         takeUntil(this.ngUnsubscribe)
       )
@@ -293,7 +294,8 @@ export class UnitCheckComponent implements OnInit, OnDestroy {
         startWith(undefined),
         pairwise(),
         switchMap(([last, query]) => {
-          if (!query) return of(undefined);
+          // no unit yet, as above: asked for unit 0, the server answers 404, shown in the error box (#2385)
+          if (!query || !query.unitId) return of(undefined);
           const known = this.presence();
           // a tab only hidden needs nothing new: what is known of the others still holds
           if (last && known && last.unitId === query.unitId &&
