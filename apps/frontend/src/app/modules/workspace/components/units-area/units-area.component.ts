@@ -2,25 +2,30 @@ import {
   Component, Input, OnDestroy, OnInit
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import {
+  map, Subject, switchMap, takeUntil
+} from 'rxjs';
 import { AsyncPipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { EditUnitButtonComponent } from '../edit-unit-button/edit-unit-button.component';
 import { DeleteUnitButtonComponent } from '../delete-unit-button/delete-unit-button.component';
 import { AddUnitButtonComponent } from '../add-unit-button/add-unit-button.component';
 import { UnitSelectionComponent } from '../unit-selection/unit-selection.component';
 import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
 import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
+import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
 
 @Component({
   selector: 'studio-lite-units-area',
   templateUrl: './units-area.component.html',
   styleUrls: ['./units-area.component.scss'],
-  imports: [UnitSaveButtonComponent, UpdateUnitsButtonComponent, UnitSelectionComponent, AddUnitButtonComponent,
-    DeleteUnitButtonComponent, EditUnitButtonComponent, AsyncPipe, TranslateModule, MatIcon, MatTooltip]
+  imports: [UnitSaveButtonComponent, UnitEditModeComponent, UpdateUnitsButtonComponent, UnitSelectionComponent,
+    AddUnitButtonComponent, DeleteUnitButtonComponent, EditUnitButtonComponent, AsyncPipe, TranslateModule, MatIcon,
+    MatTooltip]
 })
 export class UnitsAreaComponent implements OnInit, OnDestroy {
   @Input() selectedRouterLink!: number;
@@ -28,23 +33,33 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
   private ngUnsubscribe = new Subject<void>();
   constructor(
     public workspaceService: WorkspaceService,
+    public unitLock: UnitLockService,
     private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
     this.route.params
-      .pipe(takeUntil(this.ngUnsubscribe))
-      .subscribe(params => {
+      .pipe(
+        map(params => {
+          const unitParamKey = 'u';
+          const unitParam = params[unitParamKey];
+          const unitParamNum = unitParam ? Number(unitParam) : 0;
+          return Number.isNaN(unitParamNum) ? 0 : unitParamNum;
+        }),
+        // the unit is shown once its locks are known: it opens as the session may change it -- for
+        // editing, if the session still holds its lock after a reload (#87) -- and is loaded once.
+        // The locks of the unit opened last count, not those of one left before they came.
+        switchMap(unitId => this.unitLock.openUnit(unitId).pipe(map(() => unitId))),
+        takeUntil(this.ngUnsubscribe)
+      )
+      .subscribe(unitId => {
         this.workspaceService.resetUnitData();
-        const unitParamKey = 'u';
-        const unitParam = params[unitParamKey];
-        let unitParamNum = unitParam ? Number(unitParam) : 0;
-        if (Number.isNaN(unitParamNum)) unitParamNum = 0;
-        this.workspaceService.selectedUnit$.next(unitParamNum);
+        this.workspaceService.selectedUnit$.next(unitId);
       });
   }
 
   ngOnDestroy(): void {
+    this.unitLock.leaveWorkspace();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }

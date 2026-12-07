@@ -1,5 +1,5 @@
 import { primaryWorkspace, UnitData } from '../../../support/testData';
-import { clickIndexTabWorkspace, selectUnit } from '../../../support/helpers';
+import { clickIndexTabWorkspace, selectUnit, startEditing } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
 /**
@@ -42,15 +42,22 @@ describe('Editor API 5.0 in the editor tab', () => {
     });
   });
 
-  // The role came in lower case, which the editor API 5.0 no longer knows (#2065).
-  it('gives an editor of spec 5.0 the role in capitals', () => {
+  // The role came in lower case, which the editor API 5.0 no longer knows (#2065). A unit opens for
+  // reading, with the role of a commenter, and the editor is started anew with the user's own once
+  // "Bearbeiten" is clicked (#87).
+  it('gives an editor of spec 5.0 the role in capitals, as a commenter until the unit is edited', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(unit.shortname);
     clickIndexTabWorkspace('editor');
     cy.getIFrameBody(editorFrame).within(() => {
       cy.get('#status', { timeout: 30000 }).should('have.text', 'started');
+      cy.get('#role').should('have.text', 'COMMENTER');
+    });
+    startEditing();
+    // asked of the iframe each time, since the one started for reading is replaced
+    cy.get<HTMLIFrameElement>(editorFrame, { timeout: 30000 }).should(frame => {
       // the first user administers the workspace
-      cy.get('#role').should('have.text', 'SUPER');
+      expect(frame[0].contentDocument?.querySelector('#role')?.textContent).to.equal('SUPER');
     });
   });
 
@@ -59,6 +66,7 @@ describe('Editor API 5.0 in the editor tab', () => {
   it('keeps what the unit needs and warns in the preview about what the studio lacks', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(unit.shortname);
+    startEditing();
     clickIndexTabWorkspace('editor');
     cy.getIFrameBody(editorFrame).within(() => {
       cy.get('#status', { timeout: 30000 }).should('have.text', 'started');

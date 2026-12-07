@@ -3,6 +3,7 @@ import {
   clickIndexTabWorkspace,
   selectUnit,
   setModuleWithoutVerification,
+  startEditing,
   waitForSuccess
 } from '../../../support/helpers';
 import { definitionAllElementsUnit, primaryWorkspace } from '../../../support/testData';
@@ -119,6 +120,7 @@ describe('Aspect Editor Elements Creation', () => {
     addUnitPred(definitionAllElementsUnit);
     cy.visitWs(primaryWorkspace);
     selectUnit(definitionAllElementsUnit.shortname);
+    startEditing();
     clickIndexTabWorkspace('editor');
     cy.get('.wait-animation', { timeout: 30000 }).should('not.exist');
     cy.get('iframe.unitHost').should('exist');
@@ -251,6 +253,7 @@ describe('Aspect Coding Scheme (Kodierung)', () => {
   it('opens unit and navigates to coding (schemer) tab', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(definitionAllElementsUnit.shortname);
+    startEditing();
     cy.get('.unit-row.selected').should('contain.text', definitionAllElementsUnit.shortname);
     clickIndexTabWorkspace('schemer');
     cy.get('.wait-animation', { timeout: 30000 }).should('not.exist');
@@ -578,6 +581,7 @@ describe('Unit Preview (Vorschau)', () => {
 
   // #1361: the coding is checked with the unit as it is now, saved or not
   it('checks the coding without asking to save first', () => {
+    startEditing();
     clickIndexTabWorkspace('properties');
     cy.get('textarea[formcontrolname="description"]').type(' ungespeichert');
     cy.get('[data-cy="workspace-unit-save-button"]').should('be.enabled');

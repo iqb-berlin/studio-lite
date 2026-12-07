@@ -1,15 +1,25 @@
 <div class="fx-column-start-stretch area-container">
 
   <div class="fx-row-space-between-center mat-elevation-z3 save-area">
-    @if (workspaceService.userAccessLevel > 1) {
+    <!-- a unit opens for reading; whoever may write edits it with its lock (#87) -->
+    @if (workspaceService.userAccessLevel > 1 && unitLock.editing()) {
       <studio-lite-unit-save-button></studio-lite-unit-save-button>
+      @if (unitLock.locksLoaded()) {
+        <studio-lite-unit-edit-mode></studio-lite-unit-edit-mode>
+      }
     } @else {
+      @let readOnlyLabel = (workspaceService.userAccessLevel > 1 ? 'unit-lock.read-only' : 'access-rights.no-access-level')
+        | translate;
       <div class="no-access-level-hint fx-row-start-center fx-gap-10"
-           [matTooltip]="'access-rights.no-access-level' | translate">
+           [matTooltip]="readOnlyLabel">
         <mat-icon data-cy="units-area-no-access-level-icon">lock</mat-icon>
         <span class="no-access-level-text"
-              data-cy="units-area-no-access-level">{{'access-rights.no-access-level' | translate}}</span>
+              data-cy="units-area-no-access-level">{{ readOnlyLabel }}</span>
       </div>
+      <!-- offered once the locks of the unit opened are known: until then, the bar is that of the unit left -->
+      @if (workspaceService.userAccessLevel > 1 && (workspaceService.selectedUnit$ | async) && unitLock.locksLoaded()) {
+        <studio-lite-unit-edit-mode></studio-lite-unit-edit-mode>
+      }
     }
   </div>
 

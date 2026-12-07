@@ -1,13 +1,14 @@
 import {
-  Component, OnDestroy, OnInit, signal
+  Component, computed, OnDestroy, OnInit, signal
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {
-  combineLatest, map, Subject, switchMap, takeUntil
+  combineLatest, Subject, switchMap, takeUntil
 } from 'rxjs';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -18,6 +19,7 @@ import { ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-
 
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { UnitRichNoteDialogComponent } from '../unit-rich-note-dialog/unit-rich-note-dialog.component';
 import { RichNoteNode, UnitRichNoteNodeComponent } from '../unit-rich-note-node/unit-rich-note-node.component';
 import { findRootTag } from '../../../../utils/rich-note-tags.utils';
@@ -51,7 +53,17 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   notes: UnitRichNoteDto[] = [];
   displayNodes: RichNoteNode[] = [];
   unitItems: UnitItemDto[] = [];
-  canWrite = false;
+  private readonly accessLevel = toSignal(this.workspaceService.userAccessLevel$, { initialValue: 0 });
+  private readonly isGroupAdmin = toSignal(this.workspaceService.isWorkspaceGroupAdmin$, { initialValue: false });
+  /**
+   * Whether the notes may be changed. A note belongs to the unit, and two people changing it overwrite
+   * each other as with its properties: whoever may write edits them with the unit's lock (#87). A group
+   * admin without write access can take no lock and changes them while no other session holds the unit.
+   */
+  readonly canWrite = computed(() => (this.accessLevel() >= 2 ?
+    this.unitLock.editing() :
+    this.isGroupAdmin() && !this.unitLock.heldByOther()));
+
   isLoading = true;
   private readonly notesNotLoadedState = signal(false);
   readonly notesNotLoaded = this.notesNotLoadedState.asReadonly();
@@ -64,19 +76,11 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
     private workspaceBackendService: WorkspaceBackendService,
     private translateService: TranslateService,
     private dialog: MatDialog,
-    private snackBar: MatSnackBar
+    private snackBar: MatSnackBar,
+    private unitLock: UnitLockService
   ) {}
 
   ngOnInit(): void {
-    combineLatest([this.workspaceService.userAccessLevel$, this.workspaceService.isWorkspaceGroupAdmin$])
-      .pipe(
-        takeUntil(this.ngUnsubscribe),
-        map(([level, isAdmin]) => level >= 2 || isAdmin)
-      )
-      .subscribe(canWrite => {
-        this.canWrite = canWrite;
-      });
-
     combineLatest([
       this.workspaceService.selectedUnit$,
       this.workspaceService.richNoteTags$
@@ -163,7 +167,7 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   }
 
   openNoteDialog(note?: UnitRichNoteDto, preSelectedTagId?: string): void {
-    if (!this.canWrite) return;
+    if (!this.canWrite()) return;
 
     let availableTags = this.workspaceService.richNoteTags;
     if (preSelectedTagId) {
@@ -274,7 +278,7 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   }
 
   deleteNote(noteId: number): void {
-    if (!this.canWrite) return;
+    if (!this.canWrite()) return;
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '400px',

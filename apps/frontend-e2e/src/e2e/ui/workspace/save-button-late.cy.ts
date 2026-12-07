@@ -1,4 +1,4 @@
-import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
+import { FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
 
 // The save button appears only once the workspace data has told the user's access level. Opened
@@ -21,6 +21,8 @@ describe('The save button of a unit opened directly', () => {
   });
 
   it('reacts to a change when the workspace data arrives first', () => {
+    // the session edits the unit, as after "Bearbeiten": only then is there a save button (#87)
+    holdUnitLockAPI(wsId, unitId);
     cy.intercept('GET', `/api/workspaces/${wsId}/users/${userId}`).as('loadWorkspace');
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${unitId}/properties`, req => {
       req.continue(res => { res.setDelay(3000); });

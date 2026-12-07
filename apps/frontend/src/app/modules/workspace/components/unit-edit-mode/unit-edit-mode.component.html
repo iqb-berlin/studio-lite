@@ -1,0 +1,23 @@
+@if (unitLock.editing()) {
+  <button mat-button
+          class="bar-button end-button"
+          [attr.aria-label]="'unit-lock.end' | translate"
+          [matTooltip]="'unit-lock.end-tooltip' | translate"
+          matTooltipPosition="above"
+          (click)="endEditing()"
+          data-cy="workspace-unit-end-edit-button">
+    <mat-icon class="bar-icon">edit_off</mat-icon>
+  </button>
+} @else {
+  <button mat-flat-button
+          class="bar-button"
+          color="primary"
+          [attr.aria-label]="'unit-lock.start' | translate"
+          [matTooltip]="'unit-lock.start-tooltip' | translate"
+          matTooltipPosition="above"
+          (click)="startEditing()"
+          data-cy="workspace-unit-edit-button">
+    <mat-icon class="bar-icon">edit</mat-icon>
+    <span class="bar-label">{{ 'unit-lock.start' | translate }}</span>
+  </button>
+}

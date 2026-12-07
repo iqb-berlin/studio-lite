@@ -1,0 +1,17 @@
+<h1 mat-dialog-title>{{ 'unit-lock.held-title' | translate }}</h1>
+
+<mat-dialog-content>
+  <p data-cy="unit-lock-dialog-holder">
+    {{ 'unit-lock.held-by' | translate: {
+      name: lock.userName,
+      since: (lock.acquiredAt | date : i18nService.dateTimeFormat : i18nService.timeZone)
+    } }}
+  </p>
+  <p>{{ 'unit-lock.held-hint' | translate }}</p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-raised-button color="primary" [mat-dialog-close]="true" data-cy="unit-lock-dialog-close">
+    {{ 'unit-lock.ok' | translate }}
+  </button>
+</mat-dialog-actions>

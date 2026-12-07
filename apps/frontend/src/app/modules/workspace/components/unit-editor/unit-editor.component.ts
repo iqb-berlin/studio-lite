@@ -1,4 +1,6 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import {
+  Component, ElementRef, inject, ViewChild
+} from '@angular/core';
 import { takeUntil } from 'rxjs';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { toUnitDependencies } from '@studio-lite/shared-code';
@@ -6,6 +8,7 @@ import { ReportedDependencies, UnitDefinitionStore } from '../../classes/unit-de
 import { RolePipe } from '../../pipes/role.pipe';
 import { VeronaModuleDirective } from '../../../../directives/verona-module.directive';
 import { TrackIframeActivityDirective } from '../../../../directives/track-iframe-activity.directive';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { readSpecVersion } from '../../../../utils/spec-version.utils';
 
 /**
@@ -25,6 +28,9 @@ import { readSpecVersion } from '../../../../utils/spec-version.utils';
 export class UnitEditorComponent extends VeronaModuleDirective {
   @ViewChild('hostingIframe') hostingIframe!: ElementRef;
   editorApiVersion = 1;
+  private readonly unitLock = inject(UnitLockService);
+  // whether the editor running was started for editing; it is started anew when that changes (#87)
+  private startedForEditing: boolean | undefined;
 
   // Editor spec 4.0 dropped definitionReportPolicy together with voeGetDefinitionRequest: the editor
   // always reports the full definition from then on. EditorConfig is additionalProperties: false in
@@ -44,7 +50,7 @@ export class UnitEditorComponent extends VeronaModuleDirective {
   private static readonly ROLE_IN_CAPITALS_FROM = 5;
 
   private role(): string {
-    const role = new RolePipe().transform(this.workspaceService.userAccessLevel);
+    const role = new RolePipe().transform(this.unitLock.unitAccessLevel());
     return this.editorApiVersion >= UnitEditorComponent.ROLE_IN_CAPITALS_FROM ? role.toUpperCase() : role;
   }
 
@@ -104,7 +110,8 @@ export class UnitEditorComponent extends VeronaModuleDirective {
 
       case 'voeDefinitionChangedNotification':
       case 'vo.FromAuthoringModule.ChangedNotification':
-        if (msgData.sessionId === this.sessionId) {
+        // an editor without a role of its own -- spec 1 -- can be changed while the unit is only read (#87)
+        if (msgData.sessionId === this.sessionId && this.unitLock.editing()) {
           if (this.editorApiVersion > 1) {
             if (msgData.unitDefinition) {
               this.unitStores
@@ -137,7 +144,7 @@ export class UnitEditorComponent extends VeronaModuleDirective {
         break;
 
       case 'vo.FromAuthoringModule.DataTransfer':
-        if (msgData.sessionId === this.sessionId) {
+        if (msgData.sessionId === this.sessionId && this.unitLock.editing()) {
           this.unitStores
             .definitionStore()
             ?.setData(msgData.variables, msgData.unitDefinition);
@@ -158,10 +165,21 @@ export class UnitEditorComponent extends VeronaModuleDirective {
     )
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(editorId => this.showVeronaModule(
-        editorId,
+        this.forEditMode(editorId),
         'editor',
         () => this.sendUnitDefinition(this.workspaceService.selectedUnit$.getValue())
       ));
+  }
+
+  /**
+   * The editor is told its role only when it starts: one started for reading is started anew to edit
+   * the unit, and the other way round, rather than trusted to take a new role from the next unit (#87).
+   */
+  private forEditMode(editorId: string): string {
+    const editing = this.unitLock.editing();
+    if (editing !== this.startedForEditing) this.lastVeronaModuleId = '';
+    this.startedForEditing = editing;
+    return editorId;
   }
 
   private onLoadUnitProperties() {

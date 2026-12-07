@@ -16,6 +16,7 @@ import { UnitMetadataComponent } from './unit-metadata.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { UnitStoresService } from '../../services/unit-stores.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { MetadataBackendService } from '../../../metadata/services/metadata-backend.service';
 import { MetadataService } from '../../../metadata/services/metadata.service';
 import { LanguageService } from '../../../../services/language.service';
@@ -99,7 +100,8 @@ describe('UnitMetadataComponent', () => {
         { provide: MetadataBackendService, useValue: { getMetadataProfile: jest.fn(() => of({})) } },
         { provide: MetadataService, useValue: { loadProfileVocabularies: jest.fn().mockResolvedValue(undefined) } },
         { provide: LanguageService, useValue: { active: { code: 'de' } } },
-        { provide: ProfileNamesService, useValue: { labels: signal({}).asReadonly(), request: jest.fn() } }
+        { provide: ProfileNamesService, useValue: { labels: signal({}).asReadonly(), request: jest.fn() } },
+        { provide: UnitLockService, useValue: { editing: signal(true) } }
       ]
     }).overrideComponent(UnitMetadataComponent, {
       remove: { imports: [ProfileFormComponent, ItemsComponent] },

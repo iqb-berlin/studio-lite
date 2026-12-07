@@ -11,7 +11,7 @@
     }
   </select>
 
-  @if (!isTextOnlyView) {
+  @if (!isTextOnlyView && !readonly) {
     <button type="button" mat-icon-button
             matTooltip="{{'metadata.items-read-only-view' | translate}}"
             [matTooltipPosition]="'above'"
@@ -21,7 +21,7 @@
     </button>
   }
 
-  @if (isTextOnlyView) {
+  @if (isTextOnlyView && !readonly) {
     <button type="button" mat-icon-button
             matTooltip="{{'metadata.items-editable-view' | translate}}"
             [matTooltipPosition]="'above'"
@@ -34,7 +34,7 @@
 </div>
 <!-- what the host shows above the items, below the controls it pulls into its header: the profiles (#2235) -->
 <ng-content></ng-content>
-@if (!isTextOnlyView) {
+@if (!isTextOnlyView && !readonly) {
   <div>
     @for (item of items; track item; let i = $index) {
       <div>
@@ -69,7 +69,7 @@
     </button>
   </div>
 }
-@if (isTextOnlyView) {
+@if (isTextOnlyView || readonly) {
   <div>
     <studio-lite-metadata-readonly-items
       [items]="items"

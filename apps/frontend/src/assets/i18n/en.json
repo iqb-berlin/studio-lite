@@ -1691,5 +1691,16 @@
     "description": "Note/description",
     "createdAt": "Created on",
     "changedAt": "Changed on"
+  },
+  "unit-lock": {
+    "start": "Edit",
+    "start-tooltip": "Lock the unit for editing: meanwhile nobody else can change it.",
+    "end": "Stop editing",
+    "end-tooltip": "Release the lock: others can edit the unit afterwards.",
+    "read-only": "Read only",
+    "held-title": "Unit being edited",
+    "held-by": "{{name}} has been editing this unit since {{since}}.",
+    "held-hint": "You can read and comment on the unit. You can edit it as soon as the editing there has ended.",
+    "ok": "OK"
   }
 }

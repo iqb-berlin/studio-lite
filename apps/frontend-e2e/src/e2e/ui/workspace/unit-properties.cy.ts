@@ -11,6 +11,7 @@ import {
   goToWsMenu,
   openUnitProperties,
   selectUnit,
+  startEditing,
   waitForSuccess
 } from '../../../support/helpers';
 import { addState } from '../../../support/helpers/group-admin';
@@ -51,6 +52,7 @@ describe('Unit Properties Panel', () => {
     before(() => {
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit1.shortname);
+      startEditing();
     });
 
     it('save button is disabled when no changes have been made', () => {
@@ -75,6 +77,7 @@ describe('Unit Properties Panel', () => {
     });
 
     it('restores original key', () => {
+      startEditing();
       cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
       cy.get('input[formControlName="key"]').clear().type(propertiesUnits.propUnit1.shortname);
       clickUnitPropertiesSaveButton();
@@ -98,12 +101,14 @@ describe('Unit Properties Panel', () => {
     });
 
     it('clearing description persists empty value after reload', () => {
+      startEditing();
       cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
       cy.get('textarea[formControlName="description"]').clear();
       clickUnitPropertiesSaveButton();
 
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit1.shortname);
+      startEditing();
       cy.get('textarea[formControlName="description"]').should('have.value', '');
     });
   });
@@ -127,6 +132,7 @@ describe('Unit Properties Panel', () => {
     });
 
     it('clearing state (back to empty) persists after reload', () => {
+      startEditing();
       cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
       cy.get('mat-select[formControlName="state"]').click();
       cy.get('mat-option').first().click();
@@ -134,6 +140,7 @@ describe('Unit Properties Panel', () => {
 
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit1.shortname);
+      startEditing();
       cy.get('mat-select[formControlName="state"]')
         .should('not.contain.text', propertiesTestNames.stateName);
     });
@@ -147,6 +154,7 @@ describe('Unit Properties Panel', () => {
     it('creates a new group via the + button and it persists after reload', () => {
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit1.shortname);
+      startEditing();
       cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
 
       cy.get('studio-lite-new-group-button button[mat-icon-button]').click();
@@ -162,6 +170,7 @@ describe('Unit Properties Panel', () => {
 
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit1.shortname);
+      startEditing();
       cy.get('mat-select[formControlName="group"]')
         .should('contain.text', propertiesTestNames.groupName);
     });
@@ -169,6 +178,7 @@ describe('Unit Properties Panel', () => {
     it('can assign another unit to the existing group via dropdown', () => {
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit2.shortname);
+      startEditing();
       cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
 
       cy.get('mat-select[formControlName="group"]').click();
@@ -177,6 +187,7 @@ describe('Unit Properties Panel', () => {
 
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit2.shortname);
+      startEditing();
       cy.get('mat-select[formControlName="group"]')
         .should('contain.text', propertiesTestNames.groupName);
     });
@@ -192,6 +203,7 @@ describe('Unit Properties Panel', () => {
     it('saves via dialog Save button and persists', () => {
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit1.shortname);
+      startEditing();
 
       cy.get('input[formControlName="name"]').clear().type(tempName);
 
@@ -209,6 +221,7 @@ describe('Unit Properties Panel', () => {
 
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit1.shortname);
+      startEditing();
       cy.get('input[formControlName="name"]').should('have.value', tempName);
     });
   });
@@ -222,6 +235,7 @@ describe('Unit Properties Panel', () => {
       const validKey = 'PROP_U1_VALID';
       cy.visitWs(primaryWorkspace);
       openUnitProperties(propertiesUnits.propUnit1.shortname);
+      startEditing();
 
       cy.get('input[formControlName="key"]').clear().type('invalid key!').blur();
       cy.get('mat-error').should('be.visible');
@@ -288,6 +302,7 @@ describe('Unit Properties Panel', () => {
       cy.createUnitAPI(base.wsId, unitNotInstalled, base.token).its('status').should('equal', 201);
       cy.visitWs(primaryWorkspace);
       openUnitProperties(unit.shortname);
+      startEditing();
     });
 
     it('offers the newest version, shows all on request and saves an older one', () => {
@@ -327,6 +342,8 @@ describe('Unit Properties Panel', () => {
       // The form of the unit before stays until this one has loaded, and its modules panel may still be open:
       // reloaded once this unit is shown, the panel is closed. The list is opened once the unit's player is set.
       cy.get('input[formControlName="key"]').should('have.value', unitForSettings.shortname);
+      // only now: until this unit is shown, the bar is that of the unit before, which is edited
+      startEditing();
       cy.reload();
       expandModules();
       cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.1.0');
@@ -357,6 +374,7 @@ describe('Unit Properties Panel', () => {
       openUnitProperties(unitNotInstalled.shortname);
       // as above: reloaded once this unit is shown, with the modules panel closed
       cy.get('input[formControlName="key"]').should('have.value', unitNotInstalled.shortname);
+      startEditing();
       cy.reload();
       expandModules();
       cy.translate(Cypress.expose('locale')).then(json => {

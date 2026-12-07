@@ -5,6 +5,7 @@ import {
 import {
   clickIndexTabWorkspace,
   selectUnit,
+  startEditing,
   openWorkspaceSettingsDialog,
   setRouteVisibility,
   saveWorkspaceSettings,
@@ -43,6 +44,7 @@ describe('Unit Rich Notes', () => {
   it('creates multiple rich notes', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(lightUnit.shortname);
+    startEditing();
     clickIndexTabWorkspace('notes');
     cy.wait('@getRichNotes');
 
@@ -62,6 +64,7 @@ describe('Unit Rich Notes', () => {
   it('creates rich note linked to specific item', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(lightUnit.shortname);
+    startEditing();
     clickIndexTabWorkspace('notes');
     cy.wait('@getRichNotes');
 
@@ -95,6 +98,7 @@ describe('Unit Rich Notes', () => {
   it('deletes a rich note', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(lightUnit.shortname);
+    startEditing();
     clickIndexTabWorkspace('notes');
     cy.wait('@getRichNotes');
 
@@ -134,6 +138,7 @@ describe('Unit Rich Notes', () => {
     cy.intercept('POST', '/api/workspaces/*/units/*/rich-notes').as('addNote');
     cy.visitWs(primaryWorkspace);
     selectUnit(lightUnit.shortname);
+    startEditing();
     clickIndexTabWorkspace('notes');
     cy.wait('@getRichNotes');
 
@@ -219,6 +224,7 @@ describe('Unit Rich Notes', () => {
         .then(shortname => {
           selectUnit(shortname.trim());
           cy.get('.unit-row.selected').should('contain.text', shortname.trim());
+          startEditing();
           clickIndexTabWorkspace('notes');
           cy.wait('@getRichNotes');
           cy.get('.loading-spinner', { timeout: 15000 }).should('not.exist');
@@ -251,6 +257,7 @@ describe('Unit Rich Notes', () => {
       cy.get('mat-cell.mat-column-key').then(keys => {
         const [unit, otherUnit] = [keys.eq(0).text().trim(), keys.eq(1).text().trim()];
         selectUnit(unit);
+        startEditing();
         clickIndexTabWorkspace('notes');
         cy.wait('@getRichNotes');
         createRichNote(text, 0);

@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { SaveOrDiscardComponent } from '../components/save-or-discard/save-or-discard.component';
 import { WorkspaceService } from '../services/workspace.service';
 import { UnitStoresService } from '../services/unit-stores.service';
+import { UnitLockService } from '../services/unit-lock.service';
 import { ConfirmDialogData } from '../models/confirm-dialog.interface';
 
 /**
@@ -14,10 +15,10 @@ import { ConfirmDialogData } from '../models/confirm-dialog.interface';
  * and only lets the navigation through once that is answered. Saving from here reports its outcome,
  * so a failed save keeps the user on the unit rather than dropping the changes silently.
  *
- * Only asked of someone who may write; a reader has nothing to save. A form the studio considers
- * incomplete is offered with a warning rather than refused -- the unit may be saved half-finished,
- * and a key that only breaks the format rules is one that units in use carry (#1842). Saving is
- * refused only as the save button refuses it: for a key that is taken, too long or empty (#2127).
+ * Only asked of the session editing the unit (#87); whoever only reads it has nothing to save. A form
+ * the studio considers incomplete is offered with a warning rather than refused -- the unit may be saved
+ * half-finished, and a key that only breaks the format rules is one that units in use carry (#1842).
+ * Saving is refused only as the save button refuses it: for a key that is taken, too long or empty (#2127).
  */
 @Injectable({
   providedIn: 'root'
@@ -28,11 +29,12 @@ export class UnitRoutingCanDeactivateGuard {
     private snackBar: MatSnackBar,
     public workspaceService: WorkspaceService,
     private unitStores: UnitStoresService,
-    private translateService: TranslateService
+    private translateService: TranslateService,
+    private unitLock: UnitLockService
   ) { }
 
   canDeactivate(): Observable<boolean> | Promise<boolean> | boolean {
-    if (this.unitStores.changed() && this.workspaceService.userAccessLevel > 1) {
+    if (this.unitStores.changed() && this.unitLock.editing()) {
       const isValid = this.workspaceService.isValidFormKey.value;
       const hasWarning = !isValid;
       const content = isValid ?

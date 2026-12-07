@@ -43,6 +43,14 @@
   }
 }
 
+// as the buttons in it, the bar stands one below the other where they do not fit side by side
+@container units-area (width < 104px) {
+  .save-area {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .unit-list {
   overflow: auto;
 }

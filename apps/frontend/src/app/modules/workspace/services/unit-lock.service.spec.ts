@@ -1,0 +1,139 @@
+import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject, of, Subject } from 'rxjs';
+import { createMock, DeepMocked } from '@golevelup/ts-jest';
+import { UnitLockDto } from '@studio-lite-lib/api-dto';
+import { UnitLockService } from './unit-lock.service';
+import { WorkspaceBackendService } from './workspace-backend.service';
+import { WorkspaceService } from './workspace.service';
+
+const lock = (unitId: number, ownSession: boolean): UnitLockDto => ({
+  unitId, userName: ownSession ? 'me' : 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession
+});
+
+describe('UnitLockService', () => {
+  let service: UnitLockService;
+  let backend: DeepMocked<WorkspaceBackendService>;
+  let selectedUnit$: BehaviorSubject<number>;
+  let userAccessLevel$: BehaviorSubject<number>;
+
+  beforeEach(() => {
+    backend = createMock<WorkspaceBackendService>();
+    backend.unlockUnit.mockReturnValue(of(true));
+    selectedUnit$ = new BehaviorSubject(7);
+    userAccessLevel$ = new BehaviorSubject(3);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: WorkspaceBackendService, useValue: backend },
+        { provide: WorkspaceService, useValue: { selectedWorkspaceId: 4, selectedUnit$, userAccessLevel$ } }
+      ]
+    });
+    service = TestBed.inject(UnitLockService);
+  });
+
+  const open = (unitId: number, locks: UnitLockDto[]) => {
+    backend.getUnitLocks.mockReturnValue(of(locks));
+    selectedUnit$.next(unitId);
+    service.openUnit(unitId).subscribe();
+  };
+
+  it('should edit the open unit only while this session holds its lock', () => {
+    open(7, [lock(7, false), lock(8, true)]);
+
+    expect(service.editing()).toBe(false);
+    expect(service.heldByOther()).toEqual(lock(7, false));
+
+    open(8, [lock(7, false), lock(8, true)]);
+
+    expect(service.editing()).toBe(true);
+    expect(service.heldByOther()).toBeUndefined();
+  });
+
+  // The editor and the schemer have no reading mode of their own (#87).
+  it('should show a unit only read with at most the access level of a commenter', () => {
+    open(7, []);
+    expect(service.unitAccessLevel()).toBe(1);
+
+    open(7, [lock(7, true)]);
+    expect(service.unitAccessLevel()).toBe(3);
+
+    userAccessLevel$.next(0);
+    open(7, []);
+    expect(service.unitAccessLevel()).toBe(0);
+  });
+
+  it('should know whether the open unit is edited only once its locks have come', () => {
+    const locks = new Subject<UnitLockDto[]>();
+    backend.getUnitLocks.mockReturnValue(locks);
+
+    service.openUnit(7).subscribe();
+
+    expect(service.locksLoaded()).toBe(false);
+    locks.next([lock(7, true)]);
+    expect(service.locksLoaded()).toBe(true);
+  });
+
+  it('should give back the lock of the unit left, and not list it as held any longer', () => {
+    open(7, [lock(7, true)]);
+
+    open(8, [lock(7, true)]);
+
+    expect(backend.unlockUnit).toHaveBeenCalledWith(4, 7);
+    expect(service.locks()).toEqual([]);
+  });
+
+  it('should count a lock as held once it is granted, and name the holder when it is refused', () => {
+    open(7, []);
+    backend.lockUnit.mockReturnValue(of({ granted: true, lock: lock(7, true) }));
+
+    service.acquire(7).subscribe();
+
+    expect(service.editing()).toBe(true);
+
+    open(8, []);
+    backend.lockUnit.mockReturnValue(of({ granted: false, lock: lock(8, false) }));
+
+    service.acquire(8).subscribe();
+
+    expect(service.editing()).toBe(false);
+    expect(service.heldByOther()?.userName).toBe('kim');
+  });
+
+  it('should give back at once a lock granted after its unit was left', () => {
+    open(7, []);
+    const granted = new Subject<{ granted: boolean; lock: UnitLockDto }>();
+    backend.lockUnit.mockReturnValue(granted);
+    const answers: unknown[] = [];
+    service.acquire(7).subscribe(answer => answers.push(answer));
+
+    open(8, []);
+    granted.next({ granted: true, lock: lock(7, true) });
+
+    expect(backend.unlockUnit).toHaveBeenCalledWith(4, 7);
+    expect(service.locks()).toEqual([]);
+    expect(answers).toEqual([null]);
+  });
+
+  it('should give back only a lock this session holds', () => {
+    open(7, [lock(7, false)]);
+
+    service.release(7).subscribe();
+
+    expect(backend.unlockUnit).not.toHaveBeenCalled();
+
+    open(7, [lock(7, true)]);
+    service.release(7).subscribe();
+
+    expect(backend.unlockUnit).toHaveBeenCalledWith(4, 7);
+    expect(service.editing()).toBe(false);
+  });
+
+  it('should give back the own lock when the workspace is left', () => {
+    open(7, [lock(7, true), lock(8, false)]);
+
+    service.leaveWorkspace();
+
+    expect(backend.unlockUnit).toHaveBeenCalledTimes(1);
+    expect(backend.unlockUnit).toHaveBeenCalledWith(4, 7);
+    expect(service.locks()).toEqual([]);
+  });
+});

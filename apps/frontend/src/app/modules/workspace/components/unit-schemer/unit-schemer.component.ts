@@ -1,4 +1,6 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import {
+  Component, ElementRef, inject, ViewChild
+} from '@angular/core';
 import { takeUntil } from 'rxjs';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { toVariableInfoListV1 } from '@studio-lite/shared-code';
@@ -9,6 +11,7 @@ import {
 import { VeronaModuleDirective } from '../../../../directives/verona-module.directive';
 import { RolePipe } from '../../pipes/role.pipe';
 import { TrackIframeActivityDirective } from '../../../../directives/track-iframe-activity.directive';
+import { UnitLockService } from '../../services/unit-lock.service';
 
 /**
  * Hosts the SCHEMER a unit names -- where the coding scheme is built. It follows the definition
@@ -24,6 +27,9 @@ import { TrackIframeActivityDirective } from '../../../../directives/track-ifram
 })
 export class UnitSchemerComponent extends UnitDefinitionDirective {
   @ViewChild('hostingIframe') hostingIframe!: ElementRef;
+  private readonly unitLock = inject(UnitLockService);
+  // whether the schemer running was started for editing; it is started anew when that changes (#87)
+  private startedForEditing: boolean | undefined;
 
   protected startSubscriptions(): void {
     this.subscribeForPostMessages();
@@ -56,7 +62,8 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
 
       case 'vosSchemeChangedNotification':
         if (msgData.sessionId === this.sessionId) {
-          if (msgData.codingScheme) {
+          // the scheme of a unit only read is not taken, whatever the schemer reports (#87)
+          if (msgData.codingScheme && this.unitLock.editing()) {
             this.unitStores
               .schemeStore()
               ?.setData(msgData.codingScheme, msgData.codingSchemeType);
@@ -109,10 +116,18 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
     )
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(schemerId => this.showVeronaModule(
-        schemerId,
+        this.forEditMode(schemerId),
         'schemer',
         () => this.sendScheme(this.workspaceService.selectedUnit$.getValue())
       ));
+  }
+
+  /** As the editor: started for reading, the schemer is started anew to edit the unit (#87). */
+  private forEditMode(schemerId: string): string {
+    const editing = this.unitLock.editing();
+    if (editing !== this.startedForEditing) this.lastVeronaModuleId = '';
+    this.startedForEditing = editing;
+    return schemerId;
   }
 
   onLoadUnitProperties() {
@@ -131,9 +146,7 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
           sessionId: this.sessionId,
           schemerConfig: {
             definitionReportPolicy: 'eager',
-            role: new RolePipe().transform(
-              this.workspaceService.userAccessLevel
-            ),
+            role: new RolePipe().transform(this.unitLock.unitAccessLevel()),
             directDownloadUrl: this.backendService.getDirectDownloadLink(this.workspaceService.selectedWorkspaceId),
             sharedParameters: this.sharedParameters
           },
