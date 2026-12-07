@@ -50,7 +50,8 @@ describe('Workspace Group Administration', () => {
 
   it('checks that workspace primaryWorkspace is read-only for user', () => {
     cy.contains(primaryWorkspace).click();
-    cy.get('[data-cy="units-area-no-access-level"]').should('exist');
+    // the same place says "Nur lesen" to whoever may write but is not editing (#87)
+    cy.get('[data-cy="units-area-no-access-level"]').should('contain.text', 'Schreibgeschützt');
     cy.get('studio-lite-add-unit-button>button')
       .should('have.attr', 'disabled');
   });

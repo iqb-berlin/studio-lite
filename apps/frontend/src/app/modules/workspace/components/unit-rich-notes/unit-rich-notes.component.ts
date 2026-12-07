@@ -168,7 +168,10 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
 
   openNoteDialog(note?: UnitRichNoteDto, preSelectedTagId?: string): void {
     if (!this.canWrite()) return;
+    this.showNoteDialog(note, preSelectedTagId);
+  }
 
+  private showNoteDialog(note?: UnitRichNoteDto, preSelectedTagId?: string): void {
     let availableTags = this.workspaceService.richNoteTags;
     if (preSelectedTagId) {
       const rootTag = findRootTag(this.workspaceService.richNoteTags, preSelectedTagId);
@@ -252,14 +255,15 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   // The dialog is closed by the time the answer comes. Opened again with what was written, the
   // note is not lost and can be saved once more -- but only over the notes of the unit it was
   // written for: anywhere else a second save would file it there (#2005). The message comes after
-  // the dialog, so that its backdrop does not cover it.
+  // the dialog, so that its backdrop does not cover it. Also when the notes can no longer be changed: a
+  // save refused for the unit's lock has taken that away (#2386), and the text is still to be kept.
   private reopenAfterFailedSave(
     written: UnitRichNoteDto,
     writtenFor: { workspaceId: number, unitId: number },
     preSelectedTagId?: string
   ): void {
     if (this.isShowing(writtenFor)) {
-      this.openNoteDialog(written, preSelectedTagId);
+      this.showNoteDialog(written, preSelectedTagId);
     }
     this.showError('workspace.rich-note-not-saved');
   }

@@ -53,6 +53,15 @@ export class UnitLockService {
   /** Whether this tab edits the open unit: its session holds the unit's lock, and no other tab edits it. */
   readonly editing = computed(() => this.sessionHoldsOpenUnit() && this.tabLocks.held().has(this.unitId()));
 
+  /**
+   * Whether this tab edits the unit shown, and that unit is still the one open (#2385). Once another unit is
+   * being opened, the one shown has been left: its changes were saved or discarded on the way out, even while
+   * its lock is still being given back.
+   */
+  editsShownUnit(): boolean {
+    return this.editing() && this.openedUnitId === this.unitId();
+  }
+
   /** Whether another tab of this browser edits the open unit (#2408): its session holds the lock, this tab does not. */
   readonly editedInOtherTab = computed(() => this.locksLoaded() &&
     this.sessionHoldsOpenUnit() && !this.tabLocks.held().has(this.unitId()));
@@ -158,7 +167,8 @@ export class UnitLockService {
    * Asks for the lock of the unit: first this tab's, then the server's. Granted, it counts as held; refused
    * by the server, the holder is noted; held by another tab, the server is not asked (#2408). A lock granted
    * only after the unit was left is given back at once and answered with null: held unseen, it would keep
-   * everyone else from the unit for as long as this session stays active.
+   * everyone else from the unit for as long as this session stays active. Unless the unit is open again by
+   * then: it is no longer unseen, and the unit may already show it.
    *
    * The request is subscribed here, not by the caller: a caller that goes away with the unit would
    * only cancel the waiting for the answer, not the taking of the lock on the server.
@@ -180,8 +190,15 @@ export class UnitLockService {
       } else {
         this.backendService.lockUnit(workspaceId, unitId).subscribe(serverAnswer => {
           if (opening !== this.openings) {
-            if (serverAnswer?.granted) this.leave(workspaceId, unitId).subscribe();
-            else this.tabLocks.give(unitId);
+            if (serverAnswer?.granted && this.openedUnitId === unitId && this.tabLocks.held().has(unitId)) {
+              // left and opened again meanwhile: it may have opened for editing with this very lock (#2385).
+              // Without this tab's lock, it was given back on leaving, and the server's with it.
+              this.replaceLock(unitId, serverAnswer.lock);
+            } else if (serverAnswer?.granted) {
+              this.leave(workspaceId, unitId).subscribe();
+            } else {
+              this.tabLocks.give(unitId);
+            }
             answer(null);
           } else {
             if (serverAnswer) this.replaceLock(unitId, serverAnswer.lock);

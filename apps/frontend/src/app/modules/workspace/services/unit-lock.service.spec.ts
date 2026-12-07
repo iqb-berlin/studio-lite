@@ -191,6 +191,65 @@ describe('UnitLockService', () => {
     expect(tabLocks.held().has(7)).toBe(false);
   }));
 
+  // #2385: given back, the unit open again would show as edited in another tab, and its changes go unasked
+  it('should keep a lock granted late when its unit was left and opened again meanwhile', fakeAsync(() => {
+    open(7, []);
+    const granted = new Subject<{ granted: boolean; lock: UnitLockDto }>();
+    backend.lockUnit.mockReturnValue(granted);
+    const answers: unknown[] = [];
+    service.acquire(7).subscribe(answer => answers.push(answer));
+    flushMicrotasks();
+
+    open(8, []);
+    // the server has taken the lock, it has not answered yet
+    open(7, [lock(7, true)]);
+    granted.next({ granted: true, lock: lock(7, true) });
+
+    expect(backend.unlockUnit).not.toHaveBeenCalled();
+    expect(service.editing()).toBe(true);
+    expect(service.editedInOtherTab()).toBe(false);
+    expect(answers).toEqual([null]);
+  }));
+
+  // #2385: given back on leaving, the lock is no longer the session's, whatever the late answer says; taken for
+  // its own, the unit open again would show as edited in another tab
+  it('should not count a lock granted late as held once it was given back on leaving', fakeAsync(() => {
+    open(7, []);
+    const granted = new Subject<{ granted: boolean; lock: UnitLockDto }>();
+    backend.lockUnit.mockReturnValue(granted);
+    service.acquire(7).subscribe();
+    flushMicrotasks();
+    // the server names the lock before it has answered
+    backend.getUnitLocks.mockReturnValue(of([lock(7, true)]));
+    service.refreshLocks();
+
+    open(8, []);
+    open(7, []);
+    granted.next({ granted: true, lock: lock(7, true) });
+    flushMicrotasks();
+
+    expect(service.editing()).toBe(false);
+    expect(service.editedInOtherTab()).toBe(false);
+  }));
+
+  // #2385: changes discarded on leaving it would be offered for saving again
+  it('should not count the unit shown as edited once the next one is being opened', fakeAsync(() => {
+    open(7, []);
+    backend.lockUnit.mockReturnValue(of({ granted: true, lock: lock(7, true) }));
+    service.acquire(7).subscribe();
+    flushMicrotasks();
+    expect(service.editsShownUnit()).toBe(true);
+
+    backend.unlockUnit.mockReturnValue(new Subject<boolean>());
+    backend.getUnitLocks.mockReturnValue(of([]));
+    // the unit shown changes only once the lock of the one left is given back
+    service.openUnit(8).subscribe();
+    flushMicrotasks();
+
+    expect(service.editing()).toBe(true);
+    expect(service.editsShownUnit()).toBe(false);
+  }));
+
   it('should give back only a lock this session holds', fakeAsync(() => {
     open(7, [lock(7, false)]);
 

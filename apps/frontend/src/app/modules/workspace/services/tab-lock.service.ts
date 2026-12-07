@@ -7,7 +7,8 @@ import { Injectable, signal } from '@angular/core';
  * back when the tab is closed, reloaded or crashes.
  *
  * Browsers offer these locks only in a secure context. An installation served over plain HTTP has none:
- * there every tab gets every lock it asks for, and the tabs edit side by side, as before.
+ * there every tab gets every lock it asks for, and a tab that leaves a unit gives back its lock even while
+ * another tab edits it -- as before, when that tab could no longer save either.
  */
 @Injectable({
   providedIn: 'root'
@@ -41,9 +42,10 @@ export class TabLockService {
   }
 
   /**
-   * Which of the units another tab holds. If the browser cannot tell, all of them: a lock given back by
+   * Which of the units another tab holds. If the browser's answer fails, all of them: a lock given back by
    * mistake would keep the tab that edits the unit from saving it, while one kept by mistake is only
-   * given back later.
+   * given back later. Without the browser's locks, none: no tab can tell what another edits, and one kept
+   * for an unknown tab would stay until the session ends.
    */
   heldElsewhere(unitIds: number[]): Promise<ReadonlySet<number>> {
     const others = unitIds.filter(unitId => !this.giveBacks.has(unitId));

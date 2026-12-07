@@ -36,6 +36,8 @@ describe('The save button of a unit opened directly', () => {
   });
 
   it('reacts to a change when the unit properties arrive first', () => {
+    // taken again for this test: run alone, it would not have the lock of the test before
+    holdUnitLockAPI(wsId, unitId);
     cy.visit(`/#/a/${wsId}/${unitId}/properties`);
     cy.get('[data-cy="workspace-unit-save-button"]').should('exist');
     // the properties need two requests in a row (module list, properties), so the workspace data

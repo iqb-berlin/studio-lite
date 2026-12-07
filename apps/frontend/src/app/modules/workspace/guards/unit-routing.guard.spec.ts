@@ -1,7 +1,6 @@
 import {
   BehaviorSubject, firstValueFrom, Observable, of
 } from 'rxjs';
-import { signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -33,7 +32,7 @@ describe('UnitRoutingCanDeactivateGuard', () => {
     saveUnitData: jest.Mock<Promise<boolean>, []>;
   };
   let unitStores: DeepMocked<UnitStoresService>;
-  const unitLock = { editing: signal(true) };
+  const unitLock = { editsShownUnit: jest.fn<boolean, []>() };
   let translateService: { instant: jest.Mock<string, [string]> };
 
   const createDialogRef = (result: DialogResult): DialogRefLike => ({
@@ -65,7 +64,7 @@ describe('UnitRoutingCanDeactivateGuard', () => {
     snackBar = {
       open: jest.fn()
     };
-    unitLock.editing.set(true);
+    unitLock.editsShownUnit.mockReturnValue(true);
     workspaceService = {
       isValidFormKey: new BehaviorSubject<boolean>(true),
       unitKeyRefused: jest.fn(() => false),
@@ -94,9 +93,9 @@ describe('UnitRoutingCanDeactivateGuard', () => {
     expect(confirmDialog.open).not.toHaveBeenCalled();
   });
 
-  // whoever only reads the unit has nothing to save (#87)
-  it('allows navigation when the unit is only read', async () => {
-    unitLock.editing.set(false);
+  // whoever only reads the unit has nothing to save (#87); a unit left already has nothing left (#2385)
+  it('allows navigation when the unit is only read, or already left for the next one', async () => {
+    unitLock.editsShownUnit.mockReturnValue(false);
 
     await expect(getResult()).resolves.toBe(true);
     expect(confirmDialog.open).not.toHaveBeenCalled();
