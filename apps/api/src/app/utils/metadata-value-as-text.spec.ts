@@ -238,7 +238,8 @@ describe('ensureValueAsText', () => {
         p1: {
           e1: {
             label: [de('Art der Daten'), en('Type of data')],
-            terms: { 'dt/1': [de('Kompetenzdaten'), en('Skills data')] }
+            terms: { 'dt/1': [de('Kompetenzdaten'), en('Skills data')] },
+            notations: { 'dt/1': ['1'] }
           }
         }
       });
@@ -317,10 +318,30 @@ describe('ensureValueAsText', () => {
         expect(entry.valueAsText).toEqual([de('Leitidee Zahl'), en('Number')]);
       });
 
-      it('is the value\'s own where it has one', () => {
+      // the stored numbering is a copy, and the vocabulary may have numbered its terms anew
+      it('is the vocabulary\'s where the value carries another', () => {
         const entry = entryOf({ id: 'li/1', label: [de('Leitidee Zahl')], annotation: [de('2')] });
 
-        expect(entry.valueAsText).toEqual([de('2 Leitidee Zahl'), en('2 Number')]);
+        expect(entry.valueAsText).toEqual([de('1 Leitidee Zahl'), en('1 Number')]);
+        expect((entry.value as VocabularyValueEntry[])[0].annotation).toEqual([de('1')]);
+      });
+
+      it('is none where the vocabulary has none', () => {
+        const entry = ensureValueAsText({
+          profiles: [{
+            profileId: 'p1',
+            entries: [{
+              id: 'e1',
+              label: [de('Leitidee')],
+              value: [{ id: 'li/1', label: [de('Leitidee Zahl')], annotation: [de('2')] }]
+            }]
+          }]
+        } as unknown as UnitMetadataValues, {}, {
+          p1: { e1: { terms: { 'li/1': [de('Leitidee Zahl')] } } }
+        }).profiles[0].entries[0];
+
+        expect(entry.valueAsText).toEqual([de('Leitidee Zahl')]);
+        expect((entry.value as VocabularyValueEntry[])[0].annotation).toEqual([]);
       });
 
       // as the form takes and saves only the first
