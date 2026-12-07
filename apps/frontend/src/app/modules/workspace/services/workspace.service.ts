@@ -34,6 +34,15 @@ export interface DropBox {
   name: string;
 }
 
+/** The user and the workspace whose rights the service holds. */
+export interface RightsHolder {
+  userId: number;
+  workspaceId: number;
+}
+
+/** No one's: the service holds no rights from a workspace's data. */
+export const NO_RIGHTS_HOLDER: RightsHolder = { userId: 0, workspaceId: 0 };
+
 /**
  * The state of the workspace currently open: which unit is selected, what the user may do in it,
  * and what happens to the selected unit as a whole -- loading it, letting go of it, saving it.
@@ -75,10 +84,14 @@ export class WorkspaceService {
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
   private readonly userAccessLevelState = signal(AccessLevel.Guest);
   /**
-   * The user's level in the workspace open last. Entering another one sets it to `Guest` until that one's data
-   * has arrived, and leaves it there if it does not; entering the same one again keeps it meanwhile.
+   * The user's level in the workspace open last. Entering another one, or the same one as another user, sets it
+   * to `Guest` until that one's data has arrived, and leaves it there if it does not; the same user entering
+   * the same workspace again keeps it meanwhile.
    */
   readonly userAccessLevel = this.userAccessLevelState.asReadonly();
+  private readonly rightsHeldForState = signal<RightsHolder>(NO_RIGHTS_HOLDER);
+  /** Whose rights in which workspace `userAccessLevel` and `isWorkspaceGroupAdmin` hold; 0 for none. */
+  readonly rightsHeldFor = this.rightsHeldForState.asReadonly();
 
   get isWorkspaceGroupAdmin(): boolean {
     return this._isWorkspaceGroupAdmin.getValue();
@@ -152,6 +165,10 @@ export class WorkspaceService {
   /** Marks the settings as the workspace's stored ones, or as the defaults it is entered with. */
   setSettingsLoaded(loaded: boolean): void {
     this.settingsLoadedState.set(loaded);
+  }
+
+  setRightsHeldFor(holder: RightsHolder): void {
+    this.rightsHeldForState.set(holder);
   }
 
   setUserAccessLevel(level: AccessLevel): void {

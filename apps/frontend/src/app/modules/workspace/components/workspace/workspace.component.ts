@@ -13,7 +13,7 @@ import { AccessLevel, compareText } from '@studio-lite/shared-code';
 import { ModuleService } from '../../../../services/module.service';
 import { AppService } from '../../../../services/app.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
-import { WorkspaceService } from '../../services/workspace.service';
+import { NO_RIGHTS_HOLDER, WorkspaceService } from '../../services/workspace.service';
 import { UnitDataAreaComponent } from '../unit-data-area/unit-data-area.component';
 import { UnitsAreaComponent } from '../units-area/units-area.component';
 import { SplitterPaneComponent } from '../../../splitter/components/splitter-pane/splitter-pane.component';
@@ -84,13 +84,15 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     this.workspaceService.resetUnitList([]);
     const workspaceKey = 'ws';
     const workspaceId = Number(this.route.snapshot.params[workspaceKey]);
-    if (workspaceId !== this.workspaceService.selectedWorkspaceId) {
-      // the rights in the workspace before stood until this one's had arrived, and for good if they did not
-      // (#2379); the same workspace, entered again from one of its units, keeps them meanwhile
+    this.userId = this.appService.authData.userId;
+    const held = this.workspaceService.rightsHeldFor();
+    if (held.workspaceId !== workspaceId || held.userId !== this.userId) {
+      // the rights in the workspace before, or of the user logged out before, stood until this one's had
+      // arrived, and for good if they did not (#2379); the same user entering the same workspace again from
+      // one of its units keeps them meanwhile
       this.forgetRights();
     }
     this.workspaceService.selectedWorkspaceId = workspaceId;
-    this.userId = this.appService.authData.userId;
     if (this.userId === 0) {
       this.appService.authDataChanged
         .pipe(
@@ -174,6 +176,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     this.workspaceService.setUserAccessLevel(workspace.userAccessLevel);
     this.workspaceService.isWorkspaceGroupAdmin =
       this.appService.isWorkspaceGroupAdmin(this.workspaceService.selectedWorkspaceId);
+    this.workspaceService.setRightsHeldFor({
+      userId: this.appService.authData.userId, workspaceId: this.workspaceService.selectedWorkspaceId
+    });
     // stored or not, the settings are now the workspace's own, not the defaults it was entered with
     this.workspaceService.setSettingsLoaded(true);
     this.workspaceService.setWorkspaceGroupStates();
@@ -192,5 +197,6 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   private forgetRights(): void {
     this.workspaceService.setUserAccessLevel(AccessLevel.Guest);
     this.workspaceService.isWorkspaceGroupAdmin = false;
+    this.workspaceService.setRightsHeldFor(NO_RIGHTS_HOLDER);
   }
 }
