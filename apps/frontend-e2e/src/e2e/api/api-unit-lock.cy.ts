@@ -215,5 +215,41 @@ describe('The edit lock of a unit', () => {
       giveLockBack('second').its('status').should('equal', 200);
       deleteItem().its('status').should('equal', 200);
     });
+
+    it('should leave the unit another session edits in its group, and name it', () => {
+      takeLock('second').its('status').should('equal', 201);
+      cy.patchUnitsGroupNameAPI(ids.wsId, 'Block 2384', [ids.unitId], ids.adminToken).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body).to.deep.equal({
+          source: 'unit-group', messages: [{ objectKey: unit.shortname, messageKey: 'unit-patch.locked' }]
+        });
+      });
+      cy.getUnitsByWsAPI(ids.wsId, ids.adminToken).then(resp => {
+        expect(resp.status).to.equal(200);
+        const row = (resp.body as { id: number, groupName: string }[]).find(one => one.id === Number(ids.unitId));
+        expect(row?.groupName || '').to.equal('');
+      });
+    });
+  });
+
+  // Last, as it takes the write access away. Its holder could no longer give the lock back, and as long as
+  // their session stayed active, nobody else could take it (#2384).
+  describe('once its holder may no longer write', () => {
+    it('should be free', () => {
+      const userIds = { admin: '', holder: '', commenter: '' };
+      cy.getUserIdAPI(ids.adminToken).then(resp => { userIds.admin = String(resp.body.userId); });
+      cy.getUserIdAPI(sessions.second.accessToken).then(resp => { userIds.holder = String(resp.body.userId); });
+      cy.getUserIdAPI(sessions.commenter.accessToken).then(resp => { userIds.commenter = String(resp.body.userId); });
+      listLocks('commenter').its('body').should('have.length', 1);
+      cy.then(() => cy.setUsersOfWsAPI(ids.wsId, [
+        { id: userIds.admin, access: AccessLevel.Super },
+        { id: userIds.holder, access: AccessLevel.Commenter },
+        { id: userIds.commenter, access: AccessLevel.Commenter }
+      ], ids.adminToken).its('status').should('equal', 200));
+      listLocks('commenter').then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body).to.deep.equal([]);
+      });
+    });
   });
 });

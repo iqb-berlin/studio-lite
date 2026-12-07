@@ -56,11 +56,12 @@ export class WorkspaceUnitLockController {
   @ApiForbiddenResponse({ description: 'No write privileges in the workspace.' })
   @ApiTags('workspace unit lock')
   async acquire(
+    @Param('workspace_id', ParseIntPipe) workspaceId: number,
     @Param('unit_id', ParseIntPipe) unitId: number,
     @UserId() userId: number,
     @SessionId() sessionId: string
   ): Promise<UnitLockDto> {
-    return this.unitLockService.acquire(unitId, userId, sessionId);
+    return this.unitLockService.acquire(unitId, userId, sessionId, workspaceId);
   }
 
   /** Gives the session's lock of the unit back. Does nothing when the session holds none. */

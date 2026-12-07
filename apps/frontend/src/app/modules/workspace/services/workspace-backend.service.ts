@@ -467,12 +467,13 @@ export class WorkspaceBackendService {
       .pipe(succeeded());
   }
 
-  setGroupUnits(workspaceId: number, groupName: string, units: number[]): Observable<boolean> {
+  /** Puts the units into the group; the report names those another session is editing, which keep theirs (#2384). */
+  setGroupUnits(workspaceId: number, groupName: string, units: number[]): Observable<RequestReportDto | false> {
     return this.http
-      .patch(
+      .patch<RequestReportDto>(
         `${this.serverUrl}workspaces/${workspaceId}/units/group-name`,
         { name: groupName, ids: units })
-      .pipe(succeeded());
+      .pipe(catchError(() => of(false as const)));
   }
 
   getCodingReport(workspaceId: number): Observable<CodingReportDto[]> {

@@ -30,7 +30,13 @@ jestEsm.unstable_mockModule('bcrypt', () => ({
   compareSync: jest.fn()
 }));
 
+// Which locks go is the util's own test; here only that the service asks it, and for which workspace.
+jestEsm.unstable_mockModule('../utils/locks-without-write-access', () => ({
+  removeLocksWithoutWriteAccess: jest.fn()
+}));
+
 const bcrypt = await import('bcrypt');
+const { removeLocksWithoutWriteAccess } = await import('../utils/locks-without-write-access');
 const { UsersService: UsersServiceClass } = await import('./users.service');
 
 describe('UsersService', () => {
@@ -598,6 +604,17 @@ describe('UsersService', () => {
       });
       expect(mockUnitUserService.deleteUnitUsers).toHaveBeenCalledWith([1], [2]);
       expect(mockUnitUserService.addUnitUsers).toHaveBeenCalledWith([1], [1, 3]);
+    });
+
+    // #2384: a lock of someone who may no longer write would stay until their session ends
+    it('should have the locks of those who may no longer write removed, after the new access is saved', async () => {
+      jest.spyOn(workspaceUsersRepository, 'find').mockResolvedValue([]);
+
+      await service.setUsersByWorkspace(4, [{ id: 1, accessLevel: 1 }]);
+
+      expect(removeLocksWithoutWriteAccess).toHaveBeenCalledWith(workspaceUsersRepository.manager, [4]);
+      expect((removeLocksWithoutWriteAccess as jest.Mock).mock.invocationCallOrder[0])
+        .toBeGreaterThan((workspaceUsersRepository.save as jest.Mock).mock.invocationCallOrder[0]);
     });
   });
 

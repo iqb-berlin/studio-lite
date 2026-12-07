@@ -2,7 +2,9 @@ import {
   HttpException, Injectable, NotFoundException, UnauthorizedException
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, QueryFailedError, Repository } from 'typeorm';
+import {
+  EntityManager, In, QueryFailedError, Repository
+} from 'typeorm';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { SESSION_ENDED_MESSAGE } from '@studio-lite/shared-code';
 import { UnitLock } from '../entities/unit-lock.entity';
@@ -39,6 +41,8 @@ export class UnitLockService {
     private userSessionRepository: Repository<UserSession>,
     @InjectRepository(User)
     private usersRepository: Repository<User>,
+    @InjectRepository(Unit)
+    private unitsRepository: Repository<Unit>,
     private usersService: UsersService
   ) {}
 
@@ -52,12 +56,20 @@ export class UnitLockService {
    *
    * A second round covers a race lost to a session that gave the unit back at once: the unit is free
    * again, and the asking session is not to be told otherwise.
+   *
+   * A unit moved out of the workspace since the guards let the request in is not taken: a move holds the
+   * unit, and a lock asked for meanwhile is written after it. Its holder could not give it back from here.
    */
-  async acquire(unitId: number, userId: number, sessionId: string): Promise<UnitLockDto> {
+  async acquire(unitId: number, userId: number, sessionId: string, workspaceId: number): Promise<UnitLockDto> {
     await this.usersService.updateLastActivity(userId, sessionId);
     const lock = await this.takeOrRead(unitId, userId, sessionId) ??
       await this.takeOrRead(unitId, userId, sessionId);
     if (!lock) throw new NotFoundException(`Unit ${unitId} has no lock`);
+    // before the holder is named: moved meanwhile, the unit is gone from here, whoever edits it there
+    if (!(await this.unitsRepository.exists({ where: { id: unitId, workspaceId } }))) {
+      if (lock.sessionId === sessionId) await this.release(unitId, sessionId);
+      throw new NotFoundException(`Unit ${unitId} not found`);
+    }
     if (lock.sessionId !== sessionId) {
       throw new UnitLockedException(await this.toDto(lock, sessionId));
     }
@@ -143,13 +155,13 @@ export class UnitLockService {
    * that are still active. A lock whose holder has been inactive too long is left out, since anyone
    * may take it.
    */
-  async listForWorkspace(workspaceId: number, sessionId: string): Promise<UnitLockDto[]> {
-    const locks = await this.unitLockRepository
+  async listForWorkspace(workspaceId: number, sessionId: string, manager?: EntityManager): Promise<UnitLockDto[]> {
+    const locks = await this.repositoriesOf(manager).locks
       .createQueryBuilder('lock')
       .innerJoin(Unit, 'unit', 'unit.id = lock.unitId')
       .where('unit.workspaceId = :workspaceId', { workspaceId })
       .getMany();
-    return this.counting(locks, sessionId);
+    return this.counting(locks, sessionId, manager);
   }
 
   /**
@@ -171,26 +183,44 @@ export class UnitLockService {
     if (lock) throw new UnitLockedException(lock);
   }
 
-  /** The locks of those of the units that other sessions hold and are still active in. */
-  async lockedByOthers(unitIds: number[], sessionId: string): Promise<UnitLockDto[]> {
+  /**
+   * The locks of those of the units that other sessions hold and are still active in. Asked within a
+   * transaction, with its manager (as `listForWorkspace`): a connection of its own, taken while the transaction
+   * holds one, could leave every connection of the pool waiting for another (#2384).
+   */
+  async lockedByOthers(unitIds: number[], sessionId: string, manager?: EntityManager): Promise<UnitLockDto[]> {
     if (!unitIds.length) return [];
-    const locks = await this.unitLockRepository.find({ where: { unitId: In(unitIds) } });
-    return this.counting(locks.filter(lock => lock.sessionId !== sessionId), sessionId);
+    const locks = await this.repositoriesOf(manager).locks.find({ where: { unitId: In(unitIds) } });
+    return this.counting(locks.filter(lock => lock.sessionId !== sessionId), sessionId, manager);
   }
 
   /** Of the locks, those that count -- the session's own and those of active sessions -- with their holders. */
-  private async counting(locks: UnitLock[], sessionId: string): Promise<UnitLockDto[]> {
+  private async counting(locks: UnitLock[], sessionId: string, manager?: EntityManager): Promise<UnitLockDto[]> {
     if (!locks.length) return [];
-    const sessions = await this.userSessionRepository.find({
+    const repositories = this.repositoriesOf(manager);
+    const sessions = await repositories.sessions.find({
       where: { sessionId: In(locks.map(lock => lock.sessionId)) }
     });
     const counting = locks.filter(lock => lock.sessionId === sessionId ||
       UnitLockService.isActiveSession(sessions.find(session => session.sessionId === lock.sessionId)));
     if (!counting.length) return [];
-    const users = await this.usersRepository.find({
+    const users = await repositories.users.find({
       where: { id: In([...new Set(counting.map(lock => lock.userId))]) }
     });
     return counting.map(lock => UnitLockService.dto(lock, sessionId, users.find(user => user.id === lock.userId)));
+  }
+
+  /** Those of the transaction, if there is one; otherwise the service's own. */
+  private repositoriesOf(manager?: EntityManager) {
+    return manager ? {
+      locks: manager.getRepository(UnitLock),
+      sessions: manager.getRepository(UserSession),
+      users: manager.getRepository(User)
+    } : {
+      locks: this.unitLockRepository,
+      sessions: this.userSessionRepository,
+      users: this.usersRepository
+    };
   }
 
   private async isActive(lock: UnitLock): Promise<boolean> {

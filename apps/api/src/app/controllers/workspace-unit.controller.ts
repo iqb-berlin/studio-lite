@@ -497,12 +497,15 @@ export class WorkspaceUnitController {
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiTags('workspace unit')
-  @ApiOkResponse({ description: 'Unit group name changed' })
+  @ApiOkResponse({
+    type: RequestReportDto,
+    description: 'Unit group name changed. Units another session is editing keep their group, and are named.'
+  })
   async patchUnitsGroup(
     @WorkspaceId() workspaceId: number,
     @Body() body: NewNameDto,
     @SessionId() sessionId: string
-  ) {
+  ): Promise<RequestReportDto> {
     return this.unitService
       .patchUnitGroup(workspaceId, body.name, body.ids, sessionId);
   }
