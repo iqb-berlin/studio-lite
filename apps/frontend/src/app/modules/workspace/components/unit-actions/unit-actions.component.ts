@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   Component, computed, inject, OnDestroy
 } from '@angular/core';
@@ -73,7 +74,7 @@ export class UnitActionsComponent extends RequestMessageDirective implements OnD
   private readonly changeResult = inject(ChangeResultService);
   private readonly appService = inject(AppService);
 
-  private readonly accessLevel = toSignal(this.workspaceService.userAccessLevel$, { initialValue: 0 });
+  private readonly accessLevel = toSignal(this.workspaceService.userAccessLevel$, { initialValue: AccessLevel.Guest });
   private readonly unitId = toSignal(this.workspaceService.selectedUnit$, { initialValue: 0 });
   // the workspaces of the user may arrive after the card, when the page is opened on a unit
   private readonly authData = toSignal(this.appService.authDataChanged, { initialValue: this.appService.authData });
@@ -89,8 +90,8 @@ export class UnitActionsComponent extends RequestMessageDirective implements OnD
   readonly unit = computed(() => Object.values(this.workspaceService.units()).flat()
     .find(unit => unit.id === this.unitId()));
 
-  readonly canSubmit = computed(() => this.accessLevel() > 0);
-  readonly canDelete = computed(() => this.accessLevel() > 3);
+  readonly canSubmit = computed(() => this.accessLevel() >= AccessLevel.Commenter);
+  readonly canDelete = computed(() => this.accessLevel() >= AccessLevel.Super);
   readonly canCopy = computed(() => this.targets().length > 0);
   readonly canMove = computed(() => this.canDelete() && this.canCopy());
   readonly shown = computed(() => this.canSubmit() || this.canCopy() || this.canDelete());

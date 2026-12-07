@@ -1,7 +1,8 @@
 /// <reference types="cypress" />
 declare namespace Cypress {
+  import { AccessLevel } from '@studio-lite/shared-code';
   import {
-    UnitData, GroupData, WsData, AccessLevel
+    UnitData, GroupData, WsData
   } from 'support/testData';
   import {
     UserData, WsSettings, CommentData, AccessUser, ReviewData, MyData

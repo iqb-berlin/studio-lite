@@ -63,6 +63,7 @@ export {
   withChosenResourcePackage
 } from './lib/resource-package-versions';
 export { UiLanguage, UI_LANGUAGES, DEFAULT_UI_LANGUAGE } from './lib/ui-languages';
+export { AccessLevel } from './lib/access-level';
 export {
   hasCodingScheme, parseDerivedCodings, derivedVariableId, schemeWithVariables
 } from './lib/coding-scheme';

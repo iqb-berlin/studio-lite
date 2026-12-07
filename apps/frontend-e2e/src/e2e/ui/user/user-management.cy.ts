@@ -1,4 +1,5 @@
-import { AccessLevel, standardUser, UserData } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { standardUser, UserData } from '../../../support/testData';
 import {
   changePassword,
   clearUserFilter,

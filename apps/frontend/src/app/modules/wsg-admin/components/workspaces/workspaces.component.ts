@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef,
   MatHeaderRow, MatRowDef, MatRow
@@ -36,7 +37,7 @@ import { IsSelectedIdPipe } from '../../../../pipes/is-selected-id.pipe';
 import { WorkspaceMenuComponent } from '../workspace-menu/workspace-menu.component';
 import { WorkspaceUserToCheckCollection } from '../../models/workspace-users-to-check-collection.class';
 import { WorkspaceUserChecked } from '../../models/workspace-user-checked.class';
-import { ACCESS_LEVELS } from '../../models/access-levels';
+import { ACCESS_LEVELS, OfferedAccessLevel } from '../../models/access-levels';
 import { RolesHeaderComponent } from '../roles-header/roles-header.component';
 import { DropBoxNamePipe, dropBoxName } from '../../pipes/drop-box-name.pipe';
 import { OrderedHiddenRoutesPipe } from '../../../../pipes/ordered-hidden-routes.pipe';
@@ -126,17 +127,17 @@ export class WorkspacesComponent implements OnInit, OnDestroy {
         });
   }
 
-  onRoleChange(user: WorkspaceUserChecked, level: number): void {
+  onRoleChange(user: WorkspaceUserChecked, level: OfferedAccessLevel): void {
     if (!this.selectedWorkspaceId || this.isLoadingAccessRights || this.accessRightsNotLoaded()) return;
     user.accessLevel = level;
     user.isChecked = true;
     this.workspaceUsers.updateHasChanged();
   }
 
-  onRoleClick(user: WorkspaceUserChecked, level: number): void {
+  onRoleClick(user: WorkspaceUserChecked, level: OfferedAccessLevel): void {
     if (!this.selectedWorkspaceId || this.isLoadingAccessRights || this.accessRightsNotLoaded()) return;
     if (user.isChecked && user.accessLevel === level) {
-      user.accessLevel = 0;
+      user.accessLevel = AccessLevel.Guest;
       user.isChecked = false;
       this.workspaceUsers.updateHasChanged();
     }

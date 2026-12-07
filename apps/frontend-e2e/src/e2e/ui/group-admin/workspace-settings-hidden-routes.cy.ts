@@ -1,4 +1,5 @@
-import { baseGroup, primaryWorkspace, AccessLevel } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { baseGroup, primaryWorkspace } from '../../../support/testData';
 
 import {
   clickIndexTabWsgAdmin,
@@ -22,7 +23,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
   let base: GroupAdminBase;
 
   before(() => {
-    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin }).then(created => {
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(created => {
       base = created;
     });
   });

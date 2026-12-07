@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import { Injectable } from '@angular/core';
 import { from, Observable, of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
@@ -32,7 +33,7 @@ export class UnitRoutingCanDeactivateGuard {
   ) { }
 
   canDeactivate(): Observable<boolean> | Promise<boolean> | boolean {
-    if (this.unitStores.changed() && this.workspaceService.userAccessLevel > 1) {
+    if (this.unitStores.changed() && this.workspaceService.userAccessLevel >= AccessLevel.Developer) {
       const isValid = this.workspaceService.isValidFormKey.value;
       const hasWarning = !isValid;
       const content = isValid ?

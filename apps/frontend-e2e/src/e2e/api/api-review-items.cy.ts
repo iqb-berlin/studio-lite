@@ -1,4 +1,5 @@
-import { AccessLevel, ReviewData, UnitData } from '../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import { ReviewData, UnitData } from '../../support/testData';
 import { createGroupAdminBaseAPI } from '../../support/helpers/test-base';
 
 // What a review shows of a unit besides the unit itself: its items, with their metadata only if the
@@ -23,7 +24,7 @@ describe('Items and comment votes in a review', () => {
   const comment = (body: string) => ({ body, userName: 'Admin' });
 
   before(() => {
-    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin }).then(base => {
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(base => {
       adminToken = base.token;
       ids.wsId = base.wsId;
     });

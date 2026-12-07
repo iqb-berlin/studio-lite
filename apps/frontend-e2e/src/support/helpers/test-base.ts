@@ -6,8 +6,8 @@
  */
 
 import type { RequestReportDto, VeronaModuleInListDto } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel,
   AccessUser,
   baseGroup,
   modules,
@@ -82,7 +82,7 @@ export function createTestBaseAPI(
             cy.createWsAPI(String(group.body), { id: '', name }, token).then(ws => {
               expect(ws.status, name).to.equal(201);
               cy.setUsersOfWsAPI(String(ws.body), [
-                { id: firstUserId, access: AccessLevel.Admin },
+                { id: firstUserId, access: AccessLevel.Super },
                 { id: standardUserId, access: AccessLevel.Developer }
               ], token).its('status').should('equal', 200);
               if (name !== primaryWorkspace) return;
@@ -133,7 +133,7 @@ export interface GroupAdminBase {
  * @param zip - a zip of units in the fixtures, imported into the primary workspace
  * @example
  * createGroupAdminBaseAPI({ users: [{ user: standardUser }, { user: secondaryUser }] });
- * createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Admin })
+ * createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super })
  *   .then(base => cy.createUnitAPI(base.wsId, unit, base.token));
  */
 export function createGroupAdminBaseAPI(

@@ -1,6 +1,7 @@
 import {
   Column, Entity, JoinColumn, OneToOne, PrimaryColumn
 } from 'typeorm';
+import { AccessLevel } from '@studio-lite/shared-code';
 import Workspace from './workspace.entity';
 
 /**
@@ -21,9 +22,10 @@ class WorkspaceUser {
   userId: number;
 
   @Column({
-    name: 'access_level'
+    name: 'access_level',
+    type: 'integer'
   })
-  accessLevel: number = 0; // default
+  accessLevel: AccessLevel = AccessLevel.Guest;
 
   @OneToOne(() => Workspace)
   @JoinColumn({

@@ -1,11 +1,11 @@
 // @ts-check
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="../../global.d.ts" />
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   UserData,
   GroupData,
   WsData,
-  AccessLevel,
   UnitData,
   AccessUser,
   CommentData,

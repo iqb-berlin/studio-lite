@@ -15,7 +15,7 @@ import {
   RenameGroupNameDto
 } from '@studio-lite-lib/api-dto';
 import {
-  byText, compareText, profileIdsMatch, toW3idProfileId
+  AccessLevel, byText, compareText, profileIdsMatch, toW3idProfileId
 } from '@studio-lite/shared-code';
 import Workspace from '../entities/workspace.entity';
 import WorkspaceUser from '../entities/workspace-user.entity';
@@ -96,7 +96,7 @@ export class WorkspaceService {
       userAccessLevel:
         validWorkspaces.find(
           validWorkspace => validWorkspace.id === workspace.id
-        )?.accessLevel || 0,
+        )?.accessLevel || AccessLevel.Guest,
       groupId: workspace.groupId,
       dropBoxId: workspace.dropBoxId,
       settings: workspace.settings,

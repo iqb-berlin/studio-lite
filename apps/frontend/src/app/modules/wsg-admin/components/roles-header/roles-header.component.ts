@@ -6,6 +6,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { RolesMatrixComponent } from '../roles-matrix/roles-matrix.component';
+import { ACCESS_LEVEL_ICONS, ACCESS_LEVELS } from '../../models/access-levels';
 
 @Component({
   selector: 'studio-lite-roles-header',
@@ -14,6 +15,9 @@ import { RolesMatrixComponent } from '../roles-matrix/roles-matrix.component';
   styleUrl: './roles-header.component.scss'
 })
 export class RolesHeaderComponent {
+  readonly accessLevels = ACCESS_LEVELS;
+  readonly accessLevelIcons = ACCESS_LEVEL_ICONS;
+
   constructor(private roleMatrixDialog: MatDialog) {}
 
   showRolesMatrix() {

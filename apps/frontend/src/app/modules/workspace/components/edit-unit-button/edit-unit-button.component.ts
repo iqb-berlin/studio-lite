@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import { format } from 'date-fns';
 import { saveAs } from 'file-saver-es';
@@ -58,6 +59,8 @@ import { SelectUnitComponent, SelectUnitData } from '../select-unit/select-unit.
     TranslateModule]
 })
 export class EditUnitButtonComponent extends RequestMessageDirective {
+  /** The ladder, for the template's thresholds. */
+  protected readonly AccessLevel = AccessLevel;
   ngUnsubscribe: Subject<void> = new Subject<void>();
   constructor(
     public workspaceService: WorkspaceService,

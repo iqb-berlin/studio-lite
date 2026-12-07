@@ -1,5 +1,5 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
-  AccessLevel,
   CommentData
 } from '../../support/testData';
 import {
@@ -533,8 +533,8 @@ describe('Comments API tests', () => {
       cy.setUsersOfWsAPI(
         Cypress.expose(ws2.id),
         [
-          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Admin },
-          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Admin }
+          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Super },
+          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Super }
         ],
         Cypress.expose(`token_${Cypress.expose('username')}`)
       ).then(resp => {
@@ -563,8 +563,8 @@ describe('Comments API tests', () => {
       cy.setUsersOfWsAPI(
         Cypress.expose(ws2.id),
         [
-          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Admin },
-          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Admin },
+          { id: Cypress.expose(`id_${Cypress.expose('username')}`), access: AccessLevel.Super },
+          { id: Cypress.expose(`id_${userGroupAdmin.username}`), access: AccessLevel.Super },
           { id: Cypress.expose(`id_${user3.username}`), access: AccessLevel.Developer }
         ],
         Cypress.expose(`token_${Cypress.expose('username')}`)

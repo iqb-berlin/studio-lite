@@ -16,7 +16,7 @@ import {
   UserWorkspaceAccessDto,
   WorkspaceUserInListDto
 } from '@studio-lite-lib/api-dto';
-import { byText } from '@studio-lite/shared-code';
+import { AccessLevel, byText } from '@studio-lite/shared-code';
 import User from '../entities/user.entity';
 import WorkspaceUser from '../entities/workspace-user.entity';
 import { AdminUserNotFoundException } from '../exceptions/admin-user-not-found.exception';
@@ -95,7 +95,8 @@ export class UsersService {
         returnUsers.push(<WorkspaceUserInListDto>{
           id: user.id,
           name: user.name,
-          workspaceAccessLevel: validUsers.find(validUser => validUser.id === user.id)?.accessLevel || 0,
+          workspaceAccessLevel:
+            validUsers.find(validUser => validUser.id === user.id)?.accessLevel || AccessLevel.Guest,
           isAdmin: user.isAdmin,
           description: user.description,
           displayName: UnitService.getUserDisplayName(user),
