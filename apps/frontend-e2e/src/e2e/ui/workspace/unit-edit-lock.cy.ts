@@ -1,0 +1,252 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+import { standardUser } from '../../../support/testData';
+import {
+  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout, selectUnit, startEditing
+} from '../../../support/helpers';
+import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
+
+// A unit opens for reading. Whoever may write starts editing it from the bar above the unit list and
+// holds its lock meanwhile; another session holding the unit is named in a dialog (#87, #2385). The
+// editing ends without the user ending it after 30 minutes without input, or when the server refuses a
+// change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
+// for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
+// Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408).
+// The API itself -- who may take a lock, 423, release -- is checked in e2e/api/api-unit-lock.
+describe('Editing a unit', () => {
+  // one unit each for the tests that leave it held by another session
+  const units = ['EDIT1', 'EDIT2', 'EDIT3', 'EDIT4', 'EDIT5'];
+  let wsId = '';
+  let unitId = '';
+  let lostUnitId = '';
+  let expiredUnitId = '';
+  let markedUnitId = '';
+  let polledUnitId = '';
+  // gives back the lock the spec holds as another tab of the browser would
+  let releaseOtherTab: (() => void) | undefined;
+
+  const openUnit = (id = unitId) => {
+    cy.intercept('GET', `/api/workspaces/${wsId}/units/${id}/properties`).as('loadProps');
+    cy.visit(`/#/a/${wsId}/${id}/properties`);
+    cy.wait('@loadProps', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
+  };
+  const description = () => cy.get('textarea[formcontrolname="description"]');
+  const browserToken = () => cy.window().then(win => win.localStorage.getItem('id_token') || '');
+  const locksOfTheWorkspace = () => browserToken()
+    .then(token => cy.requestWorkspaceAPI('GET', `${wsId}/units/locks`, token));
+  const lockForAnotherSession = (id: string) => {
+    cy.loginAPI(standardUser.username, standardUser.password).then(session => {
+      expect(session.status, 'login of the other session').to.equal(201);
+      cy.requestWorkspaceAPI('POST', `${wsId}/units/${id}/lock`, session.body.accessToken)
+        .its('status').should('equal', 201);
+    });
+  };
+
+  before(() => {
+    createGroupAdminBaseAPI({
+      users: [{ user: standardUser, access: AccessLevel.Developer }],
+      firstUserAccess: AccessLevel.Super
+    }).then(base => {
+      wsId = base.wsId;
+      const ids: string[] = [];
+      units.forEach(shortname => {
+        cy.createUnitAPI(base.wsId, { shortname, name: shortname, group: '' }, base.token).then(created => {
+          expect(created.status, shortname).to.equal(201);
+          ids.push(String(created.body));
+        });
+      });
+      cy.then(() => {
+        [unitId, lostUnitId, expiredUnitId, markedUnitId, polledUnitId] = ids;
+      });
+    });
+  });
+
+  beforeEach(() => {
+    logout();
+    login(Cypress.expose('username'), Cypress.expose('password'));
+  });
+
+  afterEach(() => {
+    releaseOtherTab?.();
+    releaseOtherTab = undefined;
+  });
+
+  it('opens the unit for reading, and for editing once "Bearbeiten" is clicked, until it is ended', () => {
+    openUnit();
+    cy.get('[data-cy="units-area-no-access-level"]').should('contain.text', 'Nur lesen');
+    description().should('be.disabled');
+    cy.get('[data-cy="workspace-unit-save-button"]').should('not.exist');
+
+    startEditing();
+    description().should('be.enabled').type('geändert');
+    cy.intercept('PATCH', `/api/workspaces/${wsId}/units/${unitId}/properties`).as('saveProps');
+    cy.get('[data-cy="workspace-unit-save-button"]').click();
+    cy.wait('@saveProps').its('response.statusCode').should('equal', 200);
+
+    cy.intercept('DELETE', `/api/workspaces/${wsId}/units/${unitId}/lock`).as('unlock');
+    cy.get('[data-cy="workspace-unit-end-edit-button"]').click();
+    cy.wait('@unlock').its('response.statusCode').should('equal', 200);
+    description().should('be.disabled').and('have.value', 'geändert');
+    cy.get('[data-cy="workspace-unit-edit-button"]').should('exist');
+    locksOfTheWorkspace().its('body').should('deep.equal', []);
+  });
+
+  it('opens for editing again after a reload while the session still holds the lock', () => {
+    openUnit();
+    startEditing();
+
+    cy.reload();
+
+    cy.get('[data-cy="workspace-unit-end-edit-button"]').should('exist');
+    description().should('be.enabled');
+  });
+
+  // Which tab edits a unit, the tabs tell each other through the browser's locks, under a name they agree on:
+  // the spec holds one, as another tab would. Browsers have these locks only in a secure context, which the
+  // studio served over plain HTTP -- as by `make dev-test-e2e` -- is not; there the tabs edit side by side.
+  (window.isSecureContext ? it : it.skip)(
+    'opens a unit another tab edits for reading, and keeps its lock when this tab moves on',
+    () => {
+      holdUnitLockAPI(wsId, unitId);
+      cy.then(() => new Cypress.Promise<void>(held => {
+        navigator.locks.request(`studio-lite-unit-${unitId}`, () => new Promise<void>(release => {
+          releaseOtherTab = release;
+          held();
+        }));
+      }));
+      openUnit();
+
+      cy.get('[data-cy="units-area-no-access-level"]').should('contain.text', 'In anderem Tab');
+      description().should('be.disabled');
+      cy.get('[data-cy="workspace-unit-edit-button"]').click();
+      cy.get('[data-cy="unit-lock-dialog-text"]').first()
+        .should('contain.text', 'Sie bearbeiten diese Aufgabe bereits in einem anderen Tab.');
+      cy.get('[data-cy="unit-lock-dialog-close"]').click();
+
+      // given back, the other tab could no longer save the unit
+      cy.intercept('DELETE', `/api/workspaces/${wsId}/units/*/lock`, cy.spy().as('unlock'));
+      cy.intercept('GET', `/api/workspaces/${wsId}/units/${lostUnitId}/properties`).as('loadNextProps');
+      selectUnit('EDIT2');
+      cy.wait('@loadNextProps');
+      cy.get('.logo a').click();
+      cy.get('studio-lite-units-area').should('not.exist');
+      locksOfTheWorkspace().its('body')
+        .should('have.length', 1)
+        .its(0)
+        .should('include', { unitId: Number(unitId), ownSession: true });
+      cy.get('@unlock').should('not.have.been.called');
+
+      cy.then(() => releaseOtherTab?.());
+      openUnit();
+      cy.get('[data-cy="workspace-unit-end-edit-button"]').should('exist');
+      description().should('be.enabled');
+    }
+  );
+
+  it('names the session that edits the unit, and stays readable', () => {
+    lockForAnotherSession(unitId);
+    openUnit();
+
+    cy.get('[data-cy="workspace-unit-edit-button"]').click();
+
+    cy.get('[data-cy="unit-lock-dialog-holder"]').should('contain.text', standardUser.username);
+    cy.get('[data-cy="unit-lock-dialog-close"]').click();
+    description().should('be.disabled');
+    cy.get('[data-cy="workspace-unit-save-button"]').should('not.exist');
+  });
+
+  // Another session may take the unit once this one has been inactive for 30 minutes, after the computer
+  // slept, say: here, this session gives the lock back unseen, and another one takes it.
+  it('names who edits the unit now when a change can no longer be saved, and shows the unit as stored', () => {
+    openUnit(lostUnitId);
+    startEditing();
+    description().type('verloren');
+    browserToken().then(token => cy.requestWorkspaceAPI('DELETE', `${wsId}/units/${lostUnitId}/lock`, token))
+      .its('status').should('equal', 200);
+    lockForAnotherSession(lostUnitId);
+    cy.intercept('PATCH', `/api/workspaces/${wsId}/units/${lostUnitId}/properties`).as('saveProps');
+
+    cy.get('[data-cy="workspace-unit-save-button"]').click();
+
+    cy.wait('@saveProps').its('response.statusCode').should('equal', 423);
+    cy.get('[data-cy="unit-lock-dialog-holder"]').should('contain.text', standardUser.username);
+    cy.get('[data-cy="unit-lock-dialog-text"]').should('contain.text', 'nicht mehr gespeichert');
+    cy.get('.error-container').should('not.exist');
+    cy.get('[data-cy="unit-lock-dialog-close"]').click();
+    description().should('be.disabled').and('have.value', '');
+    cy.get('[data-cy="workspace-unit-save-button"]').should('not.exist');
+  });
+
+  it('ends the editing after 30 minutes without input, saving what is unsaved, and says so', () => {
+    openUnit(expiredUnitId);
+    startEditing();
+    description().type('gespeichert');
+    cy.intercept('PATCH', `/api/workspaces/${wsId}/units/${expiredUnitId}/properties`).as('saveProps');
+    cy.intercept('DELETE', `/api/workspaces/${wsId}/units/${expiredUnitId}/lock`).as('unlock');
+
+    // only the date moves on: the timers of the page run as they do, and the session turns passive
+    cy.clock(Date.now(), ['Date']).tick(31 * 60 * 1000);
+
+    cy.wait('@saveProps').its('response.statusCode').should('equal', 200);
+    cy.wait('@unlock').its('response.statusCode').should('equal', 200);
+    cy.get('[data-cy="unit-lock-dialog-text"]').should('contain.text', 'Ihre Änderungen sind gespeichert');
+    cy.get('[data-cy="unit-lock-dialog-close"]').click();
+    description().should('be.disabled').and('have.value', 'gespeichert');
+    cy.get('[data-cy="workspace-unit-edit-button"]').should('exist');
+    locksOfTheWorkspace().its('body')
+      .should((locks: { unitId: number }[]) => {
+        expect(locks.map(lock => lock.unitId)).not.to.include(Number(expiredUnitId));
+      });
+  });
+
+  // The list asks every minute, and at once when the tab is shown again: that is the way taken here, as a held
+  // clock trips the timers of rxjs. The minute itself is checked in unit-lock.service.spec.
+  it('marks a unit in the list once another session edits it, and unmarks it once it is given back', () => {
+    const showTabAgain = () => cy.document().then(doc => {
+      ['hidden', 'visible'].forEach(state => {
+        Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
+        doc.dispatchEvent(new Event('visibilitychange'));
+      });
+    });
+    openUnit();
+    const lockInTheList = () => cy.contains('studio-lite-unit-table mat-row', 'EDIT5')
+      .find('[data-cy="unit-table-lock"]');
+    lockInTheList().should('not.exist');
+
+    cy.loginAPI(standardUser.username, standardUser.password).then(session => {
+      expect(session.status, 'login of the other session').to.equal(201);
+      const token = session.body.accessToken;
+      cy.requestWorkspaceAPI('POST', `${wsId}/units/${polledUnitId}/lock`, token)
+        .its('status').should('equal', 201);
+      showTabAgain();
+      lockInTheList().should('exist');
+
+      cy.requestWorkspaceAPI('DELETE', `${wsId}/units/${polledUnitId}/lock`, token)
+        .its('status').should('equal', 200);
+      showTabAgain();
+      lockInTheList().should('not.exist');
+    });
+  });
+
+  it('marks a unit another session edits in the lists, and keeps it out of a deletion and its items', () => {
+    lockForAnotherSession(markedUnitId);
+    openUnit(markedUnitId);
+
+    cy.contains('studio-lite-unit-table mat-row', 'EDIT3')
+      .find('[data-cy="unit-table-lock"]').should('not.exist');
+    cy.contains('studio-lite-unit-table mat-row', 'EDIT4')
+      .find('[data-cy="unit-table-lock"]').trigger('mouseenter');
+    cy.get('.mat-mdc-tooltip').should('contain.text', standardUser.username);
+
+    // a comment can be written, but not linked to items: the server refuses that while the unit is held
+    clickIndexTabWorkspace('comments');
+    cy.get('[data-cy="comment-editor-link-to-item"]').should('contain.text', 'Aufgabe wird bearbeitet');
+
+    cy.get('[data-cy="workspace-delete-unit-button"]').click();
+    cy.contains('studio-lite-select-unit-list mat-row', 'EDIT4')
+      .find('[data-cy="workspace-select-unit-list-lock"]').should('exist');
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-EDIT4"] input').should('be.disabled');
+    cy.get('[data-cy="selection-scope-toggle-all"]').click();
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-EDIT3"] input').should('be.checked');
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-EDIT4"] input').should('not.be.checked');
+  });
+});

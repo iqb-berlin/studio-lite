@@ -1,6 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { CommentData } from '../../../support/testData';
-import { addFirstUser, FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
+import { addFirstUser, FIRST_WORKSPACE_REQUEST_TIMEOUT, startEditing } from '../../../support/helpers';
 
 // A new item gets its uuid from the server when the unit is saved. Until #1830 the frontend did not
 // take it over: the next save in the same view sent the item as a new one, the server deleted it and
@@ -43,6 +43,7 @@ describe('An item saved a second time in the same view', () => {
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${unitId}/metadata`).as('loadMetadata');
     cy.visit(`/#/a/${wsId}/${unitId}/metadata`);
     cy.wait('@loadMetadata', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
+    startEditing();
 
     cy.get('.add-item-button').click();
     cy.translate(Cypress.expose('locale')).then(json => {

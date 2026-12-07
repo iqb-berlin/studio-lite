@@ -10,6 +10,7 @@ import {
   goToWsMenu,
   importExercise,
   selectUnit,
+  startEditing,
   waitForSuccess
 } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
@@ -60,6 +61,7 @@ describe('Variable and Item Metadata Coherence', () => {
   it('creates item 01 and assigns variable text-field_1', () => {
     cy.visitWs(mathArea);
     selectUnit('MA_01');
+    startEditing();
     clickIndexTabWorkspace('metadata');
     goToItem('01');
     assignVariableToItem('text-field_1');
@@ -92,6 +94,7 @@ describe('Variable and Item Metadata Coherence', () => {
   it('unassigns variable from item', () => {
     cy.visitWs(mathArea);
     selectUnit('MA_01');
+    startEditing();
     clickIndexTabWorkspace('metadata');
     goToItem('03');
     assignVariableToItem('');
@@ -101,6 +104,7 @@ describe('Variable and Item Metadata Coherence', () => {
   it('removes variable from item properties', () => {
     cy.visitWs(mathArea);
     selectUnit('MA_01');
+    startEditing();
     clickIndexTabWorkspace('metadata');
     goToItem('03');
     cy.translate(Cypress.expose('locale')).then(json => {
@@ -150,6 +154,7 @@ describe('Variable and Item Metadata Coherence', () => {
   it('excludes unassigned variable from preview', () => {
     cy.visitWs(mathArea);
     selectUnit('MA_01');
+    startEditing();
     clickIndexTabWorkspace('metadata');
     goToItem('03');
     assignVariableToItem('');

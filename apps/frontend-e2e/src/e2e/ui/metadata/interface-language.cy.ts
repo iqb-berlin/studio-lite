@@ -1,5 +1,5 @@
 import { AccessLevel } from '@studio-lite/shared-code';
-import { addFirstUser, FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
+import { addFirstUser, FIRST_WORKSPACE_REQUEST_TIMEOUT, startEditing } from '../../../support/helpers';
 
 // The metadata form shows a profile and its vocabularies in the language of the interface where they
 // bring it, and saves a chosen term in every language its vocabulary has. Until #2204 the studio
@@ -49,6 +49,7 @@ describe('The metadata form in the English interface', () => {
     // another path than the start page, so that the page loads anew rather than only its hash changing
     cy.visit(`/index.html#/en/a/${wsId}/${unitId}/metadata`);
     cy.wait('@loadMetadata', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
+    startEditing();
 
     // the field name stays German: the profile brings no other
     cy.contains('mat-form-field', 'Art der Daten').find('input').click();

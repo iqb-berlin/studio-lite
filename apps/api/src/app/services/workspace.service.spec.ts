@@ -9,7 +9,9 @@ import {
   CodingReportDto, CreateWorkspaceDto, UsersWorkspaceInListDto,
   WorkspaceSettingsDto, RenameGroupNameDto, UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
-import { WorkspaceService } from './workspace.service';
+// `unstable_mockModule` is missing from the global `jest` object's type (see users.service.spec.ts).
+import { jest as jestEsm } from '@jest/globals';
+import type { WorkspaceService } from './workspace.service';
 import { CodingReportClass } from '../classes/coding-report.class';
 import Workspace from '../entities/workspace.entity';
 import WorkspaceUser from '../entities/workspace-user.entity';
@@ -25,6 +27,14 @@ import { AdminWorkspaceNotFoundException } from '../exceptions/admin-workspace-n
 import { GroupAdminUnprocessableWorkspaceException } from '../exceptions/group-admin-unprocessable-workspace.exception';
 import { SettingService } from './setting.service';
 import UnitRichNote from '../entities/unit-rich-note.entity';
+
+// Which locks go is the util's own test; here only that the service asks it, and for which workspaces.
+jestEsm.unstable_mockModule('../utils/locks-without-write-access', () => ({
+  removeLocksWithoutWriteAccess: jest.fn()
+}));
+
+const { removeLocksWithoutWriteAccess } = await import('../utils/locks-without-write-access');
+const { WorkspaceService: WorkspaceServiceClass } = await import('./workspace.service');
 
 describe('WorkspaceService', () => {
   let service: WorkspaceService;
@@ -56,7 +66,7 @@ describe('WorkspaceService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        WorkspaceService,
+        WorkspaceServiceClass,
         { provide: getRepositoryToken(Workspace), useValue: workspaceRepository },
         { provide: getRepositoryToken(WorkspaceUser), useValue: workspaceUsersRepository },
         { provide: getRepositoryToken(WorkspaceGroup), useValue: workspaceGroupRepository },
@@ -71,7 +81,7 @@ describe('WorkspaceService', () => {
       ]
     }).compile();
 
-    service = module.get<WorkspaceService>(WorkspaceService);
+    service = module.get<WorkspaceService>(WorkspaceServiceClass);
     workspaceRepository = module.get<Repository<Workspace>>(getRepositoryToken(Workspace));
     workspaceUsersRepository = module.get<Repository<WorkspaceUser>>(getRepositoryToken(WorkspaceUser));
     workspaceGroupRepository = module.get<Repository<WorkspaceGroup>>(getRepositoryToken(WorkspaceGroup));
@@ -155,6 +165,20 @@ describe('WorkspaceService', () => {
       expect(saveRow).toHaveBeenCalledWith({ userId: 7, workspaceId: 1, accessLevel: 1 });
       expect(saveRow).toHaveBeenCalledWith({ userId: 7, workspaceId: 4, accessLevel: 3 });
       expect(unitUserService.addUnitUsers).toHaveBeenCalledWith([1, 4], [7]);
+    });
+
+    // #2384: in every workspace of the group, the user may have lost the right to write
+    it('should have the locks of the group\'s workspaces checked, after the new access is saved', async () => {
+      (workspaceRepository.find as jest.Mock).mockResolvedValue([{ id: 1 }, { id: 4 }, { id: 5 }]);
+
+      await service.setWorkspacesByUser(7, 2, [{ id: 1, accessLevel: 1 }]);
+
+      expect(workspaceRepository.find).toHaveBeenCalledWith({ where: { groupId: 2 }, select: { id: true } });
+      const [usedManager, workspaceIds] = (removeLocksWithoutWriteAccess as jest.Mock).mock.calls[0];
+      expect(usedManager).toBe(workspaceUsersRepository.manager);
+      expect(workspaceIds).toEqual([1, 4, 5]);
+      expect((removeLocksWithoutWriteAccess as jest.Mock).mock.invocationCallOrder[0])
+        .toBeGreaterThan((workspaceUsersRepository.save as jest.Mock).mock.invocationCallOrder[0]);
     });
   });
 

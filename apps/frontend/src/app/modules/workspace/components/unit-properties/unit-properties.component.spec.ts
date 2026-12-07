@@ -18,6 +18,7 @@ import { ModuleService } from '../../../../services/module.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { VeronaModuleClass } from '../../../../models/verona-module.class';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { UnitPropertiesComponent } from './unit-properties.component';
 import { environment } from '../../../../../environments/environment';
 import { NewGroupButtonComponent } from '../new-group-button/new-group-button.component';
@@ -52,7 +53,10 @@ describe('UnitPropertiesComponent', () => {
   @Component({ selector: 'studio-lite-unit-actions', template: '', standalone: true })
   class MockUnitActionsComponent {}
 
+  const unitLock = { editing: signal(true) };
+
   beforeEach(async () => {
+    unitLock.editing.set(true);
     const workspaceServiceStub = {
       // what the template compares the user's level against: none of these specs is about a level (#2379)
       userAccessLevel: signal(AccessLevel.Guest),
@@ -94,6 +98,7 @@ describe('UnitPropertiesComponent', () => {
         { provide: WorkspaceService, useValue: workspaceServiceStub },
         { provide: ModuleService, useValue: moduleServiceStub },
         { provide: WorkspaceBackendService, useValue: backendServiceStub },
+        { provide: UnitLockService, useValue: unitLock },
         {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
@@ -216,6 +221,21 @@ describe('UnitPropertiesComponent', () => {
         reference: 'New reference',
         state: '3'
       });
+    }));
+
+    // A unit opens for reading; whoever edits it holds its lock (#87).
+    it('shows the properties without letting them be changed while the unit is only read', fakeAsync(() => {
+      unitLock.editing.set(false);
+
+      const store = openUnit(unitData());
+
+      expect(component.unitForm.disabled).toBe(true);
+      expect(component.unitForm.get('name')?.value).toBe(unitData().name);
+      expect(store.isChanged()).toBe(false);
+      // the modules stay in sight, only not to be changed
+      fixture.detectChanges();
+      const player: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-properties-player"]');
+      expect(player.hidden).toBe(false);
     }));
 
     // A key stored before the rules applied shows its error at once, not only once it is touched.

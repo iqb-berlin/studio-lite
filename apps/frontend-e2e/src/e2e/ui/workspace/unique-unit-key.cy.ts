@@ -1,6 +1,7 @@
 import { primaryWorkspace } from '../../../support/testData';
-import { FIRST_WORKSPACE_REQUEST_TIMEOUT, selectUnit } from '../../../support/helpers';
+import { FIRST_WORKSPACE_REQUEST_TIMEOUT, selectUnit, startEditing } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
+import { requestUnderUnitLock } from '../../../support/unit-lock-api';
 
 // A unit renamed in its properties must not take the key of another unit of the workspace (#1842).
 // Creating and copying already refused that. A key that only breaks the format rules stays savable:
@@ -42,6 +43,7 @@ describe('The key of a unit renamed in its properties', () => {
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${secondId}/properties`).as('loadProps');
     cy.visit(`/#/a/${wsId}/${secondId}/properties`);
     cy.wait('@loadProps', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
+    startEditing();
     cy.contains('FIRST1').should('exist');
     keyField().clear().type('first1').blur();
     cy.get('mat-error').should('be.visible');
@@ -57,6 +59,7 @@ describe('The key of a unit renamed in its properties', () => {
     cy.wait('@loadFirst');
     selectUnit('SECOND1');
     cy.wait('@loadSecond');
+    startEditing();
     keyField().clear().type('FIRST1').blur();
     cy.get('mat-error').should('be.visible');
     saveButton().should('be.disabled');
@@ -68,6 +71,7 @@ describe('The key of a unit renamed in its properties', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit('FIRST1');
     cy.wait('@loadFirst');
+    startEditing();
     keyField().clear().type('1FIRST').blur();
     cy.get('mat-error').should('be.visible');
     saveButton().should('be.enabled');
@@ -75,7 +79,7 @@ describe('The key of a unit renamed in its properties', () => {
   });
 
   it('is refused by the server when another unit carries it', () => {
-    cy.request({
+    requestUnderUnitLock({
       method: 'PATCH',
       url: `/api/workspaces/${wsId}/units/${secondId}/properties`,
       headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` },

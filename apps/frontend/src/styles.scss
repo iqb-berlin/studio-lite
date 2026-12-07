@@ -124,6 +124,39 @@ iframe.unitHost {
   }
 }
 
+// The mark of a unit that another session edits. Drawn from two plain shapes like the other markers of the
+// unit list (circle, triangle, square): a semicircular shackle over a body of the same width. Global, because
+// the unit list and the unit selection lists show the same mark.
+.unit-lock-mark {
+  position: relative;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    width: 10px;
+    box-sizing: border-box;
+  }
+
+  &::before {
+    top: 0;
+    height: 7px;
+    border: 2px solid #bbbbbb;
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+  }
+
+  &::after {
+    bottom: 0;
+    height: 5px;
+    background-color: #bbbbbb;
+  }
+}
+
 // A tooltip that lists one entry per line. pre-line keeps the line breaks of the text and still wraps a line
 // longer than the tooltip, which pre cut off (#2150).
 .mat-tooltip-linebreaks {

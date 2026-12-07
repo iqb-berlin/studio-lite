@@ -7,6 +7,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
+  ApiResponse,
   ApiTags, ApiForbiddenResponse
 } from '@nestjs/swagger';
 import {
@@ -27,6 +28,7 @@ import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import { UnitUserService } from '../services/unit-user.service';
 import { ItemCommentService } from '../services/item-comment.service';
 import { UnitId } from '../decorators/unit-id.decorator';
+import { SessionId } from '../decorators/session-id.decorator';
 import { UsersService } from '../services/users.service';
 
 /**
@@ -173,14 +175,19 @@ export class WorkspaceUnitCommentController {
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiParam({ name: 'unit_id', type: Number })
   @ApiParam({ name: 'comment_id', type: Number })
-  @ApiOkResponse({ description: 'Comment item connections for successfully updated.' })
+  @ApiOkResponse({
+    description: 'Comment item connections updated. Answers the uuids of the items the unit does not have.',
+    type: [String]
+  })
+  @ApiResponse({ status: 423, description: 'Another session is editing the unit, and the items would change.' })
   @ApiNotFoundResponse({ description: 'Comment item connections not found.' })
   @ApiForbiddenResponse({ description: 'Not authorized to update comment item connections.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error. ' })
   async patchCommentItems(@Param('comment_id', ParseIntPipe) commentId: number,
     @UnitId() unitId: number,
-    @Body() comment: UpdateUnitCommentUnitItemsDto) {
-    return this.itemCommentService.updateCommentItems(unitId, commentId, comment.unitItemUuids);
+    @Body() comment: UpdateUnitCommentUnitItemsDto,
+    @SessionId() sessionId: string): Promise<string[]> {
+    return this.itemCommentService.updateCommentItems(unitId, commentId, comment.unitItemUuids, sessionId);
   }
 
   @Delete(':id')

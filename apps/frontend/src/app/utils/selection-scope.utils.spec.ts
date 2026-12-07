@@ -86,6 +86,29 @@ describe('selection scope', () => {
     });
   });
 
+  // #2387: a unit someone else edits cannot be selected for deleting, moving, submitting or returning
+  describe('with entries that cannot be selected', () => {
+    const notA2 = (row: Row): boolean => row !== a2;
+
+    it('leaves them out of the click on the header checkbox', () => {
+      toggleAllInScope(selection, dataSource, 'all', notA2);
+
+      expect(selectedKeys()).toEqual(['A1', 'B1', 'B2']);
+
+      toggleAllInScope(selection, dataSource, 'all', notA2);
+
+      expect(selectedKeys()).toEqual([]);
+    });
+
+    it('checks the header checkbox once all the others are selected, and is empty without others', () => {
+      dataSource.filter = 'a';
+      select(a1);
+
+      expect(selectionScopeState(selection, dataSource, 'shown', notA2).checked).toBe(true);
+      expect(selectionScopeState(selection, dataSource, 'shown', () => false).empty).toBe(true);
+    });
+  });
+
   it('deselects the selected entries the filter hides, and only them', () => {
     dataSource.filter = 'a';
     select(a1, b1, b2);

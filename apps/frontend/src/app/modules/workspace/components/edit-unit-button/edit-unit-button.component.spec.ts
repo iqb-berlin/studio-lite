@@ -324,7 +324,8 @@ describe('EditUnitButtonComponent', () => {
             title: 'workspace.move-units',
             subtitle: 'workspace.unit-dropbox-history-deleted',
             commentsOption: false,
-            buttonLabel: 'workspace.move'
+            buttonLabel: 'workspace.move',
+            excludeLocked: true
           })
         }));
         expect(mockRouter.navigate).toHaveBeenCalledWith(['a/1'], { relativeTo: mockActivatedRoute.root });
@@ -340,7 +341,11 @@ describe('EditUnitButtonComponent', () => {
 
       expect(mockDialog.open).toHaveBeenCalledWith(MoveUnitComponent, expect.objectContaining({
         data: expect.objectContaining({
-          title: 'workspace.copy-units', subtitle: '', commentsOption: true, buttonLabel: 'workspace.copy'
+          title: 'workspace.copy-units',
+          subtitle: '',
+          commentsOption: true,
+          buttonLabel: 'workspace.copy',
+          excludeLocked: false
         })
       }));
       expect(mockRouter.navigate).not.toHaveBeenCalled();

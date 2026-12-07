@@ -50,7 +50,8 @@ describe('Workspace Group Administration', () => {
 
   it('checks that workspace primaryWorkspace is read-only for user', () => {
     cy.contains(primaryWorkspace).click();
-    cy.get('[data-cy="units-area-no-access-level"]').should('exist');
+    // the same place says "Nur lesen" to whoever may write but is not editing (#87)
+    cy.get('[data-cy="units-area-no-access-level"]').should('contain.text', 'Schreibgeschützt');
     cy.get('studio-lite-add-unit-button>button')
       .should('have.attr', 'disabled');
   });
@@ -148,7 +149,11 @@ describe('Workspace Group Administration', () => {
 
   it('enables workspace editing for group admins', () => {
     cy.visitWs(primaryWorkspace);
-    cy.get('[data-cy="units-area-no-access-level"]').should('not.exist');
+    // a unit opens for reading, also for whoever may change it (#87): the hint says so, not that the
+    // user may not write
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('[data-cy="units-area-no-access-level"]').should('have.text', json['unit-lock']['read-only']);
+    });
     cy.get('studio-lite-add-unit-button>button')
       .should('not.have.attr', 'disabled');
   });

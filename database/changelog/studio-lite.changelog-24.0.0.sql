@@ -51,3 +51,25 @@ CREATE UNIQUE INDEX "uq_unit_workspace_key" ON "public"."unit" ("workspace_id", 
 ALTER TABLE "public"."unit_rich_note"
   ADD COLUMN "tag_label" TEXT;
 -- rollback ALTER TABLE "public"."unit_rich_note" DROP COLUMN "tag_label";
+
+-- changeset jojohoch:4
+-- Who is editing a unit (#2383): one row per unit, held by one session. The session that holds the row may
+-- write, and keeps it until it gives it back or another session takes it; another session may take it only
+-- once the holder has been inactive for longer than the active phase of a session (ACTIVE_THRESHOLD_MS).
+-- A row goes with its unit and with its session, so a logout or the hourly cleanup releases it.
+CREATE TABLE "public"."unit_lock"
+(
+  "unit_id" INTEGER NOT NULL PRIMARY KEY
+    REFERENCES "public"."unit"
+      ON DELETE CASCADE,
+  "user_id" INTEGER NOT NULL,
+  "session_id" VARCHAR(255) NOT NULL,
+  "acquired_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT "fk_unit_lock_user_session"
+    FOREIGN KEY ("user_id", "session_id")
+    REFERENCES "public"."user_session" ("user_id", "session_id")
+    ON DELETE CASCADE
+);
+-- Without it, every deleted session would read the whole table to find its rows.
+CREATE INDEX "idx_unit_lock_user_session" ON "public"."unit_lock" ("user_id", "session_id");
+-- rollback DROP TABLE "public"."unit_lock";

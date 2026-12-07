@@ -21,6 +21,7 @@ import {
   ws3,
   group2
 } from '../../support/util-api';
+import { requestUnderUnitLock } from '../../support/unit-lock-api';
 
 describe('Unit API tests', () => {
   describe('25. POST /api/workspaces/{id}/units ', () => {
@@ -1671,7 +1672,7 @@ describe('Unit API tests', () => {
         `token_${Cypress.expose('username')}`
       )}`;
       const nu = parseInt(`${Cypress.expose(unit4.shortname)}`, 10);
-      cy.request({
+      requestUnderUnitLock({
         method: 'PATCH',
         url: `/api/workspaces/${Cypress.expose(ws1.id)}/units/${Cypress.expose(
           unit4.shortname

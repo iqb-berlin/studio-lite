@@ -1,5 +1,5 @@
 import { AccessLevel } from '@studio-lite/shared-code';
-import { addFirstUser } from '../../../support/helpers';
+import { addFirstUser, holdUnitLockAPI } from '../../../support/helpers';
 
 describe('Coding instructions saved through the Schemer', () => {
   const group = { id: '', name: 'RichTextGroup' };
@@ -63,6 +63,8 @@ describe('Coding instructions saved through the Schemer', () => {
     const schemeUrl = `/api/workspaces/${workspaceId}/units/${unitId}/scheme`;
     cy.intercept('GET', schemeUrl).as('loadScheme');
     cy.intercept('PATCH', schemeUrl).as('saveScheme');
+    // the scheme is changed: the session edits the unit, as after "Bearbeiten" (#87)
+    holdUnitLockAPI(workspaceId, unitId);
     cy.visit(`/#/a/${workspaceId}/${unitId}/schemer`);
     cy.wait('@loadScheme', { requestTimeout: 30000 });
 

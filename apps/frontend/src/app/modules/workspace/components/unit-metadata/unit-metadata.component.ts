@@ -23,6 +23,7 @@ import { MetadataService } from '../../../metadata/services/metadata.service';
 import { LanguageService } from '../../../../services/language.service';
 import { MetadataProfiles, metadataProfiles } from '../../utils/metadata-profiles.utils';
 import { MetadataProfilesComponent } from '../metadata-profiles/metadata-profiles.component';
+import { UnitLockService } from '../../services/unit-lock.service';
 
 /**
  * The unit's metadata, in a tab of their own beside the properties (#2200): the profile form for the
@@ -87,7 +88,8 @@ export class UnitMetadataComponent implements OnInit, OnDestroy {
     private workspaceService: WorkspaceService,
     private unitStores: UnitStoresService,
     private metadataBackendService: MetadataBackendService,
-    public metadataService: MetadataService
+    public metadataService: MetadataService,
+    public unitLock: UnitLockService
   ) {
     this.settingsLoaded$ = toObservable(this.workspaceService.settingsLoaded);
   }

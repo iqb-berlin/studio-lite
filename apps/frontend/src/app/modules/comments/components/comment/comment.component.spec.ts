@@ -298,6 +298,31 @@ describe('CommentComponent', () => {
     });
   });
 
+  // #2387: while another session edits the unit, the server refuses to change the items of a comment
+  describe('items kept as they are', () => {
+    it('should reply without the items of the comment, which cannot be chosen', () => {
+      fixture.componentRef.setInput('comment', { ...component.comment, itemUuids: ['uuid-1'] });
+      fixture.componentRef.setInput('activeComment', { id: 1, type: ActiveCommentType.replying });
+      fixture.componentRef.setInput('itemsDisabled', true);
+      fixture.detectChanges();
+
+      const editor: CommentEditorComponent = fixture.debugElement
+        .query(By.directive(CommentEditorComponent)).componentInstance;
+      expect(editor.selectedItems).toEqual([]);
+      expect(editor.itemsDisabled).toBe(true);
+    });
+
+    it('should hand it on to the replies below', () => {
+      fixture.componentRef.setInput('replies', [{ ...component.comment, id: 2, parentId: 1 }]);
+      fixture.componentRef.setInput('itemsDisabled', true);
+      fixture.detectChanges();
+
+      const reply: CommentComponent = fixture.debugElement
+        .query(By.directive(CommentComponent)).componentInstance;
+      expect(reply.itemsDisabled).toBe(true);
+    });
+  });
+
   describe('onVote', () => {
     it('should emit voteComment with up if currently no vote', () => {
       jest.spyOn(component.voteComment, 'emit');

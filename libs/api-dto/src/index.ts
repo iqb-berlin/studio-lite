@@ -45,6 +45,7 @@ export { WorkspaceSettingsDto } from './lib/dtos/workspace/workspace-settings.dt
 export { CreateUnitDto } from './lib/dtos/unit/create-unit.dto';
 export { UnitInListDto } from './lib/dtos/unit/unit-in-list.dto';
 export { UnitInViewDto } from './lib/dtos/unit/unit-in-view.dto';
+export { UnitLockDto } from './lib/dtos/unit/unit-lock.dto';
 export { VeronaModuleMetadataDto } from './lib/dtos/verona-module/verona-module-metadata.dto';
 export { VeronaModuleInListDto } from './lib/dtos/verona-module/verona-module-in-list.dto';
 export { GroupNameDto } from './lib/dtos/workspace/group-name.dto';

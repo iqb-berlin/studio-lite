@@ -1,21 +1,26 @@
-<div class="fx-row-start-start">
+<div class="save-buttons">
   <button mat-button
+          class="bar-button"
           [disabled]="!unitStores.changed()"
+          [attr.aria-label]="'workspace.reject' | translate"
           [matTooltip]="'workspace.reject-unit-changes' | translate"
           matTooltipPosition="above"
           (click)="discardChanges()"
           data-cy="workspace-unit-discard-button">
-    <studio-lite-wrapped-icon icon="close"></studio-lite-wrapped-icon>
+    <mat-icon class="bar-icon">undo</mat-icon>
+    <span class="bar-label">{{'workspace.reject' | translate}}</span>
   </button>
 
-  <button mat-button
+  <button mat-flat-button
+          class="bar-button"
           [disabled]="!unitStores.changed() || workspaceService.unitKeyRefused() || workspaceService.saving()"
+          [attr.aria-label]="'workspace.save' | translate"
           [matTooltip]="'workspace.save-unit' | translate"
           [color]="'primary'"
           matTooltipPosition="above"
           (click)="saveUnitData()"
           data-cy="workspace-unit-save-button">
-    {{'workspace.save' | translate }}
-    <mat-icon class="big-icon">save</mat-icon>
+    <mat-icon class="bar-icon">cloud_upload</mat-icon>
+    <span class="bar-label">{{'workspace.save' | translate}}</span>
   </button>
 </div>

@@ -1,7 +1,7 @@
 /* eslint-disable max-classes-per-file */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
-import { Component, Input } from '@angular/core';
+import { Component, Input, signal } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -12,6 +12,7 @@ import { UnitSelectionComponent } from './unit-selection.component';
 import { environment } from '../../../../../environments/environment';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { UnitTableComponent } from '../unit-table/unit-table.component';
 import { UnitGroupsComponent } from '../unit-groups/unit-groups.component';
 import { UnitGroupComponent } from '../unit-group/unit-group.component';
@@ -21,6 +22,7 @@ import { SearchFilterComponent } from '../../../../components/search-filter/sear
 class MockUnitTableComponent {
   @Input() hasSortHeader!: boolean;
   @Input() unitList!: UnitInListDto[];
+  @Input() locks!: unknown;
   sortHeader = {} as MatSortHeader;
   sort = jest.fn();
 }
@@ -85,6 +87,7 @@ describe('UnitSelectionComponent', () => {
         { provide: ActivatedRoute, useValue: { parent: {}, root: {} } },
         { provide: WorkspaceService, useValue: workspaceServiceMock },
         { provide: WorkspaceBackendService, useValue: backendServiceMock },
+        { provide: UnitLockService, useValue: { locks: signal([]) } },
         {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl

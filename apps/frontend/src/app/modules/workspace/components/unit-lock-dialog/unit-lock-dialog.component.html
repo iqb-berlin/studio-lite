@@ -1,0 +1,18 @@
+<h1 mat-dialog-title>{{ titleKey | translate }}</h1>
+
+<mat-dialog-content>
+  @if (holder) {
+    <p data-cy="unit-lock-dialog-holder">
+      {{ 'unit-lock.held-by' | translate: (holder | unitLockHolder) }}
+    </p>
+  }
+  @for (textKey of textKeys; track textKey) {
+    <p data-cy="unit-lock-dialog-text">{{ textKey | translate }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-raised-button color="primary" [mat-dialog-close]="true" data-cy="unit-lock-dialog-close">
+    {{ 'unit-lock.ok' | translate }}
+  </button>
+</mat-dialog-actions>

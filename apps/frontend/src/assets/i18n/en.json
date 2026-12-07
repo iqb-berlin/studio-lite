@@ -25,7 +25,8 @@
     "duplicate-unit-id": "Unit already exists in the workspace",
     "not-submitted": "No submission to this drop box known, unit cannot be returned",
     "other-group": "The submitting workspace is in another workspace group, unit cannot be returned",
-    "save-error": "Not done: an error occurred while saving"
+    "save-error": "Not done: an error occurred while saving",
+    "locked": "Being edited in another session, not done"
   },
   "unit-upload": {
     "api-error": {
@@ -184,7 +185,9 @@
       "unit-patch-workspace": "Move units - incomplete",
       "unit-copy": "Copy units - incomplete",
       "unit-submit": "Submit units - incomplete",
-      "unit-return-submitted": "Return units - incomplete"
+      "unit-return-submitted": "Return units - incomplete",
+      "unit-delete": "Delete units - incomplete",
+      "unit-group": "Save group - incomplete"
     }
   },
   "directives": {
@@ -1280,9 +1283,12 @@
     "list-style-upper-roman": "Roman numerals (upper case)",
     "list-style-lower-greek": "Greek letters",
     "image": "Image",
-    "link-to-item": "Link to item"
+    "link-to-item": "Link to item",
+    "items-locked": "Link to item: unit being edited"
   },
   "comment": {
+    "items-locked": "The items were not assigned: the unit is being edited in another session.",
+    "items-missing": "These items no longer exist; the comment was saved without them: {{items}}",
     "edit": "Edit",
     "reply": "Reply",
     "delete": "Delete",
@@ -1691,5 +1697,25 @@
     "description": "Note/description",
     "createdAt": "Created on",
     "changedAt": "Changed on"
+  },
+  "unit-lock": {
+    "start": "Edit",
+    "start-tooltip": "Lock the unit for editing: meanwhile nobody else can change it.",
+    "end": "Stop editing",
+    "end-tooltip": "Release the lock: others can edit the unit afterwards.",
+    "read-only": "Read only",
+    "other-tab": "In another tab",
+    "other-tab-hint": "You are already editing this unit in another tab.",
+    "other-tab-end": "To edit it here, stop editing it there or close that tab.",
+    "held-title": "Unit being edited",
+    "held-by": "{{name}} has been editing this unit since {{since}}.",
+    "held-hint": "You can read and comment on the unit. You can edit it as soon as the editing there has ended.",
+    "expired-title": "Editing ended",
+    "expired": "There was no input for 30 minutes. The editing has ended and the unit is shown read-only again. To go on, click \"Edit\" again.",
+    "expired-saved": "There was no input for 30 minutes. Your changes have been saved, the editing has ended and the unit is shown read-only again. To go on, click \"Edit\" again.",
+    "lost-title": "Saving no longer possible",
+    "lost-unheld": "This session no longer holds the lock of the unit.",
+    "lost-hint": "Your changes can no longer be saved. The unit is shown as it is stored.",
+    "ok": "OK"
   }
 }

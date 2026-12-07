@@ -23,6 +23,7 @@ import { UnitId } from '../decorators/unit-id.decorator';
 import { ItemRichNoteService } from '../services/item-rich-note.service';
 import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import { RichNoteInUnitGuard } from '../guards/rich-note-in-unit.guard';
+import { UnitLockHeldOrFreeGuard } from '../guards/unit-lock-held-or-free.guard';
 
 /**
  * `workspaces/:workspace_id/units/:unit_id/rich-notes` -- the formatted notes on a unit, and which
@@ -68,7 +69,7 @@ export class WorkspaceUnitRichNoteController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard, UnitLockHeldOrFreeGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiCreatedResponse({
@@ -93,7 +94,8 @@ export class WorkspaceUnitRichNoteController {
     WorkspaceGuard,
     UnitInWorkspaceGuard,
     WriteOrGroupAdminAccessGuard,
-    RichNoteInUnitGuard
+    RichNoteInUnitGuard,
+    UnitLockHeldOrFreeGuard
   )
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
@@ -112,7 +114,8 @@ export class WorkspaceUnitRichNoteController {
     WorkspaceGuard,
     UnitInWorkspaceGuard,
     WriteOrGroupAdminAccessGuard,
-    RichNoteInUnitGuard
+    RichNoteInUnitGuard,
+    UnitLockHeldOrFreeGuard
   )
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
@@ -134,7 +137,8 @@ export class WorkspaceUnitRichNoteController {
     WorkspaceGuard,
     UnitInWorkspaceGuard,
     WriteOrGroupAdminAccessGuard,
-    RichNoteInUnitGuard
+    RichNoteInUnitGuard,
+    UnitLockHeldOrFreeGuard
   )
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })

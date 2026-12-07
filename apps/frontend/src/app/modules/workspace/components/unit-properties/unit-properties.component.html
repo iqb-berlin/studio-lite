@@ -78,7 +78,7 @@
                         }
                       </mat-select>
                     </mat-form-field>
-                    <studio-lite-new-group-button [disabled]="unitForm.disabled"
+                    <studio-lite-new-group-button [disabled]="!formEnabled()"
                                                   (groupNameChange)="onGroupNameChange($event)">
                     </studio-lite-new-group-button>
                   </div>
@@ -101,13 +101,14 @@
                 <div class="fx-column-start-stretch">
                   <div class="fx-row-space-between-start">
                     <div class="fx-flex-row-30"
-                         [hidden]="unitForm.disabled">
+                         [hidden]="!unitShown()">
                       {{ 'modules.editor-name' | translate }}
                     </div>
                     <studio-lite-select-module #editor
                                                class="fx-flex-row-60"
                                                [modules]="this.moduleService.editors"
-                                               [hidden]="unitForm.disabled"
+                                               [hidden]="!unitShown()"
+                                               [disabled]="!formEnabled()"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
                                                [shortList]="true"
                                                [defaultKey]="workspaceService.workspaceSettings.defaultEditor || ''"
@@ -116,13 +117,14 @@
                   </div>
                   <div class="fx-row-space-between-start">
                     <div class="fx-flex-row-30"
-                         [hidden]="unitForm.disabled">
+                         [hidden]="!unitShown()">
                       {{ 'modules.player-name' | translate }}
                     </div>
                     <studio-lite-select-module #player
                                                class="fx-flex-row-60"
                                                [modules]="this.moduleService.players"
-                                               [hidden]="unitForm.disabled"
+                                               [hidden]="!unitShown()"
+                                               [disabled]="!formEnabled()"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
                                                [shortList]="true"
                                                [defaultKey]="workspaceService.workspaceSettings.defaultPlayer || ''"
@@ -132,13 +134,14 @@
                   </div>
                   <div class="fx-row-space-between-start">
                     <div class="fx-flex-row-30"
-                         [hidden]="unitForm.disabled">
+                         [hidden]="!unitShown()">
                       {{ 'modules.schemer-name' | translate }}
                     </div>
                     <studio-lite-select-module #schemer
                                                class="fx-flex-row-60"
                                                [modules]="this.moduleService.schemers"
-                                               [hidden]="unitForm.disabled"
+                                               [hidden]="!unitShown()"
+                                               [disabled]="!formEnabled()"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
                                                [shortList]="true"
                                                [defaultKey]="workspaceService.workspaceSettings.defaultSchemer || ''"
@@ -168,7 +171,7 @@
                                     cdkTextareaAutosize
                                     cdkAutosizeMinRows="6"></textarea>
                         </mat-form-field>
-                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer) {
+                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer && formEnabled()) {
                           <button mat-raised-button
                                   (click)="deleteDeprecatedProperty('transcript')">
                             {{ 'delete' | translate }}
@@ -187,7 +190,7 @@
                                     cdkTextareaAutosize
                                     cdkAutosizeMinRows="6"></textarea>
                         </mat-form-field>
-                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer) {
+                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer && formEnabled()) {
                           <button mat-raised-button
                                   (click)="deleteDeprecatedProperty('reference')">
                             {{ 'delete' | translate }}

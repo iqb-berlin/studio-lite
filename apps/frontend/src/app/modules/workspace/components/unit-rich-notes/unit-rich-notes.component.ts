@@ -20,6 +20,7 @@ import { ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-
 
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { UnitRichNoteDialogComponent } from '../unit-rich-note-dialog/unit-rich-note-dialog.component';
 import { RichNoteNode, UnitRichNoteNodeComponent } from '../unit-rich-note-node/unit-rich-note-node.component';
 import { findRootTag } from '../../../../utils/rich-note-tags.utils';
@@ -61,16 +62,22 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   private ngUnsubscribe = new Subject<void>();
 
   private readonly isGroupAdmin = toSignal(this.workspaceService.isWorkspaceGroupAdmin$, { initialValue: false });
-  readonly canWrite = computed(
-    () => this.workspaceService.userAccessLevel() >= AccessLevel.Developer || this.isGroupAdmin()
-  );
+  /**
+   * Whether the notes may be changed. A note belongs to the unit, and two people changing it overwrite
+   * each other as with its properties: whoever may write edits them with the unit's lock (#87). A group
+   * admin without write access can take no lock and changes them while no other session holds the unit.
+   */
+  readonly canWrite = computed(() => (this.workspaceService.userAccessLevel() >= AccessLevel.Developer ?
+    this.unitLock.editing() :
+    this.isGroupAdmin() && !this.unitLock.heldByOther()));
 
   constructor(
     public workspaceService: WorkspaceService,
     private workspaceBackendService: WorkspaceBackendService,
     private translateService: TranslateService,
     private dialog: MatDialog,
-    private snackBar: MatSnackBar
+    private snackBar: MatSnackBar,
+    private unitLock: UnitLockService
   ) {}
 
   ngOnInit(): void {
@@ -161,7 +168,10 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
 
   openNoteDialog(note?: UnitRichNoteDto, preSelectedTagId?: string): void {
     if (!this.canWrite()) return;
+    this.showNoteDialog(note, preSelectedTagId);
+  }
 
+  private showNoteDialog(note?: UnitRichNoteDto, preSelectedTagId?: string): void {
     let availableTags = this.workspaceService.richNoteTags;
     if (preSelectedTagId) {
       const rootTag = findRootTag(this.workspaceService.richNoteTags, preSelectedTagId);
@@ -245,14 +255,15 @@ export class UnitRichNotesComponent implements OnInit, OnDestroy {
   // The dialog is closed by the time the answer comes. Opened again with what was written, the
   // note is not lost and can be saved once more -- but only over the notes of the unit it was
   // written for: anywhere else a second save would file it there (#2005). The message comes after
-  // the dialog, so that its backdrop does not cover it.
+  // the dialog, so that its backdrop does not cover it. Also when the notes can no longer be changed: a
+  // save refused for the unit's lock has taken that away (#2386), and the text is still to be kept.
   private reopenAfterFailedSave(
     written: UnitRichNoteDto,
     writtenFor: { workspaceId: number, unitId: number },
     preSelectedTagId?: string
   ): void {
     if (this.isShowing(writtenFor)) {
-      this.openNoteDialog(written, preSelectedTagId);
+      this.showNoteDialog(written, preSelectedTagId);
     }
     this.showError('workspace.rich-note-not-saved');
   }

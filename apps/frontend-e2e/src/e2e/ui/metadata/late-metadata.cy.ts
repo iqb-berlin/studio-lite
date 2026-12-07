@@ -1,5 +1,5 @@
 import type { UnitMetadataValues } from '@studio-lite-lib/api-dto';
-import { FIRST_WORKSPACE_REQUEST_TIMEOUT, selectUnit } from '../../../support/helpers';
+import { FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, selectUnit } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
 
 // Units are clicked through quickly, and the properties and metadata of the unit left can arrive after
@@ -52,6 +52,10 @@ describe('The properties and metadata of a unit left, arriving late', () => {
     cy.intercept('PATCH', `/api/workspaces/${wsId}/units/*/metadata`).as('saveMetadata');
     const keyField = () => cy.get('input[formcontrolname="key"]');
 
+    // The session edits both units, as if it had clicked "Bearbeiten" in each (#87): leaving A gives
+    // its lock back, and B opens for editing at once, while what was asked for A is still on its way.
+    holdUnitLockAPI(wsId, idA);
+    holdUnitLockAPI(wsId, idB);
     // the properties with the metadata pinned beside them
     cy.visit(`/#/a/${wsId}/${idA}/(properties//secondary:metadata)`);
     cy.wrap(null, { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT })

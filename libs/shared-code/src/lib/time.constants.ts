@@ -42,6 +42,8 @@ export const REFRESH_TOKEN_REUSE_GRACE_MS = 30 * SECOND_MS;
 export const UI_BAR_REFRESH_INTERVAL_MS = SECOND_MS;
 /** How often the admin user list asks the server for the current sessions. */
 export const ADMIN_USER_LIST_POLL_INTERVAL_MS = 15 * SECOND_MS;
+/** How often an open workspace asks which of its units other sessions edit. */
+export const UNIT_LOCKS_POLL_INTERVAL_MS = MINUTE_MS;
 /** Shortest distance between two activity reports sent to the server. */
 export const ACTIVITY_SYNC_THROTTLE_MS = 5 * SECOND_MS;
 /** Shortest distance between two local activity notices raised from user input. */

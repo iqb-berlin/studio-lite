@@ -14,7 +14,7 @@ import {
   UnitData
 } from '../../../support/testData';
 import { IqbProfile, IqbProfileExamples } from '../../../support/metadata/iqbProfile';
-import { clickIndexTabWorkspace, waitForSuccess } from '../../../support/helpers';
+import { clickIndexTabWorkspace, startEditing, waitForSuccess } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
 describe('Metadata Management', () => {
@@ -83,6 +83,7 @@ describe('Metadata Management', () => {
     cy.intercept({ method: 'GET', pathname: '/api/metadata/vocabularies' }).as('vocabs');
     cy.visitWs(mathArea);
     cy.contains(mathUnit.shortname).should('exist').click();
+    startEditing();
     // the metadata have a tab of their own (#2200)
     clickIndexTabWorkspace('metadata');
     cy.wait('@vocabs');
@@ -108,6 +109,7 @@ describe('Metadata Management', () => {
     cy.intercept({ method: 'GET', pathname: '/api/metadata/vocabularies' }).as('vocabs');
     cy.visitWs(germanArea);
     cy.contains(germanUnit.shortname).should('exist').click();
+    startEditing();
     clickIndexTabWorkspace('metadata');
     cy.wait('@vocabs');
     cy.wait('@vocabs');

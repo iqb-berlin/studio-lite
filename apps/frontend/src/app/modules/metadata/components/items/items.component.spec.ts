@@ -93,6 +93,18 @@ describe('ItemsComponent', () => {
     expect(emitSpy).toHaveBeenCalledWith(component.metadata as UnitMetadataValues);
   });
 
+  // A unit only read shows its items as text, without a way to add, delete or edit one (#87).
+  it('should show the items as text only, with nothing to change them, when they are only read', () => {
+    fixture.componentRef.setInput('readonly', true);
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('studio-lite-metadata-readonly-items')).not.toBeNull();
+    expect(element.querySelector('.add-item-button')).toBeNull();
+    expect(element.querySelector('.delete-button')).toBeNull();
+    expect(element.querySelectorAll('button')).toHaveLength(0);
+  });
+
   it('should toggle presentation view', () => {
     expect(component.isTextOnlyView).toBe(false);
     component.togglePresentation();

@@ -15,7 +15,7 @@ import { MatButton } from '@angular/material/button';
 import { MatBadge } from '@angular/material/badge';
 
 import {
-  MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
+  MatDialog, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
 } from '@angular/material/dialog';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -26,6 +26,7 @@ import { SaveChangesComponent } from '../save-changes/save-changes.component';
 import { GroupMenuComponent } from '../group-menu/group-menu.component';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 
 /**
  * The dialog for the unit groups of a workspace: creating and renaming them, and moving units in and
@@ -62,7 +63,8 @@ export class GroupManageComponent implements OnInit {
     public appService: AppService,
     private backendService: WorkspaceBackendService,
     private snackBar: MatSnackBar,
-    private translateService: TranslateService
+    private translateService: TranslateService,
+    private dialog: MatDialog
   ) {}
 
   ngOnInit(): void {
@@ -150,13 +152,18 @@ export class GroupManageComponent implements OnInit {
         this.workspaceService.selectedWorkspaceId,
         this.selectedGroup,
         this.groupUnitsToChange
-      ).subscribe(ok => {
-        if (ok) {
+      ).subscribe(report => {
+        if (report) {
           this.loadGroups(this.selectedGroup);
-          this.snackBar.open(
-            this.translateService.instant('workspace.group-saved'),
-            '',
-            { duration: 1000 });
+          if (report.messages.length) {
+            // units another session is editing keep their group, and are named (#2384)
+            this.dialog.open(RequestMessageComponent, { width: '500px', data: report });
+          } else {
+            this.snackBar.open(
+              this.translateService.instant('workspace.group-saved'),
+              '',
+              { duration: 1000 });
+          }
         } else {
           this.snackBar.open(
             this.translateService.instant('workspace.group-not-saved'),

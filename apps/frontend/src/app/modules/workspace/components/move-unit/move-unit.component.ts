@@ -2,7 +2,7 @@ import {
   MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
 } from '@angular/material/dialog';
 import {
-  Component, Inject, OnInit, ViewChild
+  Component, computed, inject, Inject, OnInit, ViewChild
 } from '@angular/core';
 import {
   UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule
@@ -18,6 +18,7 @@ import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.co
 import { AppService } from '../../../../services/app.service';
 import { MoveUnitData } from '../../models/move-unit-data.interface';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 
 @Component({
   selector: 'studio-lite-move-unit',
@@ -35,6 +36,9 @@ export class MoveUnitComponent implements OnInit {
   workspaceList: TargetWorkspace[] = [];
   selectForm: UntypedFormGroup;
   copyComments: boolean = true;
+  private readonly unitLock = inject(UnitLockService);
+  /** The locks the list marks and keeps from being selected. */
+  readonly locks = computed(() => (this.data.excludeLocked ? this.unitLock.locks() : []));
   get selectedUnits(): number[] {
     return this.unitSelectionTable ? this.unitSelectionTable.selectedUnitIds : [];
   }
@@ -56,6 +60,7 @@ export class MoveUnitComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.data.excludeLocked) this.unitLock.refreshLocks();
     if (this.appService.authData.userId > 0) {
       this.workspaceList = targetWorkspaces(this.appService.authData.workspaces, this.data.currentWorkspaceId);
     }

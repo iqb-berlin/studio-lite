@@ -13,6 +13,8 @@ import { WorkspaceGuard } from '../guards/workspace.guard';
 import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import { WriteOrGroupAdminAccessGuard } from '../guards/write-or-group-admin-access.guard';
 import { RichNoteInUnitGuard } from '../guards/rich-note-in-unit.guard';
+import { UnitLockService } from '../services/unit-lock.service';
+import { UnitLockHeldOrFreeGuard } from '../guards/unit-lock-held-or-free.guard';
 
 describe('WorkspaceUnitRichNoteController', () => {
   let controller: WorkspaceUnitRichNoteController;
@@ -27,6 +29,7 @@ describe('WorkspaceUnitRichNoteController', () => {
         { provide: AuthService, useValue: createMock<AuthService>() },
         { provide: WorkspaceService, useValue: createMock<WorkspaceService>() },
         { provide: WorkspaceUserService, useValue: createMock<WorkspaceUserService>() },
+        { provide: UnitLockService, useValue: createMock<UnitLockService>() },
         { provide: UnitService, useValue: createMock<UnitService>() }
       ]
     }).compile();
@@ -55,10 +58,18 @@ describe('WorkspaceUnitRichNoteController', () => {
     'should hold the note of %s to the unit in its path',
     method => {
       expect(Reflect.getMetadata('__guards__', WorkspaceUnitRichNoteController.prototype[method])).toEqual([
-        JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard, RichNoteInUnitGuard
+        JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard, RichNoteInUnitGuard,
+        UnitLockHeldOrFreeGuard
       ]);
     }
   );
+
+  // A note is changed under the lock of its unit, or by a group admin while no other session edits it (#2384).
+  it('should create a note only under the lock of its unit, or while no other session holds it', () => {
+    expect(Reflect.getMetadata('__guards__', WorkspaceUnitRichNoteController.prototype.createNote)).toEqual([
+      JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard, UnitLockHeldOrFreeGuard
+    ]);
+  });
 
   it('should create the note on the unit of the path, whatever the body names', async () => {
     const dto: CreateUnitRichNoteDto = { unitId: 99, tagId: 'tag', content: 'note' };

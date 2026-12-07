@@ -14,6 +14,9 @@ import { WorkspaceService } from '../services/workspace.service';
 import { WorkspaceUserService } from '../services/workspace-user.service';
 import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import { ItemInUnitGuard } from '../guards/item-in-unit.guard';
+import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
+import { UnitLockService } from '../services/unit-lock.service';
+import { UnitLockFreeGuard } from '../guards/unit-lock-free.guard';
 
 describe('WorkspaceUnitItemController', () => {
   let controller: WorkspaceUnitItemController;
@@ -27,6 +30,7 @@ describe('WorkspaceUnitItemController', () => {
         { provide: AuthService, useValue: createMock<AuthService>() },
         { provide: WorkspaceService, useValue: createMock<WorkspaceService>() },
         { provide: WorkspaceUserService, useValue: createMock<WorkspaceUserService>() },
+        { provide: UnitLockService, useValue: createMock<UnitLockService>() },
         WriteOrGroupAdminAccessGuard
       ]
     })
@@ -60,10 +64,18 @@ describe('WorkspaceUnitItemController', () => {
     }
   );
 
-  // The item of the path is held to the unit last, after the access is known (#1778).
+  // The item of the path is held to the unit after the access is known (#1778). Deleted from the group admin
+  // page, where no lock can be taken, it is refused only while another session edits the unit (#2384).
   it('should hold the item that remove deletes to the unit in its path', () => {
     expect(Reflect.getMetadata('__guards__', WorkspaceUnitItemController.prototype.remove)).toEqual([
-      JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard, ItemInUnitGuard
+      JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard, ItemInUnitGuard,
+      UnitLockFreeGuard
+    ]);
+  });
+
+  it('should add an item only for the session that holds the lock of the unit (#2384)', () => {
+    expect(Reflect.getMetadata('__guards__', WorkspaceUnitItemController.prototype.create)).toEqual([
+      JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard
     ]);
   });
 

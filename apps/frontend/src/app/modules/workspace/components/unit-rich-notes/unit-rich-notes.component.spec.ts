@@ -9,15 +9,17 @@ import { TranslateModule } from '@ngx-translate/core';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
-  UnitRichNoteDto, UnitRichNotesDto, UnitRichNoteTagDto
+  UnitLockDto, UnitRichNoteDto, UnitRichNotesDto, UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
 import { UnitRichNotesComponent } from './unit-rich-notes.component';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { RichNoteNode, UnitRichNoteNodeComponent } from '../unit-rich-note-node/unit-rich-note-node.component';
 import { UnitRichNoteDialogComponent } from '../unit-rich-note-dialog/unit-rich-note-dialog.component';
 
 describe('UnitRichNotesComponent', () => {
+  const unitLockMock = { editing: signal(true), heldByOther: signal<UnitLockDto | undefined>(undefined) };
   let component: UnitRichNotesComponent;
   let fixture: ComponentFixture<UnitRichNotesComponent>;
   let workspaceServiceMock: DeepMocked<WorkspaceService>;
@@ -33,6 +35,8 @@ describe('UnitRichNotesComponent', () => {
   ];
 
   beforeEach(async () => {
+    unitLockMock.editing.set(true);
+    unitLockMock.heldByOther.set(undefined);
     richNoteTags = [...mockTags];
     userAccessLevel = signal(AccessLevel.Developer);
     workspaceServiceMock = createMock<WorkspaceService>({
@@ -65,7 +69,8 @@ describe('UnitRichNotesComponent', () => {
         { provide: WorkspaceService, useValue: workspaceServiceMock },
         { provide: WorkspaceBackendService, useValue: workspaceBackendServiceMock },
         { provide: MatDialog, useValue: dialogMock },
-        { provide: MatSnackBar, useValue: snackBarMock }
+        { provide: MatSnackBar, useValue: snackBarMock },
+        { provide: UnitLockService, useValue: unitLockMock }
       ]
     })
       .compileComponents();
@@ -160,13 +165,25 @@ describe('UnitRichNotesComponent', () => {
     ]);
   });
 
+  // Whoever may write edits the notes with the unit's lock; a group admin without write access while
+  // no other session holds the unit (#87).
   it.each([
-    [AccessLevel.Developer, false, true],
-    [AccessLevel.Commenter, true, true],
-    [AccessLevel.Commenter, false, false]
-  ])('should let a user of access level %s, group admin %s, write notes: %s', (level, isAdmin, canWrite) => {
+    [AccessLevel.Developer, false, 'editing', true],
+    [AccessLevel.Developer, false, 'free', false],
+    [AccessLevel.Commenter, true, 'free', true],
+    [AccessLevel.Commenter, true, 'held by another session', false],
+    [AccessLevel.Commenter, false, 'free', false]
+  ])('should let a user of access level %s, group admin %s, write notes of a unit %s: %s', (
+    level, isAdmin, lockState, canWrite
+  ) => {
     userAccessLevel.set(level);
     (workspaceServiceMock.isWorkspaceGroupAdmin$ as BehaviorSubject<boolean>).next(isAdmin);
+    unitLockMock.editing.set(lockState === 'editing');
+    unitLockMock.heldByOther.set(lockState === 'held by another session' ?
+      {
+        unitId: 10, userName: 'kim', acquiredAt: new Date(), ownSession: false
+      } :
+      undefined);
     closeDialogWith(undefined);
 
     component.openNoteDialog();
@@ -268,6 +285,24 @@ describe('UnitRichNotesComponent', () => {
       expect(snackBarMock.open).toHaveBeenCalledWith('workspace.rich-note-not-saved', 'error', { duration: 3000 });
       expect(dialogNote(1)).toEqual(edited);
       expect(component.displayNodes[0].notes[0].content).toBe('old');
+    });
+
+    // #2386: the refusal took the lock, and with it the right to change the notes, before the dialog reopened
+    it('should open the edited note again when the save was refused for the unit\'s lock', () => {
+      loadNotes(mockTags, [note(1, 't1', 'old')]);
+      const edited = {
+        id: 1, tagId: 't1', content: 'new', links: [], itemReferences: []
+      };
+      closeDialogWithOnce(edited);
+      closeDialogWithOnce(undefined);
+      workspaceBackendServiceMock.patchUnitRichNote.mockImplementation(() => {
+        unitLockMock.editing.set(false);
+        return of(false);
+      });
+
+      component.openNoteDialog(component.notes[0]);
+
+      expect(dialogNote(1)).toEqual(edited);
     });
 
     it('should say so and open the new note again', () => {

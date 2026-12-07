@@ -11,11 +11,13 @@ import {
   UnitSchemeDto,
   WorkspaceGroupFullDto,
   UnitItemDto,
-  UnitRichNotesDto
+  UnitRichNotesDto,
+  UnitLockDto
 } from '@studio-lite-lib/api-dto';
 import { createMock } from '@golevelup/ts-jest';
 import { filter, firstValueFrom, Observable } from 'rxjs';
 import { WorkspaceBackendService } from './workspace-backend.service';
+import { ERRORS_SHOWN_BY_CALLER, IS_BACKGROUND_REQUEST } from '../../../interceptors/request-classification';
 
 describe('WorkspaceBackendService', () => {
   let service: WorkspaceBackendService;
@@ -78,13 +80,16 @@ describe('WorkspaceBackendService', () => {
 
   describe('deleteUnits', () => {
     // the ids in the body: those of a large selection did not fit into the request line (#2333)
-    it('should delete the units of the body and return true', async () => {
-      const resultPromise = expectObservableValue(service.deleteUnits(1, [1, 2, 3]), true);
+    it('should delete the units of the body and return the report', async () => {
+      const report: RequestReportDto = {
+        source: 'unit-delete', messages: [{ objectKey: 'K2', messageKey: 'unit-patch.locked' }]
+      };
+      const resultPromise = expectObservableValue(service.deleteUnits(1, [1, 2, 3]), report);
 
       const req = httpMock.expectOne(`${serverUrl}workspaces/1/units`);
       expect(req.request.method).toBe('DELETE');
       expect(req.request.body).toEqual({ ids: [1, 2, 3] });
-      req.flush(null);
+      req.flush(report);
 
       await resultPromise;
     });
@@ -254,13 +259,14 @@ describe('WorkspaceBackendService', () => {
   });
 
   describe('setGroupUnits', () => {
-    it('should set units for a group and return true', async () => {
-      const resultPromise = expectObservableValue(service.setGroupUnits(1, 'Group 1', [1, 2, 3]), true);
+    it('should set units for a group and return the report', async () => {
+      const report = { source: 'unit-group', messages: [{ objectKey: 'U2', messageKey: 'unit-patch.locked' }] };
+      const resultPromise = expectObservableValue(service.setGroupUnits(1, 'Group 1', [1, 2, 3]), report);
 
       const req = httpMock.expectOne(`${serverUrl}workspaces/1/units/group-name`);
       expect(req.request.method).toBe('PATCH');
       expect(req.request.body).toEqual({ name: 'Group 1', ids: [1, 2, 3] });
-      req.flush(null);
+      req.flush(report);
 
       await resultPromise;
     });
@@ -388,6 +394,120 @@ describe('WorkspaceBackendService', () => {
       const key = (await report).messages[0].messageKey;
       expect(key.split('.').reduce<unknown>((texts, part) => (texts as Record<string, unknown>)?.[part], german))
         .toEqual(expect.any(String));
+    });
+  });
+  // The edit lock of a unit (#87)
+  describe('unit locks', () => {
+    const holder: UnitLockDto = {
+      unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+    };
+
+    it('should ask for the locks in the background, so that asking keeps no session active', () => {
+      service.getUnitLocks(4).subscribe();
+
+      const req = httpMock.expectOne(`${serverUrl}workspaces/4/units/locks`);
+      expect(req.request.context.get(IS_BACKGROUND_REQUEST)).toBe(true);
+      req.flush([]);
+    });
+
+    it('should grant the lock the server answers with', async () => {
+      const answer = firstValueFrom(service.lockUnit(4, 7));
+
+      const req = httpMock.expectOne(`${serverUrl}workspaces/4/units/7/lock`);
+      req.flush({ ...holder, ownSession: true });
+
+      await expect(answer).resolves.toEqual({ granted: true, lock: { ...holder, ownSession: true } });
+    });
+
+    it('should name the holder of a lock refused, and show the refusal itself', async () => {
+      const answer = firstValueFrom(service.lockUnit(4, 7));
+
+      const req = httpMock.expectOne(`${serverUrl}workspaces/4/units/7/lock`);
+      expect(req.request.context.get(ERRORS_SHOWN_BY_CALLER)).toEqual([423]);
+      req.flush({ custom: holder }, { status: 423, statusText: 'Locked' });
+
+      await expect(answer).resolves.toEqual({ granted: false, lock: holder });
+    });
+
+    it('should answer null for any other failure, which the error box reports', async () => {
+      const answer = firstValueFrom(service.lockUnit(4, 7));
+
+      httpMock.expectOne(`${serverUrl}workspaces/4/units/7/lock`)
+        .flush(null, { status: 403, statusText: 'Forbidden' });
+
+      await expect(answer).resolves.toBeNull();
+    });
+
+    it('should count the lock of a unit deleted meanwhile as given back, without an error box', async () => {
+      const released = firstValueFrom(service.unlockUnit(4, 7));
+
+      const req = httpMock.expectOne(`${serverUrl}workspaces/4/units/7/lock`);
+      expect(req.request.context.get(ERRORS_SHOWN_BY_CALLER)).toEqual([404]);
+      req.flush(null, { status: 404, statusText: 'Not Found' });
+
+      await expect(released).resolves.toBe(true);
+    });
+  });
+
+  // A change the server refuses for the edit lock is shown by the workspace, not by the error box (#2386)
+  describe('changes refused for the edit lock', () => {
+    const holder: UnitLockDto = {
+      unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+    };
+    const unitUrl = `${serverUrl}workspaces/4/units/7`;
+    const changes: [string, () => Observable<unknown>, string, unknown][] = [
+      ['properties', () => service.setUnitProperties(4, { id: 7 }), `${unitUrl}/properties`, false],
+      ['metadata', () => service.setUnitMetadata(4, 7, {}), `${unitUrl}/metadata`, null],
+      ['definition', () => service.setUnitDefinition(4, 7, {}), `${unitUrl}/definition`, false],
+      ['scheme', () => service.setUnitScheme(4, 7, { scheme: '', schemeType: '' }), `${unitUrl}/scheme`, false],
+      ['a new note', () => service.addUnitRichNote(4, 7, { unitId: 7, tagId: 't', content: '' }),
+        `${unitUrl}/rich-notes`, null],
+      ['a note', () => service.patchUnitRichNote(4, 7, 3, {}), `${unitUrl}/rich-notes/3`, false],
+      ['the items of a note', () => service.patchUnitRichNoteItems(4, 7, 3, { itemReferences: [] }),
+        `${unitUrl}/rich-notes/3/items`, false],
+      ['a note deleted', () => service.deleteUnitRichNote(4, 7, 3), `${unitUrl}/rich-notes/3`, false]
+    ];
+    let refusals: unknown[];
+
+    beforeEach(() => {
+      refusals = [];
+      service.lockRefusals$.subscribe(refusal => refusals.push(refusal));
+    });
+
+    it.each(changes)('should report a refusal of %s with its holder, and fail as usual', async (
+      _,
+      change,
+      url,
+      failed
+    ) => {
+      const answer = firstValueFrom(change());
+
+      const req = httpMock.expectOne(url);
+      expect(req.request.context.get(ERRORS_SHOWN_BY_CALLER)).toEqual([423]);
+      req.flush({ custom: holder }, { status: 423, statusText: 'Locked' });
+
+      await expect(answer).resolves.toBe(failed);
+      expect(refusals).toEqual([{ unitId: 7, lock: holder }]);
+    });
+
+    it('should report a refusal without a holder when no session holds the unit', async () => {
+      const answer = firstValueFrom(service.setUnitDefinition(4, 7, {}));
+
+      httpMock.expectOne(`${unitUrl}/definition`)
+        .flush({ custom: { unitId: 7 } }, { status: 423, statusText: 'Locked' });
+
+      await expect(answer).resolves.toBe(false);
+      expect(refusals).toEqual([{ unitId: 7, lock: undefined }]);
+    });
+
+    it('should report no other failure, which the error box shows', async () => {
+      const answer = firstValueFrom(service.setUnitDefinition(4, 7, {}));
+
+      httpMock.expectOne(`${unitUrl}/definition`)
+        .flush(null, { status: 500, statusText: 'Server Error' });
+
+      await expect(answer).resolves.toBe(false);
+      expect(refusals).toEqual([]);
     });
   });
 });

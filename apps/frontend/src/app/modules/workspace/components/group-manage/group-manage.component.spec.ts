@@ -2,7 +2,7 @@
 import {
   ComponentFixture, fakeAsync, flush, TestBed
 } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,6 +23,7 @@ import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.co
 import { GroupMenuComponent } from '../group-menu/group-menu.component';
 import { SaveChangesComponent } from '../save-changes/save-changes.component';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
+import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 
 class MockWorkspaceService {
   selectedWorkspaceId = 1;
@@ -218,7 +219,7 @@ describe('GroupManageComponent', () => {
 
   it('should keep the group selected with its units after saving them', () => {
     backendService.getUnitList.mockReturnValue(of([unit(1, 'A'), unit(2, 'A'), unit(3, 'B')]));
-    backendService.setGroupUnits.mockReturnValue(of(true));
+    backendService.setGroupUnits.mockReturnValue(of({ source: 'unit-group', messages: [] }));
     const unitList = createMock<SelectUnitListComponent>({ selectedUnitIds: [1, 2] });
     component.unitSelectionTable = unitList;
     component.selectedGroup = 'A';
@@ -231,6 +232,21 @@ describe('GroupManageComponent', () => {
     expect(component.selectedGroup).toBe('A');
     expect(unitList.selectedUnitIds).toEqual([1, 2]);
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-saved', '', { duration: 1000 });
+  });
+
+  // #2384: a unit another session is editing keeps its group, and "saved" alone hid that
+  it('should name the units that keep their group instead of saying the group is saved', () => {
+    const report = { source: 'unit-group', messages: [{ objectKey: 'U2', messageKey: 'unit-patch.locked' }] };
+    backendService.setGroupUnits.mockReturnValue(of(report));
+    const dialog = TestBed.inject(MatDialog);
+    const open = jest.spyOn(dialog, 'open').mockReturnValue(createMock());
+    component.selectedGroup = 'A';
+    component.groupUnitsToChange = [1, 2];
+
+    component.saveChanged();
+
+    expect(open).toHaveBeenCalledWith(RequestMessageComponent, { width: '500px', data: report });
+    expect(snackBar.open).not.toHaveBeenCalled();
   });
 
   it('should say when the backend refuses to save the units of a group', () => {

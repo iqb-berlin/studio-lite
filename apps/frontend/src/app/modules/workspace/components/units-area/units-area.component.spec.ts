@@ -6,24 +6,47 @@ import {
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { Component, Input, signal } from '@angular/core';
+import {
+  Component, Input, signal, WritableSignal
+} from '@angular/core';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { ActivatedRoute, Params, provideRouter } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { UnitsAreaComponent } from './units-area.component';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
+import { UnitLockEndService } from '../../services/unit-lock-end.service';
 import { UnitSelectionComponent } from '../unit-selection/unit-selection.component';
+import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
+import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
+import { AddUnitButtonComponent } from '../add-unit-button/add-unit-button.component';
+import { DeleteUnitButtonComponent } from '../delete-unit-button/delete-unit-button.component';
+import { EditUnitButtonComponent } from '../edit-unit-button/edit-unit-button.component';
+import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
 
 describe('UnitsAreaComponent', () => {
   let fixture: ComponentFixture<UnitsAreaComponent>;
   let workspaceServiceMock: WorkspaceService;
+  let userAccessLevel: WritableSignal<AccessLevel>;
   let paramsSubject: BehaviorSubject<Params>;
+  let unitLockMock: {
+    openUnit: jest.Mock;
+    leaveWorkspace: jest.Mock;
+    pollLocks: () => Subject<void>;
+    editing: WritableSignal<boolean>;
+    editedInOtherTab: WritableSignal<boolean>;
+    locksLoaded: WritableSignal<boolean>;
+  };
+  let lockEnds: Subject<void>;
+  let lockPolls: Subject<void>;
 
   @Component({ selector: 'studio-lite-unit-save-button', template: '', standalone: true })
   class MockUnitSaveButtonComponent {}
+  @Component({ selector: 'studio-lite-unit-edit-mode', template: '', standalone: true })
+  class MockUnitEditModeComponent {}
   @Component({ selector: 'studio-lite-update-units-button', template: '', standalone: true })
   class MockUpdateUnitsButtonComponent {}
   @Component({ selector: 'studio-lite-unit-selection', template: '', standalone: true })
@@ -54,9 +77,19 @@ describe('UnitsAreaComponent', () => {
 
   beforeEach(async () => {
     paramsSubject = new BehaviorSubject<Params>({});
+    lockEnds = new Subject<void>();
+    lockPolls = new Subject<void>();
+    unitLockMock = {
+      openUnit: jest.fn(() => of(undefined)),
+      leaveWorkspace: jest.fn(),
+      pollLocks: () => lockPolls,
+      editing: signal(false),
+      editedInOtherTab: signal(false),
+      locksLoaded: signal(true)
+    };
+    userAccessLevel = signal(AccessLevel.Guest);
     workspaceServiceMock = {
-      // what the template compares the user's level against: none of these specs is about a level (#2379)
-      userAccessLevel: signal(AccessLevel.Guest),
+      userAccessLevel,
       resetUnitData: jest.fn(),
       selectedUnit$: new BehaviorSubject<number>(0)
     } as unknown as WorkspaceService;
@@ -86,13 +119,28 @@ describe('UnitsAreaComponent', () => {
           useValue: { params: paramsSubject }
         },
         {
+          provide: UnitLockService,
+          useValue: unitLockMock
+        },
+        {
+          provide: UnitLockEndService,
+          useValue: { watch: () => lockEnds }
+        },
+        {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
         }]
     })
       .overrideComponent(UnitsAreaComponent, {
-        remove: { imports: [UnitSelectionComponent] },
-        add: { imports: [MockUnitSelectionComponent] }
+        remove: {
+          imports: [UnitSelectionComponent, UnitSaveButtonComponent, UnitEditModeComponent, AddUnitButtonComponent,
+            DeleteUnitButtonComponent, EditUnitButtonComponent, UpdateUnitsButtonComponent]
+        },
+        add: {
+          imports: [MockUnitSelectionComponent, MockUnitSaveButtonComponent, MockUnitEditModeComponent,
+            MockAddUnitButtonComponent, MockDeleteUnitButtonComponent, MockEditUnitButtonComponent,
+            MockUpdateUnitsButtonComponent]
+        }
       })
       .compileComponents();
 
@@ -114,4 +162,86 @@ describe('UnitsAreaComponent', () => {
 
     expect(workspaceServiceMock.selectedUnit$.getValue()).toBe(0);
   }));
+
+  // A unit opens for reading, or for editing when the session still holds its lock after a reload (#87).
+  it('should show the unit once its locks are known, and only once', () => {
+    const locks = new Subject<void>();
+    unitLockMock.openUnit.mockReturnValue(locks);
+    const shown: number[] = [];
+    workspaceServiceMock.selectedUnit$.subscribe(unitId => shown.push(unitId));
+
+    paramsSubject.next({ u: '123' });
+
+    expect(unitLockMock.openUnit).toHaveBeenCalledWith(123);
+    expect(shown).toEqual([0]);
+    locks.next();
+    expect(shown).toEqual([0, 123]);
+  });
+
+  it('should watch for the end of the editing for as long as the workspace is open (#2386)', () => {
+    expect(lockEnds.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(lockEnds.observed).toBe(false);
+  });
+
+  it('should ask which units others edit for as long as the workspace is open (#2406)', () => {
+    expect(lockPolls.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(lockPolls.observed).toBe(false);
+  });
+
+  // A unit opens for reading; whoever may write starts editing it from the bar (#87).
+  describe('the bar above the list', () => {
+    const bar = () => {
+      fixture.detectChanges();
+      const element: HTMLElement = fixture.nativeElement;
+      return {
+        hint: element.querySelector('[data-cy="units-area-no-access-level"]')?.textContent?.trim(),
+        save: !!element.querySelector('studio-lite-unit-save-button'),
+        editMode: !!element.querySelector('studio-lite-unit-edit-mode')
+      };
+    };
+
+    beforeEach(() => {
+      workspaceServiceMock.selectedUnit$.next(5);
+    });
+
+    it.each([
+      [AccessLevel.Commenter, false, { hint: 'access-rights.no-access-level', save: false, editMode: false }],
+      [AccessLevel.Developer, false, { hint: 'unit-lock.read-only', save: false, editMode: true }],
+      [AccessLevel.Developer, true, { hint: undefined, save: true, editMode: true }]
+    ])('should show a user of access level %s, editing %s: %j', (level, editing, expected) => {
+      userAccessLevel.set(level);
+      unitLockMock.editing.set(editing);
+
+      expect(bar()).toEqual(expected);
+    });
+
+    // #2408: the hint names the other tab, and "Bearbeiten" stays, for the time that tab is done
+    it('should say that another tab edits the unit, and still offer editing', () => {
+      userAccessLevel.set(AccessLevel.Developer);
+      unitLockMock.editedInOtherTab.set(true);
+
+      expect(bar()).toEqual({ hint: 'unit-lock.other-tab', save: false, editMode: true });
+      expect(fixture.componentInstance.readOnlyHint().tooltip).toBe('unit-lock.other-tab-hint');
+    });
+
+    it('should offer no editing while no unit is open', () => {
+      userAccessLevel.set(AccessLevel.Developer);
+      workspaceServiceMock.selectedUnit$.next(0);
+
+      expect(bar().editMode).toBe(false);
+    });
+
+    it('should offer editing only once the locks of the unit are known', () => {
+      userAccessLevel.set(AccessLevel.Developer);
+      unitLockMock.locksLoaded.set(false);
+
+      expect(bar().editMode).toBe(false);
+    });
+  });
 });

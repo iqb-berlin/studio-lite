@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
+import {
+  HttpClient, HttpContext, HttpErrorResponse, HttpStatusCode
+} from '@angular/common/http';
 import { catchError, map } from 'rxjs/operators';
 import { UpdateUnitCommentUnitItemsDto, UpdateUnitUserDto, UnitCommentVoterDto } from '@studio-lite-lib/api-dto';
 import { Comment } from '../models/comment.interface';
 import { succeeded } from '../../../utils/succeeded.utils';
+import { ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
 
 /**
  * The comment calls, for both places comments are written: a workspace and a review. Which of the
@@ -92,15 +95,26 @@ export class BackendService {
       .pipe(succeeded());
   }
 
+  /**
+   * Points the comment at the items. Answers the uuids of those the unit no longer has (#2384), `'locked'` when
+   * another session is editing the unit and the items stay as they were (#87), and false on any other error.
+   */
   updateCommentItemConnections(
     comment: UpdateUnitCommentUnitItemsDto, workspaceId: number, unitId: number, reviewId: number, commentId: number
-  ): Observable<boolean> {
+  ): Observable<string[] | 'locked' | false> {
     const url = reviewId > 0 ?
       `${this.serverUrl}reviews/${reviewId}/units/${unitId}/comments/${commentId}/items` :
       `${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/comments/${commentId}/items`;
     return this.httpClient
-      .patch(url, comment)
-      .pipe(succeeded());
+      .patch<string[] | null>(url, comment, {
+        context: new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [HttpStatusCode.Locked])
+      })
+      .pipe(
+        map(missing => missing ?? []),
+        catchError((error: HttpErrorResponse) => of(
+          error.status === HttpStatusCode.Locked ? 'locked' as const : false as const
+        ))
+      );
   }
 
   toggleVote(

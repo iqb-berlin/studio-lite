@@ -1,0 +1,53 @@
+// Looks and narrows as the save buttons beside it (#2382): the label goes first, then the button stands
+// below the others. "Stop editing" is an icon from the start: with a label, three buttons do not fit
+// into the list's usual width.
+:host {
+  display: flex;
+  flex: none;
+}
+
+.bar-button {
+  min-width: 0;
+  padding: 0 12px 0 8px;
+  border-radius: 18px;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
+.end-button {
+  min-width: 40px;
+  padding: 0;
+}
+
+.mat-icon.bar-icon {
+  flex-shrink: 0;
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.end-button .mat-icon.bar-icon {
+  margin: 0;
+}
+
+@container units-area (width < 180px) {
+  .bar-button {
+    min-width: 40px;
+    padding: 0;
+  }
+
+  .bar-label {
+    display: none;
+  }
+
+  .mat-icon.bar-icon {
+    margin: 0;
+  }
+}
+
+@container units-area (width < 104px) {
+  :host {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

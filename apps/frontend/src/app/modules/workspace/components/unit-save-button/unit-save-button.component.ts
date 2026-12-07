@@ -8,7 +8,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatButton } from '@angular/material/button';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitStoresService } from '../../services/unit-stores.service';
-import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 
 /**
  * Saves the open unit -- definition, scheme and properties together -- and is enabled only while one
@@ -20,7 +19,7 @@ import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrappe
   selector: 'studio-lite-unit-save-button',
   templateUrl: './unit-save-button.component.html',
   styleUrls: ['./unit-save-button.component.scss'],
-  imports: [MatButton, MatTooltip, WrappedIconComponent, MatIcon, TranslateModule]
+  imports: [MatButton, MatTooltip, MatIcon, TranslateModule]
 })
 export class UnitSaveButtonComponent {
   constructor(

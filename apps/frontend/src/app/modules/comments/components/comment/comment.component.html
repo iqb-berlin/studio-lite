@@ -35,6 +35,7 @@
             [initialHTML]="comment.body"
             [unitItems]="unitItems"
             [selectedItems]="comment.itemUuids"
+            [itemsDisabled]="itemsDisabled"
             (handleSubmit)="updateComment.emit({ text: $event.text, commentId: comment.id, items: $event.items })"
             (handleCancel)="setActiveComment.emit(null)">
           </studio-lite-comment-editor>
@@ -47,7 +48,8 @@
             [submitDisabled]="replyDisabled"
             [placeholder]="'comments.write-comment' | translate"
             [unitItems]="unitItems"
-            [selectedItems]="comment.itemUuids"
+            [selectedItems]="itemsDisabled ? noItems : comment.itemUuids"
+            [itemsDisabled]="itemsDisabled"
             (handleCancel)="setActiveComment.emit(null)"
             (handleSubmit)="addComment.emit({ text: $event.text, parentId: replyId, items: $event.items })">
           </studio-lite-comment-editor>
@@ -159,6 +161,7 @@
             [unitItems]="unitItems"
             [adminMode]="adminMode"
             [replyDisabled]="replyDisabled"
+            [itemsDisabled]="itemsDisabled"
             [latestCommentId]="latestCommentId"
             (setActiveComment)="setActiveComment.emit($event)"
             (updateComment)="updateComment.emit($event)"

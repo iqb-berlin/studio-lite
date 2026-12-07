@@ -1,5 +1,7 @@
 import { primaryWorkspace, secondaryWorkspace, UnitData } from '../../../support/testData';
-import { clickIndexTabWorkspace, selectUnit, waitForSuccess } from '../../../support/helpers';
+import {
+  clickIndexTabWorkspace, selectUnit, startEditing, waitForSuccess
+} from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
 /**
@@ -131,6 +133,7 @@ describe('Workspace Unit Actions', () => {
   it('shows under the properties of the technical validation who changed them last', () => {
     cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProperties');
     openProperties(primaryWorkspace, units.copied);
+    startEditing();
 
     cy.get('input[formControlName="name"]').clear().type('Kopieren, geändert');
     cy.get('[data-cy="workspace-unit-save-button"]').click();

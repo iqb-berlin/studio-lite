@@ -4,6 +4,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { createMock } from '@golevelup/ts-jest';
 import { NEVER, of } from 'rxjs';
+import { signal } from '@angular/core';
 import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitDefinitionDto, UnitSchemeDto } from '@studio-lite-lib/api-dto';
 import { environment } from '../../../../../environments/environment';
@@ -12,13 +13,17 @@ import { UnitDefinitionStore } from '../../classes/unit-definition-store';
 import { UnitSchemeStore } from '../../classes/unit-scheme-store';
 import { UnitStoresService } from '../../services/unit-stores.service';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 
 describe('UnitSchemerComponent', () => {
   let component: UnitSchemerComponent;
   let fixture: ComponentFixture<UnitSchemerComponent>;
   let unitStores: UnitStoresService;
+  const unitLock = { editing: signal(true), unitAccessLevel: signal(AccessLevel.Developer) };
 
   beforeEach(async () => {
+    unitLock.editing.set(true);
+    unitLock.unitAccessLevel.set(AccessLevel.Developer);
     await TestBed.configureTestingModule({
       imports: [
         MatSnackBarModule,
@@ -26,6 +31,7 @@ describe('UnitSchemerComponent', () => {
       ],
       providers: [
         provideHttpClient(),
+        { provide: UnitLockService, useValue: unitLock },
         {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
@@ -136,12 +142,13 @@ describe('UnitSchemerComponent', () => {
       const workspaceService = TestBed.inject(WorkspaceService);
       workspaceService.setSettingsLoaded(false);
       loadSchemeStoreWith(new UnitSchemeStore(5, { scheme: '', schemeType: 'iqb@3.4' }));
+      unitLock.unitAccessLevel.set(AccessLevel.Guest);
 
       fromSchemer({ type: 'vosReadyNotification' });
       fixture.detectChanges();
       expect(toSchemer).not.toHaveBeenCalled();
 
-      workspaceService.setUserAccessLevel(AccessLevel.Developer);
+      unitLock.unitAccessLevel.set(AccessLevel.Developer);
       workspaceService.setSettingsLoaded(true);
       fixture.detectChanges();
 
@@ -199,6 +206,20 @@ describe('UnitSchemerComponent', () => {
       );
 
       expect(schemeStore.setData.mock.calls).toEqual(taken ? [['new', 'iqb@3.4']] : []);
+    });
+
+    // A unit opens for reading; whoever edits it holds its lock (#87).
+    it('does not take a scheme of a unit only read', () => {
+      const schemeStore = createMock<UnitSchemeStore>();
+      jest.spyOn(unitStores, 'schemeStore').mockReturnValue(schemeStore);
+      component.sessionId = 's1';
+      unitLock.editing.set(false);
+
+      fromSchemer({
+        type: 'vosSchemeChangedNotification', sessionId: 's1', codingScheme: 'new', codingSchemeType: 'iqb@3.4'
+      });
+
+      expect(schemeStore.setData).not.toHaveBeenCalled();
     });
 
     // The schemer kept for the next unit is started under the session of that unit, so a scheme it still

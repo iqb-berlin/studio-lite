@@ -6,6 +6,7 @@ import UnitComment from '../entities/unit-comment.entity';
 import UnitItem from '../entities/unit-item.entity';
 import { UnitCommentNotFoundException } from '../exceptions/unit-comment-not-found.exception';
 import { UnitItemNotFoundException } from '../exceptions/unit-item-not-found.exception';
+import { UnitLockService } from './unit-lock.service';
 
 /**
  * Which items a comment is about -- the rows of {@link UnitCommentUnitItem}. Kept apart from
@@ -25,7 +26,8 @@ export class ItemCommentService {
     @InjectRepository(UnitComment)
     private unitCommentsRepository: Repository<UnitComment>,
     @InjectRepository(UnitItem)
-    private unitItemRepository: Repository<UnitItem>
+    private unitItemRepository: Repository<UnitItem>,
+    private unitLockService: UnitLockService
   ) {}
 
   async findCommentItems(commentId: number): Promise<UnitCommentUnitItem[]> {
@@ -113,11 +115,33 @@ export class ItemCommentService {
       });
   }
 
-  async updateCommentItems(unitId: number, commentId: number, unitItemUuids: string[]) {
+  /**
+   * Points the comment at these items. Answers the uuids of those it could not point at, since the unit
+   * has no such item (any more), so that the person who wrote the comment learns it (#2384).
+   *
+   * With `sessionId`, an actual change is refused while another session is editing the unit (#87): it may
+   * be deleting the very items. Every new comment calls this, with no items at all, and is not refused.
+   */
+  async updateCommentItems(
+    unitId: number,
+    commentId: number,
+    unitItemUuids: string[],
+    sessionId?: string
+  ): Promise<string[]> {
+    const missing: string[] = [];
+    let commentItems: UnitCommentUnitItem[];
     try {
-      const commentItems = await this.findCommentItems(commentId);
-      const { removed, added } = ItemCommentService.compare(commentItems, unitItemUuids);
-
+      commentItems = await this.findCommentItems(commentId);
+    } catch (error) {
+      this.logger.error(`Error in updateCommentItems: ${error.message}`);
+      throw error;
+    }
+    const { removed, added } = ItemCommentService.compare(commentItems, unitItemUuids);
+    // a refusal, not a failure: answered with 423 and not logged as an error
+    if (sessionId && (removed.length || added.length)) {
+      await this.unitLockService.requireNotHeldByOthers(unitId, sessionId);
+    }
+    try {
       // Handle removals
       await Promise.all(removed.map(async unitItemUuid => {
         try {
@@ -133,6 +157,7 @@ export class ItemCommentService {
         try {
           await this.createCommentItemConnection(unitId, unitItemUuid, commentId);
         } catch (error) {
+          if (error instanceof UnitItemNotFoundException) missing.push(unitItemUuid);
           this.logger.error(`Failed to create connection for item ${unitItemUuid}: ${error.message}`);
           // Don't throw here, continue with other operations
         }
@@ -141,6 +166,8 @@ export class ItemCommentService {
       this.logger.error(`Error in updateCommentItems: ${error.message}`);
       throw error;
     }
+    // in the order asked for, as the additions run side by side
+    return unitItemUuids.filter(uuid => missing.includes(uuid));
   }
 
   static compare(

@@ -54,6 +54,8 @@ export class ItemsComponent implements OnInit, OnChanges, OnDestroy {
   @Input() profile!: MDProfile;
   @Input() metadata: Partial<UnitMetadataValues> = {};
   @Input() language!: string;
+  /** Shows the items as text only, without a way to change them: the unit is only read (#87). */
+  @Input() readonly = false;
 
   @Output() metadataChange: EventEmitter<UnitMetadataValues> = new EventEmitter();
 

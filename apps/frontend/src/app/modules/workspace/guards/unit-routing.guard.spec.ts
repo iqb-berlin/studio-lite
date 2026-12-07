@@ -1,5 +1,3 @@
-import { AccessLevel } from '@studio-lite/shared-code';
-import { signal, WritableSignal } from '@angular/core';
 import {
   BehaviorSubject, firstValueFrom, Observable, of
 } from 'rxjs';
@@ -11,6 +9,7 @@ import { UnitRoutingCanDeactivateGuard } from './unit-routing.guard';
 import { WorkspaceService } from '../services/workspace.service';
 import { UnitStoresService } from '../services/unit-stores.service';
 import { ConfirmDialogData } from '../models/confirm-dialog.interface';
+import { UnitLockService } from '../services/unit-lock.service';
 
 type DialogResult = false | 'NO' | 'YES' | 'MAYBE' | null | undefined;
 
@@ -28,12 +27,12 @@ describe('UnitRoutingCanDeactivateGuard', () => {
   let confirmDialog: { open: jest.Mock<DialogRefLike, [unknown, DialogConfig]> };
   let snackBar: { open: jest.Mock<void, [string, string, { duration: number }]> };
   let workspaceService: {
-    userAccessLevel: WritableSignal<AccessLevel>;
     isValidFormKey: BehaviorSubject<boolean>;
     unitKeyRefused: jest.Mock<boolean, []>;
     saveUnitData: jest.Mock<Promise<boolean>, []>;
   };
   let unitStores: DeepMocked<UnitStoresService>;
+  const unitLock = { editsShownUnit: jest.fn<boolean, []>() };
   let translateService: { instant: jest.Mock<string, [string]> };
 
   const createDialogRef = (result: DialogResult): DialogRefLike => ({
@@ -65,8 +64,8 @@ describe('UnitRoutingCanDeactivateGuard', () => {
     snackBar = {
       open: jest.fn()
     };
+    unitLock.editsShownUnit.mockReturnValue(true);
     workspaceService = {
-      userAccessLevel: signal(AccessLevel.Developer),
       isValidFormKey: new BehaviorSubject<boolean>(true),
       unitKeyRefused: jest.fn(() => false),
       saveUnitData: jest.fn(async () => true)
@@ -82,7 +81,8 @@ describe('UnitRoutingCanDeactivateGuard', () => {
       snackBar as unknown as MatSnackBar,
       workspaceService as unknown as WorkspaceService,
       unitStores,
-      translateService as unknown as TranslateService
+      translateService as unknown as TranslateService,
+      unitLock as unknown as UnitLockService
     );
   });
 
@@ -93,8 +93,9 @@ describe('UnitRoutingCanDeactivateGuard', () => {
     expect(confirmDialog.open).not.toHaveBeenCalled();
   });
 
-  it('allows navigation when access level is too low', async () => {
-    workspaceService.userAccessLevel.set(AccessLevel.Commenter);
+  // whoever only reads the unit has nothing to save (#87); a unit left already has nothing left (#2385)
+  it('allows navigation when the unit is only read, or already left for the next one', async () => {
+    unitLock.editsShownUnit.mockReturnValue(false);
 
     await expect(getResult()).resolves.toBe(true);
     expect(confirmDialog.open).not.toHaveBeenCalled();

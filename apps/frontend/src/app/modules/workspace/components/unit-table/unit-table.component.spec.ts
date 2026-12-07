@@ -87,4 +87,21 @@ describe('UnitTableComponent', () => {
 
     expect(sortSpy).not.toHaveBeenCalled();
   });
+
+  // #2387
+  it('marks the units another session edits, not the one this session edits', () => {
+    fixture.componentRef.setInput('locks', [
+      {
+        unitId: 1, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+      },
+      {
+        unitId: 2, userName: 'me', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: true
+      }
+    ]);
+    fixture.detectChanges();
+
+    const marked = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('mat-row'))
+      .map(row => !!row.querySelector('[data-cy="unit-table-lock"]'));
+    expect(marked).toEqual([true, false]);
+  });
 });

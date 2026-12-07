@@ -23,7 +23,8 @@
     }
     <studio-lite-select-unit-list #unitSelectionTable
                                   [workspace]="data.currentWorkspaceId"
-                                  [selectedUnitId]="workspaceService.selectedUnit$.value">
+                                  [selectedUnitId]="workspaceService.selectedUnit$.value"
+                                  [locks]="locks()">
       @if (data.commentsOption) {
         <mat-checkbox [(ngModel)]="copyComments">{{ 'workspace.copy-unit-comments' | translate }}</mat-checkbox>
         @if (copyComments) {

@@ -89,6 +89,16 @@ export class SelectModuleComponent implements OnDestroy {
   /** The versions offered: all of them, or, as a short list and until all are asked for, the newest. */
   moduleList: VeronaModuleClass[] = [];
   selectedModuleId!: string;
+  /** A unit that is only read shows its modules without letting them be changed (#87). */
+  @Input()
+  set disabled(value: boolean) {
+    if (value) {
+      this.moduleForm.disable({ emitEvent: false });
+    } else {
+      this.moduleForm.enable({ emitEvent: false });
+    }
+  }
+
   @Input() moduleType = '?';
   @Output() selectionChanged = new EventEmitter();
   hasListEntries = false;

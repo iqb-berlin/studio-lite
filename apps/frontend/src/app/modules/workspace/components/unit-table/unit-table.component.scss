@@ -56,6 +56,14 @@
   flex-shrink: 2;
 }
 
+// Keeps its place when the unit is free, as the other markers do, so that the keys stay aligned.
+.lock-slot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  margin-right: 2px;
+}
+
 .submitted{
   width: 0;
   height: 0;

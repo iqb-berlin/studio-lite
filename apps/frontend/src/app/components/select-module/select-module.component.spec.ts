@@ -144,6 +144,15 @@ describe('SelectModuleComponent', () => {
     });
   });
 
+  // A unit that is only read shows its modules without letting them be changed (#87).
+  it('should let no module be chosen while disabled, and again once enabled', () => {
+    component.disabled = true;
+    expect(component.moduleForm.disabled).toBe(true);
+
+    component.disabled = false;
+    expect(component.moduleForm.enabled).toBe(true);
+  });
+
   describe('Outputs', () => {
     it('should emit selectionChanged when form value changes', () => {
       jest.spyOn(component.selectionChanged, 'emit');

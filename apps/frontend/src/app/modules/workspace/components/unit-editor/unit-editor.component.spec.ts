@@ -14,6 +14,7 @@ import { UnitStoresService } from '../../services/unit-stores.service';
 import { ModuleService } from '../../../../services/module.service';
 import { AppService } from '../../../../services/app.service';
 import { UnitDefinitionStore } from '../../classes/unit-definition-store';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { VeronaModuleClass } from '../../../../models/verona-module.class';
 
 describe('UnitEditorComponent', () => {
@@ -22,23 +23,21 @@ describe('UnitEditorComponent', () => {
 
   let backendServiceMock: jest.Mocked<WorkspaceBackendService>;
   let workspaceServiceMock: WorkspaceService;
-  let userAccessLevel: WritableSignal<AccessLevel>;
   let settingsLoaded: WritableSignal<boolean>;
   let unitStoresMock: { definitionStore: jest.Mock; propertiesStore: jest.Mock; loadDefinitionStore: jest.Mock };
   let moduleServiceMock: ModuleService;
   let appServiceMock: AppService;
   let translateServiceMock: TranslateService;
+  let unitLockMock: { editing: WritableSignal<boolean>; unitAccessLevel: WritableSignal<AccessLevel> };
 
   beforeEach(async () => {
     backendServiceMock = {
       getDirectDownloadLink: jest.fn().mockReturnValue('link')
     } as unknown as jest.Mocked<WorkspaceBackendService>;
 
-    userAccessLevel = signal(AccessLevel.Guest);
     settingsLoaded = signal(true);
     workspaceServiceMock = {
       selectedWorkspaceId: 1,
-      userAccessLevel: userAccessLevel.asReadonly(),
       settingsLoaded: settingsLoaded.asReadonly(),
       selectedUnit$: new BehaviorSubject<number>(1)
     } as unknown as WorkspaceService;
@@ -65,6 +64,8 @@ describe('UnitEditorComponent', () => {
     translateServiceMock = {
       instant: jest.fn().mockReturnValue('')
     } as unknown as TranslateService;
+
+    unitLockMock = { editing: signal(true), unitAccessLevel: signal(AccessLevel.Guest) };
 
     await TestBed.configureTestingModule({
       imports: [
@@ -96,6 +97,10 @@ describe('UnitEditorComponent', () => {
         {
           provide: TranslateService,
           useValue: translateServiceMock
+        },
+        {
+          provide: UnitLockService,
+          useValue: unitLockMock
         },
         {
           provide: 'SERVER_URL',
@@ -352,7 +357,7 @@ describe('UnitEditorComponent', () => {
       const target = { postMessage: jest.fn() };
       component.postMessageTarget = target as never;
       component.editorApiVersion = version;
-      userAccessLevel.set(accessLevel);
+      unitLockMock.unitAccessLevel.set(accessLevel);
 
       component.postStore(store);
 
@@ -471,7 +476,7 @@ describe('UnitEditorComponent', () => {
       fixture.detectChanges();
       expect(toEditor).not.toHaveBeenCalled();
 
-      userAccessLevel.set(AccessLevel.Developer);
+      unitLockMock.unitAccessLevel.set(AccessLevel.Developer);
       settingsLoaded.set(true);
       fixture.detectChanges();
 
@@ -506,13 +511,15 @@ describe('UnitEditorComponent', () => {
       component.lastVeronaModuleId = editorId;
       component.postMessageTarget = editorWindow;
       component.unitLoaded.next(true);
+      // the running editor was started for editing, as the unit is edited (#87)
+      (component as unknown as { startedForEditing: boolean }).startedForEditing = true;
       settingsLoaded.set(false);
 
       component.onSelectedUnitChange();
       fixture.detectChanges();
       expect(toEditor).not.toHaveBeenCalled();
 
-      userAccessLevel.set(AccessLevel.Developer);
+      unitLockMock.unitAccessLevel.set(AccessLevel.Developer);
       settingsLoaded.set(true);
       fixture.detectChanges();
 
@@ -582,6 +589,48 @@ describe('UnitEditorComponent', () => {
 
       expect(store.setData).not.toHaveBeenCalled();
     });
+  });
+
+  // A unit opens for reading; whoever edits it holds its lock (#87).
+  it('should not take a definition an editor reports for a unit only read', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    component.iFrameElement = frame;
+    component.sessionId = 's1';
+    const store = { setData: jest.fn() } as unknown as UnitDefinitionStore;
+    unitStoresMock.definitionStore.mockReturnValue(store);
+    unitLockMock.editing.set(false);
+
+    component.handleIncomingMessage(new MessageEvent('message', {
+      data: {
+        type: 'voeDefinitionChangedNotification', sessionId: 's1', unitDefinition: 'def', variables: []
+      },
+      source: frame.contentWindow as Window
+    }));
+
+    expect(store.setData).not.toHaveBeenCalled();
+  });
+
+  // The editor learns its role only when it starts (#87).
+  it('should start the editor anew when editing the unit starts, and only then', () => {
+    const build = jest.spyOn(component as unknown as { buildVeronaModule: () => void }, 'buildVeronaModule')
+      .mockImplementation(() => {
+        component.lastVeronaModuleId = 'editor@1';
+        component.postMessageTarget = { postMessage: jest.fn() } as never;
+      });
+    jest.spyOn(component, 'getVeronaModuleId').mockReturnValue(of('editor@1'));
+    jest.spyOn(component, 'sendUnitDefinition').mockImplementation(() => {});
+    workspaceServiceMock.loadUnitProperties = jest.fn().mockReturnValue(of(undefined));
+    component.unitLoaded.next(true);
+    unitLockMock.editing.set(false);
+
+    workspaceServiceMock.selectedUnit$.next(1);
+    unitLockMock.editing.set(true);
+    workspaceServiceMock.selectedUnit$.next(1);
+    workspaceServiceMock.selectedUnit$.next(1);
+
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(component.sendUnitDefinition).toHaveBeenCalledTimes(1);
   });
 
   it('should load the unit chosen while the one before is still loading', () => {

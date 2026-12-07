@@ -1,5 +1,58 @@
-.mat-icon.big-icon{
+// The buttons share the width of the bar above the unit list. Their labels show only while every button fits
+// into one row with its label; below that the icons share the row, and where even they do not fit side by
+// side, they stand one below the other (#2382). The widths are measured with the German labels, the longest
+// ones, and the button that ends the editing beside them (#87); the container is the unit list area
+// (`units-area`).
+:host {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.save-buttons {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.bar-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 12px 0 8px;
+  border-radius: 18px;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
+.mat-icon.bar-icon {
+  flex-shrink: 0;
   font-size: 24px;
-  height: 24px;
   width: 24px;
+  height: 24px;
+}
+
+@container units-area (width < 314px) {
+  .bar-button {
+    flex-basis: 0;
+    min-width: 40px;
+    padding: 0;
+  }
+
+  .bar-label {
+    display: none;
+  }
+
+  .mat-icon.bar-icon {
+    margin: 0;
+  }
+}
+
+@container units-area (width < 104px) {
+  .save-buttons {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bar-button {
+    flex: none;
+  }
 }
