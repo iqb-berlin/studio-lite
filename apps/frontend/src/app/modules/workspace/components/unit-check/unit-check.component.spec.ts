@@ -65,6 +65,7 @@ describe('UnitCheckComponent', () => {
   let lastChanges: WritableSignal<UnitLastChanges>;
   let getUnitMetadata: jest.Mock;
   let metadataProfileIds: WritableSignal<MetadataProfileIds>;
+  let selectedUnit$: BehaviorSubject<number>;
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const tabs = () => Array.from(
@@ -84,7 +85,7 @@ describe('UnitCheckComponent', () => {
         {
           provide: WorkspaceService,
           useValue: {
-            selectedUnit$: new BehaviorSubject(3),
+            selectedUnit$,
             selectedWorkspaceId: 1,
             units: units.asReadonly(),
             hiddenRoutes: hiddenRoutesState.asReadonly(),
@@ -142,6 +143,7 @@ describe('UnitCheckComponent', () => {
   };
 
   beforeEach(() => {
+    selectedUnit$ = new BehaviorSubject(3);
     hiddenRoutes = [];
     settingsLoaded = true;
     listLoaded = signal(true);
@@ -242,6 +244,24 @@ describe('UnitCheckComponent', () => {
     ]);
     expect(hasComments).toHaveBeenCalledTimes(1);
     expect(hasUnitRichNotes).toHaveBeenCalledTimes(1);
+  }));
+
+  // #2385: a unit is set only once its locks are known; until then the unit is 0, which the server
+  // answers with 404, shown in the error box
+  it('asks nothing of the server until a unit is set', fakeAsync(() => {
+    selectedUnit$.next(0);
+    create();
+    flush();
+
+    expect(hasComments).not.toHaveBeenCalled();
+    expect(hasUnitRichNotes).not.toHaveBeenCalled();
+    expect(getUnitDefinitionSummary).not.toHaveBeenCalled();
+
+    selectedUnit$.next(3);
+    flush();
+
+    expect(hasComments).toHaveBeenCalledWith(1, 3);
+    expect(getUnitDefinitionSummary).toHaveBeenCalledWith(1, 3);
   }));
 
   it('asks whether there are comments once the settings show their tab', fakeAsync(() => {
