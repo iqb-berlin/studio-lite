@@ -12,6 +12,7 @@ import Unit from '../entities/unit.entity';
 import { ACTIVE_THRESHOLD_MS } from '../app.constants';
 import { UnitLockedException } from '../exceptions/unit-locked.exception';
 import { userDisplayName } from '../utils/user-display-name';
+import { UsersService } from './users.service';
 
 /** Postgres `foreign_key_violation`. */
 const FOREIGN_KEY_VIOLATION = '23503';
@@ -37,17 +38,23 @@ export class UnitLockService {
     @InjectRepository(UserSession)
     private userSessionRepository: Repository<UserSession>,
     @InjectRepository(User)
-    private usersRepository: Repository<User>
+    private usersRepository: Repository<User>,
+    private usersService: UsersService
   ) {}
 
   /**
    * Takes the lock of the unit for the session, or confirms that the session holds it already. Throws
    * {@link UnitLockedException} with the holder when another session holds it and is still active.
    *
+   * Asking marks the session active first, and waits for it: a session that takes the unit from this one
+   * as inactive asks again in the statement that removes the lock, and so either sees this session active
+   * or has removed the lock before this session looks for it.
+   *
    * A second round covers a race lost to a session that gave the unit back at once: the unit is free
    * again, and the asking session is not to be told otherwise.
    */
   async acquire(unitId: number, userId: number, sessionId: string): Promise<UnitLockDto> {
+    await this.usersService.updateLastActivity(userId, sessionId);
     const lock = await this.takeOrRead(unitId, userId, sessionId) ??
       await this.takeOrRead(unitId, userId, sessionId);
     if (!lock) throw new NotFoundException(`Unit ${unitId} has no lock`);
@@ -57,30 +64,59 @@ export class UnitLockService {
     return this.toDto(lock, sessionId);
   }
 
-  /** Takes the lock if it is free or its holder inactive, and reads back who holds it now. */
+  /**
+   * Takes the lock if it is free or its holder inactive. Otherwise, or when another session was first,
+   * reads who holds it.
+   */
   private async takeOrRead(unitId: number, userId: number, sessionId: string): Promise<UnitLock | null> {
     const current = await this.unitLockRepository.findOne({ where: { unitId } });
     if (current?.sessionId === sessionId) return current;
     if (current) {
       if (await this.isActive(current)) return current;
-      // Conditional on the holder, so that a lock taken by a third session in the meantime stays.
-      await this.unitLockRepository.delete({ unitId, sessionId: current.sessionId });
+      await this.removeIfInactive(unitId, current.sessionId);
     }
     // Two sessions taking a free unit at once: the primary key lets one row in, the other is dropped
     // and its session is told who got the unit.
+    const taken: UnitLock = {
+      unitId, userId, sessionId, acquiredAt: new Date()
+    };
+    let inserted: { raw: unknown[] };
     try {
-      await this.unitLockRepository
+      inserted = await this.unitLockRepository
         .createQueryBuilder()
         .insert()
-        .values({
-          unitId, userId, sessionId, acquiredAt: new Date()
-        })
+        .values(taken)
         .orIgnore()
+        .returning('unit_id')
         .execute();
     } catch (error) {
       throw UnitLockService.refusalOfMissingRow(error, unitId) ?? error;
     }
+    // Taken: the session holds the unit, even if it gave it back before this answer. Read back, the row
+    // could be gone by then, and a second round would take it again.
+    if (inserted.raw.length) return taken;
     return this.unitLockRepository.findOne({ where: { unitId } });
+  }
+
+  /**
+   * Removes the lock of a holder found inactive -- in the same statement asking once more whether it still
+   * is. A holder that came back in the meantime keeps its lock, conditional on the holder as well, so that
+   * a lock taken by a third session stays.
+   */
+  private async removeIfInactive(unitId: number, holder: string): Promise<void> {
+    const holderActive = this.userSessionRepository
+      .createQueryBuilder('session')
+      .select('1')
+      .where('session.sessionId = :holder')
+      .andWhere('session.lastActivity >= :activeSince')
+      .getQuery();
+    await this.unitLockRepository
+      .createQueryBuilder()
+      .delete()
+      .where('unit_id = :unitId AND session_id = :holder', { unitId, holder })
+      .andWhere(`NOT EXISTS (${holderActive})`)
+      .setParameter('activeSince', new Date(Date.now() - ACTIVE_THRESHOLD_MS))
+      .execute();
   }
 
   /**
