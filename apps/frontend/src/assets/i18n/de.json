@@ -26,7 +26,7 @@
     "not-submitted": "Keine Abgabe in diesen Abgabebereich bekannt, Aufgabe kann nicht zurückgegeben werden",
     "other-group": "Der abgebende Arbeitsbereich liegt in einer anderen Bereichsgruppe, Aufgabe kann nicht zurückgegeben werden",
     "save-error": "Nicht ausgeführt: Fehler beim Speichern",
-    "locked": "Wird gerade in einer anderen Sitzung bearbeitet, nicht ausgeführt"
+    "locked": "Wird gerade in einer anderen Session bearbeitet, nicht ausgeführt"
   },
   "unit-upload": {
     "api-error": {
@@ -1288,7 +1288,7 @@
     "link-to-item": "Mit Item verbinden"
   },
   "comment": {
-    "items-locked": "Die Items sind nicht zugeordnet: Die Aufgabe wird gerade in einer anderen Sitzung bearbeitet.",
+    "items-locked": "Die Items sind nicht zugeordnet: Die Aufgabe wird gerade in einer anderen Session bearbeitet.",
     "items-missing": "Diese Items gibt es nicht mehr, der Kommentar ist ohne sie gespeichert: {{items}}",
     "edit": "Bearbeiten",
     "reply": "Antworten",
@@ -1709,6 +1709,12 @@
     "held-title": "Aufgabe wird bearbeitet",
     "held-by": "{{name}} bearbeitet diese Aufgabe seit {{since}}.",
     "held-hint": "Sie können die Aufgabe lesen und kommentieren. Bearbeiten können Sie sie, sobald die Bearbeitung dort beendet ist.",
+    "expired-title": "Bearbeitung beendet",
+    "expired": "Es gab 30 Minuten lang keine Eingabe. Die Bearbeitung ist beendet, und die Aufgabe wird wieder nur lesend angezeigt. Zum Weiterarbeiten klicken Sie wieder auf „Bearbeiten“.",
+    "expired-saved": "Es gab 30 Minuten lang keine Eingabe. Ihre Änderungen sind gespeichert, die Bearbeitung ist beendet, und die Aufgabe wird wieder nur lesend angezeigt. Zum Weiterarbeiten klicken Sie wieder auf „Bearbeiten“.",
+    "lost-title": "Speichern nicht mehr möglich",
+    "lost-unheld": "Diese Session hält die Sperre der Aufgabe nicht mehr.",
+    "lost-hint": "Ihre Änderungen können nicht mehr gespeichert werden. Die Aufgabe wird so angezeigt, wie sie gespeichert ist.",
     "ok": "OK"
   }
 }

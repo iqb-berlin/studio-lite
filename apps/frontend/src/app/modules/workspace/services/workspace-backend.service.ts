@@ -1,8 +1,10 @@
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, tap } from 'rxjs/operators';
 import {
   HttpClient, HttpContext, HttpErrorResponse, HttpEvent, HttpEventType, HttpParams, HttpStatusCode
 } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import {
+  MonoTypeOperatorFunction, Observable, of, Subject
+} from 'rxjs';
 import { Inject, Injectable } from '@angular/core';
 import {
   MissingsProfilesDto,
@@ -42,6 +44,12 @@ import { backgroundRequestContext, ERRORS_SHOWN_BY_CALLER } from '../../../inter
 export type UnitLockAnswer = { granted: boolean; lock: UnitLockDto } | null;
 
 /**
+ * A change of a unit the server refused because this session does not hold the unit's edit lock (#2386):
+ * the unit, and the lock of the session that holds it now, if any does.
+ */
+export type UnitLockRefusal = { unitId: number; lock?: UnitLockDto };
+
+/**
  * Every call the workspace area makes: the units and their parts, the exports (units, coding book,
  * metadata report), the drop box, and what the workspace itself says about states and profiles.
  *
@@ -52,6 +60,13 @@ export type UnitLockAnswer = { granted: boolean; lock: UnitLockDto } | null;
   providedIn: 'root'
 })
 export class WorkspaceBackendService {
+  private readonly lockRefusalsSubject = new Subject<UnitLockRefusal>();
+  /**
+   * The changes of a unit the server refused for the unit's edit lock (#2386). The workspace shows them, not
+   * the error box: saving is no longer possible, and the caller only learns that the change failed.
+   */
+  readonly lockRefusals$ = this.lockRefusalsSubject.asObservable();
+
   constructor(
     @Inject('SERVER_URL') private readonly serverUrl: string,
     private http: HttpClient
@@ -272,8 +287,12 @@ export class WorkspaceBackendService {
 
   setUnitProperties(workspaceId: number, unitData: UnitPropertiesDto): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}workspaces/${workspaceId}/units/${unitData.id}/properties`, unitData)
-      .pipe(succeeded());
+      .patch(
+        `${this.serverUrl}workspaces/${workspaceId}/units/${unitData.id}/properties`,
+        unitData,
+        WorkspaceBackendService.unitChangeOptions()
+      )
+      .pipe(this.reportLockRefusal(unitData.id), succeeded());
   }
 
   /** The unit's metadata, its profiles and items, wherever the server holds them (#2200). */
@@ -296,8 +315,13 @@ export class WorkspaceBackendService {
     metadata: UnitMetadataValues
   ): Observable<UnitMetadataValues | null> {
     return this.http
-      .patch<UnitMetadataValues>(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/metadata`, metadata)
+      .patch<UnitMetadataValues>(
+        `${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/metadata`,
+        metadata,
+        WorkspaceBackendService.unitChangeOptions()
+      )
       .pipe(
+        this.reportLockRefusal(unitId),
         catchError(() => of(null))
       );
   }
@@ -336,14 +360,22 @@ export class WorkspaceBackendService {
 
   setUnitDefinition(workspaceId: number, unitId: number, unitData: UnitDefinitionDto): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/definition`, unitData)
-      .pipe(succeeded());
+      .patch(
+        `${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/definition`,
+        unitData,
+        WorkspaceBackendService.unitChangeOptions()
+      )
+      .pipe(this.reportLockRefusal(unitId), succeeded());
   }
 
   setUnitScheme(workspaceId: number, unitId: number, unitData: UnitSchemeDto): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/scheme`, unitData)
-      .pipe(succeeded());
+      .patch(
+        `${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/scheme`,
+        unitData,
+        WorkspaceBackendService.unitChangeOptions()
+      )
+      .pipe(this.reportLockRefusal(unitId), succeeded());
   }
 
   getReviewList(workspaceId: number): Observable <ReviewInListDto[]> {
@@ -487,8 +519,13 @@ export class WorkspaceBackendService {
 
   addUnitRichNote(workspaceId: number, unitId: number, newNote: CreateUnitRichNoteDto): Observable<number | null> {
     return this.http
-      .post<number>(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes`, newNote)
+      .post<number>(
+        `${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes`,
+        newNote,
+        WorkspaceBackendService.unitChangeOptions()
+      )
       .pipe(
+        this.reportLockRefusal(unitId),
         map(returnId => Number(returnId)),
         catchError(() => of(null))
       );
@@ -498,22 +535,33 @@ export class WorkspaceBackendService {
     workspaceId: number, unitId: number, noteId: number, noteData: UpdateUnitRichNoteDto
   ): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes/${noteId}`, noteData)
-      .pipe(succeeded());
+      .patch(
+        `${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes/${noteId}`,
+        noteData,
+        WorkspaceBackendService.unitChangeOptions()
+      )
+      .pipe(this.reportLockRefusal(unitId), succeeded());
   }
 
   patchUnitRichNoteItems(
     workspaceId: number, unitId: number, noteId: number, itemsData: UpdateUnitRichNoteUnitItemsDto
   ): Observable<boolean> {
     return this.http
-      .patch(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes/${noteId}/items`, itemsData)
-      .pipe(succeeded());
+      .patch(
+        `${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes/${noteId}/items`,
+        itemsData,
+        WorkspaceBackendService.unitChangeOptions()
+      )
+      .pipe(this.reportLockRefusal(unitId), succeeded());
   }
 
   deleteUnitRichNote(workspaceId: number, unitId: number, noteId: number): Observable<boolean> {
     return this.http
-      .delete(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes/${noteId}`)
-      .pipe(succeeded());
+      .delete(
+        `${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/rich-notes/${noteId}`,
+        WorkspaceBackendService.unitChangeOptions()
+      )
+      .pipe(this.reportLockRefusal(unitId), succeeded());
   }
 
   getUnitRichNoteTags(workspaceGroupId?: number): Observable<UnitRichNoteTagDto[]> {
@@ -551,7 +599,7 @@ export class WorkspaceBackendService {
       .pipe(
         map(lock => ({ granted: true, lock })),
         catchError((error: HttpErrorResponse) => {
-          const holder = (error.error as { custom?: UnitLockDto } | null)?.custom;
+          const holder = WorkspaceBackendService.holderOf(error);
           return of(error.status === HttpStatusCode.Locked && holder ? { granted: false, lock: holder } : null);
         })
       );
@@ -570,5 +618,32 @@ export class WorkspaceBackendService {
         map(() => true),
         catchError((error: HttpErrorResponse) => of(error.status === HttpStatusCode.NotFound))
       );
+  }
+
+  /** A change of a unit: its refusal for the unit's edit lock is reported by {@link reportLockRefusal}. */
+  private static unitChangeOptions(): { context: HttpContext } {
+    return { context: new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [HttpStatusCode.Locked]) };
+  }
+
+  /**
+   * Passes a refusal for the unit's edit lock (423) on to {@link lockRefusals$}. The error goes on as it
+   * is: the caller answers it as it answers any failure.
+   */
+  private reportLockRefusal<T>(unitId: number): MonoTypeOperatorFunction<T> {
+    return tap({
+      error: (error: unknown) => {
+        if (!(error instanceof HttpErrorResponse) || error.status !== HttpStatusCode.Locked) return;
+        this.lockRefusalsSubject.next({ unitId, lock: WorkspaceBackendService.holderOf(error) });
+      }
+    });
+  }
+
+  /**
+   * The lock of the session that holds the unit, as a refusal for the lock (423) names it; the answer
+   * carries only the unit's id when no session holds it.
+   */
+  private static holderOf(error: HttpErrorResponse): UnitLockDto | undefined {
+    const lock = (error.error as { custom?: Partial<UnitLockDto> } | null)?.custom;
+    return lock?.acquiredAt ? lock as UnitLockDto : undefined;
   }
 }

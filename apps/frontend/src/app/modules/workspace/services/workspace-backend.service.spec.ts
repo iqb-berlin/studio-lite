@@ -447,4 +447,66 @@ describe('WorkspaceBackendService', () => {
       await expect(released).resolves.toBe(true);
     });
   });
+
+  // A change the server refuses for the edit lock is shown by the workspace, not by the error box (#2386)
+  describe('changes refused for the edit lock', () => {
+    const holder: UnitLockDto = {
+      unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+    };
+    const unitUrl = `${serverUrl}workspaces/4/units/7`;
+    const changes: [string, () => Observable<unknown>, string, unknown][] = [
+      ['properties', () => service.setUnitProperties(4, { id: 7 }), `${unitUrl}/properties`, false],
+      ['metadata', () => service.setUnitMetadata(4, 7, {}), `${unitUrl}/metadata`, null],
+      ['definition', () => service.setUnitDefinition(4, 7, {}), `${unitUrl}/definition`, false],
+      ['scheme', () => service.setUnitScheme(4, 7, { scheme: '', schemeType: '' }), `${unitUrl}/scheme`, false],
+      ['a new note', () => service.addUnitRichNote(4, 7, { unitId: 7, tagId: 't', content: '' }),
+        `${unitUrl}/rich-notes`, null],
+      ['a note', () => service.patchUnitRichNote(4, 7, 3, {}), `${unitUrl}/rich-notes/3`, false],
+      ['the items of a note', () => service.patchUnitRichNoteItems(4, 7, 3, { itemReferences: [] }),
+        `${unitUrl}/rich-notes/3/items`, false],
+      ['a note deleted', () => service.deleteUnitRichNote(4, 7, 3), `${unitUrl}/rich-notes/3`, false]
+    ];
+    let refusals: unknown[];
+
+    beforeEach(() => {
+      refusals = [];
+      service.lockRefusals$.subscribe(refusal => refusals.push(refusal));
+    });
+
+    it.each(changes)('should report a refusal of %s with its holder, and fail as usual', async (
+      _,
+      change,
+      url,
+      failed
+    ) => {
+      const answer = firstValueFrom(change());
+
+      const req = httpMock.expectOne(url);
+      expect(req.request.context.get(ERRORS_SHOWN_BY_CALLER)).toEqual([423]);
+      req.flush({ custom: holder }, { status: 423, statusText: 'Locked' });
+
+      await expect(answer).resolves.toBe(failed);
+      expect(refusals).toEqual([{ unitId: 7, lock: holder }]);
+    });
+
+    it('should report a refusal without a holder when no session holds the unit', async () => {
+      const answer = firstValueFrom(service.setUnitDefinition(4, 7, {}));
+
+      httpMock.expectOne(`${unitUrl}/definition`)
+        .flush({ custom: { unitId: 7 } }, { status: 423, statusText: 'Locked' });
+
+      await expect(answer).resolves.toBe(false);
+      expect(refusals).toEqual([{ unitId: 7, lock: undefined }]);
+    });
+
+    it('should report no other failure, which the error box shows', async () => {
+      const answer = firstValueFrom(service.setUnitDefinition(4, 7, {}));
+
+      httpMock.expectOne(`${unitUrl}/definition`)
+        .flush(null, { status: 500, statusText: 'Server Error' });
+
+      await expect(answer).resolves.toBe(false);
+      expect(refusals).toEqual([]);
+    });
+  });
 });

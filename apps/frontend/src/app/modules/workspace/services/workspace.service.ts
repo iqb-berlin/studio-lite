@@ -240,6 +240,16 @@ export class WorkspaceService {
     this.unitStores.reset();
   }
 
+  /**
+   * Shows the unit anew, as the server holds it, if it is still the one open: after its editing started
+   * or ended (#87), with what was unsaved left behind.
+   */
+  showUnitAnew(unitId: number): void {
+    if (this.selectedUnit$.getValue() !== unitId) return;
+    this.resetUnitData();
+    this.selectedUnit$.next(unitId);
+  }
+
   setUnitKeyRefused(refused: boolean): void {
     this.unitKeyRefusedState.set(refused);
   }
