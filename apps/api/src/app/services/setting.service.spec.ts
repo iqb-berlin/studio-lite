@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, Logger } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
   ConfigDto, AppLogoDto, EffectsDto, UnitExportConfigDto, MissingsProfilesDto,
@@ -9,6 +9,9 @@ import {
 } from '@studio-lite-lib/api-dto';
 import Setting from '../entities/setting.entity';
 import WorkspaceGroup from '../entities/workspace-group.entity';
+import Workspace from '../entities/workspace.entity';
+import Unit from '../entities/unit.entity';
+import UnitRichNote from '../entities/unit-rich-note.entity';
 import { UsersService } from './users.service';
 import { SettingService } from './setting.service';
 import { MetadataVocabularyService } from './metadata-vocabulary.service';
@@ -455,10 +458,55 @@ describe('SettingService', () => {
   });
 
   describe('patchUnitRichNoteTags', () => {
-    it('should update tags', async () => {
-      settingsRepository.findOne.mockResolvedValue({} as Setting);
-      await service.patchUnitRichNoteTags([] as UnitRichNoteTagDto[]);
-      expect(settingsRepository.save).toHaveBeenCalled();
+    const tag = (id: string, value: string) => ({ id, label: [{ lang: 'de', value }] }) as UnitRichNoteTagDto;
+    let manager: DeepMocked<EntityManager>;
+    let notesRepository: DeepMocked<Repository<UnitRichNote>>;
+
+    beforeEach(() => {
+      manager = createMock<EntityManager>();
+      manager.find.mockResolvedValue([]);
+      notesRepository = createMock<Repository<UnitRichNote>>();
+      notesRepository.find.mockResolvedValue([]);
+      manager.getRepository.mockReturnValue(notesRepository as unknown as Repository<never>);
+      Object.defineProperty(settingsRepository, 'manager', {
+        value: {
+          transaction: jest.fn().mockImplementation(
+            (work: (entityManager: EntityManager) => Promise<void>) => work(manager)
+          )
+        },
+        configurable: true
+      });
+      workspaceGroupRepository.find.mockResolvedValue([]);
+    });
+
+    it('should save the tags', async () => {
+      await service.patchUnitRichNoteTags([tag('new', 'New')]);
+
+      expect(manager.save).toHaveBeenCalledWith(
+        Setting,
+        { key: 'unit-rich-note-tags', content: JSON.stringify([tag('new', 'New')]) }
+      );
+    });
+
+    // #2368: the notes stood under "unassigned", with nothing to say what their tag had been
+    it('should give the notes of the groups without tags of their own the names of the tags that go', async () => {
+      settingsRepository.findOne
+        .mockResolvedValue({ key: 'unit-rich-note-tags', content: JSON.stringify([tag('old', 'Old')]) } as Setting);
+      workspaceGroupRepository.find.mockResolvedValue([
+        { id: 1, settings: {} },
+        { id: 2, settings: { richNoteTags: [tag('own', 'Own')] } },
+        { id: 3, settings: { richNoteTags: [] } }
+      ] as unknown as WorkspaceGroup[]);
+      // workspace 4 of the groups 1 and 3, with unit 40 and its note 41
+      manager.find
+        .mockResolvedValueOnce([{ id: 4 }] as Workspace[])
+        .mockResolvedValueOnce([{ id: 40 }] as Unit[]);
+      notesRepository.find.mockResolvedValueOnce([{ id: 41, tagId: 'old', tagLabel: null }] as UnitRichNote[]);
+
+      await service.patchUnitRichNoteTags([tag('new', 'New')]);
+
+      expect(manager.find).toHaveBeenCalledWith(Workspace, { where: { groupId: In([1, 3]) }, select: { id: true } });
+      expect(notesRepository.update).toHaveBeenCalledWith({ id: In([41]) }, { tagLabel: 'Old' });
     });
   });
 });

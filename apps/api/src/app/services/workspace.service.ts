@@ -33,8 +33,7 @@ import { UnitUserService } from './unit-user.service';
 import { GroupAdminUnprocessableWorkspaceException } from '../exceptions/group-admin-unprocessable-workspace.exception';
 import { assertFitsColumn } from '../utils/column-length';
 import { eachWithLimit } from '../utils/each-with-limit';
-import { keepRichNoteTagLabels } from '../utils/rich-note-tag-labels';
-import UnitRichNote from '../entities/unit-rich-note.entity';
+import { keepRichNoteTagLabelsInWorkspaces } from '../utils/rich-note-tag-labels';
 import { SettingService } from './setting.service';
 
 /**
@@ -389,10 +388,9 @@ export class WorkspaceService {
     });
     await this.workspacesRepository.manager.transaction(async manager => {
       await eachWithLimit(moved, 1, async workspace => {
-        const units = await manager.find(Unit, { where: { workspaceId: workspace.id }, select: { id: true } });
-        await keepRichNoteTagLabels(
-          manager.getRepository(UnitRichNote),
-          units.map(unit => unit.id),
+        await keepRichNoteTagLabelsInWorkspaces(
+          manager,
+          [workspace.id],
           { sourceTags: sourceTags.get(workspace.groupId), targetTags }
         );
       });
