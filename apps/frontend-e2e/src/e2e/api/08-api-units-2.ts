@@ -533,7 +533,7 @@ describe('Unit API tests part II', () => {
     });
   });
 
-  describe('79. DELETE /api/workspaces/{workspace_id}/units/{ids}', () => {
+  describe('79. DELETE /api/workspaces/{workspace_id}/units', () => {
     it("403 negative test: should deny unit deletion when attempting to delete another user's unit", () => {
       cy.deleteUnitsAPI(
         [Cypress.expose(unit1.shortname)],
@@ -591,6 +591,29 @@ describe('Unit API tests part II', () => {
         Cypress.expose(`token_${userGroupAdmin.username}`)
       ).then(resp => {
         expect(resp.status).to.equal(200);
+      });
+    });
+
+    it('200 positive test: should delete a selection that did not fit into the query (#2333)', () => {
+      const adminToken = Cypress.expose(`token_${Cypress.expose('username')}`);
+      const wsId = Cypress.expose(ws1.id);
+      const created: string[] = [];
+      ['D2333A', 'D2333B', 'D2333C'].forEach(key => {
+        cy.createUnitAPI(wsId, { shortname: key, name: key, group: '' }, adminToken).then(resp => {
+          expect(resp.status, key).to.equal(201);
+          created.push(String(resp.body));
+        });
+      });
+      cy.then(() => {
+        // the three units over and over, as every id has to be in the workspace: 2 000 of them made
+        // a request line too long for the server, and nothing was deleted
+        const ids = Array.from({ length: 2000 }, (_, index) => created[index % created.length]);
+        cy.deleteUnitsAPI(ids, wsId, adminToken).its('status').should('equal', 200);
+        cy.getUnitsByWsAPI(wsId, adminToken).then(resp => {
+          expect(resp.status).to.equal(200);
+          const left = (resp.body as { id: number }[]).map(unit => String(unit.id));
+          expect(created.filter(id => left.includes(id))).to.deep.equal([]);
+        });
       });
     });
   });
@@ -920,7 +943,7 @@ describe('Unit API tests part II', () => {
     );
 
     it(
-      '500 negative test: should return a server error when attempting to upload units without a target workspace',
+      '404 negative test: should refuse to upload units into a workspace that does not exist',
       { defaultCommandTimeout: 100000 },
       () => {
         cy.uploadUnitsAPI(
@@ -928,7 +951,8 @@ describe('Unit API tests part II', () => {
           units,
           Cypress.expose(`token_${Cypress.expose('username')}`)
         ).then(resp => {
-          expect(resp.status).to.equal(500);
+          // a server error until #2357, from the first unit the database refused
+          expect(resp.status).to.equal(404);
         });
       }
     );

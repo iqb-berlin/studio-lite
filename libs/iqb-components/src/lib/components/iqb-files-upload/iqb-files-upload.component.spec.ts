@@ -14,7 +14,6 @@ import { UploadSlots } from '../../utils/upload-slots';
 // The row speaks the language of the page (#2302): its own texts come from the app's keys
 const ENGLISH = {
   'files-upload': {
-    ready: 'Ready',
     unauthorized: 'Error: access denied',
     error: 'Error: {{message}}'
   }
@@ -56,7 +55,6 @@ describe('IqbFilesUploadComponent', () => {
 
     expect(component).toBeTruthy();
     expect(component.status).toBe(UploadStatus.ready);
-    expect(component.statusText()).toBe('Ready');
   });
 
   it('should update progress and emit removal on successful upload', () => {

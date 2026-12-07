@@ -118,5 +118,20 @@ describe('RichNotesDownloadClass', () => {
       expect(result[0]).not.toHaveProperty('links');
       expect(result[0].itemUuids).toEqual(['item-uuid-1']);
     });
+
+    // #2359
+    it('should name a tag the group does not know with the name the note keeps, a known one with the group\'s', () => {
+      const notes = [
+        { tagId: 'tag-1', tagLabel: 'Old name', content: 'known' },
+        { tagId: 'tag-from-elsewhere', tagLabel: 'Kept name', content: 'unknown' }
+      ] as unknown as UnitRichNoteDto[];
+      const tags = [
+        { id: 'tag-1', label: [{ lang: 'de', value: 'Group name' }] }
+      ] as unknown as UnitRichNoteTagDto[];
+
+      const result = RichNotesDownloadClass.transformRichNotes(notes, tags);
+
+      expect(result.map(note => note.tagLabel)).toEqual(['Group name', 'Kept name']);
+    });
   });
 });

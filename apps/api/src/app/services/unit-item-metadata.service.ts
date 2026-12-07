@@ -45,14 +45,14 @@ export class UnitItemMetadataService {
    * Marks which profile of the items' metadata is the current one, the rows of each profile in one
    * statement -- see `UnitMetadataService.patchMetadataCurrentProfile` (#2288).
    */
-  async patchCurrentProfile(unitItemUuids: string[], itemProfile: string): Promise<void> {
+  async patchCurrentProfile(unitItemUuids: string[], itemProfile: string, manager?: EntityManager): Promise<void> {
     if (!unitItemUuids.length) return;
-    const profiles = await this.unitItemMetadataRepository.find({
+    const profiles = await this.repo(manager).find({
       where: { unitItemUuid: Raw(uuid => `${uuid} = ANY(:unitItemUuids)`, { unitItemUuids }) },
       select: { id: true, profileId: true }
     });
     const changedAt = new Date();
-    await Promise.all(idsByProfile(profiles).map(({ profileId, ids }) => this.unitItemMetadataRepository.update(
+    await Promise.all(idsByProfile(profiles).map(({ profileId, ids }) => this.repo(manager).update(
       { id: Raw(id => `${id} = ANY(:ids)`, { ids }) },
       { profileId, order: orderFromCurrent(profileIdsMatch(profileId, itemProfile)), changedAt }
     )));

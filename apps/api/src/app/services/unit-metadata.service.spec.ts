@@ -599,7 +599,7 @@ describe('UnitMetadataService', () => {
         { ids: [1, 3], profileId: p11, order: 0 },
         { ids: [2], profileId: 'https://w3id.org/iqb/p12/unit/', order: -1 }
       ]);
-      expect(unitItemService.patchItemMetadataCurrentProfile).toHaveBeenCalledWith([5, 6], 'item-profile');
+      expect(unitItemService.patchItemMetadataCurrentProfile).toHaveBeenCalledWith([5, 6], 'item-profile', undefined);
     });
   });
 

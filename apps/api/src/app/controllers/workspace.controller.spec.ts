@@ -92,7 +92,7 @@ describe('WorkspaceController', () => {
   });
 
   // The guards are the authorisation of each method; no other unit test sees them (#1953).
-  it.each(['find', 'downloadUnitsJson', 'findByUser'] as const)(
+  it.each(['find', 'downloadSelectedUnits', 'findByUser'] as const)(
     'should let only who may read the workspace, or the admin of its group, reach %s',
     method => {
       expect(Reflect.getMetadata('__guards__', WorkspaceController.prototype[method]))
@@ -163,10 +163,10 @@ describe('WorkspaceController', () => {
     });
   });
 
-  describe('downloadUnitsJson', () => {
-    const minimalSettings = (): UnitDownloadSettingsDto => ({
+  describe('downloadSelectedUnits', () => {
+    const minimalSettings = (exportFormat: 'xml' | 'json' = 'json'): UnitDownloadSettingsDto => ({
       unitIdList: [1, 2],
-      exportFormat: 'xml',
+      exportFormat,
       addPlayers: false,
       addComments: false,
       addRichNotes: false,
@@ -181,26 +181,23 @@ describe('WorkspaceController', () => {
 
     it('should return a StreamableFile', async () => {
       jest.spyOn(UnitDownloadClass, 'get').mockResolvedValue(Buffer.from('test'));
-      const result = await controller.downloadUnitsJson(1, minimalSettings(), createMock<Response>());
+      const result = await controller.downloadSelectedUnits(1, minimalSettings(), createMock<Response>());
       expect(result).toBeInstanceOf(StreamableFile);
     });
 
-    it('should pass json as explicit exportFormat argument', async () => {
+    // the XML export came through the query, into which a large selection did not fit (#2333)
+    it.each([
+      ['xml', 'text/html'],
+      ['json', 'application/zip']
+    ] as const)('should export in %s when the settings ask for it, sent as %s', async (format, contentType) => {
       const spy = jest.spyOn(UnitDownloadClass, 'get').mockResolvedValue(Buffer.from('test'));
-
-      await controller.downloadUnitsJson(1, minimalSettings(), createMock<Response>());
-
-      expect(spy.mock.lastCall[9]).toBe('json');
-    });
-
-    it('should set application/zip content-type header', async () => {
-      jest.spyOn(UnitDownloadClass, 'get').mockResolvedValue(Buffer.from('test'));
       const res = createMock<Response>();
 
-      await controller.downloadUnitsJson(1, minimalSettings(), res);
+      await controller.downloadSelectedUnits(1, minimalSettings(format), res);
 
+      expect(spy.mock.lastCall[9]).toBe(format);
       expect(res.set).toHaveBeenCalledWith({
-        'Content-Type': 'application/zip',
+        'Content-Type': contentType,
         'Content-Disposition': 'attachment; filename="studio-export-units.zip"'
       });
     });

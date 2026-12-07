@@ -69,7 +69,10 @@ describe('WorkspaceUserService', () => {
       const userId = 2;
       const workspaces = [{ id: 10 }, { id: 11 }] as Workspace[];
 
-      mockRepository.find.mockResolvedValue(workspaces);
+      // the workspaces of the group, then those of them the user is in: both through the same mock
+      mockRepository.find
+        .mockResolvedValueOnce(workspaces)
+        .mockResolvedValueOnce([{ workspaceId: 10 }, { workspaceId: 11 }] as WorkspaceUser[]);
 
       await service.deleteAllByWorkspaceGroup(workspaceGroupId, userId, []);
 
@@ -77,16 +80,32 @@ describe('WorkspaceUserService', () => {
         where: { groupId: workspaceGroupId }, select: { id: true }
       });
       expect(workspaceUserRepository.delete).toHaveBeenCalledWith({ userId, workspaceId: In([10, 11]) });
-      expect(unitUserService.deleteUnitUsers).toHaveBeenCalledWith([10, 11], userId);
+      expect(unitUserService.deleteUnitUsers).toHaveBeenCalledWith([10, 11], [userId]);
     });
 
     it('should keep what the user has seen in the workspaces they keep (#2290)', async () => {
-      mockRepository.find.mockResolvedValue([{ id: 10 }, { id: 11 }, { id: 12 }] as Workspace[]);
+      mockRepository.find
+        .mockResolvedValueOnce([{ id: 10 }, { id: 11 }, { id: 12 }] as Workspace[])
+        .mockResolvedValueOnce([{ workspaceId: 10 }, { workspaceId: 11 }, { workspaceId: 12 }] as WorkspaceUser[]);
 
       await service.deleteAllByWorkspaceGroup(1, 2, [10, 12]);
 
       expect(workspaceUserRepository.delete).toHaveBeenCalledWith({ userId: 2, workspaceId: In([10, 11, 12]) });
-      expect(unitUserService.deleteUnitUsers).toHaveBeenCalledWith([11], 2);
+      expect(unitUserService.deleteUnitUsers).toHaveBeenCalledWith([11], [2]);
+    });
+
+    // #2331: it was forgotten there as well, an admin's outside the workspace, say
+    it('should keep what the user has seen in a workspace of the group they were never in', async () => {
+      mockRepository.find
+        .mockResolvedValueOnce([{ id: 10 }, { id: 11 }] as Workspace[])
+        .mockResolvedValueOnce([{ workspaceId: 10 }] as WorkspaceUser[]);
+
+      await service.deleteAllByWorkspaceGroup(1, 2, []);
+
+      expect(workspaceUserRepository.find).toHaveBeenLastCalledWith({
+        where: { userId: 2, workspaceId: In([10, 11]) }, select: { workspaceId: true }
+      });
+      expect(unitUserService.deleteUnitUsers).toHaveBeenCalledWith([10], [2]);
     });
   });
 

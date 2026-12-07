@@ -21,11 +21,11 @@ import { VeronaModuleClass } from '../../../models/verona-module.class';
 import { ModuleSelectionChange } from '../models/module-selection-change.interface';
 import { ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
 
-/** The texts for the reasons the API gives for turning a module away (#2318). */
-const UPLOAD_REJECTION_KEYS = new Map<string, string>([
-  ['module-type-not-accepted', 'modules.type-not-accepted'],
-  ['module-metadata-invalid', 'modules.metadata-invalid']
-] satisfies [UploadRejection, string][]);
+/** The texts for the reasons the API gives for turning a module away (#2318); a reason without one does not compile. */
+const UPLOAD_REJECTION_KEYS = new Map<string, string>(Object.entries({
+  'module-type-not-accepted': 'modules.type-not-accepted',
+  'module-metadata-invalid': 'modules.metadata-invalid'
+} satisfies Record<Extract<UploadRejection, `module-${string}`>, string>));
 
 /**
  * What the two module pages share: the upload, the selection over the tables, and deleting what is

@@ -47,7 +47,10 @@ export class IqbFilesUploadComponent implements OnInit {
   }
 
   // ''''''''''''''''''''''''
-  /** What the row says about the file: set with each change of status, in the language of the page. */
+  /**
+   * What the row says about the file once the upload is answered, in the language of the page. Before that the row
+   * shows the progress bar instead.
+   */
   readonly statusText = signal('');
 
   /* Http request input bindings */
@@ -128,7 +131,6 @@ export class IqbFilesUploadComponent implements OnInit {
 
   ngOnInit() {
     this._status = UploadStatus.ready;
-    this.statusText.set(this.translateService.instant('files-upload.ready'));
     this.upload();
   }
 
@@ -138,7 +140,6 @@ export class IqbFilesUploadComponent implements OnInit {
     if (this.status === UploadStatus.ready && fileAlias) {
       // busy already while it waits for a slot: the queue counts it as not yet done
       this.status = UploadStatus.busy;
-      this.statusText.set(this.translateService.instant('files-upload.busy'));
       const slots = this.uploadSlots();
       if (slots) {
         slots.take().then(giveBack => {

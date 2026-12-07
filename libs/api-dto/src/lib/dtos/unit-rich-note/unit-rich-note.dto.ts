@@ -16,6 +16,8 @@ export interface UnitRichNoteDto {
   id: number;
   unitId: number;
   tagId: string;
+  /** The name of the tag, kept for a group that does not know it (#2359) */
+  tagLabel?: string | null;
   content: string;
   links?: UnitRichNoteLinkDto[];
   itemReferences?: string[];

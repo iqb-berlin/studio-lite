@@ -1,23 +1,32 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { CreateWorkspaceGroupDto, WorkspaceGroupFullDto, WorkspaceGroupSettingsDto } from '@studio-lite-lib/api-dto';
+import { EntityManager, In, Repository } from 'typeorm';
+import { createMock, DeepMocked } from '@golevelup/ts-jest';
+import {
+  CreateWorkspaceGroupDto, UnitRichNoteTagDto, WorkspaceGroupFullDto, WorkspaceGroupSettingsDto
+} from '@studio-lite-lib/api-dto';
 import { WorkspaceGroupService } from './workspace-group.service';
 import WorkspaceGroup from '../entities/workspace-group.entity';
 import WorkspaceGroupAdmin from '../entities/workspace-group-admin.entity';
+import Workspace from '../entities/workspace.entity';
+import Unit from '../entities/unit.entity';
+import UnitRichNote from '../entities/unit-rich-note.entity';
+import { SettingService } from './setting.service';
 
 describe('WorkspaceGroupService', () => {
   let service: WorkspaceGroupService;
   let groupRepository: Repository<WorkspaceGroup>;
   let groupAdminRepository: Repository<WorkspaceGroupAdmin>;
+  let settingService: DeepMocked<SettingService>;
 
   const mockRepository = {
     find: jest.fn(),
     findOne: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
-    delete: jest.fn()
+    delete: jest.fn(),
+    manager: { transaction: jest.fn() }
   };
 
   beforeEach(async () => {
@@ -31,6 +40,10 @@ describe('WorkspaceGroupService', () => {
         {
           provide: getRepositoryToken(WorkspaceGroupAdmin),
           useValue: mockRepository
+        },
+        {
+          provide: SettingService,
+          useValue: createMock<SettingService>()
         }
       ]
     }).compile();
@@ -38,6 +51,7 @@ describe('WorkspaceGroupService', () => {
     service = module.get<WorkspaceGroupService>(WorkspaceGroupService);
     groupRepository = module.get<Repository<WorkspaceGroup>>(getRepositoryToken(WorkspaceGroup));
     groupAdminRepository = module.get<Repository<WorkspaceGroupAdmin>>(getRepositoryToken(WorkspaceGroupAdmin));
+    settingService = module.get(SettingService);
   });
 
   afterEach(() => {
@@ -266,6 +280,62 @@ describe('WorkspaceGroupService', () => {
       await service.patch(1, { id: 1, settings } as unknown as WorkspaceGroupFullDto);
 
       expect(group.settings).toEqual(settings);
+    });
+
+    // #2368: the notes stood under "unassigned", with nothing to say what their tag had been
+    describe('a change of the rich note tags', () => {
+      const tag = (id: string, value: string) => ({ id, label: [{ lang: 'de', value }] }) as UnitRichNoteTagDto;
+      const groupWithOwnTag = () => ({ id: 1, name: 'g', settings: { richNoteTags: [tag('own', 'Own')] } }) as
+        unknown as WorkspaceGroup;
+      let manager: DeepMocked<EntityManager>;
+      let notesRepository: DeepMocked<Repository<UnitRichNote>>;
+
+      beforeEach(() => {
+        manager = createMock<EntityManager>();
+        // workspace 3 of the group, with unit 30 and its note 31 under the group's own tag
+        manager.find
+          .mockResolvedValueOnce([{ id: 3 }] as Workspace[])
+          .mockResolvedValueOnce([{ id: 30 }] as Unit[]);
+        notesRepository = createMock<Repository<UnitRichNote>>();
+        notesRepository.find.mockResolvedValue([{ id: 31, tagId: 'own', tagLabel: null }] as UnitRichNote[]);
+        manager.getRepository.mockReturnValue(notesRepository as unknown as Repository<never>);
+        mockRepository.manager.transaction.mockImplementation(
+          async (work: (entityManager: EntityManager) => Promise<unknown>) => work(manager)
+        );
+        // a group without tags of its own has the global ones
+        settingService.findUnitRichNoteTagsFor.mockImplementation(async settings => {
+          const own = (settings as WorkspaceGroupSettingsDto)?.richNoteTags as UnitRichNoteTagDto[];
+          return own?.length ? own : [tag('global', 'Global')];
+        });
+      });
+
+      it.each([
+        ['other tags', [tag('new', 'New')]],
+        ['none, so that the global ones apply', []]
+      ])('should give the notes of the group the names of the tags that go, for %s', async (_, richNoteTags) => {
+        const group = groupWithOwnTag();
+        mockRepository.findOne.mockResolvedValue(group);
+
+        await service.patch(1, { id: 1, settings: { richNoteTags } } as unknown as WorkspaceGroupFullDto);
+
+        expect(manager.find).toHaveBeenCalledWith(Workspace, { where: { groupId: In([1]) }, select: { id: true } });
+        expect(notesRepository.update).toHaveBeenCalledWith({ id: In([31]) }, { tagLabel: 'Own' });
+        expect(manager.save).toHaveBeenCalledWith(WorkspaceGroup, group);
+        expect((group.settings as WorkspaceGroupSettingsDto).richNoteTags).toEqual(richNoteTags);
+      });
+
+      it('should read no notes when the form sends the tags as they are', async () => {
+        const group = groupWithOwnTag();
+        mockRepository.findOne.mockResolvedValue(group);
+
+        await service.patch(1, {
+          id: 1, settings: { richNoteTags: [tag('own', 'Own')], states: [{ id: 1, label: 'neu' }] }
+        } as unknown as WorkspaceGroupFullDto);
+
+        expect(mockRepository.manager.transaction).not.toHaveBeenCalled();
+        expect(settingService.findUnitRichNoteTagsFor).not.toHaveBeenCalled();
+        expect(mockRepository.save).toHaveBeenCalledWith(group);
+      });
     });
   });
 

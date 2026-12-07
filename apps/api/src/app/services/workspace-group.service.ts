@@ -13,6 +13,8 @@ import WorkspaceGroup from '../entities/workspace-group.entity';
 import { AdminWorkspaceGroupNotFoundException } from '../exceptions/admin-workspace-group-not-found.exception';
 import WorkspaceGroupAdmin from '../entities/workspace-group-admin.entity';
 import { isPlainObject } from '../utils/is-plain-object';
+import { GroupChange, keepRichNoteTagLabelsInGroups } from '../utils/rich-note-tag-labels';
+import { SettingService } from './setting.service';
 
 /** A list whose entries all pass `isEntry`, or null, which every reader takes for none. */
 function isListOf(value: unknown, isEntry: (entry: unknown) => boolean): boolean {
@@ -57,7 +59,9 @@ export class WorkspaceGroupService {
     private workspaceGroupsRepository: Repository<WorkspaceGroup>,
 
     @InjectRepository(WorkspaceGroupAdmin)
-    private workspaceGroupAdminRepository: Repository<WorkspaceGroupAdmin>
+    private workspaceGroupAdminRepository: Repository<WorkspaceGroupAdmin>,
+
+    private settingService: SettingService
   ) {}
 
   async findAll(userId?: number): Promise<WorkspaceGroupInListDto[]> {
@@ -164,6 +168,10 @@ export class WorkspaceGroupService {
     };
   }
 
+  /**
+   * Changes the name or the settings. Where the rich note tags change, the notes of the group's units keep the names
+   * of the tags that go, as they do when their unit moves into another group (#2368).
+   */
   async patch(id: number, workspaceGroupData: WorkspaceGroupFullDto): Promise<void> {
     this.logger.log(`Updating workspace group with id: ${workspaceGroupData.id}`);
     WorkspaceGroupService.checkSettings(workspaceGroupData.settings);
@@ -171,6 +179,7 @@ export class WorkspaceGroupService {
       const workspaceGroupToUpdate = await this.workspaceGroupsRepository.findOne({
         where: { id: id }
       });
+      const storedSettings = workspaceGroupToUpdate.settings;
       if (workspaceGroupData.name !== undefined) workspaceGroupToUpdate.name = workspaceGroupData.name;
       if (workspaceGroupData.settings !== undefined) {
         workspaceGroupToUpdate.settings = {
@@ -178,10 +187,29 @@ export class WorkspaceGroupService {
           ...WorkspaceGroupService.normalizeProfileSelection(workspaceGroupData.settings)
         };
       }
-      await this.workspaceGroupsRepository.save(workspaceGroupToUpdate);
+      if (!WorkspaceGroupService.changesRichNoteTags(storedSettings, workspaceGroupToUpdate.settings)) {
+        await this.workspaceGroupsRepository.save(workspaceGroupToUpdate);
+        return;
+      }
+      const change: GroupChange = {
+        sourceTags: await this.settingService.findUnitRichNoteTagsFor(storedSettings),
+        targetTags: await this.settingService.findUnitRichNoteTagsFor(workspaceGroupToUpdate.settings)
+      };
+      await this.workspaceGroupsRepository.manager.transaction(async manager => {
+        await keepRichNoteTagLabelsInGroups(manager, [id], change);
+        await manager.save(WorkspaceGroup, workspaceGroupToUpdate);
+      });
     } else {
       throw new ArgumentOutOfRangeError();
     }
+  }
+
+  /** The form sends the tags with every change of the settings; mostly they are what is stored. */
+  private static changesRichNoteTags(stored: unknown, changed: unknown): boolean {
+    const tagsOf = (settings: unknown) => JSON.stringify(
+      (settings as { richNoteTags?: unknown } | null | undefined)?.richNoteTags ?? null
+    );
+    return tagsOf(stored) !== tagsOf(changed);
   }
 
   async remove(id: number[]): Promise<void> {

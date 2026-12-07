@@ -173,7 +173,7 @@ describe('Units and items of a group and of a workspace', () => {
   describe('POST /api/workspaces/{workspace_id}/download-units', () => {
     // a POST, as the settings go in the body, and so answered with 201 though it creates nothing
     it('201 positive test: should export the units as JSON to a group admin outside the workspace', () => {
-      cy.downloadUnitsJsonAPI(ids.wsId, buildDownloadQuery([unitIds[unitA.shortname]]), tokens.groupAdmin)
+      cy.downloadUnitsByPostAPI(ids.wsId, buildDownloadQuery([unitIds[unitA.shortname]]), tokens.groupAdmin)
         .then(resp => {
           expect(resp.status).to.equal(201);
           expect(resp.headers['content-type']).to.contain('application/zip');
@@ -183,13 +183,26 @@ describe('Units and items of a group and of a workspace', () => {
         });
     });
 
+    it('201 positive test: should export the units as XML when the settings ask for it (#2333)', () => {
+      const settings = JSON.stringify({
+        ...JSON.parse(buildDownloadQuery([unitIds[unitA.shortname]])),
+        exportFormat: 'xml'
+      });
+      cy.downloadUnitsByPostAPI(ids.wsId, settings, tokens.groupAdmin)
+        .then(resp => {
+          expect(resp.status).to.equal(201);
+          expect(resp.body).to.include(`${unitA.shortname}.xml`);
+          expect(resp.body).not.to.include(`${unitA.shortname}.json`);
+        });
+    });
+
     it('403 negative test: should refuse a user who is neither in the workspace nor an admin of its group', () => {
-      cy.downloadUnitsJsonAPI(ids.otherWsId, buildDownloadQuery([unitIds[unitE.shortname]]), tokens.developer)
+      cy.downloadUnitsByPostAPI(ids.otherWsId, buildDownloadQuery([unitIds[unitE.shortname]]), tokens.developer)
         .its('status').should('equal', 403);
     });
 
     it('403 negative test: should refuse the admin of another group', () => {
-      cy.downloadUnitsJsonAPI(ids.otherWsId, buildDownloadQuery([unitIds[unitE.shortname]]), tokens.groupAdmin)
+      cy.downloadUnitsByPostAPI(ids.otherWsId, buildDownloadQuery([unitIds[unitE.shortname]]), tokens.groupAdmin)
         .its('status').should('equal', 403);
     });
   });

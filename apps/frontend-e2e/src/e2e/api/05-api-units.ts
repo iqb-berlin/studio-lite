@@ -730,7 +730,7 @@ describe('Unit API tests', () => {
       { method: 'PATCH', route: unit => `units/${unit}/definition`, body: () => ({}) },
       { method: 'PATCH', route: unit => `units/${unit}/scheme`, body: () => ({}) },
       { method: 'DELETE', route: unit => `units/${unit}` },
-      { method: 'DELETE', route: unit => `units?id=${unit}` },
+      { method: 'DELETE', route: () => 'units', body: unit => ({ ids: [Number(unit)] }) },
       {
         method: 'PATCH',
         route: () => 'units/workspace-id',

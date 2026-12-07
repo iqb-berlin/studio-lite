@@ -42,7 +42,7 @@ describe('UnitRichNoteService', () => {
   });
 
   describe('importNotes', () => {
-    it('should map old item references to new item references and strip tagLabel', async () => {
+    it('should map old item references to new item references and keep the name of the tag (#2359)', async () => {
       jest.spyOn(service, 'createNote').mockResolvedValue(1);
 
       const notes = [
@@ -66,7 +66,20 @@ describe('UnitRichNoteService', () => {
         content: 'Some note',
         links: [],
         itemReferences: ['new-uuid-1']
-      });
+      }, 'Tag Label');
+    });
+
+    // #2359
+    it('should keep no name for a tag that the file names with a blank or with no text', async () => {
+      const createNote = jest.spyOn(service, 'createNote').mockResolvedValue(1);
+
+      await service.importNotes([
+        { tagId: 'a', content: 'x', tagLabel: ' ' },
+        { tagId: 'b', content: 'y', tagLabel: 3 },
+        { tagId: 'c', content: 'z' }
+      ], 10, []);
+
+      expect(createNote.mock.calls.map(([, tagLabel]) => tagLabel)).toEqual([null, null, null]);
     });
 
     it('should leave out an item the import does not bring, and link a note without items to none', async () => {
@@ -116,7 +129,7 @@ describe('UnitRichNoteService', () => {
 
     beforeEach(() => {
       note = {
-        id: 7, unitId: 10, tagId: 't', content: 'c', links
+        id: 7, unitId: 10, tagId: 't', tagLabel: 'Kept name', content: 'c', links
       } as UnitRichNote;
       unitRichNoteRepository.findOne.mockResolvedValue(note);
     });
@@ -132,6 +145,16 @@ describe('UnitRichNoteService', () => {
       await service.patchNote(7, { itemReferences: [] });
 
       expect(itemRichNoteService.updateNoteItems).toHaveBeenCalledWith(10, 7, []);
+    });
+
+    // #2359: the name of the old tag would have stood on the card as that of the new one
+    it.each([
+      ['forget', 'another tag', 'other', null],
+      ['keep', 'the same tag', 't', 'Kept name']
+    ])('should %s the kept name of the tag when the note is sent with %s', async (_, __, tagId, tagLabel) => {
+      await service.patchNote(7, { tagId });
+
+      expect(note).toEqual(expect.objectContaining({ tagId, tagLabel }));
     });
   });
 

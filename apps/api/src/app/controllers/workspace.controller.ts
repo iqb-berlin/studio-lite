@@ -80,8 +80,9 @@ export class WorkspaceController {
 
   /**
    * The workspace -- or, with `download`, a zip of its units in the XML format, whose settings
-   * come along as a JSON string in the query. The JSON export is a route of its own
-   * ({@link downloadUnitsJson}) and takes the same settings in a body instead.
+   * come along as a JSON string in the query. The studio exports through
+   * {@link downloadSelectedUnits}, with the settings in the body; this way stays for the method team
+   * (API test 78).
    */
   @Get()
   @UseGuards(JwtAuthGuard, ReadOrGroupAdminAccessGuard)
@@ -123,8 +124,9 @@ export class WorkspaceController {
   }
 
   /**
-   * The same export as the `download` variant of {@link find}, in the JSON format and with the
-   * settings in the body. A POST although it changes nothing -- what it needs is a request body.
+   * The export of {@link find}, with the settings in the body: in XML when they ask for it, in JSON
+   * otherwise, each sent as before. A POST although it changes nothing -- what it needs is a request
+   * body. The XML export took the query, into which a large selection did not fit (#2333).
    */
   @Post('download-units')
   @UseGuards(JwtAuthGuard, ReadOrGroupAdminAccessGuard)
@@ -135,12 +137,14 @@ export class WorkspaceController {
   @ApiForbiddenResponse({ description: 'Forbidden.' })
   @ApiForbiddenResponse({ description: 'User has no privileges in the workspace.' })
   @ApiTags('workspace')
-  async downloadUnitsJson(
+  async downloadSelectedUnits(
     @WorkspaceId() workspaceId: number,
     @Body() settings: UnitDownloadSettingsDto,
     @Res({ passthrough: true }) res: Response
   ): Promise<StreamableFile> {
-    return this.downloadUnits(workspaceId, settings, 'json', 'application/zip', res);
+    return settings?.exportFormat === 'xml' ?
+      this.downloadUnits(workspaceId, settings, 'xml', 'text/html', res) :
+      this.downloadUnits(workspaceId, settings, 'json', 'application/zip', res);
   }
 
   /** The zip of the workspace's units in the given format, sent as an attachment of the given type. */

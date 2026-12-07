@@ -198,6 +198,11 @@ export class SelectModuleComponent implements OnDestroy {
       return;
     }
     this.chosenKey.set(value);
+    // The hints are about the version in the field, and one chosen there is installed. They stood on until the unit
+    // was opened again (#2336). substituteKey stays: it keeps the substitute in the short list.
+    this.isValid = true;
+    this.moduleSubstitute = '';
+    this.replacedKeyState.set('');
     this.selectionChanged.emit(value);
     this.isEmpty = false;
   }

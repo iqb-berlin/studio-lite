@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
-  In, Not, Raw, Repository
+  In, Raw, Repository
 } from 'typeorm';
 import UnitUser from '../entities/unit-user.entity';
 import Unit from '../entities/unit.entity';
@@ -82,23 +82,14 @@ export class UnitUserService {
   }
 
   /**
-   * Forgets what the user has seen of the units of the workspaces. One query for the units and one
+   * Forgets what the users have seen of the units of the workspaces. One query for the units and one
    * for the rows, where each unit used to be loaded in full and asked for its row (#2288).
    */
-  async deleteUnitUsers(workspaceIds: number[], userId: number): Promise<void> {
+  async deleteUnitUsers(workspaceIds: number[], userIds: number[]): Promise<void> {
+    if (!userIds.length) return;
     const unitIds = await this.unitIdsOf(workspaceIds);
     if (!unitIds.length) return;
-    await this.unitUserRepository.delete({ userId: userId, unitId: UnitUserService.anyOf(unitIds) });
-  }
-
-  /** Forgets what everyone but the users has seen of the units of the workspace (#2288). */
-  async deleteUnitUsersExcept(workspaceId: number, userIds: number[]): Promise<void> {
-    const unitIds = await this.unitIdsOf([workspaceId]);
-    if (!unitIds.length) return;
-    await this.unitUserRepository.delete({
-      unitId: UnitUserService.anyOf(unitIds),
-      ...(userIds.length ? { userId: Not(In(userIds)) } : {})
-    });
+    await this.unitUserRepository.delete({ userId: In(userIds), unitId: UnitUserService.anyOf(unitIds) });
   }
 
   /**

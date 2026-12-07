@@ -23,6 +23,7 @@ import { UnitCommentService } from '../services/unit-comment.service';
 import { UnitRichNoteService } from '../services/unit-rich-note.service';
 import { entryHasContent, hasMetadataContent } from '../utils/unit-export-contents';
 import { RichNotesDownloadClass } from './rich-notes-download.class';
+import { companionRef } from '../utils/companion-ref';
 import { toUnitIndexDependencies } from '../utils/unit-dependencies';
 
 // Comment shape as defined by the iqb unit-comments@0.1 specification
@@ -267,7 +268,7 @@ export class UnitJsonDownloadClass {
     const definitionChangedAt = hasDefinition ? unitMetadata.lastChangedDefinition?.toISOString() : undefined;
     if (hasDefinition) {
       zip.addFile(`${key}.voud`, Buffer.from(definitionData.definition));
-      index.userInterface.definition = `${key}.voud`;
+      index.userInterface.definition = companionRef(`${key}.voud`);
       index.userInterface.isDefinitionInline = false;
       if (definitionData.definitionType) index.userInterface.type = definitionData.definitionType;
     }
@@ -284,7 +285,7 @@ export class UnitJsonDownloadClass {
     if (unitDownloadSettings.addCodingScheme !== false && hasCodingScheme(schemeData?.scheme)) {
       zip.addFile(`${key}.vocs.json`, Buffer.from(schemeData.scheme));
       index.codingScheme = {
-        id: `${key}.vocs.json`,
+        id: companionRef(`${key}.vocs.json`),
         type: 'iqb-coding-scheme',
         ...(unitMetadata.lastChangedScheme && { modifiedAt: unitMetadata.lastChangedScheme.toISOString() })
       };
@@ -295,7 +296,7 @@ export class UnitJsonDownloadClass {
       if (comments?.length) {
         const transformedComments = UnitJsonDownloadClass.transformComments(comments);
         zip.addFile(`${key}.voco.json`, Buffer.from(JSON.stringify(transformedComments, null, 2)));
-        index.comments = { id: `${key}.voco.json`, type: 'iqb-unit-comments' };
+        index.comments = { id: companionRef(`${key}.voco.json`), type: 'iqb-unit-comments' };
       }
     }
 
@@ -304,7 +305,7 @@ export class UnitJsonDownloadClass {
       if (notes?.length) {
         const transformedNotes = RichNotesDownloadClass.transformRichNotes(notes, tags);
         zip.addFile(`${key}.vorn.json`, Buffer.from(JSON.stringify(transformedNotes, null, 2)));
-        index.richNotes = { id: `${key}.vorn.json`, type: 'iqb-unit-rich-notes' };
+        index.richNotes = { id: companionRef(`${key}.vorn.json`), type: 'iqb-unit-rich-notes' };
       }
     }
 
@@ -320,7 +321,7 @@ export class UnitJsonDownloadClass {
     if (variables) {
       zip.addFile(`${key}.vova.json`, Buffer.from(JSON.stringify(variables, null, 2)));
       index.variables = {
-        id: `${key}.vova.json`,
+        id: companionRef(`${key}.vova.json`),
         type: 'unit-variables',
         ...(definitionChangedAt && { modifiedAt: definitionChangedAt })
       };
@@ -349,7 +350,7 @@ export class UnitJsonDownloadClass {
       };
       zip.addFile(`${key}.vomd.json`, Buffer.from(JSON.stringify(unitMetadataJson, null, 2)));
       index.metadata = {
-        id: `${key}.vomd.json`,
+        id: companionRef(`${key}.vomd.json`),
         type: 'unit-metadata@0.1',
         ...(unitMetadata.lastChangedMetadata && { modifiedAt: unitMetadata.lastChangedMetadata.toISOString() })
       };
@@ -377,7 +378,7 @@ export class UnitJsonDownloadClass {
     if (items.length) {
       zip.addFile(`${key}.voit.json`, Buffer.from(JSON.stringify(items, null, 2)));
       index.items = {
-        id: `${key}.voit.json`,
+        id: companionRef(`${key}.voit.json`),
         type: 'unit-items@0.2',
         ...(unitMetadata.lastChangedMetadata && { modifiedAt: unitMetadata.lastChangedMetadata.toISOString() })
       };

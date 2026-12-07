@@ -21,7 +21,7 @@ export function profilesOf(metadata: UnitMetadataValues): ProfileValues[] {
 /**
  * profileId -> entryId -> what the stored profile brings for the field in every language it has:
  * its name and, for a yes/no field, the texts for yes and no. A vocabulary field also names its
- * vocabulary, whose term labels {@link withTermLabels} adds once it has been read.
+ * vocabulary, whose term labels and numberings {@link withTermLabels} adds once it has been read.
  */
 export function fieldTextsOf(
   profiles: Record<string, StoredProfile>
@@ -59,33 +59,43 @@ export function vocabularyUrlsInUse(
   return [...urls];
 }
 
-// The labels of every term of a vocabulary by id, from its concept tree as it is stored.
-function termLabels(concepts: TopConcept[] | null | undefined): Record<string, LanguageCodedText[]> {
-  const labels: Record<string, LanguageCodedText[]> = {};
+// What the vocabulary says of each of its terms, by id, from its concept tree as it is stored: the labels
+// in every language, and the numbering (SKOS notation) of the terms that have one.
+function termTexts(concepts: TopConcept[] | null | undefined): Pick<FieldTexts, 'terms' | 'notations'> {
+  const terms: Record<string, LanguageCodedText[]> = {};
+  const notations: Record<string, string[]> = {};
   const add = (list: TopConcept[] | null | undefined) => (list ?? []).forEach(concept => {
-    labels[concept.id] = Object.entries(concept.prefLabel ?? {})
+    terms[concept.id] = Object.entries(concept.prefLabel ?? {})
       .map(([lang, value]) => ({ lang, value: value as string }));
+    // a vocabulary comes from outside and is not validated: one numbering may stand without its list
+    const given: unknown = concept.notation;
+    const notation = (Array.isArray(given) ? given : [given])
+      .filter((text): text is string => typeof text === 'string' && !!text);
+    if (notation.length) notations[concept.id] = notation;
     add(concept.narrower);
   });
   add(concepts);
-  return labels;
+  return { terms, notations };
 }
 
-/** Gives every vocabulary field the term labels of its vocabulary, where that vocabulary was read. */
+/**
+ * Gives every vocabulary field the term labels and numberings of its vocabulary, where that vocabulary
+ * was read.
+ */
 export function withTermLabels(
   texts: Record<string, Record<string, FieldTextsWithVocabulary>>,
   conceptsByUrl: Record<string, TopConcept[] | null>
 ): ProfileFieldTexts {
-  const terms: Record<string, Record<string, LanguageCodedText[]>> = {};
+  const vocabularies: Record<string, Pick<FieldTexts, 'terms' | 'notations'>> = {};
   Object.entries(conceptsByUrl).forEach(([url, concepts]) => {
-    terms[url] = termLabels(concepts);
+    vocabularies[url] = termTexts(concepts);
   });
   const result: ProfileFieldTexts = {};
   Object.entries(texts).forEach(([profileId, entries]) => {
     result[profileId] = {};
     Object.entries(entries).forEach(([entryId, { vocabularyUrl, ...fieldTexts }]) => {
-      result[profileId][entryId] = vocabularyUrl && terms[vocabularyUrl] ?
-        { ...fieldTexts, terms: terms[vocabularyUrl] } :
+      result[profileId][entryId] = vocabularyUrl && vocabularies[vocabularyUrl] ?
+        { ...fieldTexts, ...vocabularies[vocabularyUrl] } :
         fieldTexts;
     });
   });

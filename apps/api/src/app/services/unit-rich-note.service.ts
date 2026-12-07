@@ -14,6 +14,7 @@ import { ItemRichNoteService } from './item-rich-note.service';
 import { UnitService } from './unit.service';
 import { SettingService } from './setting.service';
 import { ItemUuidLookup } from '../interfaces/item-uuid-lookup.interface';
+import { eachWithLimit } from '../utils/each-with-limit';
 
 /**
  * The rich notes of a unit. Reading them brings the tags along, and which tags exist depends on the
@@ -74,6 +75,7 @@ export class UnitRichNoteService {
         id: note.id,
         unitId: note.unitId,
         tagId: note.tagId,
+        tagLabel: note.tagLabel,
         content: note.content,
         links: note.links,
         createdAt: note.createdAt,
@@ -90,7 +92,8 @@ export class UnitRichNoteService {
     unitId: number,
     itemUuidLookups: ItemUuidLookup[]
   ): Promise<void> {
-    await Promise.all(notes.map(async note => {
+    // one after the other: an import works on several units at the same time (#2334)
+    await eachWithLimit(notes, 1, async note => {
       const { tagLabel, ...noteData } = note;
 
       const newItemReferences: string[] = [];
@@ -104,23 +107,26 @@ export class UnitRichNoteService {
         });
       }
 
+      // the name the source gave the tag, for a group that does not know it (#2359)
       await this.createNote({
         unitId,
         tagId: noteData.tagId as string,
         content: noteData.content as string,
         links: noteData.links as unknown as UnitRichNoteLinkDto[],
         itemReferences: newItemReferences
-      });
-    }));
+      }, typeof tagLabel === 'string' && tagLabel.trim() ? tagLabel : null);
+    });
   }
 
-  async createNote(unitRichNote: CreateUnitRichNoteDto): Promise<number> {
+  /** `tagLabel` only from the import (#2359): a note written in the studio has a tag of its group. */
+  async createNote(unitRichNote: CreateUnitRichNoteDto, tagLabel: string | null = null): Promise<number> {
     this.logger.log(`Creating a rich note for unit with id: ${unitRichNote.unitId}`);
     const timeStamp = new Date();
     const newNote = this.unitRichNotesRepository
       .create({
         unitId: unitRichNote.unitId,
         tagId: unitRichNote.tagId,
+        tagLabel,
         content: unitRichNote.content,
         links: unitRichNote.links,
         createdAt: timeStamp,
@@ -154,6 +160,7 @@ export class UnitRichNoteService {
         id: note.id,
         unitId: note.unitId,
         tagId: note.tagId,
+        tagLabel: note.tagLabel,
         content: note.content,
         links: note.links,
         createdAt: note.createdAt,
@@ -168,7 +175,11 @@ export class UnitRichNoteService {
     this.logger.log(`Updating rich note with id: ${id}`);
     const noteToUpdate = await this.unitRichNotesRepository.findOne({ where: { id: id } });
     if (noteToUpdate) {
-      if (note.tagId !== undefined) noteToUpdate.tagId = note.tagId;
+      // filed under another tag, the name of the old one is no longer the note's (#2359)
+      if (note.tagId !== undefined && note.tagId !== noteToUpdate.tagId) {
+        noteToUpdate.tagId = note.tagId;
+        noteToUpdate.tagLabel = null;
+      }
       if (note.content !== undefined) noteToUpdate.content = note.content;
       if (note.links !== undefined) noteToUpdate.links = note.links;
       noteToUpdate.changedAt = new Date();

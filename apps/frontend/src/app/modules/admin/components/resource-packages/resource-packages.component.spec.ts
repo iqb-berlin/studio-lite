@@ -154,6 +154,7 @@ describe('ResourcePackagesComponent', () => {
     it.each([
       [400, 'package-file-name-ending', 'resource-packages.file-name-ending'],
       [400, 'package-file-name-invalid', 'resource-packages.file-name-invalid'],
+      [415, 'package-type-not-zip', 'resource-packages.type-not-zip'],
       [422, 'package-not-zip', 'resource-packages.not-zip'],
       [409, 'package-already-installed', 'resource-packages.already-installed']
     ])('should name the reason of a %s %s', (status, reason, key) => {
