@@ -1,4 +1,4 @@
-import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
+import { FIRST_WORKSPACE_REQUEST_TIMEOUT, startEditing } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
 
 // Only the discard button of the confirmation discards. Esc and a click beside the dialog close it
@@ -26,6 +26,7 @@ describe('Discarding the unsaved changes of a unit', () => {
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${unitId}/properties`).as('loadProps');
     cy.visit(`/#/a/${wsId}/${unitId}/properties`);
     cy.wait('@loadProps', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
+    startEditing();
     description().type('Entwurf');
     saveButton().should('be.enabled');
 

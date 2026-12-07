@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal, WritableSignal } from '@angular/core';
 import { of, BehaviorSubject, NEVER } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { UnitEditorComponent } from './unit-editor.component';
@@ -12,6 +12,7 @@ import { UnitStoresService } from '../../services/unit-stores.service';
 import { ModuleService } from '../../../../services/module.service';
 import { AppService } from '../../../../services/app.service';
 import { UnitDefinitionStore } from '../../classes/unit-definition-store';
+import { UnitLockService } from '../../services/unit-lock.service';
 
 describe('UnitEditorComponent', () => {
   let component: UnitEditorComponent;
@@ -23,6 +24,7 @@ describe('UnitEditorComponent', () => {
   let moduleServiceMock: ModuleService;
   let appServiceMock: AppService;
   let translateServiceMock: TranslateService;
+  let unitLockMock: { editing: WritableSignal<boolean>; unitAccessLevel: WritableSignal<number> };
 
   beforeEach(async () => {
     backendServiceMock = {
@@ -58,6 +60,8 @@ describe('UnitEditorComponent', () => {
       instant: jest.fn().mockReturnValue('')
     } as unknown as TranslateService;
 
+    unitLockMock = { editing: signal(true), unitAccessLevel: signal(0) };
+
     await TestBed.configureTestingModule({
       imports: [
         MatSnackBarModule,
@@ -88,6 +92,10 @@ describe('UnitEditorComponent', () => {
         {
           provide: TranslateService,
           useValue: translateServiceMock
+        },
+        {
+          provide: UnitLockService,
+          useValue: unitLockMock
         },
         {
           provide: 'SERVER_URL',
@@ -344,7 +352,7 @@ describe('UnitEditorComponent', () => {
       const target = { postMessage: jest.fn() };
       component.postMessageTarget = target as never;
       component.editorApiVersion = version;
-      workspaceServiceMock.userAccessLevel = accessLevel;
+      unitLockMock.unitAccessLevel.set(accessLevel);
 
       component.postStore(store);
 
@@ -511,6 +519,48 @@ describe('UnitEditorComponent', () => {
 
       expect(store.setData).not.toHaveBeenCalled();
     });
+  });
+
+  // A unit opens for reading; whoever edits it holds its lock (#87).
+  it('should not take a definition an editor reports for a unit only read', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    component.iFrameElement = frame;
+    component.sessionId = 's1';
+    const store = { setData: jest.fn() } as unknown as UnitDefinitionStore;
+    unitStoresMock.definitionStore.mockReturnValue(store);
+    unitLockMock.editing.set(false);
+
+    component.handleIncomingMessage(new MessageEvent('message', {
+      data: {
+        type: 'voeDefinitionChangedNotification', sessionId: 's1', unitDefinition: 'def', variables: []
+      },
+      source: frame.contentWindow as Window
+    }));
+
+    expect(store.setData).not.toHaveBeenCalled();
+  });
+
+  // The editor learns its role only when it starts (#87).
+  it('should start the editor anew when editing the unit starts, and only then', () => {
+    const build = jest.spyOn(component as unknown as { buildVeronaModule: () => void }, 'buildVeronaModule')
+      .mockImplementation(() => {
+        component.lastVeronaModuleId = 'editor@1';
+        component.postMessageTarget = { postMessage: jest.fn() } as never;
+      });
+    jest.spyOn(component, 'getVeronaModuleId').mockReturnValue(of('editor@1'));
+    jest.spyOn(component, 'sendUnitDefinition').mockImplementation(() => {});
+    workspaceServiceMock.loadUnitProperties = jest.fn().mockReturnValue(of(undefined));
+    component.unitLoaded.next(true);
+    unitLockMock.editing.set(false);
+
+    workspaceServiceMock.selectedUnit$.next(1);
+    unitLockMock.editing.set(true);
+    workspaceServiceMock.selectedUnit$.next(1);
+    workspaceServiceMock.selectedUnit$.next(1);
+
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(component.sendUnitDefinition).toHaveBeenCalledTimes(1);
   });
 
   it('should load the unit chosen while the one before is still loading', () => {

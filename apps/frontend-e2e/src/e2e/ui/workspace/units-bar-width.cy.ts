@@ -1,5 +1,7 @@
 import { AccessLevel, standardUser } from '../../../support/testData';
-import { FIRST_WORKSPACE_REQUEST_TIMEOUT, login, logout } from '../../../support/helpers';
+import {
+  FIRST_WORKSPACE_REQUEST_TIMEOUT, login, logout, startEditing
+} from '../../../support/helpers';
 import { createGroupAdminBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
 
 // The bar above the unit list stays usable however narrow the list is dragged: its buttons lose
@@ -62,15 +64,22 @@ describe('The bar above a narrowed unit list', () => {
     });
   });
 
-  it('lets a writer discard and save at every width', () => {
+  it('lets a writer start editing, discard, save and stop editing at every width', () => {
     logout();
     login(Cypress.expose('username'), Cypress.expose('password'));
     openUnit();
+    // a unit opens for reading; the writer starts editing it from the bar (#87)
+    [180, 90, 30].forEach(width => {
+      dragUnitListTo(width);
+      cy.get('[data-cy="workspace-unit-edit-button"]').should('be.visible');
+    });
+    startEditing();
     [180, 90, 30].forEach(width => {
       dragUnitListTo(width);
       cy.intercept('PATCH', `/api/workspaces/${wsId}/units/${unitId}/properties`).as('saveProps');
       cy.get('textarea[formcontrolname="description"]').type(`${width}`);
       cy.get('[data-cy="workspace-unit-discard-button"]').should('be.visible').and('be.enabled');
+      cy.get('[data-cy="workspace-unit-end-edit-button"]').should('be.visible');
       cy.get('[data-cy="workspace-unit-save-button"]').click();
       cy.wait('@saveProps').its('response.statusCode').should('equal', 200);
     });

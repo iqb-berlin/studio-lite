@@ -11,7 +11,7 @@
         <studio-lite-unit-rich-note-node 
           [node]="node" 
           [unitItems]="unitItems" 
-          [canWrite]="canWrite"
+          [canWrite]="canWrite()"
           (addNote)="openNoteDialog(undefined, $event)"
           (editNote)="openNoteDialog($event)"
           (deleteNote)="deleteNote($event)">

@@ -27,6 +27,7 @@
                   [formlyWrapper]="'panel'"
                   [panelExpanded]="true"
                   [vocabularyProvider]="metadataService"
+                  [readonly]="!unitLock.editing()"
                   (metadataChange)="onMetadataChange($event)">
                 </iqb-profile-form>
               </mat-card-content>
@@ -51,6 +52,7 @@
                   [metadata]="metadata"
                   [language]="language"
                   [variablesLoader]="variablesLoader"
+                  [readonly]="!unitLock.editing()"
                   (metadataChange)="onItemsMetadataChange($event)">
                   @if (profileUse(); as profileUse) {
                     <studio-lite-metadata-profiles class="metadata-profiles" [items]="profileUse.items"

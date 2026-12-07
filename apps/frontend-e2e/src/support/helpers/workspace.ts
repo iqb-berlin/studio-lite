@@ -413,6 +413,43 @@ export function openUnitProperties(shortname: string): void {
 }
 
 /**
+ * Starts editing the open unit, as the button "Bearbeiten" does: a unit opens for reading, and only the
+ * session that holds its lock may change it (#87). Waits until the lock is granted and the unit is shown
+ * anew for editing. A unit the session edits already -- opened again after a visit -- is left as it is:
+ * the bar offers either button only once it knows the unit's locks. Called right after another unit
+ * was edited, it has to wait until the new one is shown: until then, the bar is that of the one before.
+ * @example
+ * openUnitProperties('UNIT_1');
+ * startEditing();
+ */
+export function startEditing(): void {
+  const editButton = '[data-cy="workspace-unit-edit-button"]';
+  const endButton = '[data-cy="workspace-unit-end-edit-button"]';
+  cy.get(`${editButton}, ${endButton}`).then(button => {
+    if (button.is(endButton)) return;
+    cy.intercept('POST', '/api/workspaces/*/units/*/lock').as('lockUnit');
+    // asked for anew: the bar may be drawn again meanwhile
+    cy.get(editButton).click();
+    cy.wait('@lockUnit').its('response.statusCode').should('equal', 201);
+    cy.get(endButton).should('exist');
+  });
+}
+
+/**
+ * Lets the session of the browser hold the edit lock of a unit, as "Bearbeiten" does (#87). Taken before
+ * the unit is opened, the unit opens for editing at once, without being shown anew.
+ * @example
+ * holdUnitLockAPI(wsId, unitId);
+ * cy.visit(`/#/a/${wsId}/${unitId}/properties`);
+ */
+export function holdUnitLockAPI(wsId: string, unitId: string): void {
+  cy.window().then(win => {
+    cy.requestWorkspaceAPI('POST', `${wsId}/units/${unitId}/lock`, win.localStorage.getItem('id_token') || '')
+      .its('status').should('equal', 201);
+  });
+}
+
+/**
  * Clicks the unit properties save button and waits for the PATCH API response
  * @example
  * clickUnitPropertiesSaveButton();
@@ -440,6 +477,7 @@ export function editUnitPropertiesAndVerify(
 ): void {
   cy.visitWs(ws);
   openUnitProperties(shortname);
+  startEditing();
   cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
   modify();
   clickUnitPropertiesSaveButton();

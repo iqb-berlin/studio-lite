@@ -7,15 +7,18 @@ import { TranslateModule } from '@ngx-translate/core';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
-  UnitRichNoteDto, UnitRichNotesDto, UnitRichNoteTagDto
+  UnitLockDto, UnitRichNoteDto, UnitRichNotesDto, UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
+import { signal } from '@angular/core';
 import { UnitRichNotesComponent } from './unit-rich-notes.component';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { RichNoteNode, UnitRichNoteNodeComponent } from '../unit-rich-note-node/unit-rich-note-node.component';
 import { UnitRichNoteDialogComponent } from '../unit-rich-note-dialog/unit-rich-note-dialog.component';
 
 describe('UnitRichNotesComponent', () => {
+  const unitLockMock = { editing: signal(true), heldByOther: signal<UnitLockDto | undefined>(undefined) };
   let component: UnitRichNotesComponent;
   let fixture: ComponentFixture<UnitRichNotesComponent>;
   let workspaceServiceMock: DeepMocked<WorkspaceService>;
@@ -30,6 +33,8 @@ describe('UnitRichNotesComponent', () => {
   ];
 
   beforeEach(async () => {
+    unitLockMock.editing.set(true);
+    unitLockMock.heldByOther.set(undefined);
     richNoteTags = [...mockTags];
     workspaceServiceMock = createMock<WorkspaceService>({
       userAccessLevel$: new BehaviorSubject<number>(2),
@@ -61,7 +66,8 @@ describe('UnitRichNotesComponent', () => {
         { provide: WorkspaceService, useValue: workspaceServiceMock },
         { provide: WorkspaceBackendService, useValue: workspaceBackendServiceMock },
         { provide: MatDialog, useValue: dialogMock },
-        { provide: MatSnackBar, useValue: snackBarMock }
+        { provide: MatSnackBar, useValue: snackBarMock },
+        { provide: UnitLockService, useValue: unitLockMock }
       ]
     })
       .compileComponents();
@@ -156,13 +162,25 @@ describe('UnitRichNotesComponent', () => {
     ]);
   });
 
+  // Whoever may write edits the notes with the unit's lock; a group admin without write access while
+  // no other session holds the unit (#87).
   it.each([
-    [2, false, true],
-    [1, true, true],
-    [1, false, false]
-  ])('should let a user of access level %s, group admin %s, write notes: %s', (level, isAdmin, canWrite) => {
+    [2, false, 'editing', true],
+    [2, false, 'free', false],
+    [1, true, 'free', true],
+    [1, true, 'held by another session', false],
+    [1, false, 'free', false]
+  ])('should let a user of access level %s, group admin %s, write notes of a unit %s: %s', (
+    level, isAdmin, lockState, canWrite
+  ) => {
     (workspaceServiceMock.userAccessLevel$ as BehaviorSubject<number>).next(level);
     (workspaceServiceMock.isWorkspaceGroupAdmin$ as BehaviorSubject<boolean>).next(isAdmin);
+    unitLockMock.editing.set(lockState === 'editing');
+    unitLockMock.heldByOther.set(lockState === 'held by another session' ?
+      {
+        unitId: 10, userName: 'kim', acquiredAt: new Date(), ownSession: false
+      } :
+      undefined);
     closeDialogWith(undefined);
 
     component.openNoteDialog();

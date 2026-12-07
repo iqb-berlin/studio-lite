@@ -5,7 +5,8 @@ import {
 import {
   clickIndexTabWorkspace,
   deleteUnit,
-  selectUnit
+  selectUnit,
+  startEditing
 } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
 
@@ -29,6 +30,7 @@ describe('Workspace Unit Management (Core CRUD)', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(unitCrudUnits.unsaved.shortname);
     cy.get('.unit-row.selected').should('contain.text', unitCrudUnits.unsaved.shortname);
+    startEditing();
     clickIndexTabWorkspace('properties');
 
     cy.get('input[formControlName="name"]').type(' New Title');
@@ -68,6 +70,7 @@ describe('Workspace Unit Management (Core CRUD)', () => {
   it('takes no more than 100 characters for the name of a unit', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(unitCrudUnits.switchedTo.shortname);
+    startEditing();
     clickIndexTabWorkspace('properties');
 
     cy.get('input[formControlName="name"]').clear().type('N'.repeat(101), { delay: 0 });

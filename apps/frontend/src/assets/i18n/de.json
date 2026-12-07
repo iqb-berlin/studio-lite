@@ -1695,5 +1695,16 @@
     "description": "Notiz/Beschreibung",
     "createdAt": "Erstellt am",
     "changedAt": "Geändert am"
+  },
+  "unit-lock": {
+    "start": "Bearbeiten",
+    "start-tooltip": "Die Aufgabe zum Bearbeiten sperren: solange kann sie niemand sonst ändern.",
+    "end": "Bearbeitung beenden",
+    "end-tooltip": "Die Sperre freigeben: danach können andere die Aufgabe bearbeiten.",
+    "read-only": "Nur lesen",
+    "held-title": "Aufgabe wird bearbeitet",
+    "held-by": "{{name}} bearbeitet diese Aufgabe seit {{since}}.",
+    "held-hint": "Sie können die Aufgabe lesen und kommentieren. Bearbeiten können Sie sie, sobald die Bearbeitung dort beendet ist.",
+    "ok": "OK"
   }
 }

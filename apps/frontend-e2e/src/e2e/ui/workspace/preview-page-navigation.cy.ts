@@ -1,6 +1,7 @@
 import {
   clickIndexTabWorkspace,
-  selectUnit
+  selectUnit,
+  startEditing
 } from '../../../support/helpers';
 import { importedUnit, lightUnit, primaryWorkspace } from '../../../support/testData';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
@@ -88,6 +89,8 @@ describe('Unit Preview Page Navigation', () => {
   it('drops the navigation when the editor beside the preview leaves the unit a single page', () => {
     // Opening the second pane resizes both frames at once, which Chrome reports as an error.
     cy.on('uncaught:exception', err => !err.message.includes('ResizeObserver loop'));
+    // only a unit edited takes what the editor reports (#87)
+    startEditing();
     clickIndexTabWorkspace('editor');
     cy.get('[data-cy="workspace-routes-preview"] [mat-icon-button]').click();
     cy.get('.unit-preview [data-cy="page-navigation-page"]', { timeout: 30000 })

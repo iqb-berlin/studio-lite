@@ -1,6 +1,6 @@
 import { catchError, map } from 'rxjs/operators';
 import {
-  HttpClient, HttpEvent, HttpEventType, HttpParams
+  HttpClient, HttpContext, HttpErrorResponse, HttpEvent, HttpEventType, HttpParams, HttpStatusCode
 } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { Inject, Injectable } from '@angular/core';
@@ -28,9 +28,18 @@ import {
   CreateUnitRichNoteDto,
   UpdateUnitRichNoteDto,
   UpdateUnitRichNoteUnitItemsDto,
-  UnitRichNoteTagDto
+  UnitRichNoteTagDto,
+  UnitLockDto
 } from '@studio-lite-lib/api-dto';
 import { succeeded } from '../../../utils/succeeded.utils';
+import { backgroundRequestContext, ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
+
+/**
+ * The answer to asking for the edit lock of a unit (#87): granted, with the lock; refused, with the
+ * lock of the session that holds the unit; or null when the request failed for another reason, which
+ * the error box reports.
+ */
+export type UnitLockAnswer = { granted: boolean; lock: UnitLockDto } | null;
 
 /**
  * Every call the workspace area makes: the units and their parts, the exports (units, coding book,
@@ -513,6 +522,50 @@ export class WorkspaceBackendService {
       .get<UnitRichNoteTagDto[]>(`${this.serverUrl}settings/unit-rich-note-tags`, { params })
       .pipe(
         catchError(() => of([]))
+      );
+  }
+
+  /**
+   * The locks of the workspace's units that count (#87). Asked for whenever a unit is opened, so it runs
+   * in the background: it must not keep the session active.
+   */
+  getUnitLocks(workspaceId: number): Observable<UnitLockDto[]> {
+    return this.http
+      .get<UnitLockDto[]>(`${this.serverUrl}workspaces/${workspaceId}/units/locks`, {
+        context: backgroundRequestContext()
+      })
+      .pipe(
+        catchError(() => of([]))
+      );
+  }
+
+  /** Asks for the edit lock of the unit. A refusal (423) names the holder and is shown by the caller. */
+  lockUnit(workspaceId: number, unitId: number): Observable<UnitLockAnswer> {
+    return this.http
+      .post<UnitLockDto>(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/lock`, {}, {
+        context: new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [HttpStatusCode.Locked])
+      })
+      .pipe(
+        map(lock => ({ granted: true, lock })),
+        catchError((error: HttpErrorResponse) => {
+          const holder = (error.error as { custom?: UnitLockDto } | null)?.custom;
+          return of(error.status === HttpStatusCode.Locked && holder ? { granted: false, lock: holder } : null);
+        })
+      );
+  }
+
+  /**
+   * Gives back the edit lock of the unit. A unit deleted or moved away while it was edited has no lock
+   * here any more: its 404 counts as given back and is shown to no one.
+   */
+  unlockUnit(workspaceId: number, unitId: number): Observable<boolean> {
+    return this.http
+      .delete(`${this.serverUrl}workspaces/${workspaceId}/units/${unitId}/lock`, {
+        context: new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [HttpStatusCode.NotFound])
+      })
+      .pipe(
+        map(() => true),
+        catchError((error: HttpErrorResponse) => of(error.status === HttpStatusCode.NotFound))
       );
   }
 }

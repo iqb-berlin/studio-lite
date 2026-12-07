@@ -1,5 +1,5 @@
 import { primaryWorkspace } from '../../../support/testData';
-import { FIRST_WORKSPACE_REQUEST_TIMEOUT, selectUnit } from '../../../support/helpers';
+import { FIRST_WORKSPACE_REQUEST_TIMEOUT, selectUnit, startEditing } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
 
 // A unit renamed in its properties must not take the key of another unit of the workspace (#1842).
@@ -42,6 +42,7 @@ describe('The key of a unit renamed in its properties', () => {
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${secondId}/properties`).as('loadProps');
     cy.visit(`/#/a/${wsId}/${secondId}/properties`);
     cy.wait('@loadProps', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
+    startEditing();
     cy.contains('FIRST1').should('exist');
     keyField().clear().type('first1').blur();
     cy.get('mat-error').should('be.visible');
@@ -57,6 +58,7 @@ describe('The key of a unit renamed in its properties', () => {
     cy.wait('@loadFirst');
     selectUnit('SECOND1');
     cy.wait('@loadSecond');
+    startEditing();
     keyField().clear().type('FIRST1').blur();
     cy.get('mat-error').should('be.visible');
     saveButton().should('be.disabled');
@@ -68,6 +70,7 @@ describe('The key of a unit renamed in its properties', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit('FIRST1');
     cy.wait('@loadFirst');
+    startEditing();
     keyField().clear().type('1FIRST').blur();
     cy.get('mat-error').should('be.visible');
     saveButton().should('be.enabled');

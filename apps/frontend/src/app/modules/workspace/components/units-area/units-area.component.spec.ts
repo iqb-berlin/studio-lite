@@ -5,24 +5,41 @@ import {
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { Component, Input } from '@angular/core';
+import {
+  Component, Input, signal, WritableSignal
+} from '@angular/core';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { ActivatedRoute, Params, provideRouter } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { UnitsAreaComponent } from './units-area.component';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { UnitSelectionComponent } from '../unit-selection/unit-selection.component';
+import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
+import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
+import { AddUnitButtonComponent } from '../add-unit-button/add-unit-button.component';
+import { DeleteUnitButtonComponent } from '../delete-unit-button/delete-unit-button.component';
+import { EditUnitButtonComponent } from '../edit-unit-button/edit-unit-button.component';
+import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
 
 describe('UnitsAreaComponent', () => {
   let fixture: ComponentFixture<UnitsAreaComponent>;
   let workspaceServiceMock: WorkspaceService;
   let paramsSubject: BehaviorSubject<Params>;
+  let unitLockMock: {
+    openUnit: jest.Mock;
+    leaveWorkspace: jest.Mock;
+    editing: WritableSignal<boolean>;
+    locksLoaded: WritableSignal<boolean>;
+  };
 
   @Component({ selector: 'studio-lite-unit-save-button', template: '', standalone: true })
   class MockUnitSaveButtonComponent {}
+  @Component({ selector: 'studio-lite-unit-edit-mode', template: '', standalone: true })
+  class MockUnitEditModeComponent {}
   @Component({ selector: 'studio-lite-update-units-button', template: '', standalone: true })
   class MockUpdateUnitsButtonComponent {}
   @Component({ selector: 'studio-lite-unit-selection', template: '', standalone: true })
@@ -53,6 +70,12 @@ describe('UnitsAreaComponent', () => {
 
   beforeEach(async () => {
     paramsSubject = new BehaviorSubject<Params>({});
+    unitLockMock = {
+      openUnit: jest.fn(() => of(undefined)),
+      leaveWorkspace: jest.fn(),
+      editing: signal(false),
+      locksLoaded: signal(true)
+    };
     workspaceServiceMock = {
       resetUnitData: jest.fn(),
       selectedUnit$: new BehaviorSubject<number>(0)
@@ -83,13 +106,24 @@ describe('UnitsAreaComponent', () => {
           useValue: { params: paramsSubject }
         },
         {
+          provide: UnitLockService,
+          useValue: unitLockMock
+        },
+        {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
         }]
     })
       .overrideComponent(UnitsAreaComponent, {
-        remove: { imports: [UnitSelectionComponent] },
-        add: { imports: [MockUnitSelectionComponent] }
+        remove: {
+          imports: [UnitSelectionComponent, UnitSaveButtonComponent, UnitEditModeComponent, AddUnitButtonComponent,
+            DeleteUnitButtonComponent, EditUnitButtonComponent, UpdateUnitsButtonComponent]
+        },
+        add: {
+          imports: [MockUnitSelectionComponent, MockUnitSaveButtonComponent, MockUnitEditModeComponent,
+            MockAddUnitButtonComponent, MockDeleteUnitButtonComponent, MockEditUnitButtonComponent,
+            MockUpdateUnitsButtonComponent]
+        }
       })
       .compileComponents();
 
@@ -111,4 +145,61 @@ describe('UnitsAreaComponent', () => {
 
     expect(workspaceServiceMock.selectedUnit$.getValue()).toBe(0);
   }));
+
+  // A unit opens for reading, or for editing when the session still holds its lock after a reload (#87).
+  it('should show the unit once its locks are known, and only once', () => {
+    const locks = new Subject<void>();
+    unitLockMock.openUnit.mockReturnValue(locks);
+    const shown: number[] = [];
+    workspaceServiceMock.selectedUnit$.subscribe(unitId => shown.push(unitId));
+
+    paramsSubject.next({ u: '123' });
+
+    expect(unitLockMock.openUnit).toHaveBeenCalledWith(123);
+    expect(shown).toEqual([0]);
+    locks.next();
+    expect(shown).toEqual([0, 123]);
+  });
+
+  // A unit opens for reading; whoever may write starts editing it from the bar (#87).
+  describe('the bar above the list', () => {
+    const bar = () => {
+      fixture.detectChanges();
+      const element: HTMLElement = fixture.nativeElement;
+      return {
+        hint: element.querySelector('[data-cy="units-area-no-access-level"]')?.textContent?.trim(),
+        save: !!element.querySelector('studio-lite-unit-save-button'),
+        editMode: !!element.querySelector('studio-lite-unit-edit-mode')
+      };
+    };
+
+    beforeEach(() => {
+      workspaceServiceMock.selectedUnit$.next(5);
+    });
+
+    it.each([
+      [1, false, { hint: 'access-rights.no-access-level', save: false, editMode: false }],
+      [2, false, { hint: 'unit-lock.read-only', save: false, editMode: true }],
+      [2, true, { hint: undefined, save: true, editMode: true }]
+    ])('should show a user of access level %s, editing %s: %j', (level, editing, expected) => {
+      workspaceServiceMock.userAccessLevel = level;
+      unitLockMock.editing.set(editing);
+
+      expect(bar()).toEqual(expected);
+    });
+
+    it('should offer no editing while no unit is open', () => {
+      workspaceServiceMock.userAccessLevel = 2;
+      workspaceServiceMock.selectedUnit$.next(0);
+
+      expect(bar().editMode).toBe(false);
+    });
+
+    it('should offer editing only once the locks of the unit are known', () => {
+      workspaceServiceMock.userAccessLevel = 2;
+      unitLockMock.locksLoaded.set(false);
+
+      expect(bar().editMode).toBe(false);
+    });
+  });
 });
