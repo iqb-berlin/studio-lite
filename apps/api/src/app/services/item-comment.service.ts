@@ -129,7 +129,14 @@ export class ItemCommentService {
     sessionId?: string
   ): Promise<string[]> {
     const missing: string[] = [];
-    const { removed, added } = ItemCommentService.compare(await this.findCommentItems(commentId), unitItemUuids);
+    let commentItems: UnitCommentUnitItem[];
+    try {
+      commentItems = await this.findCommentItems(commentId);
+    } catch (error) {
+      this.logger.error(`Error in updateCommentItems: ${error.message}`);
+      throw error;
+    }
+    const { removed, added } = ItemCommentService.compare(commentItems, unitItemUuids);
     // a refusal, not a failure: answered with 423 and not logged as an error
     if (sessionId && (removed.length || added.length)) {
       await this.unitLockService.requireNotHeldByOthers(unitId, sessionId);

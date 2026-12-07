@@ -22,7 +22,7 @@ import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import UnitCommentUnitItem from '../entities/unit-comment-unit-item.entity';
 import { ItemInUnitGuard } from '../guards/item-in-unit.guard';
 import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
-import { UnitLockHeldOrFreeGuard } from '../guards/unit-lock-held-or-free.guard';
+import { UnitLockFreeGuard } from '../guards/unit-lock-free.guard';
 
 /**
  * `workspaces/:workspace_id/units/:unit_id/items` -- the items of a unit: listing them, adding
@@ -33,8 +33,8 @@ import { UnitLockHeldOrFreeGuard } from '../guards/unit-lock-held-or-free.guard'
  * from outside.
  *
  * Every route first holds the unit to the workspace of the path ({@link UnitInWorkspaceGuard},
- * #1775). Removing an item then asks {@link ItemInUnitGuard}, last, whether the item belongs to
- * that unit (#1778). Either way a mismatch is answered with a 404.
+ * #1775). Removing an item then asks {@link ItemInUnitGuard} whether the item belongs to that unit
+ * (#1778). Either way a mismatch is answered with a 404.
  */
 @Controller('workspaces/:workspace_id/units/:unit_id/items')
 export class WorkspaceUnitItemController {
@@ -73,6 +73,10 @@ export class WorkspaceUnitItemController {
     return this.unitItemsService.addItem(unitId, body);
   }
 
+  /**
+   * Deletes the item, from the group admin page: nobody there can take the unit's lock, whatever their access
+   * level in the workspace, so it is refused only while another session edits the unit (#2384).
+   */
   @Delete(':uuid')
   @UseGuards(
     JwtAuthGuard,
@@ -80,7 +84,7 @@ export class WorkspaceUnitItemController {
     UnitInWorkspaceGuard,
     WriteOrGroupAdminAccessGuard,
     ItemInUnitGuard,
-    UnitLockHeldOrFreeGuard
+    UnitLockFreeGuard
   )
   @ApiBearerAuth()
   @ApiTags('workspace unit item')

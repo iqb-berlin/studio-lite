@@ -16,7 +16,7 @@ import { UnitInWorkspaceGuard } from '../guards/unit-in-workspace.guard';
 import { ItemInUnitGuard } from '../guards/item-in-unit.guard';
 import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
 import { UnitLockService } from '../services/unit-lock.service';
-import { UnitLockHeldOrFreeGuard } from '../guards/unit-lock-held-or-free.guard';
+import { UnitLockFreeGuard } from '../guards/unit-lock-free.guard';
 
 describe('WorkspaceUnitItemController', () => {
   let controller: WorkspaceUnitItemController;
@@ -64,12 +64,12 @@ describe('WorkspaceUnitItemController', () => {
     }
   );
 
-  // The item of the path is held to the unit after the access is known (#1778). Deleting it takes the lock,
-  // or for a group admin who cannot take one, no other session editing the unit (#2384).
+  // The item of the path is held to the unit after the access is known (#1778). Deleted from the group admin
+  // page, where no lock can be taken, it is refused only while another session edits the unit (#2384).
   it('should hold the item that remove deletes to the unit in its path', () => {
     expect(Reflect.getMetadata('__guards__', WorkspaceUnitItemController.prototype.remove)).toEqual([
       JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteOrGroupAdminAccessGuard, ItemInUnitGuard,
-      UnitLockHeldOrFreeGuard
+      UnitLockFreeGuard
     ]);
   });
 

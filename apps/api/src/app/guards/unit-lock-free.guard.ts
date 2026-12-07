@@ -6,7 +6,8 @@ import { unitIdOf } from '../utils/unit-ids';
 
 /**
  * Refuses with 423 while another active session is editing the unit (#87, #2384), for what takes no lock of
- * its own: deleting the unit, which would leave the editor saving into nothing.
+ * its own: deleting the unit, which would leave the editor saving into nothing, and deleting one of its items
+ * from the group admin page, where no lock can be taken.
  *
  * It runs after {@link UnitInWorkspaceGuard}.
  */
