@@ -78,7 +78,7 @@
                         }
                       </mat-select>
                     </mat-form-field>
-                    <studio-lite-new-group-button [disabled]="unitForm.disabled"
+                    <studio-lite-new-group-button [disabled]="!formEnabled()"
                                                   (groupNameChange)="onGroupNameChange($event)">
                     </studio-lite-new-group-button>
                   </div>
@@ -108,7 +108,7 @@
                                                class="fx-flex-row-60"
                                                [modules]="this.moduleService.editors"
                                                [hidden]="!unitShown()"
-                                               [disabled]="unitForm.disabled"
+                                               [disabled]="!formEnabled()"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
                                                [shortList]="true"
                                                [defaultKey]="workspaceService.workspaceSettings.defaultEditor || ''"
@@ -124,7 +124,7 @@
                                                class="fx-flex-row-60"
                                                [modules]="this.moduleService.players"
                                                [hidden]="!unitShown()"
-                                               [disabled]="unitForm.disabled"
+                                               [disabled]="!formEnabled()"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
                                                [shortList]="true"
                                                [defaultKey]="workspaceService.workspaceSettings.defaultPlayer || ''"
@@ -141,7 +141,7 @@
                                                class="fx-flex-row-60"
                                                [modules]="this.moduleService.schemers"
                                                [hidden]="!unitShown()"
-                                               [disabled]="unitForm.disabled"
+                                               [disabled]="!formEnabled()"
                                                [stableOnly]="workspaceService.workspaceSettings.stableModulesOnly || false"
                                                [shortList]="true"
                                                [defaultKey]="workspaceService.workspaceSettings.defaultSchemer || ''"
@@ -171,7 +171,7 @@
                                     cdkTextareaAutosize
                                     cdkAutosizeMinRows="6"></textarea>
                         </mat-form-field>
-                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer && unitForm.enabled) {
+                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer && formEnabled()) {
                           <button mat-raised-button
                                   (click)="deleteDeprecatedProperty('transcript')">
                             {{ 'delete' | translate }}
@@ -190,7 +190,7 @@
                                     cdkTextareaAutosize
                                     cdkAutosizeMinRows="6"></textarea>
                         </mat-form-field>
-                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer && unitForm.enabled) {
+                        @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer && formEnabled()) {
                           <button mat-raised-button
                                   (click)="deleteDeprecatedProperty('reference')">
                             {{ 'delete' | translate }}

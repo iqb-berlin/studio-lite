@@ -100,6 +100,9 @@ export class UnitPropertiesComponent implements OnDestroy {
   // whether the form holds a unit: its modules are shown then, changeable or not
   private readonly unitShownState = signal(false);
   readonly unitShown = this.unitShownState.asReadonly();
+  // whether the form can be changed: held as a signal, as the template is not to ask the form on every check
+  private readonly formEnabledState = signal(false);
+  readonly formEnabled = this.formEnabledState.asReadonly();
 
   constructor(
     private fb: UntypedFormBuilder,
@@ -215,6 +218,7 @@ export class UnitPropertiesComponent implements OnDestroy {
       } else {
         this.unitForm.disable({ emitEvent: false });
       }
+      this.formEnabledState.set(this.unitForm.enabled);
       // timeout because we access ViewChildren
       setTimeout(() => this.initVeronaModules(unitProperties));
       setTimeout(() => {
@@ -243,6 +247,7 @@ export class UnitPropertiesComponent implements OnDestroy {
         { emitEvent: false }
       );
       this.unitForm.disable();
+      this.formEnabledState.set(false);
     }
     this.initialTranscript = this.unitForm.get('transcript')?.value;
     this.initialReference = this.unitForm.get('reference')?.value;

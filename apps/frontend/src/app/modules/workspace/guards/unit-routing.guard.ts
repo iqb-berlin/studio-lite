@@ -15,7 +15,8 @@ import { ConfirmDialogData } from '../models/confirm-dialog.interface';
  * and only lets the navigation through once that is answered. Saving from here reports its outcome,
  * so a failed save keeps the user on the unit rather than dropping the changes silently.
  *
- * Only asked of the session editing the unit (#87); whoever only reads it has nothing to save. A form
+ * Only asked of the session editing the unit (#87); whoever only reads it has nothing to save, and a unit
+ * already left -- the next one is being opened -- had its changes saved or discarded on the way out. A form
  * the studio considers incomplete is offered with a warning rather than refused -- the unit may be saved
  * half-finished, and a key that only breaks the format rules is one that units in use carry (#1842).
  * Saving is refused only as the save button refuses it: for a key that is taken, too long or empty (#2127).
@@ -34,7 +35,7 @@ export class UnitRoutingCanDeactivateGuard {
   ) { }
 
   canDeactivate(): Observable<boolean> | Promise<boolean> | boolean {
-    if (this.unitStores.changed() && this.unitLock.editing()) {
+    if (this.unitStores.changed() && this.unitLock.editsShownUnit()) {
       const isValid = this.workspaceService.isValidFormKey.value;
       const hasWarning = !isValid;
       const content = isValid ?

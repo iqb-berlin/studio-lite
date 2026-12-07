@@ -287,6 +287,24 @@ describe('UnitRichNotesComponent', () => {
       expect(component.displayNodes[0].notes[0].content).toBe('old');
     });
 
+    // #2386: the refusal took the lock, and with it the right to change the notes, before the dialog reopened
+    it('should open the edited note again when the save was refused for the unit\'s lock', () => {
+      loadNotes(mockTags, [note(1, 't1', 'old')]);
+      const edited = {
+        id: 1, tagId: 't1', content: 'new', links: [], itemReferences: []
+      };
+      closeDialogWithOnce(edited);
+      closeDialogWithOnce(undefined);
+      workspaceBackendServiceMock.patchUnitRichNote.mockImplementation(() => {
+        unitLockMock.editing.set(false);
+        return of(false);
+      });
+
+      component.openNoteDialog(component.notes[0]);
+
+      expect(dialogNote(1)).toEqual(edited);
+    });
+
     it('should say so and open the new note again', () => {
       loadNotes(mockTags, []);
       const written = {
