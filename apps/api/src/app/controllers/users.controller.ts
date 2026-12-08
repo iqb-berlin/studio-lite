@@ -15,7 +15,7 @@ import {
   ApiTags
 } from '@nestjs/swagger';
 import {
-  CreateUserDto, IdArrayDto, UserFullDto, UserWorkspacesDto, WorkspaceGroupInListDto, WorkspaceUserInListDto
+  AssignedWorkspaceDto, CreateUserDto, IdArrayDto, UserFullDto, WorkspaceGroupInListDto, WorkspaceUserInListDto
 } from '@studio-lite-lib/api-dto';
 import { UsersService } from '../services/users.service';
 import { AuthService } from '../services/auth.service';
@@ -69,18 +69,20 @@ export class UsersController {
     return this.usersService.findAllUsers();
   }
 
-  // Polled with the list above, and so marked as it is. For administrators only: the list is open to
-  // group admins, who must not learn the workspaces of other groups from it.
-  /** The workspaces each user is assigned to, with group and level (#942). */
-  @BackgroundRequest('unless-user-intent')
-  @Get('workspaces')
+  /**
+   * The workspaces the user is assigned to, with group and level (#942). For administrators only:
+   * a group admin must not learn the workspaces of other groups from it.
+   */
+  @Get(':id/workspaces')
   @UseGuards(JwtAuthGuard, IsAdminGuard)
   @ApiBearerAuth()
-  @ApiOkResponse({ description: 'The workspaces each user is assigned to.', type: [UserWorkspacesDto] })
+  @ApiOkResponse({ description: 'The workspaces the user is assigned to.', type: [AssignedWorkspaceDto] })
+  @ApiBadRequestResponse({ description: 'The id is no number.' })
   @ApiForbiddenResponse({ description: 'No admin privileges.' })
+  @ApiNotFoundResponse({ description: 'No user with this id.' })
   @ApiTags('users')
-  async findAllWorkspaces(): Promise<UserWorkspacesDto[]> {
-    return this.usersService.findAllWorkspaces();
+  async findWorkspaces(@Param('id', ParseIntPipe) id: number): Promise<AssignedWorkspaceDto[]> {
+    return this.usersService.findWorkspacesOf(id);
   }
 
   /** The groups the user administers -- the other side of `workspace-groups/:id/admins`. */

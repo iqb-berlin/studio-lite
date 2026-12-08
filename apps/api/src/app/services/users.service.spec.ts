@@ -92,6 +92,7 @@ describe('UsersService', () => {
   const mockRepository = () => ({
     find: jest.fn(),
     findOne: jest.fn(),
+    exists: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
     update: jest.fn(),
@@ -280,37 +281,42 @@ describe('UsersService', () => {
   });
 
   // What the administrators' user list shows of each account's workspaces (#942)
-  describe('findAllWorkspaces', () => {
-    const assignment = (userId: number, groupName: string, name: string, accessLevel: AccessLevel) => ({
-      userId,
-      workspaceId: userId * 100 + name.length,
+  describe('findWorkspacesOf', () => {
+    const assignment = (groupName: string, name: string, accessLevel: AccessLevel) => ({
+      userId: 1,
+      workspaceId: name.length,
       accessLevel,
       workspace: { name, groupId: groupName.length, workspaceGroup: { name: groupName } }
     }) as WorkspaceUser;
 
-    it('should group the workspaces per user, sorted by group and then by name', async () => {
-      jest.spyOn(workspaceUsersRepository, 'find').mockResolvedValue([
-        assignment(1, 'Mathe', 'Zahlen', AccessLevel.Developer),
-        assignment(2, 'Deutsch', 'Lesen', AccessLevel.Commenter),
-        assignment(1, 'Deutsch', 'Schreiben', AccessLevel.Super),
-        assignment(1, 'Mathe', 'Geometrie', AccessLevel.Commenter)
+    it('should not take an account that does not exist for one without a workspace', async () => {
+      jest.spyOn(usersRepository, 'exists').mockResolvedValue(false);
+
+      await expect(service.findWorkspacesOf(42)).rejects.toThrow(AdminUserNotFoundException);
+    });
+
+    it('should list the workspaces of the one user, sorted by group and then by name', async () => {
+      jest.spyOn(usersRepository, 'exists').mockResolvedValue(true);
+      const find = jest.spyOn(workspaceUsersRepository, 'find').mockResolvedValue([
+        assignment('Mathe', 'Zahlen', AccessLevel.Developer),
+        assignment('Deutsch', 'Schreiben', AccessLevel.Super),
+        assignment('Mathe', 'Geometrie', AccessLevel.Commenter)
       ]);
 
-      const result = await service.findAllWorkspaces();
+      const result = await service.findWorkspacesOf(1);
 
-      expect(result).toHaveLength(2);
-      expect(result.find(entry => entry.userId === 1)?.workspaces).toEqual([
+      expect(find).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 1 } }));
+      expect(result).toEqual([
         {
-          id: 109, name: 'Schreiben', groupId: 7, groupName: 'Deutsch', accessLevel: AccessLevel.Super
+          id: 9, name: 'Schreiben', groupId: 7, groupName: 'Deutsch', accessLevel: AccessLevel.Super
         },
         {
-          id: 109, name: 'Geometrie', groupId: 5, groupName: 'Mathe', accessLevel: AccessLevel.Commenter
+          id: 9, name: 'Geometrie', groupId: 5, groupName: 'Mathe', accessLevel: AccessLevel.Commenter
         },
         {
-          id: 106, name: 'Zahlen', groupId: 5, groupName: 'Mathe', accessLevel: AccessLevel.Developer
+          id: 6, name: 'Zahlen', groupId: 5, groupName: 'Mathe', accessLevel: AccessLevel.Developer
         }
       ]);
-      expect(result.find(entry => entry.userId === 2)?.workspaces.map(({ name }) => name)).toEqual(['Lesen']);
     });
   });
 

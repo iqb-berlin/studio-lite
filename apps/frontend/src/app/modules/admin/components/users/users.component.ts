@@ -6,14 +6,14 @@ import {
   ViewChild, Component, OnInit, OnDestroy, computed, inject, signal
 } from '@angular/core';
 import {
-  forkJoin, fromEvent, Subject, Subscription, timer
+  fromEvent, Subject, Subscription, timer
 } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import { UntypedFormGroup, FormsModule } from '@angular/forms';
 import { SelectionModel } from '@angular/cdk/collections';
 import {
-  AssignedWorkspaceDto, CreateUserDto, UserFullDto, WorkspaceGroupInListDto, UserSessionInfoDto
+  CreateUserDto, UserFullDto, WorkspaceGroupInListDto, UserSessionInfoDto
 } from '@studio-lite-lib/api-dto';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -43,7 +43,7 @@ import { ChangeResultService } from '../../../../services/change-result.service'
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { UserFullNamePipe } from '../../../../pipes/user-full-name.pipe';
 import { sortNameColumnAsShown } from '../../../../utils/user-name-sort.utils';
-import { UserWorkspacesSummaryPipe } from '../../pipes/user-workspaces-summary.pipe';
+import { UserWorkspacesComponent, UserWorkspacesData } from '../user-workspaces/user-workspaces.component';
 
 /**
  * The user administration: every account with its sessions and what it may administer, and the acts
@@ -61,12 +61,12 @@ import { UserWorkspacesSummaryPipe } from '../../pipes/user-workspaces-summary.p
     UsersMenuComponent, SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell,
     MatCheckbox, MatCellDef, MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatTooltip,
     FormsModule, TranslateModule, IsSelectedIdPipe, MatFabButton, MatIconButton, MatIcon, EntriesDividerComponent,
-    CountSessionsWithStatusPipe, SessionSummaryPipe, UserFullNamePipe, UserWorkspacesSummaryPipe
+    CountSessionsWithStatusPipe, SessionSummaryPipe, UserFullNamePipe
   ]
 })
 export class UsersComponent implements OnInit, OnDestroy {
   objectsDatasource = new TextSortTableDataSource<UserFullDto>();
-  displayedColumns = ['active', 'name', 'displayName', 'isAdmin', 'workspaces', 'email', 'id', 'description', 'delete'];
+  displayedColumns = ['active', 'name', 'displayName', 'isAdmin', 'email', 'id', 'description', 'actions'];
   tableSelectionRow = new SelectionModel <UserFullDto>(false, []);
   selectedUser = 0;
   userWorkspaceGroups = new WorkspaceGroupToCheckCollection([]);
@@ -84,9 +84,6 @@ export class UsersComponent implements OnInit, OnDestroy {
   // Saving a check onto the empty list would replace the stored groups (#2070).
   readonly groupsNotLoaded = this.groupsNotLoadedState.asReadonly();
   readonly groupsLocked = computed(() => this.loadingGroups() || this.groupsNotLoaded());
-  private readonly workspacesByUserState = signal<ReadonlyMap<number, AssignedWorkspaceDto[]> | null>(null);
-  // The workspaces each account is assigned to (#942); null while they are not known.
-  readonly workspacesByUser = this.workspacesByUserState.asReadonly();
   private groupsRequest?: Subscription;
   private pollingSubscription: Subscription | null = null;
   private readonly ngUnsubscribe = new Subject<void>();
@@ -101,7 +98,7 @@ export class UsersComponent implements OnInit, OnDestroy {
     private heartbeatService: HeartbeatService,
     private snackBar: MatSnackBar,
     private translateService: TranslateService,
-    private deleteConfirmDialog: MatDialog,
+    private dialog: MatDialog,
     private appBackendService: AppBackendService,
     private router: Router
   ) {
@@ -216,7 +213,7 @@ export class UsersComponent implements OnInit, OnDestroy {
     const content = (users.length === 1) ?
       this.translateService.instant('admin.delete-user', { name: users[0].name }) :
       this.translateService.instant('admin.delete-users', { count: users.length });
-    const dialogRef = this.deleteConfirmDialog.open(DeleteDialogComponent, {
+    const dialogRef = this.dialog.open(DeleteDialogComponent, {
       width: '400px',
       data: {
         title: this.translateService.instant('admin.delete-users-title'),
@@ -242,6 +239,14 @@ export class UsersComponent implements OnInit, OnDestroy {
     });
   }
 
+  // Which workspaces the account is assigned to, as looked up before deleting it (#942)
+  showWorkspaces(user: UserFullDto): void {
+    this.dialog.open<UserWorkspacesComponent, UserWorkspacesData>(UserWorkspacesComponent, {
+      width: '600px',
+      data: { id: user.id, name: user.name ?? '' }
+    });
+  }
+
   // The user comes from the clicked row, not from the table selection: the dot stops the
   // click from reaching the row, so requiring a selection made the only way to remove an
   // orphaned session depend on having selected that row beforehand.
@@ -250,7 +255,7 @@ export class UsersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const dialogRef = this.deleteConfirmDialog.open(DeleteDialogComponent, {
+    const dialogRef = this.dialog.open(DeleteDialogComponent, {
       width: '400px',
       data: {
         title: this.translateService.instant('delete'),
@@ -281,7 +286,7 @@ export class UsersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const dialogRef = this.deleteConfirmDialog.open(DeleteDialogComponent, {
+    const dialogRef = this.dialog.open(DeleteDialogComponent, {
       width: '400px',
       data: {
         title: this.translateService.instant('delete'),
@@ -372,13 +377,8 @@ export class UsersComponent implements OnInit, OnDestroy {
     const usersRequest = countAsActivity ? this.backendService.getUsersFullWithActivity() :
       this.backendService.getUsersFull();
 
-    // Together, so that the rows are sorted by workspaces only once their numbers are known (#942)
-    forkJoin([usersRequest, this.backendService.getUserWorkspaces(countAsActivity)])
-      .pipe(takeUntil(this.ngUnsubscribe))
-      .subscribe(([users, workspaces]) => {
-        this.workspacesByUserState.set(
-          workspaces && new Map(workspaces.map(entry => [entry.userId, entry.workspaces]))
-        );
+    usersRequest.pipe(takeUntil(this.ngUnsubscribe)).subscribe(
+      (users: UserFullDto[]) => {
         this.setObjectsDatasource(users, showLoading);
         if (showLoading) {
           this.tableSelectionRow.clear();
@@ -392,7 +392,8 @@ export class UsersComponent implements OnInit, OnDestroy {
             this.tableSelectionRow.clear();
           }
         }
-      });
+      }
+    );
   }
 
   private startPolling(): void {
@@ -455,10 +456,6 @@ export class UsersComponent implements OnInit, OnDestroy {
         .includes(filter));
 
     sortNameColumnAsShown(this.objectsDatasource);
-    const valueOf = this.objectsDatasource.sortingDataAccessor;
-    this.objectsDatasource.sortingDataAccessor = (user, column) => (
-      column === 'workspaces' ? (this.workspacesByUser()?.get(user.id) ?? []).length : valueOf(user, column)
-    );
     const defaultSortData = this.objectsDatasource.sortData;
     this.objectsDatasource.sortData = (data: UserFullDto[], sort: MatSort) => {
       const { active, direction } = sort;

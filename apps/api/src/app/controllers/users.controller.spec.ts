@@ -66,7 +66,7 @@ describe('UsersController', () => {
   });
 
   it.each([
-    'findAllWorkspaces',
+    'findWorkspaces',
     'findAdministeredGroups',
     'patchAdministeredGroups',
     'remove',

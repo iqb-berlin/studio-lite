@@ -15,7 +15,6 @@ import {
   UserSessionInfoDto,
   UsersInWorkspaceDto,
   UserWorkspaceAccessDto,
-  UserWorkspacesDto,
   WorkspaceUserInListDto
 } from '@studio-lite-lib/api-dto';
 import { AccessLevel, byText, compareText } from '@studio-lite/shared-code';
@@ -209,17 +208,19 @@ export class UsersService {
   }
 
   /**
-   * The workspaces each user is assigned to, for the administrators' user list: with no workspace
-   * left, an account may be one to delete (#942). Users without an assignment are left out, and so
-   * is an administrator's access to every workspace without one. A user's workspaces are sorted
-   * by group, then by name.
+   * The workspaces the user is assigned to, for the administrators' user list: with none left, an
+   * account may be one to delete (#942). An administrator's access to every workspace without an
+   * assignment is not among them. Sorted by group, then by name. An account that does not exist
+   * (deleted since the list was loaded) is not found, rather than one without a workspace.
    */
-  async findAllWorkspaces(): Promise<UserWorkspacesDto[]> {
-    // polled every 15 s: not the settings of each workspace, once per assignment
+  async findWorkspacesOf(userId: number): Promise<AssignedWorkspaceDto[]> {
+    if (!await this.usersRepository.exists({ where: { id: userId } })) {
+      throw new AdminUserNotFoundException(userId, 'GET');
+    }
     const assignments = await this.workspaceUsersRepository.find({
+      where: { userId },
       relations: { workspace: { workspaceGroup: true } },
       select: {
-        userId: true,
         workspaceId: true,
         accessLevel: true,
         workspace: {
@@ -227,22 +228,15 @@ export class UsersService {
         }
       }
     });
-    const byUser = new Map<number, AssignedWorkspaceDto[]>();
-    assignments.forEach(assignment => {
-      const workspaces = byUser.get(assignment.userId) ?? [];
-      workspaces.push({
+    return assignments
+      .map(assignment => ({
         id: assignment.workspaceId,
         name: assignment.workspace.name,
         groupId: assignment.workspace.groupId,
         groupName: assignment.workspace.workspaceGroup.name,
         accessLevel: assignment.accessLevel
-      });
-      byUser.set(assignment.userId, workspaces);
-    });
-    return [...byUser.entries()].map(([userId, workspaces]) => ({
-      userId,
-      workspaces: workspaces.sort((a, b) => compareText(a.groupName, b.groupName) || compareText(a.name, b.name))
-    }));
+      }))
+      .sort((a, b) => compareText(a.groupName, b.groupName) || compareText(a.name, b.name));
   }
 
   async findOne(id: number): Promise<UserFullDto> {

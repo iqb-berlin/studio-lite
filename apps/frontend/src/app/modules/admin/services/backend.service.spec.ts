@@ -172,26 +172,14 @@ describe('Admin BackendService', () => {
     });
   });
 
-  // The workspaces of each account, polled with the user list (#942)
   describe('getUserWorkspaces', () => {
-    it('declares user intent only when asked to, as the list does', () => {
-      service.getUserWorkspaces(false).subscribe();
-      service.getUserWorkspaces(true).subscribe();
-
-      const [poll, refresh] = httpMock.match(`${baseUrl}users/workspaces`);
-      expect(poll.request.headers.has('x-activity-intent')).toBe(false);
-      expect(refresh.request.headers.get('x-activity-intent')).toBe('user');
-      poll.flush([]);
-      refresh.flush([]);
-    });
-
-    it('answers null, not an empty list, when the workspaces cannot be loaded', done => {
-      service.getUserWorkspaces(false).subscribe(result => {
+    it('answers null, not an empty list, when the workspaces cannot be loaded (#942)', done => {
+      service.getUserWorkspaces(3).subscribe(result => {
         expect(result).toBeNull();
         done();
       });
 
-      httpMock.expectOne(`${baseUrl}users/workspaces`)
+      httpMock.expectOne(`${baseUrl}users/3/workspaces`)
         .flush('', { status: 500, statusText: 'Server Error' });
     });
   });
