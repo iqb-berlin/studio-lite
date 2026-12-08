@@ -296,6 +296,11 @@ describe('Units and items of a group and of a workspace', () => {
       editedUnits(ids.groupId).should('include', editedBy(unitA, standardUser.username));
     });
 
+    // The guard read `7x` as no group and asked whether the user administers any, the route as group 7 (#2431)
+    it('403 negative test: should not name those of another group to a group admin asking with a malformed id', () => {
+      groupLocks(`${ids.otherGroupId}x`, tokens.groupAdmin).its('status').should('equal', 403);
+    });
+
     it('200 positive test: should leave the lock of a unit of another group', () => {
       groupLocks(ids.groupId, tokens.groupAdmin, unitE).its('status').should('equal', 200);
       editedUnits(ids.otherGroupId).should('have.length', 1);

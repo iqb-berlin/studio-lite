@@ -50,6 +50,17 @@ describe('WorkspaceGroupAccessGuard', () => {
     expect(authService.isWorkspaceGroupAdmin).not.toHaveBeenCalled();
   });
 
+  // The route reads `1.5e1` as group 1; the guard must not check group 15 for it (#2431)
+  it('should refuse a workspace_group_id not spelled like an id, before asking about any group', async () => {
+    authService.isWorkspaceGroupAdmin.mockResolvedValue(true);
+    workspaceUserService.hasAccessToWorkspaceGroup.mockResolvedValue(true);
+
+    await expect(guard.canActivate(contextFor(3, { workspace_group_id: '1.5e1' })))
+      .rejects.toThrow(ForbiddenException);
+    expect(authService.isWorkspaceGroupAdmin).not.toHaveBeenCalled();
+    expect(workspaceUserService.hasAccessToWorkspaceGroup).not.toHaveBeenCalled();
+  });
+
   it('should refuse a review session, which carries no user id', async () => {
     await expect(guard.canActivate(contextFor(0, { workspace_group_id: '7' })))
       .rejects.toThrow(ForbiddenException);

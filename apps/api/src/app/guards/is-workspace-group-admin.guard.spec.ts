@@ -101,6 +101,16 @@ describe('IsWorkspaceGroupAdminGuard', () => {
       .rejects.toThrow(ForbiddenException);
   });
 
+  // Read as a number by Number(), `7x` was no group, and the check asked whether the user administers any (#2431)
+  it('should refuse a workspace_group_id not spelled like an id, without asking about any group', async () => {
+    authService.isAdminUser.mockResolvedValue(false);
+    authService.isWorkspaceGroupAdmin.mockResolvedValue(true);
+
+    await expect(guard.canActivate(contextFor(1, { workspace_group_id: '7x' })))
+      .rejects.toThrow(ForbiddenException);
+    expect(authService.isWorkspaceGroupAdmin).not.toHaveBeenCalled();
+  });
+
   it('should throw ForbiddenException if the route names no group and is not marked', async () => {
     const userId = 1;
     authService.isAdminUser.mockResolvedValue(false);
