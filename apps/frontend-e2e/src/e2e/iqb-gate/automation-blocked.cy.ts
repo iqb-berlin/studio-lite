@@ -83,7 +83,7 @@ describe('Logins, saves and reads only from people (iqb-gate)', () => {
   /** Creates a workspace group as a script would: a save of the administration. */
   const createGroup = (headers: Record<string, string> = {}) => writeAsScript(
     'POST',
-    '/api/admin/workspace-groups',
+    '/api/workspace-groups',
     { name: groupName },
     headers
   );
@@ -213,9 +213,12 @@ describe('Logins, saves and reads only from people (iqb-gate)', () => {
   // What a page reads before the login, and the resource packages that Verona modules load with
   // script tags: neither can carry the browser's report
   it('lets the reads through that no person could have reported', () => {
-    readAsScript('/api/admin/settings/config').its('status').should('equal', 200);
-    readAsScript('/api/admin/settings/app-logo').its('status').should('be.within', 200, 299);
+    readAsScript('/api/settings/config').its('status').should('equal', 200);
+    readAsScript('/api/settings/app-logo').its('status').should('be.within', 200, 299);
+    readAsScript('/api/settings/effects').its('status').should('equal', 200);
     readAsScript('/api/packages/no-such-package/file.js').its('status').should('equal', 404);
+    readAsScript(`/api/workspaces/${workspaceId}/packages/no-such-package/file.js`)
+      .its('status').should('equal', 404);
   });
 
   // `other` takes what no area names -- an endpoint added later is checked from its first day
@@ -269,15 +272,16 @@ describe('Logins, saves and reads only from people (iqb-gate)', () => {
       expect(writes(entries).filter(entry => entry.rule === 'login').every(entry => entry.path === '/api/login'))
         .to.equal(true);
       expect(writes(entries).filter(entry => entry.rule === 'administration')
-        .every(entry => entry.path === '/api/admin/workspace-groups')).to.equal(true);
+        .every(entry => entry.path === '/api/workspace-groups')).to.equal(true);
       // Refused reads are recorded under their rules as well; public ones are not checked at all
       expect(entries.some(entry => entry.method === 'GET' && entry.rule === 'workspace')).to.equal(true);
       expect(entries.some(entry => entry.method === 'GET' && entry.rule === 'account')).to.equal(true);
-      expect(entries.some(entry => entry.path.startsWith('/api/admin/settings/'))).to.equal(false);
+      expect(entries.some(entry => entry.path.startsWith('/api/settings/'))).to.equal(false);
+      expect(entries.some(entry => entry.path.includes('/packages/'))).to.equal(false);
       expect(entries.some(entry => entry.path === '/api/activity')).to.equal(false);
       expect(entries.some(entry => entry.user === username)).to.equal(true);
     });
     cy.visit('/.iqb-gate/admin/', { auth: { username: 'cypress', password: Cypress.expose('gateAuditKey') } });
-    cy.contains('td', '/api/admin/workspace-groups').should('be.visible');
+    cy.contains('td', '/api/workspace-groups').should('be.visible');
   });
 });

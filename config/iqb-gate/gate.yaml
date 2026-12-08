@@ -17,7 +17,7 @@
 writeGate:
   rules:
     - { name: login, path: '^/api/(login|init-login)$' }
-    - { name: administration, path: '^/api/(admin|group-admin|workspace-groups)/' }
+    - { name: administration, path: '^/api/(users|settings|verona-modules|resource-packages|workspace-groups)(/|$)' }
     - { name: workspace, path: '^/api/workspaces/' }
     - { name: review, path: '^/api/reviews/' }
     - { name: account, path: '^/api/(my-data|password)$' }
@@ -37,15 +37,18 @@ writeGate:
 # read limit (600 in a minute) the session is asked again. Refused reads go to the audit log.
 readGate:
   rules:
-    - { name: administration, path: '^/api/(admin|group-admin|workspace-groups)/' }
+    - { name: administration, path: '^/api/(users|settings|verona-modules|resource-packages|workspace-groups)(/|$)' }
     - { name: workspace, path: '^/api/workspaces/' }
     - { name: review, path: '^/api/reviews/' }
     - { name: account, path: '^/api/(my-data|auth-data)$' }
     - { name: other, path: '^/api/' }
   exempt:
-    # Read before the login, by every page that starts: the studio's settings and logo
-    - { path: '^/api/admin/settings/(config|app-logo)$' }
+    # Read before the login, by every page that starts: the studio's settings, its logo and whether
+    # the start page snows
+    - { path: '^/api/settings/(config|app-logo|effects)$' }
     # Resource packages (GeoGebra): the Verona modules load them with script tags, which send no
-    # report, and the admin page links the download. Readable without a login anyway.
+    # report, and the admin page links the download. Readable without a login anyway, both the
+    # packages themselves and the package a workspace serves under a name
     - { path: '^/api/packages/' }
+    - { path: '^/api/workspaces/[^/]+/packages/' }
   userClaim: username

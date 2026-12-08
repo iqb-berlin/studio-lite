@@ -671,7 +671,7 @@ test-main-pr-e2e-api:
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
           --file docker-compose.studio-lite.prod.yaml
-        up --detach --quiet-pull
+        up --detach --quiet-pull db liquibase backend frontend
     - docker compose
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
@@ -726,7 +726,7 @@ test-main-pr-e2e-ui-workspace-chrome:
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
           --file docker-compose.studio-lite.prod.yaml
-        up --detach --quiet-pull
+        up --detach --quiet-pull db liquibase backend frontend
     - docker compose
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
@@ -782,7 +782,7 @@ test-main-pr-e2e-ui-admin-chrome:
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
           --file docker-compose.studio-lite.prod.yaml
-        up --detach --quiet-pull
+        up --detach --quiet-pull db liquibase backend frontend
     - docker compose
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
@@ -839,7 +839,7 @@ test-main-pr-e2e-ui-chrome-mobile:
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
           --file docker-compose.studio-lite.prod.yaml
-        up --detach --quiet-pull
+        up --detach --quiet-pull db liquibase backend frontend
     - docker compose
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
@@ -896,7 +896,7 @@ test-main-pr-e2e-ui-firefox:
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
           --file docker-compose.studio-lite.prod.yaml
-        up --detach --quiet-pull
+        up --detach --quiet-pull db liquibase backend frontend
     - docker compose
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
@@ -953,7 +953,7 @@ test-main-pr-e2e-ui-firefox-mobile:
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
           --file docker-compose.studio-lite.prod.yaml
-        up --detach --quiet-pull
+        up --detach --quiet-pull db liquibase backend frontend
     - docker compose
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
@@ -1010,7 +1010,7 @@ test-main-pr-e2e-ui-edge:
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
           --file docker-compose.studio-lite.prod.yaml
-        up --detach --quiet-pull
+        up --detach --quiet-pull db liquibase backend frontend
     - docker compose
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
@@ -1067,7 +1067,7 @@ test-main-pr-e2e-ui-edge-mobile:
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
           --file docker-compose.studio-lite.prod.yaml
-        up --detach --quiet-pull
+        up --detach --quiet-pull db liquibase backend frontend
     - docker compose
           --env-file .env.studio-lite.template
           --file docker-compose.studio-lite.yaml
