@@ -42,13 +42,18 @@ export class MetadataVocabularyService {
     return this.metadataVocabularyRepository.findOneBy({ id: id });
   }
 
+  /**
+   * The vocabulary is stored and returned under the id it was asked for, not under the one it declares itself, as
+   * the profiles are (#1570): `…/v05/r1/index.json` declares `…/v05/r1/`, so its copy was never found and every read
+   * fetched it again (#2424).
+   */
   private async getMetadataVocabulary(id: string): Promise<MetadataVocabularyDto | null> {
     const url = id.endsWith('.json') || id.endsWith('.jsonld') ? id : `${id}index.jsonld`;
     const vocabulary = await fetchFromOutside<MetadataVocabularyDto>(this.http, url);
-    if (vocabulary) {
-      await this.storeVocabulary(vocabulary);
-    }
-    return vocabulary;
+    if (!vocabulary) return null;
+    const keyedVocabulary = { ...vocabulary, id };
+    await this.storeVocabulary(keyedVocabulary);
+    return keyedVocabulary;
   }
 
   /**

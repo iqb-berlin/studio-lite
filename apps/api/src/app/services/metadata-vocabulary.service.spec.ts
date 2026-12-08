@@ -93,6 +93,18 @@ describe('MetadataVocabularyService', () => {
       expect(result).toEqual(vocabDto);
     });
 
+    // The rich note tags name the IQB vocabulary as …/v05/r1/index.json, and it declares …/v05/r1/ (#2424)
+    it('should return and store a vocabulary under the id asked for, not the one it declares (#2424)', async () => {
+      metadataVocabularyRepository.findOneBy.mockResolvedValue(null);
+      const asked = 'https://w3id.org/iqb/v05/r1/index.json';
+      mockHttpGet(httpService, { id: 'https://w3id.org/iqb/v05/r1/' } as MetadataVocabularyDto);
+
+      const result = await service.getStoredMetadataVocabularyById(asked);
+
+      expect(result.id).toBe(asked);
+      expect(metadataVocabularyRepository.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: asked }), ['id']);
+    });
+
     it('should retry a failed fetch and return the vocabulary once it succeeds', async () => {
       metadataVocabularyRepository.findOneBy.mockResolvedValue(null);
       const vocabDto = { id: 'id' } as MetadataVocabularyDto;
