@@ -12,6 +12,7 @@ import {
   CreateWorkspaceGroupDto,
   UserFullDto,
   UserInListDto,
+  UserWorkspacesDto,
   WorkspaceGroupFullDto,
   WorkspaceGroupInListDto,
   UnitExportConfigDto,
@@ -111,6 +112,19 @@ export class BackendService {
       .get<UserFullDto[]>(`${this.serverUrl}users`, requestOptions)
       .pipe(
         catchError(() => of([]))
+      );
+  }
+
+  /**
+   * The workspaces each user is assigned to (#942), polled with the list like {@link getUsersFull}. `null` when
+   * they could not be loaded: an empty list would show every account as one without a workspace.
+   */
+  getUserWorkspaces(countAsActivity: boolean): Observable<UserWorkspacesDto[] | null> {
+    const headers = countAsActivity ? new HttpHeaders({ 'x-activity-intent': 'user' }) : undefined;
+    return this.http
+      .get<UserWorkspacesDto[]>(`${this.serverUrl}users/workspaces`, { headers })
+      .pipe(
+        catchError(() => of(null))
       );
   }
 

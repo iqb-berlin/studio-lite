@@ -216,6 +216,9 @@
     "passive-sessions": "{{count}} passive Sessions (Eingeloggt, aber inaktiv), letzte Aktivität:",
     "active-sessions": "{{count}} aktive Sessions, letzte Aktivität:",
     "sessions-more": "und {{count}} weitere",
+    "workspaces": "Arbeitsbereiche",
+    "no-workspaces": "Keinem Arbeitsbereich zugeordnet",
+    "workspaces-more": "und {{count}} weitere",
     "activity-remaining": "Verbleibende aktive Zeit (Session wird durch Arbeit verlängert)",
     "passive-remaining": "Passiv-Phase (automatischer Logout nach Ablauf)"
   },

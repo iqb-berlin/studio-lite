@@ -11,14 +11,16 @@ import {
 } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { MatSort } from '@angular/material/sort';
-import { UserFullDto, WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
+import {
+  AssignedWorkspaceDto, UserFullDto, UserWorkspacesDto, WorkspaceGroupInListDto
+} from '@studio-lite-lib/api-dto';
 import { FormControl, FormGroup, UntypedFormGroup } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { of, Subject } from 'rxjs';
-import { ADMIN_USER_LIST_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
+import { ADMIN_USER_LIST_POLL_INTERVAL_MS, AccessLevel } from '@studio-lite/shared-code';
 import { AppConfig } from '../../../../classes/app-config.class';
 import { WorkspaceGroupToCheckCollection } from '../../models/workspace-group-to-check-collection.class';
 import { environment } from '../../../../../environments/environment';
@@ -68,6 +70,7 @@ describe('UsersComponent', () => {
     mockBackendService = {
       getUsersFull: jest.fn().mockReturnValue(of([])),
       getUsersFullWithActivity: jest.fn().mockReturnValue(of([])),
+      getUserWorkspaces: jest.fn().mockReturnValue(of([])),
       getWorkspaceGroupList: jest.fn().mockReturnValue(of([])),
       addUser: jest.fn().mockReturnValue(of(true)),
       changeUserData: jest.fn().mockReturnValue(of(true)),
@@ -749,6 +752,67 @@ describe('UsersComponent', () => {
     expect(component.loggedInUserCount).toBe(1);
     expect(component.activeSessionCount).toBe(0);
   });
+  // Which accounts are left without a workspace, and may be deleted after asking (#942)
+  describe('the workspaces of each account', () => {
+    const users = [{ id: 1, name: 'anna' }, { id: 2, name: 'bert' }, { id: 3, name: 'carl' }] as UserFullDto[];
+    const assigned = (name: string): AssignedWorkspaceDto => ({
+      id: name.length, name, groupId: 1, groupName: 'Mathe', accessLevel: AccessLevel.Developer
+    });
+
+    const showList = (workspaces: UserWorkspacesDto[] | null): string[] => {
+      (mockBackendService.getUsersFullWithActivity as jest.Mock).mockReturnValue(of(users));
+      (mockBackendService.getUserWorkspaces as jest.Mock).mockReturnValue(of(workspaces));
+      component.updateUserList();
+      fixture.detectChanges();
+      return Array.from(fixture.nativeElement.querySelectorAll('[data-cy="admin-users-workspaces"]'))
+        .map(cell => (cell as HTMLElement).textContent?.trim() ?? '');
+    };
+
+    it('should show how many workspaces an account is assigned to, and a dash for none', () => {
+      expect(showList([
+        { userId: 1, workspaces: [assigned('Zahlen'), assigned('Geometrie')] },
+        { userId: 3, workspaces: [assigned('Zahlen')] }
+      ])).toEqual(['2', '–', '1']);
+    });
+
+    it('should show nothing, no dash, when the workspaces could not be loaded', () => {
+      expect(showList(null)).toEqual(['', '', '']);
+    });
+
+    it('should sort the accounts by the number of their workspaces', () => {
+      showList([
+        { userId: 1, workspaces: [assigned('Zahlen'), assigned('Geometrie')] },
+        { userId: 3, workspaces: [assigned('Zahlen')] }
+      ]);
+
+      const sorted = component.objectsDatasource
+        .sortData(users.slice(), { active: 'workspaces', direction: 'asc' } as MatSort);
+      expect(sorted.map(user => user.name)).toEqual(['bert', 'carl', 'anna']);
+    });
+
+    // Sorted before their numbers were in, the rows kept the order of all of them counting 0
+    it('should sort the rows by workspaces once the numbers are in, though the users came first', () => {
+      const users$ = new Subject<UserFullDto[]>();
+      const workspaces$ = new Subject<UserWorkspacesDto[] | null>();
+      (mockBackendService.getUsersFullWithActivity as jest.Mock).mockReturnValue(users$);
+      (mockBackendService.getUserWorkspaces as jest.Mock).mockReturnValue(workspaces$);
+      component.sort.sort({ id: 'workspaces', start: 'desc', disableClear: true });
+
+      component.updateUserList();
+      users$.next(users);
+      users$.complete();
+      workspaces$.next([
+        { userId: 1, workspaces: [assigned('Zahlen'), assigned('Geometrie')] },
+        { userId: 3, workspaces: [assigned('Zahlen')] }
+      ]);
+      workspaces$.complete();
+      fixture.detectChanges();
+
+      expect(Array.from(fixture.nativeElement.querySelectorAll('[data-cy="admin-users-workspaces"]'))
+        .map(cell => (cell as HTMLElement).textContent?.trim())).toEqual(['2', '1', '–']);
+    });
+  });
+
   describe('custom sorting logic', () => {
     it('should sort users by lastActivity (activityStatus category weight, then date, then name)', () => {
       const users = [

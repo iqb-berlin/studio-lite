@@ -94,6 +94,25 @@
         </mat-cell>
       </ng-container>
 
+      <ng-container matColumnDef="workspaces">
+        <mat-header-cell *matHeaderCellDef
+                         mat-sort-header="workspaces">
+          {{'user.workspaces' | translate}}
+        </mat-header-cell>
+        <mat-cell *matCellDef="let row" data-cy="admin-users-workspaces">
+          @let assigned = row.id | userWorkspacesSummary: workspacesByUser();
+          @if (assigned) {
+            @if (assigned.count) {
+              <span matTooltipClass="mat-tooltip-linebreaks" [matTooltip]="assigned.tooltip">
+                {{ assigned.count }}
+              </span>
+            } @else {
+              <span class="false-mark" [matTooltip]="'user.no-workspaces' | translate">–</span>
+            }
+          }
+        </mat-cell>
+      </ng-container>
+
       <ng-container matColumnDef="displayName">
         <mat-header-cell *matHeaderCellDef
           mat-sort-header="lastName">

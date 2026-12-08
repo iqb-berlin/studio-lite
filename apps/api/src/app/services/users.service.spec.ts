@@ -10,6 +10,7 @@ import { jest as jestEsm } from '@jest/globals';
 import {
   CreateUserDto, UserFullDto, UserWorkspaceAccessDto
 } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 // The class itself arrives through the dynamic import below; this keeps its name usable as a
 // type, which a `const` from `await import()` cannot be.
 import type { UsersService } from './users.service';
@@ -275,6 +276,41 @@ describe('UsersService', () => {
 
       expect(user.activityStatus).toBe('orphaned');
       expect(user.isLoggedIn).toBe(false);
+    });
+  });
+
+  // What the administrators' user list shows of each account's workspaces (#942)
+  describe('findAllWorkspaces', () => {
+    const assignment = (userId: number, groupName: string, name: string, accessLevel: AccessLevel) => ({
+      userId,
+      workspaceId: userId * 100 + name.length,
+      accessLevel,
+      workspace: { name, groupId: groupName.length, workspaceGroup: { name: groupName } }
+    }) as WorkspaceUser;
+
+    it('should group the workspaces per user, sorted by group and then by name', async () => {
+      jest.spyOn(workspaceUsersRepository, 'find').mockResolvedValue([
+        assignment(1, 'Mathe', 'Zahlen', AccessLevel.Developer),
+        assignment(2, 'Deutsch', 'Lesen', AccessLevel.Commenter),
+        assignment(1, 'Deutsch', 'Schreiben', AccessLevel.Super),
+        assignment(1, 'Mathe', 'Geometrie', AccessLevel.Commenter)
+      ]);
+
+      const result = await service.findAllWorkspaces();
+
+      expect(result).toHaveLength(2);
+      expect(result.find(entry => entry.userId === 1)?.workspaces).toEqual([
+        {
+          id: 109, name: 'Schreiben', groupId: 7, groupName: 'Deutsch', accessLevel: AccessLevel.Super
+        },
+        {
+          id: 109, name: 'Geometrie', groupId: 5, groupName: 'Mathe', accessLevel: AccessLevel.Commenter
+        },
+        {
+          id: 106, name: 'Zahlen', groupId: 5, groupName: 'Mathe', accessLevel: AccessLevel.Developer
+        }
+      ]);
+      expect(result.find(entry => entry.userId === 2)?.workspaces.map(({ name }) => name)).toEqual(['Lesen']);
     });
   });
 

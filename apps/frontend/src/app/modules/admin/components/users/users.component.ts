@@ -6,14 +6,14 @@ import {
   ViewChild, Component, OnInit, OnDestroy, computed, inject, signal
 } from '@angular/core';
 import {
-  fromEvent, Subject, Subscription, timer
+  forkJoin, fromEvent, Subject, Subscription, timer
 } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
 import { UntypedFormGroup, FormsModule } from '@angular/forms';
 import { SelectionModel } from '@angular/cdk/collections';
 import {
-  CreateUserDto, UserFullDto, WorkspaceGroupInListDto, UserSessionInfoDto
+  AssignedWorkspaceDto, CreateUserDto, UserFullDto, WorkspaceGroupInListDto, UserSessionInfoDto
 } from '@studio-lite-lib/api-dto';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -43,6 +43,7 @@ import { ChangeResultService } from '../../../../services/change-result.service'
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { UserFullNamePipe } from '../../../../pipes/user-full-name.pipe';
 import { sortNameColumnAsShown } from '../../../../utils/user-name-sort.utils';
+import { UserWorkspacesSummaryPipe } from '../../pipes/user-workspaces-summary.pipe';
 
 /**
  * The user administration: every account with its sessions and what it may administer, and the acts
@@ -60,12 +61,12 @@ import { sortNameColumnAsShown } from '../../../../utils/user-name-sort.utils';
     UsersMenuComponent, SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell,
     MatCheckbox, MatCellDef, MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatTooltip,
     FormsModule, TranslateModule, IsSelectedIdPipe, MatFabButton, MatIconButton, MatIcon, EntriesDividerComponent,
-    CountSessionsWithStatusPipe, SessionSummaryPipe, UserFullNamePipe
+    CountSessionsWithStatusPipe, SessionSummaryPipe, UserFullNamePipe, UserWorkspacesSummaryPipe
   ]
 })
 export class UsersComponent implements OnInit, OnDestroy {
   objectsDatasource = new TextSortTableDataSource<UserFullDto>();
-  displayedColumns = ['active', 'name', 'displayName', 'isAdmin', 'email', 'id', 'description', 'delete'];
+  displayedColumns = ['active', 'name', 'displayName', 'isAdmin', 'workspaces', 'email', 'id', 'description', 'delete'];
   tableSelectionRow = new SelectionModel <UserFullDto>(false, []);
   selectedUser = 0;
   userWorkspaceGroups = new WorkspaceGroupToCheckCollection([]);
@@ -83,6 +84,9 @@ export class UsersComponent implements OnInit, OnDestroy {
   // Saving a check onto the empty list would replace the stored groups (#2070).
   readonly groupsNotLoaded = this.groupsNotLoadedState.asReadonly();
   readonly groupsLocked = computed(() => this.loadingGroups() || this.groupsNotLoaded());
+  private readonly workspacesByUserState = signal<ReadonlyMap<number, AssignedWorkspaceDto[]> | null>(null);
+  // The workspaces each account is assigned to (#942); null while they are not known.
+  readonly workspacesByUser = this.workspacesByUserState.asReadonly();
   private groupsRequest?: Subscription;
   private pollingSubscription: Subscription | null = null;
   private readonly ngUnsubscribe = new Subject<void>();
@@ -368,8 +372,13 @@ export class UsersComponent implements OnInit, OnDestroy {
     const usersRequest = countAsActivity ? this.backendService.getUsersFullWithActivity() :
       this.backendService.getUsersFull();
 
-    usersRequest.pipe(takeUntil(this.ngUnsubscribe)).subscribe(
-      (users: UserFullDto[]) => {
+    // Together, so that the rows are sorted by workspaces only once their numbers are known (#942)
+    forkJoin([usersRequest, this.backendService.getUserWorkspaces(countAsActivity)])
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(([users, workspaces]) => {
+        this.workspacesByUserState.set(
+          workspaces && new Map(workspaces.map(entry => [entry.userId, entry.workspaces]))
+        );
         this.setObjectsDatasource(users, showLoading);
         if (showLoading) {
           this.tableSelectionRow.clear();
@@ -383,8 +392,7 @@ export class UsersComponent implements OnInit, OnDestroy {
             this.tableSelectionRow.clear();
           }
         }
-      }
-    );
+      });
   }
 
   private startPolling(): void {
@@ -447,6 +455,10 @@ export class UsersComponent implements OnInit, OnDestroy {
         .includes(filter));
 
     sortNameColumnAsShown(this.objectsDatasource);
+    const valueOf = this.objectsDatasource.sortingDataAccessor;
+    this.objectsDatasource.sortingDataAccessor = (user, column) => (
+      column === 'workspaces' ? (this.workspacesByUser()?.get(user.id) ?? []).length : valueOf(user, column)
+    );
     const defaultSortData = this.objectsDatasource.sortData;
     this.objectsDatasource.sortData = (data: UserFullDto[], sort: MatSort) => {
       const { active, direction } = sort;
