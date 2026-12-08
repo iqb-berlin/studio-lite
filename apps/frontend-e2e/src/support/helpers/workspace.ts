@@ -3,6 +3,7 @@
  * Contains functions for creating, deleting, and managing units
  */
 
+import type { WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
 import { UnitData } from '../testData';
 import { clickIndexTabWorkspace, goToWsMenu } from './navigation';
 import { waitForSuccess } from './common';
@@ -446,6 +447,25 @@ export function holdUnitLockAPI(wsId: string, unitId: string): void {
   cy.window().then(win => {
     cy.requestWorkspaceAPI('POST', `${wsId}/units/${unitId}/lock`, win.localStorage.getItem('id_token') || '')
       .its('status').should('equal', 201);
+  });
+}
+
+/**
+ * Takes the edit lock of a unit from whoever holds it, as the group admin does in the units table (#2416).
+ * @param groupName - The group of the unit's workspace
+ * @param token - A token of the group's admin
+ * @example
+ * revokeUnitLockAPI(baseGroup, unitId, adminToken);
+ */
+export function revokeUnitLockAPI(groupName: string, unitId: string, token: string): void {
+  cy.getWsGroupsAPI(token).then(resp => {
+    const group = (resp.body as WorkspaceGroupInListDto[]).find(({ name }) => name === groupName);
+    expect(group?.id, `group ${groupName}`).to.be.a('number');
+    cy.request({
+      method: 'DELETE',
+      url: `/api/workspace-groups/${group?.id}/unit-locks/${unitId}`,
+      headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` }
+    }).its('status').should('equal', 200);
   });
 }
 

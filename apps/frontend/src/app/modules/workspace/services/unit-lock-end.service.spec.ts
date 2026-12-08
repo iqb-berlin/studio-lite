@@ -12,6 +12,7 @@ import { UnitLockService } from './unit-lock.service';
 import { WorkspaceService } from './workspace.service';
 import { UnitStoresService } from './unit-stores.service';
 import { UnitLockDialogComponent } from '../components/unit-lock-dialog/unit-lock-dialog.component';
+import { UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
 
 describe('UnitLockEndService', () => {
   const holder: UnitLockDto = {
@@ -19,8 +20,16 @@ describe('UnitLockEndService', () => {
   };
   let tabPassive: Subject<boolean>;
   let refusals: Subject<UnitLockRefusal>;
-  let unitLock: { editing: WritableSignal<boolean>; release: jest.Mock; noteRefused: jest.Mock };
-  let workspaceService: { selectedUnit$: BehaviorSubject<number>; saveUnitData: jest.Mock; showUnitAnew: jest.Mock };
+  let lost: Subject<UnitLockRefusal>;
+  let unitLock: {
+    editing: WritableSignal<boolean>; release: jest.Mock; noteRefused: jest.Mock; lost$: Subject<UnitLockRefusal>
+  };
+  let workspaceService: {
+    selectedUnit$: BehaviorSubject<number>;
+    saveUnitData: jest.Mock;
+    showUnitAnew: jest.Mock;
+    units: WritableSignal<object>;
+  };
   let changed: WritableSignal<boolean>;
   let dialogClosed: Subject<boolean>;
   let dialog: { open: jest.Mock };
@@ -32,11 +41,15 @@ describe('UnitLockEndService', () => {
   beforeEach(() => {
     tabPassive = new Subject();
     refusals = new Subject();
-    unitLock = { editing: signal(true), release: jest.fn(() => of(true)), noteRefused: jest.fn() };
+    lost = new Subject();
+    unitLock = {
+      editing: signal(true), release: jest.fn(() => of(true)), noteRefused: jest.fn(), lost$: lost
+    };
     workspaceService = {
       selectedUnit$: new BehaviorSubject(7),
       saveUnitData: jest.fn(() => Promise.resolve(true)),
-      showUnitAnew: jest.fn()
+      showUnitAnew: jest.fn(),
+      units: signal({ '': [{ id: 6, key: 'M6' }], 'Block 1': [{ id: 7, key: 'M7' }] })
     };
     changed = signal(false);
     dialogClosed = new Subject();
@@ -145,6 +158,32 @@ describe('UnitLockEndService', () => {
 
       expect(unitLock.noteRefused).toHaveBeenCalledTimes(2);
       expect(dialog.open).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // It used to learn so only when it saved, and what it had changed was lost by then (#2417).
+  describe('when asking for the locks shows that the unit was taken from this tab', () => {
+    const notice = () => TestBed.inject(UnitLockNoticeService).notice();
+
+    it('should show the unit as it is stored, and name it and who edits it now in the band', () => {
+      lost.next({ unitId: 7, lock: holder });
+
+      expect(workspaceService.showUnitAnew).toHaveBeenCalledWith(7);
+      expect(notice()).toEqual({ unitKey: 'M7', lock: holder });
+      expect(dialog.open).not.toHaveBeenCalled();
+    });
+
+    it('should keep the band until this tab edits a unit again', () => {
+      lost.next({ unitId: 7 });
+      unitLock.editing.set(false);
+      TestBed.tick();
+
+      expect(notice()).toEqual({ unitKey: 'M7', lock: undefined });
+
+      unitLock.editing.set(true);
+      TestBed.tick();
+
+      expect(notice()).toBeNull();
     });
   });
 });

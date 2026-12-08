@@ -121,3 +121,37 @@
     //z-index: 1;
   }
 }
+
+// A unit whose editing was taken from this tab (#2417): right below the activity bar, one line high, as the
+// pages leave room for it (--st-page-top); a text too long for the window is cut, and whole in the tooltip
+.unit-lock-notice {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  height: var(--st-unit-lock-notice-height);
+  padding: 0 4px 0 16px;
+  background-color: #fff3e0;
+  border-bottom: 2px solid #e65100;
+  color: rgba(0, 0, 0, 0.87);
+  font-size: 14px;
+}
+
+.unit-lock-notice-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unit-lock-notice-close {
+  --mat-icon-button-state-layer-size: 28px;
+  flex-shrink: 0;
+  padding: 2px;
+}
+
+.unit-lock-notice-icon {
+  font-size: 24px;
+}

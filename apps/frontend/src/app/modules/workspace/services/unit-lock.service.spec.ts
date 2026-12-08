@@ -7,7 +7,7 @@ import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { UnitLockService } from './unit-lock.service';
-import { WorkspaceBackendService } from './workspace-backend.service';
+import { UnitLockRefusal, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
 import { TabLockService } from '../../../services/tab-lock.service';
 
@@ -279,13 +279,74 @@ describe('UnitLockService', () => {
   it('should ask which units others edit with every load of the unit list, and keep its own lock',
     fakeAsync(() => {
       open(7, [lock(7, true), lock(8, false)]);
-      backend.getUnitLocks.mockReturnValue(of([lock(7, false), lock(9, false)]));
+      backend.getUnitLocks.mockReturnValue(of([lock(7, true), lock(9, false)]));
 
       loadUnitList();
 
       expect(service.locks()).toEqual([lock(7, true), lock(9, false)]);
       expect(service.editing()).toBe(true);
     }));
+
+  // It used to learn so only when it saved, and what it had changed was lost by then (#2417).
+  describe('when the unit this tab edits was taken from it', () => {
+    let lost: UnitLockRefusal[];
+
+    beforeEach(() => {
+      lost = [];
+      service.lost$.subscribe(loss => lost.push(loss));
+    });
+
+    it('should give it up and name the session that edits it now', fakeAsync(() => {
+      open(7, [lock(7, true)]);
+      backend.getUnitLocks.mockReturnValue(of([lock(7, false)]));
+
+      loadUnitList();
+
+      expect(service.editing()).toBe(false);
+      expect(service.heldByOther()).toEqual(lock(7, false));
+      expect(tabLocks.held().has(7)).toBe(false);
+      expect(lost).toEqual([{ unitId: 7, lock: lock(7, false) }]);
+    }));
+
+    it('should give it up, naming none, when no session holds it any longer', fakeAsync(() => {
+      open(7, [lock(7, true)]);
+      backend.getUnitLocks.mockReturnValue(of([]));
+
+      loadUnitList();
+
+      expect(service.editing()).toBe(false);
+      expect(lost).toEqual([{ unitId: 7, lock: undefined }]);
+    }));
+
+    it('should not count a lock as taken while it is being given back', fakeAsync(() => {
+      open(7, [lock(7, true)]);
+      const unlocked = new Subject<boolean>();
+      backend.unlockUnit.mockReturnValue(unlocked);
+      service.release(7).subscribe();
+      backend.getUnitLocks.mockReturnValue(of([]));
+
+      loadUnitList();
+
+      expect(service.editing()).toBe(true);
+      unlocked.next(true);
+      unlocked.complete();
+      expect(service.editing()).toBe(false);
+      expect(lost).toEqual([]);
+    }));
+
+    it('should not count a lock as taken from an answer older than the unit opened', fakeAsync(() => {
+      open(7, [lock(7, true)]);
+      const answer = new Subject<UnitLockDto[]>();
+      backend.getUnitLocks.mockReturnValue(answer);
+      loadUnitList();
+
+      open(7, [lock(7, true)]);
+      answer.next([]);
+
+      expect(service.editing()).toBe(true);
+      expect(lost).toEqual([]);
+    }));
+  });
 
   it('should drop the answer when a unit was opened while it was under way, or when it failed', fakeAsync(() => {
     open(7, []);
@@ -453,7 +514,7 @@ describe('UnitLockService', () => {
 
     it('should ask which units others edit every minute, not at once', fakeAsync(() => {
       open(7, [lock(7, true)]);
-      backend.getUnitLocks.mockReturnValue(of([lock(8, false)]));
+      backend.getUnitLocks.mockReturnValue(of([lock(7, true), lock(8, false)]));
       backend.getUnitLocks.mockClear();
       const polling = service.pollLocks().subscribe();
 
