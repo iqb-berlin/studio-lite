@@ -556,4 +556,43 @@ describe('Admin settings API tests', () => {
       cy.patchRichNoteTagsConfigAPI([tag('x')], userToken).its('status').should('equal', 403);
     });
   });
+
+  // Tags named by a vocabulary URL, served by a host on this machine. The vocabulary declares an id other than the
+  // URL it is named by, as the IQB vocabulary does (…/v05/r1/index.json declares …/v05/r1/).
+  describe('113. /api/settings/unit-rich-note-tags from a vocabulary', () => {
+    const adminToken = () => Cypress.expose(`token_${Cypress.expose('username')}`);
+    const vocabulary = {
+      id: 'https://example.org/vocab-2424/',
+      type: 'ConceptScheme',
+      title: { de: 'Kategorien 2424' },
+      '@context': { '@vocab': 'http://www.w3.org/2004/02/skos/core#' },
+      hasTopConcept: [{ id: 'https://example.org/vocab-2424/transcript', prefLabel: { de: 'Transkript' } }]
+    };
+    const tags = [{
+      id: 'https://example.org/vocab-2424/transcript',
+      label: [{ lang: 'de', value: 'Transkript' }],
+      children: []
+    }];
+
+    it('200 positive test: should give the tags of a vocabulary read before while its host does not answer (#2424)',
+      () => {
+        cy.task<string>('outsideHostAnswering', { answer: vocabulary }).then(host => {
+          cy.createGroupAPI(
+            { id: '', name: 'Gruppe 2424' },
+            adminToken(),
+            { richNoteTags: [`${host}vocab-2424/index.json`] }
+          ).then(resp => {
+            expect(resp.status).to.equal(201);
+            const group = String(resp.body);
+            cy.getRichNoteTagsAPI(adminToken(), group).its('body').should('deep.equal', tags);
+            cy.task('outsideHostAnswering', { answer: null });
+            // The copy stored by the first read; it used to be looked for under another id and fetched again
+            cy.getRichNoteTagsAPI(adminToken(), group).then(second => {
+              expect(second.status).to.equal(200);
+              expect(second.body).to.deep.equal(tags);
+            });
+          });
+        });
+      });
+  });
 });
