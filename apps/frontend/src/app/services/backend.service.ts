@@ -253,6 +253,22 @@ export class BackendService {
     return this.http.post<void>(`${this.serverUrl}activity`, {}, { context: backgroundRequestContext() });
   }
 
+  /** The units whose edit locks the session holds, in any workspace; null without an answer (#2414). */
+  getOwnUnitLocks(): Observable<number[] | null> {
+    return this.http
+      .get<number[]>(`${this.serverUrl}my-unit-locks`, { context: backgroundRequestContext() })
+      .pipe(
+        catchError(() => of(null))
+      );
+  }
+
+  /** Gives back the session's edit lock of the unit (#2414). */
+  releaseOwnUnitLock(unitId: number): Observable<boolean> {
+    return this.http
+      .delete(`${this.serverUrl}my-unit-locks/${unitId}`, { context: backgroundRequestContext() })
+      .pipe(succeeded());
+  }
+
   /**
    * The id for the session a login opens, kept in the storage until a token names it. The server
    * may open the session and its answer never arrive -- the page reloaded, the tab closed. The next

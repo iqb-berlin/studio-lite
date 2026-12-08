@@ -1,8 +1,10 @@
-import { Component, inject, OnInit } from '@angular/core';
+import {
+  Component, inject, OnDestroy, OnInit
+} from '@angular/core';
 import { DomSanitizer, Title } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  catchError, tap, of, forkJoin
+  catchError, tap, of, forkJoin, Subject, takeUntil
 } from 'rxjs';
 import {
   Router, RouterLink, RouterOutlet, NavigationEnd, PRIMARY_OUTLET
@@ -27,6 +29,7 @@ import { isNoAnswer } from './utils/no-answer.utils';
 import { LoginAgainDirective } from './directives/login-again.directive';
 import { LanguageMenuComponent } from './components/language-menu/language-menu.component';
 import { LanguageService } from './services/language.service';
+import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
 
 /**
  * The shell around everything: the bar with the session's remaining time and the user menu, the
@@ -47,7 +50,7 @@ import { LanguageService } from './services/language.service';
   ]
 })
 
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, OnDestroy {
   private heartbeatService = inject(HeartbeatService);
   appService = inject(AppService);
   private backendService = inject(BackendService);
@@ -56,6 +59,8 @@ export class AppComponent implements OnInit {
   private router = inject(Router);
   private i18nService = inject(I18nService);
   private languageService = inject(LanguageService);
+  private forgottenUnitLocks = inject(ForgottenUnitLocksService);
+  private ngUnsubscribe = new Subject<void>();
 
   currentRoutePath = ''; // home, about, print, admin, a , wsg-admin, review
   activityStatus$ = this.heartbeatService.activityStatus$;
@@ -65,6 +70,8 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // in every part of the studio: a lock is forgotten while its session works elsewhere (#2414)
+    this.forgottenUnitLocks.watch().pipe(takeUntil(this.ngUnsubscribe)).subscribe();
     this.router.events.subscribe(event => {
       if (event instanceof NavigationEnd) {
         // Parsed, not split: the url starts with the language prefix in any language but German (#2175).
@@ -136,5 +143,10 @@ export class AppComponent implements OnInit {
         this.appService.processMessagePost(event);
       }, false);
     });
+  }
+
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
   }
 }

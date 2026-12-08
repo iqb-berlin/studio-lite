@@ -150,6 +150,12 @@ export class UnitLockService {
     await this.unitLockRepository.delete({ unitId, sessionId });
   }
 
+  /** The units whose locks the session holds, in whatever workspace (#2414). */
+  async listForSession(sessionId: string): Promise<number[]> {
+    const locks = await this.unitLockRepository.find({ where: { sessionId } });
+    return locks.map(lock => lock.unitId);
+  }
+
   /**
    * The locks of the units of a workspace that count: the session's own, and those of other sessions
    * that are still active. A lock whose holder has been inactive too long is left out, since anyone

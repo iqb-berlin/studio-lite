@@ -10,7 +10,7 @@ import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { UnitLockAnswer, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
-import { TabLockService } from './tab-lock.service';
+import { TabLockService } from '../../../services/tab-lock.service';
 
 /** The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408). */
 export type UnitEditAnswer = UnitLockAnswer | 'other-tab';

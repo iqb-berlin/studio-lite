@@ -7,7 +7,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter, Router, UrlSerializer } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { Title } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { AppLogoDto } from '@studio-lite-lib/api-dto';
 import { AppComponent } from './app.component';
@@ -20,6 +20,7 @@ import { UserMenuComponent } from './components/user-menu/user-menu.component';
 import { LanguageMenuComponent } from './components/language-menu/language-menu.component';
 import { LanguageService } from './services/language.service';
 import { LanguageUrlSerializer } from './services/language-url-serializer';
+import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
 
 @Component({ template: '', standalone: true })
 class EmptyComponent {}
@@ -39,6 +40,7 @@ describe('AppComponent', () => {
   const standard = { ...standardLogo };
   // German unless a test says otherwise; the serializer reads the prefix on every url it writes.
   let language: { codes: string[]; prefix: string; active: { code: string } };
+  let forgottenUnitLocks: Subject<void>;
 
   beforeEach(async () => {
     backendService = createMock<BackendService>({
@@ -48,6 +50,7 @@ describe('AppComponent', () => {
     });
 
     language = { codes: ['de', 'en'], prefix: '', active: { code: 'de' } };
+    forgottenUnitLocks = new Subject();
 
     await TestBed.configureTestingModule({
       imports: [AppComponent, TranslateModule.forRoot()],
@@ -62,7 +65,8 @@ describe('AppComponent', () => {
             activityStatus$: of({ activePercentage: 100, passivePercentage: 100 })
           })
         },
-        { provide: I18nService, useValue: createMock<I18nService>() }
+        { provide: I18nService, useValue: createMock<I18nService>() },
+        { provide: ForgottenUnitLocksService, useValue: { watch: () => forgottenUnitLocks } }
       ]
     }).overrideComponent(AppComponent, {
       remove: { imports: [UserMenuComponent, LanguageMenuComponent] },
@@ -82,6 +86,15 @@ describe('AppComponent', () => {
     localStorage.removeItem('id_token');
     document.documentElement.style.removeProperty('--st-body-background');
     document.documentElement.style.removeProperty('--st-box-background');
+  });
+
+  // A lock no tab holds any more stays while the session works in another part of the studio (#2414).
+  it('should give back forgotten edit locks for as long as the page is open', () => {
+    fixture.detectChanges();
+    expect(forgottenUnitLocks.observed).toBe(true);
+
+    fixture.destroy();
+    expect(forgottenUnitLocks.observed).toBe(false);
   });
 
   const cssVariable = (name: string): string => document.documentElement.style.getPropertyValue(name);

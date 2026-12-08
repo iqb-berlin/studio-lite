@@ -258,6 +258,37 @@ describe('HeartbeatService', () => {
 
       expect(backendServiceMock.logout).not.toHaveBeenCalled();
     });
+
+    // A unit is edited in one tab, and its lock is to end after 30 minutes without input there, even while
+    // the session goes on in another tab of the browser (#2414).
+    describe('passivity of this tab', () => {
+      let passive: boolean[];
+
+      beforeEach(() => {
+        appServiceMock.authData = { userId: 1 } as AuthDataDto;
+        configureTestingModule();
+        service = TestBed.inject(HeartbeatService);
+        service.start();
+        passive = [];
+        service.tabPassive$.subscribe(value => passive.push(value));
+      });
+
+      it('should count this tab as passive while only another tab is in use', async () => {
+        await jest.advanceTimersByTimeAsync(ACTIVE_THRESHOLD_MS - 10000);
+        pulseFromAnotherTab(Date.now());
+        await jest.advanceTimersByTimeAsync(10000);
+
+        expect(passive).toEqual([false, true]);
+      });
+
+      it('should count input in this tab against its passivity', async () => {
+        await jest.advanceTimersByTimeAsync(ACTIVE_THRESHOLD_MS - 10000);
+        service.registerUserActivity();
+        await jest.advanceTimersByTimeAsync(10000);
+
+        expect(passive).toEqual([false]);
+      });
+    });
   });
 
   it('should not log out while activity keeps the pulse fresh', async () => {

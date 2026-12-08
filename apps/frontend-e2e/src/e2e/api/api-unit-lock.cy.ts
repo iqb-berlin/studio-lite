@@ -9,7 +9,9 @@ import { sessionIdOf } from '../../support/util-api';
 // take it: the spec moves the holder's last activity back instead of waiting.
 describe('The edit lock of a unit', () => {
   const unit: UnitData = { shortname: 'L2383', name: 'Gesperrt', group: '' };
-  const ids = { wsId: '', unitId: '', adminToken: '' };
+  const ids = {
+    wsId: '', secondaryWsId: '', unitId: '', adminToken: ''
+  };
   const sessions = {
     first: { accessToken: '', refreshToken: '' },
     second: { accessToken: '', refreshToken: '' },
@@ -39,6 +41,7 @@ describe('The edit lock of a unit', () => {
       firstUserAccess: AccessLevel.Super
     }).then(base => {
       ids.wsId = base.wsId;
+      ids.secondaryWsId = base.secondaryWsId;
       ids.adminToken = base.token;
       cy.createUnitAPI(base.wsId, unit, base.token).then(resp => {
         expect(resp.status, unit.shortname).to.equal(201);
@@ -229,6 +232,43 @@ describe('The edit lock of a unit', () => {
         const row = (resp.body as { id: number, groupName: string }[]).find(one => one.id === Number(ids.unitId));
         expect(row?.groupName || '').to.equal('');
       });
+    });
+  });
+
+  // A lock that no tab holds any more is given back by the studio, whatever workspace it is in (#2414).
+  // At this point the second session holds the unit.
+  describe('the locks of the own session (#2414)', () => {
+    let secondaryUnitId = '';
+    const ownLocks = (session: SessionName, method: 'GET' | 'DELETE' = 'GET', unitId = '') => cy.request({
+      method,
+      url: `/api/my-unit-locks${unitId ? `/${unitId}` : ''}`,
+      headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${sessions[session].accessToken}` },
+      failOnStatusCode: false
+    });
+
+    before(() => {
+      cy.createUnitAPI(ids.secondaryWsId, { shortname: 'L2414', name: 'Zweiter Bereich', group: '' }, ids.adminToken)
+        .then(resp => {
+          expect(resp.status, 'L2414').to.equal(201);
+          secondaryUnitId = String(resp.body);
+        });
+    });
+
+    it('should name the units the session holds in any workspace, and none another session holds', () => {
+      cy.then(() => cy.requestWorkspaceAPI(
+        'POST', `${ids.secondaryWsId}/units/${secondaryUnitId}/lock`, sessions.second.accessToken
+      ).its('status').should('equal', 201));
+      ownLocks('second').then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body).to.have.members([Number(ids.unitId), Number(secondaryUnitId)]);
+      });
+      ownLocks('first').its('body').should('deep.equal', []);
+    });
+
+    it('should give back only the lock of the own session', () => {
+      ownLocks('first', 'DELETE', ids.unitId).its('status').should('equal', 200);
+      ownLocks('second', 'DELETE', secondaryUnitId).its('status').should('equal', 200);
+      ownLocks('second').its('body').should('deep.equal', [Number(ids.unitId)]);
     });
   });
 
