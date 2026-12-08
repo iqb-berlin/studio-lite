@@ -1,6 +1,8 @@
+import { ACTIVITY_SYNC_THROTTLE_MS } from '@studio-lite/shared-code';
 import { primaryWorkspace, UnitData } from '../../../support/testData';
 import { clickIndexTabWorkspace, selectUnit, startEditing } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
+import { sessionIdOf } from '../../../support/util-api';
 
 /**
  * The studio as host of an editor written against the editor API 5.0. The editor is a test module
@@ -90,6 +92,36 @@ describe('Editor API 5.0 in the editor tab', () => {
         { id: 'sheet.pdf', type: 'FILE' }
       ]);
       expect(stored.body.dependenciesToEdit).to.deep.equal([{ id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' }]);
+    });
+  });
+
+  // Input in the editor's frame renewed the pulse in the browser only: whoever worked in the editor alone
+  // looked idle to the server after 30 minutes, and another session could take the unit (#2415).
+  it('reports input in the editor to the server as activity of the session', () => {
+    type UserRow = { sessions?: { sessionId: string, lastActivity: string }[] };
+    const lastActivityOf = (sessionId: string) => cy.getUsersFullAPI(true, base.token).then(resp => {
+      expect(resp.status).to.equal(200);
+      const session = (resp.body as UserRow[])
+        .flatMap(user => user.sessions || [])
+        .find(row => row.sessionId === sessionId);
+      return new Date(session?.lastActivity || 0).getTime();
+    });
+    cy.visitWs(primaryWorkspace);
+    selectUnit(unit.shortname);
+    clickIndexTabWorkspace('editor');
+    cy.getIFrameBody(editorFrame).within(() => {
+      cy.get('#status', { timeout: 30000 }).should('have.text', 'started');
+    });
+    cy.window().then(win => sessionIdOf(win.localStorage.getItem('id_token') || '')).then(sessionId => {
+      // as if the last input outside the frame had been 31 minutes ago
+      cy.task('idleSession', { sessionId, minutes: 31 }).should('equal', 1);
+      const idleUntil = Date.now() - 30 * 60 * 1000;
+      cy.intercept('POST', '/api/activity').as('activity');
+      // the click on the tab was reported; the next report goes out once the throttle lets it
+      cy.wait(ACTIVITY_SYNC_THROTTLE_MS);
+      cy.getIFrameBody(editorFrame).trigger('mousemove');
+      cy.wait('@activity');
+      lastActivityOf(sessionId).should('be.greaterThan', idleUntil);
     });
   });
 });
