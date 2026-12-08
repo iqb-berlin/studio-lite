@@ -11,6 +11,7 @@ import { UnitLock } from '../entities/unit-lock.entity';
 import UserSession from '../entities/user-session.entity';
 import User from '../entities/user.entity';
 import Unit from '../entities/unit.entity';
+import Workspace from '../entities/workspace.entity';
 import { ACTIVE_THRESHOLD_MS } from '../app.constants';
 import { UnitLockedException } from '../exceptions/unit-locked.exception';
 import { userDisplayName } from '../utils/user-display-name';
@@ -168,6 +169,30 @@ export class UnitLockService {
       .where('unit.workspaceId = :workspaceId', { workspaceId })
       .getMany();
     return this.counting(locks, sessionId, manager);
+  }
+
+  /**
+   * The locks of the units in all workspaces of a group that count, as {@link listForWorkspace} gives them for
+   * one: the group admin's table shows who edits what (#2416).
+   */
+  async listForGroup(groupId: number, sessionId: string): Promise<UnitLockDto[]> {
+    const locks = await this.unitLockRepository
+      .createQueryBuilder('lock')
+      .innerJoin(Unit, 'unit', 'unit.id = lock.unitId')
+      .innerJoin(Workspace, 'workspace', 'workspace.id = unit.workspaceId')
+      .where('workspace.groupId = :groupId', { groupId })
+      .getMany();
+    return this.counting(locks, sessionId);
+  }
+
+  /**
+   * Takes the lock of the unit from whichever session holds it (#2416): the group admin's way to free a unit
+   * whose holder does not give it back. Only for a unit in a workspace of the group; for any other this does
+   * nothing, as {@link release} does for a lock of another session.
+   */
+  async revoke(groupId: number, unitId: number): Promise<void> {
+    if (!(await this.unitsRepository.exists({ where: { id: unitId, workspace: { groupId } } }))) return;
+    await this.unitLockRepository.delete({ unitId });
   }
 
   /**

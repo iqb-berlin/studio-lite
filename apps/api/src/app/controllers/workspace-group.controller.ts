@@ -1,6 +1,6 @@
 import {
   Body,
-  Controller, Get, Patch, Post, UseGuards
+  Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -16,7 +16,7 @@ import {
   ApiUnprocessableEntityResponse
 } from '@nestjs/swagger';
 import {
-  CreateWorkspaceDto, NameDto, UnitInViewDto, UnitItemInViewDto, UserInListDto, WorkspaceGroupFullDto,
+  CreateWorkspaceDto, NameDto, UnitInViewDto, UnitItemInViewDto, UnitLockDto, UserInListDto, WorkspaceGroupFullDto,
   WorkspaceInListDto, WorkspaceReportDto
 } from '@studio-lite-lib/api-dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
@@ -30,6 +30,8 @@ import { UnitService } from '../services/unit.service';
 import { UnitItemService } from '../services/unit-item.service';
 import { UsersService } from '../services/users.service';
 import { IsAdminGuard } from '../guards/is-admin.guard';
+import { UnitLockService } from '../services/unit-lock.service';
+import { SessionId } from '../decorators/session-id.decorator';
 
 /**
  * `workspace-groups/:workspace_group_id` -- a single group: read by its members, its admin and any
@@ -47,7 +49,8 @@ export class WorkspaceGroupController {
     private workspaceService: WorkspaceService,
     private unitService: UnitService,
     private unitItemService: UnitItemService,
-    private usersService: UsersService
+    private usersService: UsersService,
+    private unitLockService: UnitLockService
   ) {}
 
   @Get()
@@ -141,6 +144,35 @@ export class WorkspaceGroupController {
   @ApiTags('workspace-group')
   async findUnitItems(@WorkspaceGroupId() id: number): Promise<UnitItemInViewDto[]> {
     return this.unitItemService.findAllForGroup(id);
+  }
+
+  @Get('unit-locks')
+  @UseGuards(JwtAuthGuard, IsWorkspaceGroupAdminGuard)
+  @ApiBearerAuth()
+  @ApiParam({ name: 'workspace_group_id', type: Number })
+  @ApiOkResponse({ description: 'The edit locks of the units of the workspace-group that count (#2416).' })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace-group.' })
+  @ApiTags('workspace-group')
+  async findUnitLocks(@WorkspaceGroupId() id: number, @SessionId() sessionId: string): Promise<UnitLockDto[]> {
+    return this.unitLockService.listForGroup(id, sessionId);
+  }
+
+  @Delete('unit-locks/:unit_id')
+  @UseGuards(JwtAuthGuard, IsWorkspaceGroupAdminGuard)
+  @ApiBearerAuth()
+  @ApiParam({ name: 'workspace_group_id', type: Number })
+  @ApiParam({ name: 'unit_id', type: Number })
+  @ApiOkResponse({
+    description: 'The edit lock of the unit is taken from whichever session held it; nothing for a unit ' +
+      'outside the workspace-group (#2416).'
+  })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace-group.' })
+  @ApiTags('workspace-group')
+  async revokeUnitLock(
+    @WorkspaceGroupId() id: number,
+    @Param('unit_id', ParseIntPipe) unitId: number
+  ): Promise<void> {
+    await this.unitLockService.revoke(id, unitId);
   }
 
   @Get('admins')

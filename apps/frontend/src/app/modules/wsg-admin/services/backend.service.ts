@@ -11,6 +11,7 @@ import {
   WorkspaceUserInListDto,
   UnitInViewDto,
   UnitItemInViewDto,
+  UnitLockDto,
   WorkspaceReportDto
 } from '@studio-lite-lib/api-dto';
 import { succeeded } from '../../../utils/succeeded.utils';
@@ -50,6 +51,21 @@ export class BackendService {
       .pipe(
         catchError(() => of(false))
       );
+  }
+
+  /** The units of the group that someone edits, with who and since when (#2416); none if unknown. */
+  getUnitLocksForGroup(groupId: number): Observable<UnitLockDto[]> {
+    return this.http.get<UnitLockDto[]>(`${this.serverUrl}workspace-groups/${groupId}/unit-locks`)
+      .pipe(
+        catchError(() => of([]))
+      );
+  }
+
+  /** Takes the unit from whoever edits it (#2416). */
+  revokeUnitLock(groupId: number, unitId: number): Observable<boolean> {
+    return this.http
+      .delete(`${this.serverUrl}workspace-groups/${groupId}/unit-locks/${unitId}`)
+      .pipe(succeeded());
   }
 
   deleteWorkspaceUnit(workspaceId: number, unitId: number): Observable<boolean> {

@@ -3,11 +3,12 @@ import {
 } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
-import { I18nService } from '../../../services/i18n.service';
+import { I18nService } from '../services/i18n.service';
 
 /**
  * Who holds the lock of a unit and since when, as the text `unit-lock.held-by` takes them (#87): the lock
- * dialog names the holder with it, and the lists mark a unit someone else edits (#2387).
+ * dialog names the holder with it, and the lists mark a unit someone else edits (#2387), as does the group
+ * admin's table (#2416).
  */
 @Pipe({
   name: 'unitLockHolder',
