@@ -1,6 +1,6 @@
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
-import { delay, of } from 'rxjs';
+import { delay, of, Subject } from 'rxjs';
 import { UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { ForgottenUnitLocksService } from './forgotten-unit-locks.service';
 import { AppService } from './app.service';
@@ -10,7 +10,7 @@ import { TabLockService } from './tab-lock.service';
 // A tab closed while it edits, or one whose giving back failed, leaves a lock that would count for as long
 // as the session is active elsewhere in the studio (#2414).
 describe('ForgottenUnitLocksService', () => {
-  let appService: { authData: { userId: number } };
+  let appService: { authData: { userId: number }, authDataChanged: Subject<unknown> };
   let backend: { getOwnUnitLocks: jest.Mock, releaseOwnUnitLock: jest.Mock };
   let tabLocks: { held: WritableSignal<ReadonlySet<number>>, heldElsewhere: jest.Mock, whileUnheld: jest.Mock };
   let canTellTabsApart: jest.SpyInstance;
@@ -24,7 +24,7 @@ describe('ForgottenUnitLocksService', () => {
   const nextMinute = () => tick(UNIT_LOCKS_POLL_INTERVAL_MS);
 
   beforeEach(() => {
-    appService = { authData: { userId: 1 } };
+    appService = { authData: { userId: 1 }, authDataChanged: new Subject() };
     backend = {
       getOwnUnitLocks: jest.fn(() => of([7])),
       releaseOwnUnitLock: jest.fn(() => of(true))
@@ -58,6 +58,20 @@ describe('ForgottenUnitLocksService', () => {
     expect(backend.releaseOwnUnitLock).not.toHaveBeenCalled();
 
     tick(UNIT_LOCKS_POLL_INTERVAL_MS - 200);
+    expect(backend.releaseOwnUnitLock).toHaveBeenCalledWith(7);
+    watching.unsubscribe();
+  }));
+
+  // Found under the login before, a lock of the next one would be given back at its first finding (#2414)
+  it('should count the findings anew once the login changes', fakeAsync(() => {
+    const watching = watch();
+    tick();
+    appService.authDataChanged.next({ userId: 1 });
+
+    nextMinute();
+    expect(backend.releaseOwnUnitLock).not.toHaveBeenCalled();
+
+    nextMinute();
     expect(backend.releaseOwnUnitLock).toHaveBeenCalledWith(7);
     watching.unsubscribe();
   }));
