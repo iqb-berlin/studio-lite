@@ -1,7 +1,8 @@
 import { AccessLevel } from '@studio-lite/shared-code';
-import { standardUser } from '../../../support/testData';
+import { baseGroup, standardUser } from '../../../support/testData';
 import {
-  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout, selectUnit, startEditing
+  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout, revokeUnitLockAPI,
+  selectUnit, startEditing
 } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
@@ -10,17 +11,21 @@ import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 // editing ends without the user ending it after 30 minutes without input, or when the server refuses a
 // change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
 // for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
-// Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408).
+// Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408). A tab that
+// learns from asking that its unit was taken from it says so in a band below the header (#2417).
 // The API itself -- who may take a lock, 423, release -- is checked in e2e/api/api-unit-lock.
 describe('Editing a unit', () => {
-  // one unit each for the tests that leave it held by another session
-  const units = ['EDIT1', 'EDIT2', 'EDIT3', 'EDIT4', 'EDIT5'];
+  // one unit each for the tests that leave it held by another session, or changed
+  const units = ['EDIT1', 'EDIT2', 'EDIT3', 'EDIT4', 'EDIT5', 'EDIT6', 'EDIT7'];
   let wsId = '';
+  let adminToken = '';
   let unitId = '';
   let lostUnitId = '';
   let expiredUnitId = '';
   let markedUnitId = '';
   let polledUnitId = '';
+  let tabExpiredUnitId = '';
+  let revokedUnitId = '';
   // gives back the lock the spec holds as another tab of the browser would
   let releaseOtherTab: (() => void) | undefined;
 
@@ -33,6 +38,20 @@ describe('Editing a unit', () => {
   const browserToken = () => cy.window().then(win => win.localStorage.getItem('id_token') || '');
   const locksOfTheWorkspace = () => browserToken()
     .then(token => cy.requestWorkspaceAPI('GET', `${wsId}/units/locks`, token));
+  // Every answer of the server sets the studio's clock to the server's through its Date header, and one that
+  // came while the date is moved on would set the clock back by as much: the answers come without it.
+  const answerWithoutDate = () => cy.intercept('/api/**', req => {
+    req.on('response', res => {
+      Reflect.deleteProperty(res.headers, 'date');
+    });
+  });
+  // hidden and shown again, as after a look at another tab
+  const showTabAgain = () => cy.document().then(doc => {
+    ['hidden', 'visible'].forEach(state => {
+      Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
+      doc.dispatchEvent(new Event('visibilitychange'));
+    });
+  });
   const lockForAnotherSession = (id: string) => {
     cy.loginAPI(standardUser.username, standardUser.password).then(session => {
       expect(session.status, 'login of the other session').to.equal(201);
@@ -47,6 +66,7 @@ describe('Editing a unit', () => {
       firstUserAccess: AccessLevel.Super
     }).then(base => {
       wsId = base.wsId;
+      adminToken = base.token;
       const ids: string[] = [];
       units.forEach(shortname => {
         cy.createUnitAPI(base.wsId, { shortname, name: shortname, group: '' }, base.token).then(created => {
@@ -55,7 +75,7 @@ describe('Editing a unit', () => {
         });
       });
       cy.then(() => {
-        [unitId, lostUnitId, expiredUnitId, markedUnitId, polledUnitId] = ids;
+        [unitId, lostUnitId, expiredUnitId, markedUnitId, polledUnitId, tabExpiredUnitId, revokedUnitId] = ids;
       });
     });
   });
@@ -87,6 +107,63 @@ describe('Editing a unit', () => {
     cy.wait('@unlock').its('response.statusCode').should('equal', 200);
     description().should('be.disabled').and('have.value', 'geändert');
     cy.get('[data-cy="workspace-unit-edit-button"]').should('exist');
+    locksOfTheWorkspace().its('body').should('deep.equal', []);
+  });
+
+  // The tabs of a browser share the session, and input in one keeps it active for all of them; the editing in a
+  // tab ends after 30 minutes without input there all the same (#2414). The other tab's input comes as the
+  // browser brings it, through the storage, dated as far ahead as the date is moved on.
+  it('ends the editing in this tab after 30 minutes without input there, while another tab is in use', () => {
+    openUnit(tabExpiredUnitId);
+    startEditing();
+    // saved once the unit has loaded: an answer after the date has moved on would set the clock back
+    description().type('in diesem Tab');
+    cy.intercept('PATCH', `/api/workspaces/${wsId}/units/${tabExpiredUnitId}/properties`).as('saveProps');
+    cy.get('[data-cy="workspace-unit-save-button"]').click();
+    cy.wait('@saveProps').its('response.statusCode').should('equal', 200);
+    cy.intercept('DELETE', `/api/workspaces/${wsId}/units/${tabExpiredUnitId}/lock`).as('unlock');
+    cy.window().then(win => {
+      const pulse = String(win.Date.now() + 31 * 60 * 1000);
+      win.dispatchEvent(new win.StorageEvent('storage', { key: 'st_activity_pulse', newValue: pulse }));
+    });
+
+    answerWithoutDate();
+    cy.clock(Date.now(), ['Date']).tick(31 * 60 * 1000);
+
+    cy.wait('@unlock').its('response.statusCode').should('equal', 200);
+    cy.get('[data-cy="unit-lock-dialog-text"]')
+      .should('contain.text', 'In diesem Tab gab es 30 Minuten lang keine Eingabe. Die Bearbeitung ist beendet');
+    cy.get('[data-cy="unit-lock-dialog-close"]').click();
+    description().should('be.disabled');
+  });
+
+  // A lock no tab holds -- the tab was closed while it edited -- is given back once none has held it for a
+  // minute, wherever the session works meanwhile (#2414). The spec takes it for the session of the browser,
+  // as a closed tab leaves it. Which tab holds which lock, the browser tells only in a secure context.
+  (window.isSecureContext ? it : it.skip)('gives back a lock of the session that no tab holds', () => {
+    // on the start page, where the login left the browser
+    browserToken().then(token => cy.requestWorkspaceAPI('POST', `${wsId}/units/${unitId}/lock`, token))
+      .its('status').should('equal', 201);
+    cy.intercept('GET', '/api/my-unit-locks').as('ownLocks');
+    cy.intercept('DELETE', `/api/my-unit-locks/${unitId}`).as('forgotten');
+    cy.window().then(win => {
+      cy.spy(win.navigator.locks, 'query').as('whichTabsHold');
+    });
+
+    showTabAgain();
+    cy.wait('@ownLocks');
+    // The lock counts as unheld from when the browser said no tab holds it, by the date of the page then: the date
+    // moves on from there, not from the start of the test, which is seconds before on a slow machine. The answer's
+    // reactions have all run by the next task.
+    cy.get<sinon.SinonSpy>('@whichTabsHold').should('have.been.called')
+      .then(query => (query.firstCall.returnValue as Promise<unknown>)
+        .then(() => new Cypress.Promise<void>(next => { setTimeout(next); })));
+    cy.window().then(win => {
+      cy.clock(win.Date.now(), ['Date']).tick(61 * 1000);
+    });
+    showTabAgain();
+
+    cy.wait('@forgotten').its('response.statusCode').should('equal', 200);
     locksOfTheWorkspace().its('body').should('deep.equal', []);
   });
 
@@ -176,6 +253,24 @@ describe('Editing a unit', () => {
     cy.get('[data-cy="workspace-unit-save-button"]').should('not.exist');
   });
 
+  // The group admin takes the unit while it is edited here (#2416). The tab learns so when it next asks for the
+  // locks -- every minute, and at once when it is shown again --, rather than when it saves (#2417). Nothing is
+  // typed: a tab left editing with unsaved changes would keep the next test from logging out.
+  it('says in a band below the header once the editing was taken from this tab, and shows the unit for reading', () => {
+    openUnit(revokedUnitId);
+    startEditing();
+    revokeUnitLockAPI(baseGroup, revokedUnitId, adminToken);
+
+    showTabAgain();
+
+    cy.get('[data-cy="unit-lock-notice"]')
+      .should('contain.text', 'Die Bearbeitung von „EDIT7“ wurde entzogen. Ungespeicherte Änderungen');
+    description().should('be.disabled');
+    cy.get('[data-cy="workspace-unit-edit-button"]').should('exist');
+    cy.get('[data-cy="unit-lock-notice-close"]').click();
+    cy.get('[data-cy="unit-lock-notice"]').should('not.exist');
+  });
+
   it('ends the editing after 30 minutes without input, saving what is unsaved, and says so', () => {
     openUnit(expiredUnitId);
     startEditing();
@@ -184,6 +279,7 @@ describe('Editing a unit', () => {
     cy.intercept('DELETE', `/api/workspaces/${wsId}/units/${expiredUnitId}/lock`).as('unlock');
 
     // only the date moves on: the timers of the page run as they do, and the session turns passive
+    answerWithoutDate();
     cy.clock(Date.now(), ['Date']).tick(31 * 60 * 1000);
 
     cy.wait('@saveProps').its('response.statusCode').should('equal', 200);
@@ -201,12 +297,6 @@ describe('Editing a unit', () => {
   // The list asks every minute, and at once when the tab is shown again: that is the way taken here, as a held
   // clock trips the timers of rxjs. The minute itself is checked in unit-lock.service.spec.
   it('marks a unit in the list once another session edits it, and unmarks it once it is given back', () => {
-    const showTabAgain = () => cy.document().then(doc => {
-      ['hidden', 'visible'].forEach(state => {
-        Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
-        doc.dispatchEvent(new Event('visibilitychange'));
-      });
-    });
     openUnit();
     const lockInTheList = () => cy.contains('studio-lite-unit-table mat-row', 'EDIT5')
       .find('[data-cy="unit-table-lock"]');

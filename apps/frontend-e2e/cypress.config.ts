@@ -1,5 +1,9 @@
 import { defineConfig } from 'cypress';
 import { nxE2EPreset } from '@nx/cypress/plugins/cypress-preset';
+import { readFileSync } from 'fs';
+import { createServer, Server } from 'http';
+import { AddressInfo } from 'net';
+import { join } from 'path';
 import { Client } from 'pg';
 import AdmZip from 'adm-zip';
 import coverageTask from '@cypress/code-coverage/task';
@@ -40,12 +44,32 @@ async function connectDatabase(): Promise<Client> {
 }
 
 /**
+ * The vocabularies the profiles of the specs name, as their hosts answer them: `<address>index.jsonld`, or the
+ * address itself where it names a `.json` file, with `id` set to the address as the API stores it (#2424). They are
+ * written before every spec, so the API serves them from the database at once, and a host that keeps the API
+ * waiting, as skohub.io does under load, fails no spec (#2428). A copy that has aged does no harm: the API's refresh
+ * in the background replaces it as soon as the host answers. To refresh the file, fetch every address in it again.
+ */
+const metadataVocabularies = readFileSync(join(__dirname, 'src/fixtures/metadata-vocabularies.json'), 'utf8');
+
+/**
  * Empties what a spec builds: users, workspace groups with all they hold, resource packages and the
- * defaults naming them. Modules, other settings and metadata profiles stay.
+ * defaults naming them. Modules, other settings and metadata profiles stay; the vocabularies of the
+ * test profiles are written where missing ({@link metadataVocabularies}).
  */
 async function resetDatabase(): Promise<null> {
   const client = await connectDatabase();
   try {
+    // A row already stored stays: the API may have refreshed it from its host
+    await client.query(
+      'INSERT INTO "public"."metadata_vocabulary" ' +
+      '("id", "type", "title", "description", "hasTopConcept", "@context") ' +
+      'SELECT "id", "type", "title", "description", "hasTopConcept", "@context" ' +
+      'FROM jsonb_to_recordset($1::jsonb) AS v(' +
+      '"id" VARCHAR, "type" VARCHAR, "title" JSONB, "description" JSONB, "hasTopConcept" JSONB, "@context" JSONB) ' +
+      'ON CONFLICT ("id") DO NOTHING;',
+      [metadataVocabularies]
+    );
     await client.query(
       'TRUNCATE TABLE  "public"."resource_package" RESTART IDENTITY;'
     );
@@ -83,6 +107,36 @@ async function idleSession({ sessionId, minutes }: { sessionId: string; minutes:
   } finally {
     await client.end();
   }
+}
+
+let outsideHost: Server | undefined;
+let outsideAnswer: unknown = null;
+
+/**
+ * The name under which the API reaches the machine Cypress runs on. Unset, the API runs on the same machine, as in
+ * the pipeline of a pull request; in a container of its own, as in the release pipeline, the compose file names the
+ * Cypress container here. Destructured, as in connectDatabase (#1590).
+ */
+const { E2E_OUTSIDE_HOST_NAME: outsideHostName } = process.env;
+
+/**
+ * A host outside the studio for the API to fetch profiles and vocabularies from, on the machine Cypress runs on: it
+ * answers every request with the JSON given, or without one keeps every request waiting, as skohub.io sometimes
+ * does (#2426). The setting holds for the requests that come after it. Answers the host's address, ending in a slash.
+ */
+async function outsideHostAnswering({ answer }: { answer: unknown }): Promise<string> {
+  outsideAnswer = answer;
+  if (!outsideHost) {
+    const host = createServer((request, response) => {
+      if (outsideAnswer == null) return;
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(outsideAnswer));
+    });
+    // reached from another container, on every address of this one
+    await new Promise<void>(resolve => { host.listen(0, outsideHostName ? undefined : '127.0.0.1', resolve); });
+    outsideHost = host;
+  }
+  return `http://${outsideHostName || '127.0.0.1'}:${(outsideHost.address() as AddressInfo).port}/`;
 }
 
 /**
@@ -137,7 +191,9 @@ export default defineConfig({
         }
         return launchOptions;
       });
-      on('task', { resetDatabase, idleSession, zipEntryText });
+      on('task', {
+        resetDatabase, idleSession, zipEntryText, outsideHostAnswering
+      });
       // Before each spec the hook in support/e2e.ts resets (#2028), so the last spec's data would
       // stay after the run. `cypress open` does not fire this event: there the state stays to be
       // looked at, and the next spec resets it anyway. A failed reset is only reported, as the tests

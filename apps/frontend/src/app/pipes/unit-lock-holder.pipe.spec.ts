@@ -1,6 +1,6 @@
 import { createMock } from '@golevelup/ts-jest';
 import { UnitLockHolderPipe } from './unit-lock-holder.pipe';
-import { I18nService } from '../../../services/i18n.service';
+import { I18nService } from '../services/i18n.service';
 
 describe('UnitLockHolderPipe', () => {
   it('should name the holder and the time the lock was taken in the date format of the studio', () => {

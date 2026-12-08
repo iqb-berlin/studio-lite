@@ -1,8 +1,8 @@
 import {
-  AfterViewInit, Component, OnDestroy, OnInit, ViewChild
+  AfterViewInit, Component, OnDestroy, OnInit, ViewChild, signal
 } from '@angular/core';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
-import { UnitInViewDto } from '@studio-lite-lib/api-dto';
+import { UnitInViewDto, UnitLockDto } from '@studio-lite-lib/api-dto';
 import {
   MatCell,
   MatCellDef,
@@ -22,7 +22,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { Subject, takeUntil } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { BytesPipe } from '@studio-lite-lib/iqb-components';
+import { BytesPipe, ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-components';
 import { BackendService } from '../../services/backend.service';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { I18nService } from '../../../../services/i18n.service';
@@ -31,6 +31,8 @@ import { DeleteDialogComponent } from '../../../../components/delete-dialog/dele
 import { AppService } from '../../../../services/app.service';
 import { IncludePipe } from '../../../../pipes/include.pipe';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { UnitHeldByOtherPipe } from '../../../../pipes/unit-held-by-other.pipe';
+import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
 
 @Component({
   selector: 'studio-lite-units',
@@ -40,17 +42,21 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   imports: [
     MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatSortHeader,
     MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, FormsModule, TranslateModule, SearchFilterComponent, RouterLink,
-    DatePipe, MatPaginator, MatTooltip, MatIcon, MatIconButton, IncludePipe, BytesPipe
+    DatePipe, MatPaginator, MatTooltip, MatIcon, MatIconButton, IncludePipe, BytesPipe, UnitHeldByOtherPipe,
+    UnitLockHolderPipe
   ]
 })
 
 export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
   private ngUnsubscribe = new Subject<void>();
   dataSource = new TextSortTableDataSource<UnitInViewDto>([]);
+  /** Who edits which unit of the group (#2416). */
+  readonly locks = signal<UnitLockDto[]>([]);
   displayedColumns: string[] = [
     'id',
     'key',
     'name',
+    'lock',
     'workspaceId',
     'workspaceName',
     'lastChangedDefinition',
@@ -63,7 +69,7 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
     'delete'
   ];
 
-  restrictedColumns = ['id', 'key', 'delete', 'workspaceId'];
+  restrictedColumns = ['id', 'key', 'lock', 'delete', 'workspaceId'];
 
   @ViewChild(MatSort) sort!: MatSort;
   @ViewChild(MatPaginator) paginator!: MatPaginator;
@@ -78,7 +84,10 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    setTimeout(() => this.updateUnits());
+    setTimeout(() => {
+      this.updateUnits();
+      this.updateLocks();
+    });
   }
 
   private updateUnits(): void {
@@ -94,9 +103,33 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
       });
   }
 
+  /** Sorted by the lock column, the rows move with the locks. */
+  private updateLocks(): void {
+    this.backendService
+      .getUnitLocksForGroup(this.wsgAdminService.selectedWorkspaceGroupId.value)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(locks => {
+        this.locks.set(locks);
+        if (this.sort?.active === 'lock') this.dataSource.data = [...this.dataSource.data];
+      });
+  }
+
   ngAfterViewInit(): void {
+    const valueOf = this.dataSource.sortingDataAccessor;
+    this.dataSource.sortingDataAccessor = (unit, column) => (
+      column === 'lock' ? this.lockedSince(unit.id) : valueOf(unit, column)
+    );
     this.dataSource.sort = this.sort;
     this.dataSource.paginator = this.paginator;
+  }
+
+  /**
+   * The oldest lock first, as the one forgotten longest is the one looked for, and the units nobody else edits
+   * last (#2416): with ten rows a page, a lock on page 7 would be found by nobody.
+   */
+  private lockedSince(unitId: number): number {
+    const lock = new UnitHeldByOtherPipe().transform(unitId, this.locks());
+    return lock ? new Date(lock.acquiredAt).getTime() : Number.MAX_SAFE_INTEGER;
   }
 
   private delete(workspaceId: number, unitId: number) {
@@ -114,6 +147,8 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
               { duration: 3000 }
             );
           } else {
+            // the server keeps a unit someone edits, who may have begun since the locks were loaded
+            this.updateLocks();
             this.snackBar.open(
               this.translateService.instant('wsg-admin.unit-not-deleted'),
               this.translateService.instant('error'),
@@ -141,6 +176,51 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
       )
       .subscribe((result: boolean) => {
         if (result) this.delete(unit.workspaceId, unit.id);
+      });
+  }
+
+  /**
+   * Takes the unit from whoever edits it, once asked (#2416). Their changes since their last save are lost,
+   * which the question says.
+   */
+  openRevokeDialog(unit: UnitInViewDto, holder: { name: string; since: string }, acquiredAt: Date): void {
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        width: '400px',
+        data: <ConfirmDialogData>{
+          title: this.translateService.instant('wsg-admin.revoke-unit-lock'),
+          content: this.translateService
+            .instant('wsg-admin.revoke-unit-lock-question', { ...holder, unitKey: unit.key }),
+          confirmButtonLabel: this.translateService.instant('wsg-admin.revoke-unit-lock-confirm'),
+          showCancel: true
+        }
+      })
+      .afterClosed()
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(result => {
+        if (result === true) this.revoke(unit, acquiredAt);
+      });
+  }
+
+  /**
+   * Only the lock the dialog named is taken. Given back or taken by another session since the table was loaded,
+   * it is gone: the table then shows who edits the unit now, and says so.
+   */
+  private revoke(unit: UnitInViewDto, acquiredAt: Date): void {
+    this.backendService.revokeUnitLock(this.wsgAdminService.selectedWorkspaceGroupId.value, unit.id, acquiredAt)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(revocation => {
+        this.updateLocks();
+        if (revocation === 'revoked') {
+          this.snackBar.open(this.translateService.instant('wsg-admin.unit-lock-revoked'), '', { duration: 3000 });
+        }
+        if (revocation === 'changed') {
+          this.snackBar.open(
+            this.translateService.instant('wsg-admin.unit-lock-changed', { unitKey: unit.key }),
+            '',
+            { duration: 5000 }
+          );
+        }
       });
   }
 

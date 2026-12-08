@@ -571,6 +571,12 @@
     "delete-unit-by-key": "Delete {{unitKey}}",
     "unit-deleted": "Unit deleted",
     "unit-not-deleted": "Could not delete unit",
+    "revoke-unit-lock": "Revoke editing",
+    "revoke-unit-lock-by-key": "Revoke editing of {{unitKey}}",
+    "revoke-unit-lock-question": "{{name}} has been editing \"{{unitKey}}\" since {{since}}. Once the editing is revoked, {{name}} can no longer save unsaved changes.",
+    "revoke-unit-lock-confirm": "Revoke",
+    "unit-lock-revoked": "Editing revoked",
+    "unit-lock-changed": "The editing of \"{{unitKey}}\" has changed in the meantime. The table now shows the current state.",
     "delete-unit-item": "Delete item",
     "delete-unit-item-question": "Delete the item with the UUID {{uuid}}?",
     "delete-unit-item-by-uuid": "Delete {{uuid}}",
@@ -1682,7 +1688,8 @@
     "lastChangedMetadata": "Date of change (properties)",
     "lastChangedMetadataUser": "Changed by (properties)",
     "lastChangedScheme": "Date of change (coding scheme)",
-    "lastChangedSchemeUser": "Changed by (coding scheme)"
+    "lastChangedSchemeUser": "Changed by (coding scheme)",
+    "lock": "Being edited"
   },
   "unit-item": {
     "uuid": "UUID",
@@ -1711,11 +1718,14 @@
     "held-by": "{{name}} has been editing this unit since {{since}}.",
     "held-hint": "You can read and comment on the unit. You can edit it as soon as the editing there has ended.",
     "expired-title": "Editing ended",
-    "expired": "There was no input for 30 minutes. The editing has ended and the unit is shown read-only again. To go on, click \"Edit\" again.",
-    "expired-saved": "There was no input for 30 minutes. Your changes have been saved, the editing has ended and the unit is shown read-only again. To go on, click \"Edit\" again.",
+    "expired": "There was no input in this tab for 30 minutes. The editing has ended and the unit is shown read-only again. To go on, click \"Edit\" again.",
+    "expired-saved": "There was no input in this tab for 30 minutes. Your changes have been saved, the editing has ended and the unit is shown read-only again. To go on, click \"Edit\" again.",
     "lost-title": "Saving no longer possible",
     "lost-unheld": "This session no longer holds the lock of the unit.",
     "lost-hint": "Your changes can no longer be saved. The unit is shown as it is stored.",
+    "lost-notice-held": "Editing of \"{{unitKey}}\" has ended: {{name}} has been editing the unit since {{since}}. Unsaved changes could not be saved any more.",
+    "lost-notice": "Editing of \"{{unitKey}}\" was revoked. Unsaved changes could not be saved any more.",
+    "lost-notice-close": "Close notice",
     "ok": "OK"
   }
 }

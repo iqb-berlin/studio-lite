@@ -1,15 +1,17 @@
-import { Component, inject, OnInit } from '@angular/core';
+import {
+  Component, inject, OnDestroy, OnInit
+} from '@angular/core';
 import { DomSanitizer, Title } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-  catchError, tap, of, forkJoin
+  catchError, filter, tap, of, forkJoin, Subject, takeUntil
 } from 'rxjs';
 import {
   Router, RouterLink, RouterOutlet, NavigationEnd, PRIMARY_OUTLET
 } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { AsyncPipe } from '@angular/common';
 import { AppService, standardLogo } from './services/app.service';
@@ -27,6 +29,9 @@ import { isNoAnswer } from './utils/no-answer.utils';
 import { LoginAgainDirective } from './directives/login-again.directive';
 import { LanguageMenuComponent } from './components/language-menu/language-menu.component';
 import { LanguageService } from './services/language.service';
+import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
+import { UnitLockNoticeService } from './services/unit-lock-notice.service';
+import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
 
 /**
  * The shell around everything: the bar with the session's remaining time and the user menu, the
@@ -43,11 +48,11 @@ import { LanguageService } from './services/language.service';
   imports: [
     MatProgressSpinner, MatButton, MatTooltip, MatIcon, RouterLink, RouterOutlet, TranslateModule,
     DataLoadingIsNumberPipe, DataLoadingAsTextPipe, IsInArrayPipe, UserMenuComponent, WrappedIconComponent,
-    AsyncPipe, LoginAgainDirective, LanguageMenuComponent, HttpErrorTextKeyPipe
+    AsyncPipe, LoginAgainDirective, LanguageMenuComponent, HttpErrorTextKeyPipe, MatIconButton, UnitLockHolderPipe
   ]
 })
 
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, OnDestroy {
   private heartbeatService = inject(HeartbeatService);
   appService = inject(AppService);
   private backendService = inject(BackendService);
@@ -56,6 +61,9 @@ export class AppComponent implements OnInit {
   private router = inject(Router);
   private i18nService = inject(I18nService);
   private languageService = inject(LanguageService);
+  private forgottenUnitLocks = inject(ForgottenUnitLocksService);
+  unitLockNotice = inject(UnitLockNoticeService);
+  private ngUnsubscribe = new Subject<void>();
 
   currentRoutePath = ''; // home, about, print, admin, a , wsg-admin, review
   activityStatus$ = this.heartbeatService.activityStatus$;
@@ -65,6 +73,12 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // in every part of the studio: a lock is forgotten while its session works elsewhere (#2414)
+    this.forgottenUnitLocks.watch().pipe(takeUntil(this.ngUnsubscribe)).subscribe();
+    // the band about a unit taken from this tab belongs to the login it came in (#2417)
+    this.appService.authDataChanged
+      .pipe(filter(authData => !authData.userId), takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.unitLockNotice.clear());
     this.router.events.subscribe(event => {
       if (event instanceof NavigationEnd) {
         // Parsed, not split: the url starts with the language prefix in any language but German (#2175).
@@ -136,5 +150,10 @@ export class AppComponent implements OnInit {
         this.appService.processMessagePost(event);
       }, false);
     });
+  }
+
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
   }
 }

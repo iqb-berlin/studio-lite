@@ -1,5 +1,5 @@
 import {
-  HttpException, Injectable, NotFoundException, UnauthorizedException
+  ConflictException, HttpException, Injectable, NotFoundException, UnauthorizedException
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -11,6 +11,7 @@ import { UnitLock } from '../entities/unit-lock.entity';
 import UserSession from '../entities/user-session.entity';
 import User from '../entities/user.entity';
 import Unit from '../entities/unit.entity';
+import Workspace from '../entities/workspace.entity';
 import { ACTIVE_THRESHOLD_MS } from '../app.constants';
 import { UnitLockedException } from '../exceptions/unit-locked.exception';
 import { userDisplayName } from '../utils/user-display-name';
@@ -150,6 +151,12 @@ export class UnitLockService {
     await this.unitLockRepository.delete({ unitId, sessionId });
   }
 
+  /** The units whose locks the session holds, in whatever workspace (#2414). */
+  async listForSession(sessionId: string): Promise<number[]> {
+    const locks = await this.unitLockRepository.find({ where: { sessionId } });
+    return locks.map(lock => lock.unitId);
+  }
+
   /**
    * The locks of the units of a workspace that count: the session's own, and those of other sessions
    * that are still active. A lock whose holder has been inactive too long is left out, since anyone
@@ -162,6 +169,33 @@ export class UnitLockService {
       .where('unit.workspaceId = :workspaceId', { workspaceId })
       .getMany();
     return this.counting(locks, sessionId, manager);
+  }
+
+  /**
+   * The locks of the units in all workspaces of a group that count, as {@link listForWorkspace} gives them for
+   * one: the group admin's table shows who edits what (#2416).
+   */
+  async listForGroup(groupId: number, sessionId: string): Promise<UnitLockDto[]> {
+    const locks = await this.unitLockRepository
+      .createQueryBuilder('lock')
+      .innerJoin(Unit, 'unit', 'unit.id = lock.unitId')
+      .innerJoin(Workspace, 'workspace', 'workspace.id = unit.workspaceId')
+      .where('workspace.groupId = :groupId', { groupId })
+      .getMany();
+    return this.counting(locks, sessionId);
+  }
+
+  /**
+   * Takes the lock of the unit from its holder (#2416): the group admin's way to free a unit whose holder does
+   * not give it back. `acquiredAt` names the lock the admin was shown, when it was taken. Has the unit been
+   * given back or taken by another session since, there is no such lock: it would be someone else's, so it
+   * stays, and the admin is told with a 409. Only for a unit in a workspace of the group; for any other this
+   * does nothing, as {@link release} does for a lock of another session.
+   */
+  async revoke(groupId: number, unitId: number, acquiredAt: Date): Promise<void> {
+    if (!(await this.unitsRepository.exists({ where: { id: unitId, workspace: { groupId } } }))) return;
+    const { affected } = await this.unitLockRepository.delete({ unitId, acquiredAt });
+    if (!affected) throw new ConflictException(`Unit ${unitId} has no lock taken at ${acquiredAt.toISOString()}`);
   }
 
   /**

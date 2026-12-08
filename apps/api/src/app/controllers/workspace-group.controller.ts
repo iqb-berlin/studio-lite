@@ -1,22 +1,24 @@
 import {
   Body,
-  Controller, Get, Patch, Post, UseGuards
+  Controller, Delete, Get, Param, ParseDatePipe, ParseIntPipe, Patch, Post, Query, UseGuards
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse
 } from '@nestjs/swagger';
 import {
-  CreateWorkspaceDto, NameDto, UnitInViewDto, UnitItemInViewDto, UserInListDto, WorkspaceGroupFullDto,
+  CreateWorkspaceDto, NameDto, UnitInViewDto, UnitItemInViewDto, UnitLockDto, UserInListDto, WorkspaceGroupFullDto,
   WorkspaceInListDto, WorkspaceReportDto
 } from '@studio-lite-lib/api-dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
@@ -30,6 +32,8 @@ import { UnitService } from '../services/unit.service';
 import { UnitItemService } from '../services/unit-item.service';
 import { UsersService } from '../services/users.service';
 import { IsAdminGuard } from '../guards/is-admin.guard';
+import { UnitLockService } from '../services/unit-lock.service';
+import { SessionId } from '../decorators/session-id.decorator';
 
 /**
  * `workspace-groups/:workspace_group_id` -- a single group: read by its members, its admin and any
@@ -47,7 +51,8 @@ export class WorkspaceGroupController {
     private workspaceService: WorkspaceService,
     private unitService: UnitService,
     private unitItemService: UnitItemService,
-    private usersService: UsersService
+    private usersService: UsersService,
+    private unitLockService: UnitLockService
   ) {}
 
   @Get()
@@ -141,6 +146,43 @@ export class WorkspaceGroupController {
   @ApiTags('workspace-group')
   async findUnitItems(@WorkspaceGroupId() id: number): Promise<UnitItemInViewDto[]> {
     return this.unitItemService.findAllForGroup(id);
+  }
+
+  @Get('unit-locks')
+  @UseGuards(JwtAuthGuard, IsWorkspaceGroupAdminGuard)
+  @ApiBearerAuth()
+  @ApiParam({ name: 'workspace_group_id', type: Number })
+  @ApiOkResponse({ description: 'The edit locks of the units of the workspace-group that count (#2416).' })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace-group.' })
+  @ApiTags('workspace-group')
+  async findUnitLocks(@WorkspaceGroupId() id: number, @SessionId() sessionId: string): Promise<UnitLockDto[]> {
+    return this.unitLockService.listForGroup(id, sessionId);
+  }
+
+  @Delete('unit-locks/:unit_id')
+  @UseGuards(JwtAuthGuard, IsWorkspaceGroupAdminGuard)
+  @ApiBearerAuth()
+  @ApiParam({ name: 'workspace_group_id', type: Number })
+  @ApiParam({ name: 'unit_id', type: Number })
+  @ApiQuery({
+    name: 'acquiredAt',
+    type: String,
+    description: 'When the lock to take was taken, as the list of the locks names it.'
+  })
+  @ApiOkResponse({
+    description: 'The edit lock of the unit taken at acquiredAt is taken from its holder; nothing for a unit ' +
+      'outside the workspace-group (#2416).'
+  })
+  @ApiBadRequestResponse({ description: 'acquiredAt is missing or no date.' })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace-group.' })
+  @ApiConflictResponse({ description: 'The unit has no lock taken at acquiredAt: it was given back or taken since.' })
+  @ApiTags('workspace-group')
+  async revokeUnitLock(
+    @WorkspaceGroupId() id: number,
+    @Param('unit_id', ParseIntPipe) unitId: number,
+    @Query('acquiredAt', ParseDatePipe) acquiredAt: Date
+  ): Promise<void> {
+    await this.unitLockService.revoke(id, unitId, acquiredAt);
   }
 
   @Get('admins')

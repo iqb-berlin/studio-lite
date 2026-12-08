@@ -5,7 +5,7 @@ import {
 import { MatButton } from '@angular/material/button';
 import { TranslateModule } from '@ngx-translate/core';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
-import { UnitLockHolderPipe } from '../../pipes/unit-lock-holder.pipe';
+import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
 
 /**
  * Why the dialog tells about the unit's edit lock (#87):

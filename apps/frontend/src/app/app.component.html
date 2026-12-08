@@ -104,5 +104,26 @@
       }
     }
   </div>
+  <!-- a unit whose editing was taken from this tab, in any part of the studio until it is closed (#2417); not in a
+       review or a printout: like the links and the user menu, it belongs to the studio, not to them, and the review
+       places its own header at a fixed height -->
+  @if (currentRoutePath !== 'review' && currentRoutePath !== 'print' && unitLockNotice.notice(); as notice) {
+    @let holder = notice.lock ? (notice.lock | unitLockHolder) : undefined;
+    @let text = (holder ? 'unit-lock.lost-notice-held' : 'unit-lock.lost-notice')
+      | translate : { unitKey: notice.unitKey, name: holder?.name, since: holder?.since };
+    <div class="unit-lock-notice fx-row-space-between-center fx-gap-10 hide-on-print"
+         role="status"
+         data-cy="unit-lock-notice">
+      <span class="unit-lock-notice-text" [matTooltip]="text">{{ text }}</span>
+      <button mat-icon-button
+              class="unit-lock-notice-close"
+              data-cy="unit-lock-notice-close"
+              [matTooltip]="'unit-lock.lost-notice-close' | translate"
+              [attr.aria-label]="'unit-lock.lost-notice-close' | translate"
+              (click)="unitLockNotice.clear()">
+        <mat-icon class="unit-lock-notice-icon">close</mat-icon>
+      </button>
+    </div>
+  }
 </header>
 <router-outlet></router-outlet>

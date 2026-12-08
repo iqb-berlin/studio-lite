@@ -1,4 +1,4 @@
-import type { UnitInViewDto, WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
+import type { UnitInViewDto, UnitLockDto, WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
 import { AccessLevel } from '@studio-lite/shared-code';
 import {
   baseGroup, groupAdminUser, primaryWorkspace, secondaryWorkspace, standardUser, UnitData
@@ -244,6 +244,92 @@ describe('Units and items of a group and of a workspace', () => {
           `${link.unitCommentId} ${link.unitItemUuid}`
         ))).to.deep.equal([`${ids.commentA} ${ids.itemA}`]);
       });
+    });
+  });
+
+  // The group admin sees who edits which unit of the group, and can take the unit from them (#2416). The
+  // developer edits a unit in each workspace of the group, the administrator the unit of the other group.
+  describe('GET and DELETE /api/workspace-groups/{workspace_group_id}/unit-locks', () => {
+    // with a unit, takes from its holder the lock taken at the time given, by default now
+    const groupLocks = (groupId: string, token: string, unit?: UnitData, acquiredAt = new Date().toISOString()) => cy
+      .request({
+        method: unit ? 'DELETE' : 'GET',
+        url: `/api/workspace-groups/${groupId}/unit-locks${unit ? `/${unitIds[unit.shortname]}` : ''}`,
+        qs: unit ? { acquiredAt } : {},
+        headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` },
+        failOnStatusCode: false
+      });
+    const lockPath = (wsId: string, unit: UnitData) => `${wsId}/units/${unitIds[unit.shortname]}/lock`;
+    const editedUnits = (groupId: string) => groupLocks(groupId, tokens.admin).then(resp => {
+      expect(resp.status).to.equal(200);
+      return (resp.body as UnitLockDto[]).map(({ unitId, userName }) => `${unitId} ${userName}`);
+    });
+    const editedBy = (unit: UnitData, userName: string) => `${unitIds[unit.shortname]} ${userName}`;
+    const acquiredAtOf = (unit: UnitData) => groupLocks(ids.groupId, tokens.groupAdmin).then(resp => {
+      expect(resp.status).to.equal(200);
+      const lock = (resp.body as UnitLockDto[]).find(({ unitId }) => String(unitId) === unitIds[unit.shortname]);
+      return String(lock?.acquiredAt);
+    });
+
+    before(() => {
+      const take = (wsId: string, unit: UnitData, token: string) => cy
+        .requestWorkspaceAPI('POST', lockPath(wsId, unit), token)
+        .its('status').should('equal', 201);
+      take(ids.wsId, unitA, tokens.developer);
+      take(ids.secondaryWsId, unitD, tokens.developer);
+      take(ids.otherWsId, unitE, tokens.admin);
+    });
+
+    // whether or not the unit was taken from the developer: the groups of the units are changed next
+    after(() => {
+      cy.requestWorkspaceAPI('DELETE', lockPath(ids.wsId, unitA), tokens.developer);
+      cy.requestWorkspaceAPI('DELETE', lockPath(ids.wsId, unitA), tokens.admin);
+      cy.requestWorkspaceAPI('DELETE', lockPath(ids.secondaryWsId, unitD), tokens.developer);
+      cy.requestWorkspaceAPI('DELETE', lockPath(ids.otherWsId, unitE), tokens.admin);
+    });
+
+    it('200 positive test: should name who edits which unit in every workspace of the group, and only there', () => {
+      groupLocks(ids.groupId, tokens.groupAdmin).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect((resp.body as UnitLockDto[]).map(({ unitId, userName }) => `${unitId} ${userName}`)).to.have.members([
+          editedBy(unitA, standardUser.username),
+          editedBy(unitD, standardUser.username)
+        ]);
+      });
+    });
+
+    it('403 negative test: should keep them from a user who is no admin of the group, and leave them', () => {
+      groupLocks(ids.groupId, tokens.developer).its('status').should('equal', 403);
+      groupLocks(ids.groupId, tokens.developer, unitA).its('status').should('equal', 403);
+      editedUnits(ids.groupId).should('include', editedBy(unitA, standardUser.username));
+    });
+
+    // The guard read `7x` as no group and asked whether the user administers any, the route as group 7 (#2431)
+    it('403 negative test: should not name those of another group to a group admin asking with a malformed id', () => {
+      groupLocks(`${ids.otherGroupId}x`, tokens.groupAdmin).its('status').should('equal', 403);
+    });
+
+    it('200 positive test: should leave the lock of a unit of another group', () => {
+      groupLocks(ids.groupId, tokens.groupAdmin, unitE).its('status').should('equal', 200);
+      editedUnits(ids.otherGroupId).should('have.length', 1);
+    });
+
+    // The unit was given back or taken by another session since the group admin was shown the lock (#2416)
+    it('409 negative test: should leave a lock taken at another time than the one named', () => {
+      acquiredAtOf(unitA).then(acquiredAt => {
+        const earlier = new Date(new Date(acquiredAt).getTime() - 1).toISOString();
+        groupLocks(ids.groupId, tokens.groupAdmin, unitA, earlier).its('status').should('equal', 409);
+      });
+      editedUnits(ids.groupId).should('include', editedBy(unitA, standardUser.username));
+    });
+
+    it('200 positive test: should take the unit from its holder, so that another session may take it', () => {
+      cy.requestWorkspaceAPI('POST', lockPath(ids.wsId, unitA), tokens.admin).its('status').should('equal', 423);
+      acquiredAtOf(unitA).then(acquiredAt => {
+        groupLocks(ids.groupId, tokens.groupAdmin, unitA, acquiredAt).its('status').should('equal', 200);
+      });
+      editedUnits(ids.groupId).should('deep.equal', [editedBy(unitD, standardUser.username)]);
+      cy.requestWorkspaceAPI('POST', lockPath(ids.wsId, unitA), tokens.admin).its('status').should('equal', 201);
     });
   });
 

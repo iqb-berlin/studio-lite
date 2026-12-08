@@ -1,7 +1,7 @@
 .authoring-body {
   position: absolute;
   width: 100%;
-  top: 70px;
+  top: var(--st-page-top);
   bottom: 0;
   padding: 0;
 }

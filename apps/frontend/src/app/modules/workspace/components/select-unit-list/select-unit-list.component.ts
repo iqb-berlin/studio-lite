@@ -26,8 +26,8 @@ import { IncludePipe } from '../../../../pipes/include.pipe';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { ScrollIntoViewDirective } from '../../directives/scroll-into-view.directive';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
-import { UnitHeldByOtherPipe } from '../../pipes/unit-held-by-other.pipe';
-import { UnitLockHolderPipe } from '../../pipes/unit-lock-holder.pipe';
+import { UnitHeldByOtherPipe } from '../../../../pipes/unit-held-by-other.pipe';
+import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
 
 const anyUnit: Selectable<UnitInListDto> = () => true;
 

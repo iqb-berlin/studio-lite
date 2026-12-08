@@ -2,13 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { HttpService } from '@nestjs/axios';
-import {
-  catchError, firstValueFrom, map, of
-} from 'rxjs';
 import { MetadataProfileDto, MetadataVocabularyDto } from '@studio-lite-lib/api-dto';
 import { ProfileEntryParametersVocabulary } from '@iqbspecs/metadata-profile';
 import MetadataProfile from '../entities/metadata-profile.entity';
 import { MetadataVocabularyService } from './metadata-vocabulary.service';
+import { fetchFromOutside } from '../utils/fetch-from-outside';
 
 /**
  * Metadata profiles, served from the studio's own copy: a profile that is not stored yet is fetched
@@ -53,13 +51,7 @@ export class MetadataProfileService {
    * and pile up duplicates.
    */
   private async getMetadataProfile(url: string): Promise<MetadataProfileDto | null> {
-    const profile = await firstValueFrom(
-      this.http.get<MetadataProfileDto>(url)
-        .pipe(
-          catchError(() => of({ data: null })),
-          map(result => result.data)
-        )
-    );
+    const profile = await fetchFromOutside<MetadataProfileDto>(this.http, url);
     if (profile) {
       const keyedProfile = { ...profile, id: url };
       await this.storeProfile(keyedProfile);

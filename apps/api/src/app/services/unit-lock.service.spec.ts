@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import {
   DeleteQueryBuilder, EntityManager, InsertQueryBuilder, QueryFailedError, Repository, SelectQueryBuilder
 } from 'typeorm';
@@ -229,6 +229,22 @@ describe('UnitLockService', () => {
       await service.release(7, 'mine');
 
       expect(unitLockRepository.delete).toHaveBeenCalledWith({ unitId: 7, sessionId: 'mine' });
+    });
+  });
+
+  describe('revoke', () => {
+    // given back or taken by another session since the group admin was shown it (#2416)
+    it('should tell with a 409 that the unit has no lock taken at the time named', async () => {
+      unitLockRepository.delete.mockResolvedValue({ affected: 0, raw: [] });
+
+      await expect(service.revoke(3, 7, ACQUIRED)).rejects.toThrow(ConflictException);
+    });
+
+    it('should do nothing, and tell nothing, for a unit outside the group', async () => {
+      unitsRepository.exists.mockResolvedValue(false);
+
+      await expect(service.revoke(3, 7, ACQUIRED)).resolves.toBeUndefined();
+      expect(unitLockRepository.delete).not.toHaveBeenCalled();
     });
   });
 

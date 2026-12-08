@@ -64,8 +64,20 @@ describe('TrackIframeActivityDirective', () => {
     iframe.dispatchEvent(new Event('load'));
     iframe.contentWindow?.dispatchEvent(new Event('keydown'));
 
-    expect(heartbeatServiceMock.refreshActivityPulse).toHaveBeenCalled();
+    expect(heartbeatServiceMock.registerUserActivity).toHaveBeenCalled();
     directive.ngOnDestroy();
     iframe.remove();
+  });
+
+  // Input in the frame renewed the pulse in the browser only: someone working in the editor alone looked
+  // idle to the server after 30 minutes, and another session could take the unit they edited (#2415).
+  it('should report input in the frame to the server, not only in the browser', () => {
+    const iframe = fixture.componentInstance.iframe.nativeElement;
+    iframe.dispatchEvent(new Event('load'));
+
+    iframe.contentWindow?.dispatchEvent(new Event('mousedown'));
+
+    expect(heartbeatServiceMock.registerUserActivity).toHaveBeenCalledTimes(1);
+    expect(heartbeatServiceMock.refreshActivityPulse).not.toHaveBeenCalled();
   });
 });

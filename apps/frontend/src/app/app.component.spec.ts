@@ -7,7 +7,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter, Router, UrlSerializer } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { Title } from '@angular/platform-browser';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { AppLogoDto } from '@studio-lite-lib/api-dto';
 import { AppComponent } from './app.component';
@@ -20,6 +20,8 @@ import { UserMenuComponent } from './components/user-menu/user-menu.component';
 import { LanguageMenuComponent } from './components/language-menu/language-menu.component';
 import { LanguageService } from './services/language.service';
 import { LanguageUrlSerializer } from './services/language-url-serializer';
+import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
+import { UnitLockNoticeService } from './services/unit-lock-notice.service';
 
 @Component({ template: '', standalone: true })
 class EmptyComponent {}
@@ -39,6 +41,7 @@ describe('AppComponent', () => {
   const standard = { ...standardLogo };
   // German unless a test says otherwise; the serializer reads the prefix on every url it writes.
   let language: { codes: string[]; prefix: string; active: { code: string } };
+  let forgottenUnitLocks: Subject<void>;
 
   beforeEach(async () => {
     backendService = createMock<BackendService>({
@@ -48,6 +51,7 @@ describe('AppComponent', () => {
     });
 
     language = { codes: ['de', 'en'], prefix: '', active: { code: 'de' } };
+    forgottenUnitLocks = new Subject();
 
     await TestBed.configureTestingModule({
       imports: [AppComponent, TranslateModule.forRoot()],
@@ -62,7 +66,11 @@ describe('AppComponent', () => {
             activityStatus$: of({ activePercentage: 100, passivePercentage: 100 })
           })
         },
-        { provide: I18nService, useValue: createMock<I18nService>() }
+        {
+          provide: I18nService,
+          useValue: createMock<I18nService>({ dateTimeFormat: 'dd.MM.yyyy HH:mm', timeZone: 'UTC' })
+        },
+        { provide: ForgottenUnitLocksService, useValue: { watch: () => forgottenUnitLocks } }
       ]
     }).overrideComponent(AppComponent, {
       remove: { imports: [UserMenuComponent, LanguageMenuComponent] },
@@ -82,6 +90,69 @@ describe('AppComponent', () => {
     localStorage.removeItem('id_token');
     document.documentElement.style.removeProperty('--st-body-background');
     document.documentElement.style.removeProperty('--st-box-background');
+  });
+
+  // A lock no tab holds any more stays while the session works in another part of the studio (#2414).
+  it('should give back forgotten edit locks for as long as the page is open', () => {
+    fixture.detectChanges();
+    expect(forgottenUnitLocks.observed).toBe(true);
+
+    fixture.destroy();
+    expect(forgottenUnitLocks.observed).toBe(false);
+  });
+
+  // Below the header in every part of the studio, until it is closed (#2417)
+  it('should name a unit whose editing was taken from this tab, and who edits it now, until it is closed', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    const band = (): HTMLElement | null => fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    fixture.detectChanges();
+    expect(band()).toBeNull();
+
+    notice.show({ unitKey: 'M7' });
+    fixture.detectChanges();
+    expect(band()?.textContent).toContain('unit-lock.lost-notice');
+    expect(band()?.textContent).not.toContain('unit-lock.lost-notice-held');
+
+    notice.show({
+      unitKey: 'M7',
+      lock: {
+        unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-08T09:00:00Z'), ownSession: false
+      }
+    });
+    fixture.detectChanges();
+    expect(band()?.textContent).toContain('unit-lock.lost-notice-held');
+
+    (fixture.nativeElement.querySelector('[data-cy="unit-lock-notice-close"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(band()).toBeNull();
+  });
+
+  // Like the links and the user menu, the band belongs to the studio, not to a review or a printout
+  it('should keep the band about a unit taken from this tab off a review and a printout', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    const band = (): HTMLElement | null => fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    notice.show({ unitKey: 'M7' });
+
+    ['review', 'print'].forEach(path => {
+      fixture.componentInstance.currentRoutePath = path;
+      fixture.detectChanges();
+      expect(band()).toBeNull();
+    });
+
+    fixture.componentInstance.currentRoutePath = 'wsg-admin';
+    fixture.detectChanges();
+    expect(band()).not.toBeNull();
+  });
+
+  // Whoever logs in next in this tab was not editing the unit
+  it('should take the band about a unit taken from this tab away on logout', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    fixture.detectChanges();
+    notice.show({ unitKey: 'M7' });
+
+    appService.authData = AppService.defaultAuthData;
+
+    expect(notice.notice()).toBeNull();
   });
 
   const cssVariable = (name: string): string => document.documentElement.style.getPropertyValue(name);

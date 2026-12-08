@@ -76,6 +76,37 @@ describe('TabLockService', () => {
     expect(tab.held().has(7)).toBe(true);
   });
 
+  // Without them a lock no tab seems to hold may well be edited in one, and is not to be given back (#2414).
+  it('should tell whether the browser offers its locks', () => {
+    expect(TabLockService.canTellTabsApart()).toBe(true);
+    Reflect.deleteProperty(navigator, 'locks');
+    expect(TabLockService.canTellTabsApart()).toBe(false);
+  });
+
+  // A lock no tab holds is given back under the browser's lock: a tab opening the unit at that moment
+  // would otherwise confirm the lock on the server just before it is gone (#2414).
+  describe('work on a unit no tab holds', () => {
+    it('should hold the unit for the work, so that no tab takes it meanwhile', async () => {
+      let finish = (): void => {};
+      const working = tab.whileUnheld(7, () => new Promise<string>(done => { finish = () => done('given back'); }));
+
+      expect(await otherTab.take(7)).toBe(false);
+      finish();
+      expect(await working).toBe('given back');
+      expect(await otherTab.take(7)).toBe(true);
+    });
+
+    it('should not do the work while a tab holds the unit, nor without the browser\'s locks', async () => {
+      const work = jest.fn(() => Promise.resolve('given back'));
+      await otherTab.take(7);
+
+      expect(await tab.whileUnheld(7, work)).toBeNull();
+      Reflect.deleteProperty(navigator, 'locks');
+      expect(await tab.whileUnheld(8, work)).toBeNull();
+      expect(work).not.toHaveBeenCalled();
+    });
+  });
+
   // served over plain HTTP, the browser has no locks: the tabs edit side by side, as before
   it('should take every lock, and name no unit as held elsewhere, without the browser\'s locks', async () => {
     Reflect.deleteProperty(navigator, 'locks');

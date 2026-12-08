@@ -14,8 +14,8 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { StatePipe } from '../../pipes/state.pipe';
 import { HasNewCommentsPipe } from '../../pipes/has-new-comments.pipe';
 import { UnitDropBoxTooltipPipe } from '../../pipes/unit-dropbox-tooltip.pipe';
-import { UnitHeldByOtherPipe } from '../../pipes/unit-held-by-other.pipe';
-import { UnitLockHolderPipe } from '../../pipes/unit-lock-holder.pipe';
+import { UnitHeldByOtherPipe } from '../../../../pipes/unit-held-by-other.pipe';
+import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
 import { ScrollIntoViewDirective } from '../../directives/scroll-into-view.directive';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 

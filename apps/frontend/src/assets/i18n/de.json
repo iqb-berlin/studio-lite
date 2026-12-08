@@ -571,6 +571,12 @@
     "delete-unit-by-key": "{{unitKey}} löschen",
     "unit-deleted": "Aufgabe gelöscht",
     "unit-not-deleted": "Konnte Aufgabe nicht löschen",
+    "revoke-unit-lock": "Bearbeitung entziehen",
+    "revoke-unit-lock-by-key": "Bearbeitung von {{unitKey}} entziehen",
+    "revoke-unit-lock-question": "{{name}} bearbeitet „{{unitKey}}“ seit {{since}}. Wird die Bearbeitung entzogen, kann {{name}} ungespeicherte Änderungen nicht mehr speichern.",
+    "revoke-unit-lock-confirm": "Entziehen",
+    "unit-lock-revoked": "Bearbeitung entzogen",
+    "unit-lock-changed": "Die Bearbeitung von „{{unitKey}}“ hat sich inzwischen geändert. Die Tabelle zeigt jetzt den aktuellen Stand.",
     "delete-unit-item": "Item löschen",
     "delete-unit-item-question": "Soll das Item mit der UUID {{uuid}} gelöscht werden?",
     "delete-unit-item-by-uuid": "{{uuid}} löschen",
@@ -1686,7 +1692,8 @@
     "lastChangedMetadata": "Änderungsdatum (Eigenschaften)",
     "lastChangedMetadataUser": "Bearbeiter:in (Eigenschaften)",
     "lastChangedScheme": "Änderungsdatum (Kodierschema)",
-    "lastChangedSchemeUser": "Bearbeiter:in (Kodierschema)"
+    "lastChangedSchemeUser": "Bearbeiter:in (Kodierschema)",
+    "lock": "In Bearbeitung"
   },
   "unit-item": {
     "uuid": "UUID",
@@ -1715,11 +1722,14 @@
     "held-by": "{{name}} bearbeitet diese Aufgabe seit {{since}}.",
     "held-hint": "Sie können die Aufgabe lesen und kommentieren. Bearbeiten können Sie sie, sobald die Bearbeitung dort beendet ist.",
     "expired-title": "Bearbeitung beendet",
-    "expired": "Es gab 30 Minuten lang keine Eingabe. Die Bearbeitung ist beendet, und die Aufgabe wird wieder nur lesend angezeigt. Zum Weiterarbeiten klicken Sie wieder auf „Bearbeiten“.",
-    "expired-saved": "Es gab 30 Minuten lang keine Eingabe. Ihre Änderungen sind gespeichert, die Bearbeitung ist beendet, und die Aufgabe wird wieder nur lesend angezeigt. Zum Weiterarbeiten klicken Sie wieder auf „Bearbeiten“.",
+    "expired": "In diesem Tab gab es 30 Minuten lang keine Eingabe. Die Bearbeitung ist beendet, und die Aufgabe wird wieder nur lesend angezeigt. Zum Weiterarbeiten klicken Sie wieder auf „Bearbeiten“.",
+    "expired-saved": "In diesem Tab gab es 30 Minuten lang keine Eingabe. Ihre Änderungen sind gespeichert, die Bearbeitung ist beendet, und die Aufgabe wird wieder nur lesend angezeigt. Zum Weiterarbeiten klicken Sie wieder auf „Bearbeiten“.",
     "lost-title": "Speichern nicht mehr möglich",
     "lost-unheld": "Diese Session hält die Sperre der Aufgabe nicht mehr.",
     "lost-hint": "Ihre Änderungen können nicht mehr gespeichert werden. Die Aufgabe wird so angezeigt, wie sie gespeichert ist.",
+    "lost-notice-held": "Die Bearbeitung von „{{unitKey}}“ ist beendet: {{name}} bearbeitet die Aufgabe seit {{since}}. Ungespeicherte Änderungen konnten nicht mehr gespeichert werden.",
+    "lost-notice": "Die Bearbeitung von „{{unitKey}}“ wurde entzogen. Ungespeicherte Änderungen konnten nicht mehr gespeichert werden.",
+    "lost-notice-close": "Hinweis schließen",
     "ok": "OK"
   }
 }

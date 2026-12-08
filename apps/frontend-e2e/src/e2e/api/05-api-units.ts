@@ -364,6 +364,19 @@ describe('Unit API tests', () => {
         });
       });
 
+      // A fetch that does not answer is given up after a few attempts; it used to hold the request until it timed out
+      it('200 negative test: should return no vocabulary for a profile whose host does not answer (#2426)', () => {
+        cy.task<string>('outsideHostAnswering', { answer: null }).then(host => {
+          cy.getVocabularyMetadataAPI(
+            `${host}silent-profile/`,
+            Cypress.expose(`token_${Cypress.expose('username')}`)
+          ).then(resp => {
+            expect(resp.status).to.equal(200);
+            expect(resp.body).to.deep.equal([]);
+          });
+        });
+      });
+
       it('401 negative test: should deny access to metadata vocabulary for an invalid user', () => {
         cy.getVocabularyMetadataAPI(Cypress.expose('profile1'), noId).then(
           resp => {

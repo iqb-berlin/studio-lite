@@ -1,16 +1,16 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  defer, EMPTY, forkJoin, from, fromEvent, Observable, of, ReplaySubject, timer
+  defer, EMPTY, forkJoin, from, fromEvent, Observable, of, ReplaySubject, Subject, timer
 } from 'rxjs';
 import {
   distinctUntilChanged, finalize, map, shareReplay, skip, startWith, switchMap, tap
 } from 'rxjs/operators';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
-import { UnitLockAnswer, WorkspaceBackendService } from './workspace-backend.service';
+import { UnitLockAnswer, UnitLockRefusal, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
-import { TabLockService } from './tab-lock.service';
+import { TabLockService } from '../../../services/tab-lock.service';
 
 /** The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408). */
 export type UnitEditAnswer = UnitLockAnswer | 'other-tab';
@@ -46,6 +46,13 @@ export class UnitLockService {
   private openedUnitId = 0;
   // locks given back whose answer has not come yet: until it has, the server may still list them (#2385)
   private releasing: Observable<boolean>[] = [];
+  private readonly lostSubject = new Subject<UnitLockRefusal>();
+  /**
+   * The units this tab edited and learned it no longer holds, from asking for the locks (#2417): another
+   * session took the unit once this one had been inactive, or the group admin took it (#2416). Named with
+   * the session that holds it now, if any does.
+   */
+  readonly lost$ = this.lostSubject.asObservable();
 
   private readonly sessionHoldsOpenUnit = computed(() => this.locks()
     .some(lock => lock.unitId === this.unitId() && lock.ownSession));
@@ -110,7 +117,9 @@ export class UnitLockService {
     const released = this.releasing.length ? forkJoin(this.releasing) : of([]);
     return released.pipe(
       switchMap(() => this.backendService.getUnitLocks(workspaceId)),
-      switchMap(locks => from(this.takeTabLock(unitId, locks)).pipe(map(() => locks))),
+      switchMap(locks => from(this.takeTabLock(unitId, locks)).pipe(
+        switchMap(taken => (taken ? this.locksUnderTabLock(workspaceId, unitId) : of(locks)))
+      )),
       map(locks => {
         // not known, the unit opens for reading
         this.locksState.set(locks ?? []);
@@ -121,12 +130,12 @@ export class UnitLockService {
 
   /**
    * Asks anew which units other sessions edit (#2387), and which other tabs of the browser do (#2408).
-   * Whether this tab edits a unit stays as taking, giving back and opening have set it: a unit taken from
-   * it shows when it saves (#2386).
+   * A unit this tab edits that the answer no longer names as the session's own was taken from it: this tab
+   * gives it up and reports it on {@link lost$}, at once rather than when it saves (#2417).
    *
    * An answer is dropped when the locks changed while it was under way -- a unit opened, a lock taken or
-   * given back --, since it may be older than they are; and when the request failed. A lock this tab edits
-   * it names is not taken from it, so a lock given back that it still names does no harm.
+   * given back --, since it may be older than they are; and when the request failed. While a lock is being
+   * given back, the answer may already miss it: no unit counts as lost then, and one this tab edits stays.
    */
   refreshLocks(): void {
     const workspaceId = this.workspaceService.selectedWorkspaceId;
@@ -137,10 +146,17 @@ export class UnitLockService {
       .subscribe(locks => {
         if (!locks || opening !== this.openings || this.locksState() !== asked) return;
         const editedHere = asked.filter(lock => lock.ownSession && this.tabLocks.held().has(lock.unitId));
+        const lost = this.releasing.length ? [] : editedHere
+          .filter(own => !locks.some(lock => lock.unitId === own.unitId && lock.ownSession));
+        const kept = editedHere.filter(own => !lost.includes(own));
         this.locksState.set([
-          ...editedHere,
-          ...locks.filter(lock => !editedHere.some(own => own.unitId === lock.unitId))
+          ...kept,
+          ...locks.filter(lock => !kept.some(own => own.unitId === lock.unitId))
         ]);
+        lost.forEach(({ unitId }) => {
+          this.tabLocks.give(unitId);
+          this.lostSubject.next({ unitId, lock: locks.find(lock => lock.unitId === unitId) });
+        });
       });
   }
 
@@ -270,12 +286,32 @@ export class UnitLockService {
    * Takes this tab's lock of the unit opened if the session holds its lock: it was edited before the page
    * was reloaded, or in a tab closed since. If another tab holds it, the unit opens for reading (#2408).
    */
-  private takeTabLock(unitId: number, locks: UnitLockDto[] | null): Promise<void> {
-    if (!locks?.some(lock => lock.unitId === unitId && lock.ownSession)) return Promise.resolve();
+  private takeTabLock(unitId: number, locks: UnitLockDto[] | null): Promise<boolean> {
+    if (!locks?.some(lock => lock.unitId === unitId && lock.ownSession)) return Promise.resolve(false);
     return this.tabLocks.take(unitId).then(taken => {
+      if (!taken || this.openedUnitId === unitId) return taken;
       // another unit was opened meanwhile
-      if (taken && this.openedUnitId !== unitId) this.tabLocks.give(unitId);
+      this.tabLocks.give(unitId);
+      return false;
     });
+  }
+
+  /**
+   * The locks asked for again once this tab holds the unit's browser lock. Until it did, another tab may have given
+   * back the session's lock as forgotten, under that very browser lock (#2414): the answer before would name a lock
+   * that is gone. Without it now, or with the unit left before the answer came, this tab gives its lock back, and the
+   * unit opens for reading.
+   */
+  private locksUnderTabLock(workspaceId: number, unitId: number): Observable<UnitLockDto[] | null> {
+    let held = false;
+    return this.backendService.getUnitLocks(workspaceId).pipe(
+      tap(locks => {
+        held = !!locks?.some(lock => lock.unitId === unitId && lock.ownSession);
+      }),
+      finalize(() => {
+        if (!held || this.openedUnitId !== unitId) this.tabLocks.give(unitId);
+      })
+    );
   }
 
   /**

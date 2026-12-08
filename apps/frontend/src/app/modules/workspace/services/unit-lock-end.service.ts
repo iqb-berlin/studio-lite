@@ -1,12 +1,14 @@
 import { Injectable } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import {
   from, merge, Observable, of
 } from 'rxjs';
 import {
-  distinctUntilChanged, exhaustMap, filter, map, switchMap, tap
+  distinctUntilChanged, exhaustMap, filter, switchMap, tap
 } from 'rxjs/operators';
 import { HeartbeatService } from '../../../services/heartbeat.service';
+import { UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
 import { UnitLockRefusal, WorkspaceBackendService } from './workspace-backend.service';
 import { UnitLockService } from './unit-lock.service';
 import { WorkspaceService } from './workspace.service';
@@ -19,12 +21,16 @@ import {
 /**
  * Ends the editing of a unit that the user did not end (#2386).
  *
- * - When the session turns passive -- 30 minutes without input, after which another session may take the
- *   lock --, the open unit is saved if anything is unsaved, its lock is given back and it is shown for
- *   reading. Until another session has taken it, the lock still counts, so saving works.
+ * - When the tab turns passive -- 30 minutes without input in this tab --, the open unit is saved if
+ *   anything is unsaved, its lock is given back and it is shown for reading. Measured in the tab, not in
+ *   the session: work in another tab keeps the session, and with it the lock, but nobody edits here
+ *   (#2414). Until another session has taken the lock, it still counts, so saving works.
  * - When the server refuses a change because this session does not hold the lock -- another session took
  *   it while the computer slept, say --, nothing can be saved any more. A dialog names who edits the unit
  *   now, and the unit is shown as it is stored.
+ * - When asking for the locks shows that the unit was taken from this tab -- by another session, or by the
+ *   group admin (#2416) --, the unit is shown as it is stored, and a band below the header says so (#2417).
+ *   The band stays until it is closed or this tab edits a unit again.
  */
 @Injectable({
   providedIn: 'root'
@@ -36,17 +42,21 @@ export class UnitLockEndService {
     private unitLock: UnitLockService,
     private workspaceService: WorkspaceService,
     private unitStores: UnitStoresService,
-    private dialog: MatDialog
-  ) {}
+    private dialog: MatDialog,
+    private notice: UnitLockNoticeService
+  ) {
+    this.editing$ = toObservable(unitLock.editing);
+  }
+
+  private readonly editing$: Observable<boolean>;
 
   /** Ends the editing as described for as long as it is subscribed to: while the workspace is open. */
   watch(): Observable<unknown> {
-    return merge(this.passiveEditing(), this.refusals());
+    return merge(this.passiveEditing(), this.refusals(), this.losses(), this.editingAgain());
   }
 
   private passiveEditing(): Observable<unknown> {
-    return this.heartbeatService.activityStatus$.pipe(
-      map(status => status.activePercentage === 0),
+    return this.heartbeatService.tabPassive$.pipe(
       distinctUntilChanged(),
       filter(passive => passive && this.unitLock.editing()),
       exhaustMap(() => this.endEditing(this.workspaceService.selectedUnit$.getValue()))
@@ -86,6 +96,26 @@ export class UnitLockEndService {
     return this.openDialog({ reason: 'lost', lock: refusal.lock }).pipe(
       tap(() => this.workspaceService.showUnitAnew(refusal.unitId))
     );
+  }
+
+  private losses(): Observable<unknown> {
+    return this.unitLock.lost$.pipe(
+      tap(loss => {
+        this.workspaceService.showUnitAnew(loss.unitId);
+        this.notice.show({ unitKey: this.keyOf(loss.unitId), lock: loss.lock });
+      })
+    );
+  }
+
+  private editingAgain(): Observable<unknown> {
+    return this.editing$.pipe(
+      filter(editing => editing),
+      tap(() => this.notice.clear())
+    );
+  }
+
+  private keyOf(unitId: number): string {
+    return Object.values(this.workspaceService.units()).flat().find(unit => unit.id === unitId)?.key ?? '';
   }
 
   /** Opens the dialog and answers once it is closed, however it is closed. */

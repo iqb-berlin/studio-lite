@@ -11,6 +11,10 @@ import { HeartbeatService } from '../services/heartbeat.service';
  * studio's own, so someone editing a unit for an hour would look idle and be logged out; this
  * listens inside the frame and pulses the heartbeat.
  *
+ * The input is reported to the server as well, as input in the studio around the frame is: the server
+ * measures from it whether the session is active, and another session may take the unit of an idle
+ * one (#2415).
+ *
  * Re-attached on every load of the frame, since a new document has no listeners of the old one.
  */
 @Directive({
@@ -49,8 +53,8 @@ export class TrackIframeActivityDirective implements OnDestroy {
         throttleTime(1000),
         takeUntil(merge(this.ngUnsubscribe, this.iframeUnsubscribe))
       ).subscribe(() => {
-        // We call refreshActivityPulse directly since throttling is handled here
-        this.heartbeatService?.refreshActivityPulse();
+        // throttled again on the way to the server
+        this.heartbeatService?.registerUserActivity();
       });
     });
   }

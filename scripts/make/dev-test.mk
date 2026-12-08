@@ -19,6 +19,10 @@ E2E_MOUNTS := -v $(STUDIO_BASE_DIR)/apps/frontend-e2e/src:/usr/src/studio-lite/a
 	-v $(STUDIO_BASE_DIR)/apps/frontend-e2e/cypress.config.ts:/usr/src/studio-lite/apps/frontend-e2e/cypress.config.ts:ro\
 	-v $(STUDIO_BASE_DIR)/apps/frontend/src/assets/i18n:/usr/src/studio-lite/apps/frontend/src/assets/i18n:ro
 
+# The API, in a container of its own, reaches the hosts the API specs start in the Cypress container under
+# this name (#2426).
+E2E_OUTSIDE_HOST := --network-alias e2e-cypress -e E2E_OUTSIDE_HOST_NAME=e2e-cypress
+
 # Run all tests (only in combination with 'make dev-up')
 dev-test-app: dev-test-backend dev-test-frontend
 
@@ -59,6 +63,7 @@ dev-test-e2e:
 				--pull never\
 				$(E2E_MOUNTS)\
 				--network app-net\
+				$(E2E_OUTSIDE_HOST)\
 			studio-lite-frontend-e2e:$(TAG) e2e frontend-e2e --baseUrl=http://frontend:8080\
 				--browser=chrome
 
@@ -70,6 +75,7 @@ dev-test-e2e-api:
 				--pull never\
 				$(E2E_MOUNTS)\
 				--network app-net\
+				$(E2E_OUTSIDE_HOST)\
 			studio-lite-frontend-e2e:$(TAG) e2e frontend-e2e --baseUrl=http://frontend:8080\
 				--browser=chrome\
 				--spec="./apps/frontend-e2e/src/e2e/api/**/*"
