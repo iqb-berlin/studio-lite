@@ -1726,6 +1726,9 @@
     "lost-title": "Speichern nicht mehr möglich",
     "lost-unheld": "Diese Session hält die Sperre der Aufgabe nicht mehr.",
     "lost-hint": "Ihre Änderungen können nicht mehr gespeichert werden. Die Aufgabe wird so angezeigt, wie sie gespeichert ist.",
+    "lost-notice-held": "Die Bearbeitung von „{{unitKey}}“ ist beendet: {{name}} bearbeitet die Aufgabe seit {{since}}. Ungespeicherte Änderungen konnten nicht mehr gespeichert werden.",
+    "lost-notice": "Die Bearbeitung von „{{unitKey}}“ wurde entzogen. Ungespeicherte Änderungen konnten nicht mehr gespeichert werden.",
+    "lost-notice-close": "Hinweis schließen",
     "ok": "OK"
   }
 }

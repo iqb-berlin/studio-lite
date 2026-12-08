@@ -1,7 +1,8 @@
 import { AccessLevel } from '@studio-lite/shared-code';
-import { standardUser } from '../../../support/testData';
+import { baseGroup, standardUser } from '../../../support/testData';
 import {
-  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout, selectUnit, startEditing
+  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout, revokeUnitLockAPI,
+  selectUnit, startEditing
 } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
@@ -10,18 +11,21 @@ import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 // editing ends without the user ending it after 30 minutes without input, or when the server refuses a
 // change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
 // for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
-// Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408).
+// Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408). A tab that
+// learns from asking that its unit was taken from it says so in a band below the header (#2417).
 // The API itself -- who may take a lock, 423, release -- is checked in e2e/api/api-unit-lock.
 describe('Editing a unit', () => {
   // one unit each for the tests that leave it held by another session, or changed
-  const units = ['EDIT1', 'EDIT2', 'EDIT3', 'EDIT4', 'EDIT5', 'EDIT6'];
+  const units = ['EDIT1', 'EDIT2', 'EDIT3', 'EDIT4', 'EDIT5', 'EDIT6', 'EDIT7'];
   let wsId = '';
+  let adminToken = '';
   let unitId = '';
   let lostUnitId = '';
   let expiredUnitId = '';
   let markedUnitId = '';
   let polledUnitId = '';
   let tabExpiredUnitId = '';
+  let revokedUnitId = '';
   // gives back the lock the spec holds as another tab of the browser would
   let releaseOtherTab: (() => void) | undefined;
 
@@ -62,6 +66,7 @@ describe('Editing a unit', () => {
       firstUserAccess: AccessLevel.Super
     }).then(base => {
       wsId = base.wsId;
+      adminToken = base.token;
       const ids: string[] = [];
       units.forEach(shortname => {
         cy.createUnitAPI(base.wsId, { shortname, name: shortname, group: '' }, base.token).then(created => {
@@ -70,7 +75,7 @@ describe('Editing a unit', () => {
         });
       });
       cy.then(() => {
-        [unitId, lostUnitId, expiredUnitId, markedUnitId, polledUnitId, tabExpiredUnitId] = ids;
+        [unitId, lostUnitId, expiredUnitId, markedUnitId, polledUnitId, tabExpiredUnitId, revokedUnitId] = ids;
       });
     });
   });
@@ -235,6 +240,24 @@ describe('Editing a unit', () => {
     cy.get('[data-cy="unit-lock-dialog-close"]').click();
     description().should('be.disabled').and('have.value', '');
     cy.get('[data-cy="workspace-unit-save-button"]').should('not.exist');
+  });
+
+  // The group admin takes the unit while it is edited here (#2416). The tab learns so when it next asks for the
+  // locks -- every minute, and at once when it is shown again --, rather than when it saves (#2417). Nothing is
+  // typed: a tab left editing with unsaved changes would keep the next test from logging out.
+  it('says in a band below the header once the editing was taken from this tab, and shows the unit for reading', () => {
+    openUnit(revokedUnitId);
+    startEditing();
+    revokeUnitLockAPI(baseGroup, revokedUnitId, adminToken);
+
+    showTabAgain();
+
+    cy.get('[data-cy="unit-lock-notice"]')
+      .should('contain.text', 'Die Bearbeitung von „EDIT7“ wurde entzogen. Ungespeicherte Änderungen');
+    description().should('be.disabled');
+    cy.get('[data-cy="workspace-unit-edit-button"]').should('exist');
+    cy.get('[data-cy="unit-lock-notice-close"]').click();
+    cy.get('[data-cy="unit-lock-notice"]').should('not.exist');
   });
 
   it('ends the editing after 30 minutes without input, saving what is unsaved, and says so', () => {

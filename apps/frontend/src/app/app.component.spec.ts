@@ -21,6 +21,7 @@ import { LanguageMenuComponent } from './components/language-menu/language-menu.
 import { LanguageService } from './services/language.service';
 import { LanguageUrlSerializer } from './services/language-url-serializer';
 import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
+import { UnitLockNoticeService } from './services/unit-lock-notice.service';
 
 @Component({ template: '', standalone: true })
 class EmptyComponent {}
@@ -65,7 +66,10 @@ describe('AppComponent', () => {
             activityStatus$: of({ activePercentage: 100, passivePercentage: 100 })
           })
         },
-        { provide: I18nService, useValue: createMock<I18nService>() },
+        {
+          provide: I18nService,
+          useValue: createMock<I18nService>({ dateTimeFormat: 'dd.MM.yyyy HH:mm', timeZone: 'UTC' })
+        },
         { provide: ForgottenUnitLocksService, useValue: { watch: () => forgottenUnitLocks } }
       ]
     }).overrideComponent(AppComponent, {
@@ -95,6 +99,43 @@ describe('AppComponent', () => {
 
     fixture.destroy();
     expect(forgottenUnitLocks.observed).toBe(false);
+  });
+
+  // Below the header in every part of the studio, until it is closed (#2417)
+  it('should name a unit whose editing was taken from this tab, and who edits it now, until it is closed', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    const band = (): HTMLElement | null => fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    fixture.detectChanges();
+    expect(band()).toBeNull();
+
+    notice.show({ unitKey: 'M7' });
+    fixture.detectChanges();
+    expect(band()?.textContent).toContain('unit-lock.lost-notice');
+    expect(band()?.textContent).not.toContain('unit-lock.lost-notice-held');
+
+    notice.show({
+      unitKey: 'M7',
+      lock: {
+        unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-08T09:00:00Z'), ownSession: false
+      }
+    });
+    fixture.detectChanges();
+    expect(band()?.textContent).toContain('unit-lock.lost-notice-held');
+
+    (fixture.nativeElement.querySelector('[data-cy="unit-lock-notice-close"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(band()).toBeNull();
+  });
+
+  // Whoever logs in next in this tab was not editing the unit
+  it('should take the band about a unit taken from this tab away on logout', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    fixture.detectChanges();
+    notice.show({ unitKey: 'M7' });
+
+    appService.authData = AppService.defaultAuthData;
+
+    expect(notice.notice()).toBeNull();
   });
 
   const cssVariable = (name: string): string => document.documentElement.style.getPropertyValue(name);

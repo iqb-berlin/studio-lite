@@ -1722,6 +1722,9 @@
     "lost-title": "Saving no longer possible",
     "lost-unheld": "This session no longer holds the lock of the unit.",
     "lost-hint": "Your changes can no longer be saved. The unit is shown as it is stored.",
+    "lost-notice-held": "Editing of \"{{unitKey}}\" has ended: {{name}} has been editing the unit since {{since}}. Unsaved changes could not be saved any more.",
+    "lost-notice": "Editing of \"{{unitKey}}\" was revoked. Unsaved changes could not be saved any more.",
+    "lost-notice-close": "Close notice",
     "ok": "OK"
   }
 }

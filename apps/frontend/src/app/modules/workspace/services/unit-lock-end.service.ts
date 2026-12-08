@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import {
   from, merge, Observable, of
@@ -7,6 +8,7 @@ import {
   distinctUntilChanged, exhaustMap, filter, switchMap, tap
 } from 'rxjs/operators';
 import { HeartbeatService } from '../../../services/heartbeat.service';
+import { UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
 import { UnitLockRefusal, WorkspaceBackendService } from './workspace-backend.service';
 import { UnitLockService } from './unit-lock.service';
 import { WorkspaceService } from './workspace.service';
@@ -26,6 +28,9 @@ import {
  * - When the server refuses a change because this session does not hold the lock -- another session took
  *   it while the computer slept, say --, nothing can be saved any more. A dialog names who edits the unit
  *   now, and the unit is shown as it is stored.
+ * - When asking for the locks shows that the unit was taken from this tab -- by another session, or by the
+ *   group admin (#2416) --, the unit is shown as it is stored, and a band below the header says so (#2417).
+ *   The band stays until it is closed or this tab edits a unit again.
  */
 @Injectable({
   providedIn: 'root'
@@ -37,12 +42,17 @@ export class UnitLockEndService {
     private unitLock: UnitLockService,
     private workspaceService: WorkspaceService,
     private unitStores: UnitStoresService,
-    private dialog: MatDialog
-  ) {}
+    private dialog: MatDialog,
+    private notice: UnitLockNoticeService
+  ) {
+    this.editing$ = toObservable(unitLock.editing);
+  }
+
+  private readonly editing$: Observable<boolean>;
 
   /** Ends the editing as described for as long as it is subscribed to: while the workspace is open. */
   watch(): Observable<unknown> {
-    return merge(this.passiveEditing(), this.refusals());
+    return merge(this.passiveEditing(), this.refusals(), this.losses(), this.editingAgain());
   }
 
   private passiveEditing(): Observable<unknown> {
@@ -86,6 +96,26 @@ export class UnitLockEndService {
     return this.openDialog({ reason: 'lost', lock: refusal.lock }).pipe(
       tap(() => this.workspaceService.showUnitAnew(refusal.unitId))
     );
+  }
+
+  private losses(): Observable<unknown> {
+    return this.unitLock.lost$.pipe(
+      tap(loss => {
+        this.workspaceService.showUnitAnew(loss.unitId);
+        this.notice.show({ unitKey: this.keyOf(loss.unitId), lock: loss.lock });
+      })
+    );
+  }
+
+  private editingAgain(): Observable<unknown> {
+    return this.editing$.pipe(
+      filter(editing => editing),
+      tap(() => this.notice.clear())
+    );
+  }
+
+  private keyOf(unitId: number): string {
+    return Object.values(this.workspaceService.units()).flat().find(unit => unit.id === unitId)?.key ?? '';
   }
 
   /** Opens the dialog and answers once it is closed, however it is closed. */
