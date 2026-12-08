@@ -1,5 +1,7 @@
 import { defineConfig } from 'cypress';
 import { nxE2EPreset } from '@nx/cypress/plugins/cypress-preset';
+import { createServer, Server } from 'http';
+import { AddressInfo } from 'net';
 import { Client } from 'pg';
 import AdmZip from 'adm-zip';
 import coverageTask from '@cypress/code-coverage/task';
@@ -85,6 +87,28 @@ async function idleSession({ sessionId, minutes }: { sessionId: string; minutes:
   }
 }
 
+let outsideHost: Server | undefined;
+let outsideAnswer: unknown = null;
+
+/**
+ * A host outside the studio for the API to fetch profiles and vocabularies from, on this machine as the API is: it
+ * answers every request with the JSON given, or without one keeps every request waiting, as skohub.io sometimes
+ * does (#2426). The setting holds for the requests that come after it. Answers the host's address, ending in a slash.
+ */
+async function outsideHostAnswering({ answer }: { answer: unknown }): Promise<string> {
+  outsideAnswer = answer;
+  if (!outsideHost) {
+    const host = createServer((request, response) => {
+      if (outsideAnswer == null) return;
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(outsideAnswer));
+    });
+    await new Promise<void>(resolve => { host.listen(0, '127.0.0.1', resolve); });
+    outsideHost = host;
+  }
+  return `http://127.0.0.1:${(outsideHost.address() as AddressInfo).port}/`;
+}
+
 /**
  * The text of one file in a zip the API sent, which a spec holds as a binary string: the files inside are
  * compressed, only their names can be read from the zip itself. Empty if the zip has no such file.
@@ -137,7 +161,9 @@ export default defineConfig({
         }
         return launchOptions;
       });
-      on('task', { resetDatabase, idleSession, zipEntryText });
+      on('task', {
+        resetDatabase, idleSession, zipEntryText, outsideHostAnswering
+      });
       // Before each spec the hook in support/e2e.ts resets (#2028), so the last spec's data would
       // stay after the run. `cypress open` does not fire this event: there the state stays to be
       // looked at, and the next spec resets it anyway. A failed reset is only reported, as the tests

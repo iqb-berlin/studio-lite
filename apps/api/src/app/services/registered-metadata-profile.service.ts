@@ -3,15 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { HttpService } from '@nestjs/axios';
-import {
-  catchError, firstValueFrom, map, of
-} from 'rxjs';
 import { LanguageCodedText } from '@iqbspecs/metadata-profile';
 import { ProfilesRegistryDto } from '@studio-lite-lib/api-dto';
 import RegisteredMetadataProfile from '../entities/registered-metadata-profile.entity';
 import MetadataProfileRegistry from '../entities/metadata-profile-registry.entity';
 import { SettingService } from './setting.service';
 import { ProfilesRegistryNotAcceptableException } from '../exceptions/profiles-registry-not-acceptable.exception';
+import { fetchFromOutside } from '../utils/fetch-from-outside';
 
 /**
  * The registry of metadata profiles: a CSV somewhere out there lists the profile sets that may be
@@ -84,23 +82,11 @@ export class RegisteredMetadataProfileService {
 
   private async getRegistryCsv(): Promise<string | null> {
     const profileRegistry: ProfilesRegistryDto = await this.settingsService.findUnitProfilesRegistry();
-    return firstValueFrom(
-      this.http.get<string>(profileRegistry.csvUrl)
-        .pipe(
-          catchError(() => of({ data: null })),
-          map(result => result.data)
-        )
-    );
+    return fetchFromOutside<string>(this.http, profileRegistry.csvUrl);
   }
 
   private async getProfileToRegister(url: string) {
-    return firstValueFrom(
-      this.http.get<RegisteredMetadataProfile>(url)
-        .pipe(
-          catchError(() => of({ data: null })),
-          map(result => result.data)
-        )
-    );
+    return fetchFromOutside<RegisteredMetadataProfile>(this.http, url);
   }
 
   // The newer registry format serves a profile directly ({ id, label, target, groups })

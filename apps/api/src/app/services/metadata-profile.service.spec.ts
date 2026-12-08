@@ -3,7 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { HttpService } from '@nestjs/axios';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { of, throwError } from 'rxjs';
+import { defer, of, throwError } from 'rxjs';
 import { MetadataProfileDto, MetadataVocabularyDto } from '@studio-lite-lib/api-dto';
 import MetadataProfile from '../entities/metadata-profile.entity';
 import { MetadataProfileService } from './metadata-profile.service';
@@ -86,6 +86,20 @@ describe('MetadataProfileService', () => {
 
       const result = await service.getStoredMetadataProfile('url');
       expect(result).toEqual(profileDto);
+    });
+
+    // Fetched through fetchFromOutside, which also gives up an attempt that does not answer (#2426)
+    it('should try a failed fetch again and return the profile of the next attempt', async () => {
+      metadataProfileRepository.findOneBy.mockResolvedValue(null);
+      const profileDto = { id: 'url' } as MetadataProfileDto;
+      let attempts = 0;
+      httpService.get.mockReturnValue(defer(() => {
+        attempts += 1;
+        return attempts === 1 ? throwError(() => new Error('socket hang up')) : of({ data: profileDto });
+      }) as unknown as ReturnType<HttpService['get']>);
+
+      expect(await service.getStoredMetadataProfile('url')).toEqual(profileDto);
+      expect(attempts).toBe(2);
     });
 
     it('should store nothing for a profile that cannot be fetched', async () => {

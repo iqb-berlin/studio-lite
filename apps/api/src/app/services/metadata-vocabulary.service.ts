@@ -1,18 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { HttpService } from '@nestjs/axios';
-import {
-  catchError, firstValueFrom, map, of, retry
-} from 'rxjs';
 import { MetadataVocabularyDto } from '@studio-lite-lib/api-dto';
 import MetadataVocabulary from '../entities/metadata-vocabulary.entity';
-
-// The vocabulary hosts answer a burst of parallel requests with an occasional
-// connection reset. One lost vocabulary costs the caller the whole profile, so
-// a transport error is worth a second and third try before giving up.
-const FETCH_RETRIES = 2;
-const FETCH_RETRY_DELAY_MS = 300;
+import { fetchFromOutside } from '../utils/fetch-from-outside';
 
 /**
  * The controlled vocabularies a profile's fields draw their values from, cached much like the
@@ -20,17 +12,11 @@ const FETCH_RETRY_DELAY_MS = 300;
  * background, fetched on first use.
  *
  * A vocabulary is addressed by its URL, and one that does not name a document itself is asked for
- * its `index.jsonld`. A fetch that fails is retried and then given up on with a warning: the studio
- * keeps working with the copy it has.
- *
- * One difference from the profile service: the background refresh is started without a `catch`, so
- * a rejection from the write -- not from the fetch, which is handled -- escapes the read path as an
- * unhandled rejection.
+ * its `index.jsonld`. A fetch that fails or does not answer is tried again and then given up on
+ * ({@link fetchFromOutside}): the studio keeps working with the copy it has.
  */
 @Injectable()
 export class MetadataVocabularyService {
-  private readonly logger = new Logger(MetadataVocabularyService.name);
-
   constructor(
     @InjectRepository(MetadataVocabulary)
     private metadataVocabularyRepository: Repository<MetadataVocabulary>,
@@ -58,17 +44,7 @@ export class MetadataVocabularyService {
 
   private async getMetadataVocabulary(id: string): Promise<MetadataVocabularyDto | null> {
     const url = id.endsWith('.json') || id.endsWith('.jsonld') ? id : `${id}index.jsonld`;
-    const vocabulary = await firstValueFrom(
-      this.http.get<MetadataVocabularyDto>(url)
-        .pipe(
-          retry({ count: FETCH_RETRIES, delay: FETCH_RETRY_DELAY_MS }),
-          catchError(error => {
-            this.logger.warn(`Could not load vocabulary ${url}: ${error?.message ?? error}`);
-            return of({ data: null });
-          }),
-          map(result => result.data)
-        )
-    );
+    const vocabulary = await fetchFromOutside<MetadataVocabularyDto>(this.http, url);
     if (vocabulary) {
       await this.storeVocabulary(vocabulary);
     }
