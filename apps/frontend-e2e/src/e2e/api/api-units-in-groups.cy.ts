@@ -250,18 +250,26 @@ describe('Units and items of a group and of a workspace', () => {
   // The group admin sees who edits which unit of the group, and can take the unit from them (#2416). The
   // developer edits a unit in each workspace of the group, the administrator the unit of the other group.
   describe('GET and DELETE /api/workspace-groups/{workspace_group_id}/unit-locks', () => {
-    const groupLocks = (groupId: string, token: string, unit?: UnitData) => cy.request({
-      method: unit ? 'DELETE' : 'GET',
-      url: `/api/workspace-groups/${groupId}/unit-locks${unit ? `/${unitIds[unit.shortname]}` : ''}`,
-      headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` },
-      failOnStatusCode: false
-    });
+    // with a unit, takes from its holder the lock taken at the time given, by default now
+    const groupLocks = (groupId: string, token: string, unit?: UnitData, acquiredAt = new Date().toISOString()) => cy
+      .request({
+        method: unit ? 'DELETE' : 'GET',
+        url: `/api/workspace-groups/${groupId}/unit-locks${unit ? `/${unitIds[unit.shortname]}` : ''}`,
+        qs: unit ? { acquiredAt } : {},
+        headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` },
+        failOnStatusCode: false
+      });
     const lockPath = (wsId: string, unit: UnitData) => `${wsId}/units/${unitIds[unit.shortname]}/lock`;
     const editedUnits = (groupId: string) => groupLocks(groupId, tokens.admin).then(resp => {
       expect(resp.status).to.equal(200);
       return (resp.body as UnitLockDto[]).map(({ unitId, userName }) => `${unitId} ${userName}`);
     });
     const editedBy = (unit: UnitData, userName: string) => `${unitIds[unit.shortname]} ${userName}`;
+    const acquiredAtOf = (unit: UnitData) => groupLocks(ids.groupId, tokens.groupAdmin).then(resp => {
+      expect(resp.status).to.equal(200);
+      const lock = (resp.body as UnitLockDto[]).find(({ unitId }) => String(unitId) === unitIds[unit.shortname]);
+      return String(lock?.acquiredAt);
+    });
 
     before(() => {
       const take = (wsId: string, unit: UnitData, token: string) => cy
@@ -306,9 +314,20 @@ describe('Units and items of a group and of a workspace', () => {
       editedUnits(ids.otherGroupId).should('have.length', 1);
     });
 
+    // The unit was given back or taken by another session since the group admin was shown the lock (#2416)
+    it('409 negative test: should leave a lock taken at another time than the one named', () => {
+      acquiredAtOf(unitA).then(acquiredAt => {
+        const earlier = new Date(new Date(acquiredAt).getTime() - 1).toISOString();
+        groupLocks(ids.groupId, tokens.groupAdmin, unitA, earlier).its('status').should('equal', 409);
+      });
+      editedUnits(ids.groupId).should('include', editedBy(unitA, standardUser.username));
+    });
+
     it('200 positive test: should take the unit from its holder, so that another session may take it', () => {
       cy.requestWorkspaceAPI('POST', lockPath(ids.wsId, unitA), tokens.admin).its('status').should('equal', 423);
-      groupLocks(ids.groupId, tokens.groupAdmin, unitA).its('status').should('equal', 200);
+      acquiredAtOf(unitA).then(acquiredAt => {
+        groupLocks(ids.groupId, tokens.groupAdmin, unitA, acquiredAt).its('status').should('equal', 200);
+      });
       editedUnits(ids.groupId).should('deep.equal', [editedBy(unitD, standardUser.username)]);
       cy.requestWorkspaceAPI('POST', lockPath(ids.wsId, unitA), tokens.admin).its('status').should('equal', 201);
     });

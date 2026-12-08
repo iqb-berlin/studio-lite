@@ -576,6 +576,7 @@
     "revoke-unit-lock-question": "{{name}} has been editing \"{{unitKey}}\" since {{since}}. Once the editing is revoked, {{name}} can no longer save unsaved changes.",
     "revoke-unit-lock-confirm": "Revoke",
     "unit-lock-revoked": "Editing revoked",
+    "unit-lock-changed": "The editing of \"{{unitKey}}\" has changed in the meantime. The table now shows the current state.",
     "delete-unit-item": "Delete item",
     "delete-unit-item-question": "Delete the item with the UUID {{uuid}}?",
     "delete-unit-item-by-uuid": "Delete {{uuid}}",

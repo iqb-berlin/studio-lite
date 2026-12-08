@@ -183,7 +183,7 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
    * Takes the unit from whoever edits it, once asked (#2416). Their changes since their last save are lost,
    * which the question says.
    */
-  openRevokeDialog(unit: UnitInViewDto, holder: { name: string; since: string }): void {
+  openRevokeDialog(unit: UnitInViewDto, holder: { name: string; since: string }, acquiredAt: Date): void {
     this.dialog
       .open(ConfirmDialogComponent, {
         width: '400px',
@@ -198,17 +198,28 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
       .afterClosed()
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(result => {
-        if (result === true) this.revoke(unit.id);
+        if (result === true) this.revoke(unit, acquiredAt);
       });
   }
 
-  private revoke(unitId: number): void {
-    this.backendService.revokeUnitLock(this.wsgAdminService.selectedWorkspaceGroupId.value, unitId)
+  /**
+   * Only the lock the dialog named is taken. Given back or taken by another session since the table was loaded,
+   * it is gone: the table then shows who edits the unit now, and says so.
+   */
+  private revoke(unit: UnitInViewDto, acquiredAt: Date): void {
+    this.backendService.revokeUnitLock(this.wsgAdminService.selectedWorkspaceGroupId.value, unit.id, acquiredAt)
       .pipe(takeUntil(this.ngUnsubscribe))
-      .subscribe(revoked => {
+      .subscribe(revocation => {
         this.updateLocks();
-        if (revoked) {
+        if (revocation === 'revoked') {
           this.snackBar.open(this.translateService.instant('wsg-admin.unit-lock-revoked'), '', { duration: 3000 });
+        }
+        if (revocation === 'changed') {
+          this.snackBar.open(
+            this.translateService.instant('wsg-admin.unit-lock-changed', { unitKey: unit.key }),
+            '',
+            { duration: 5000 }
+          );
         }
       });
   }

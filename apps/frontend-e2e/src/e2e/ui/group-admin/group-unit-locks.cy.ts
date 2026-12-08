@@ -35,7 +35,8 @@ describe('The units someone edits, in the group administration', () => {
     row().find('[data-cy="wsg-admin-unit-lock"]').trigger('mouseenter');
     cy.get('.mat-mdc-tooltip').should('contain.text', `${standardUser.username} bearbeitet diese Aufgabe seit`);
 
-    cy.intercept('DELETE', `/api/workspace-groups/*/unit-locks/${ids.unitId}`).as('revoke');
+    // named by when it was taken, in the query (#2416)
+    cy.intercept({ method: 'DELETE', pathname: `/api/workspace-groups/*/unit-locks/${ids.unitId}` }).as('revoke');
     row().find('[data-cy="wsg-admin-revoke-unit-lock"]').click();
     cy.get('mat-dialog-container')
       .should('contain.text', `${standardUser.username} bearbeitet „${unit.shortname}“ seit`)

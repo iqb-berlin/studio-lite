@@ -55,7 +55,7 @@
                         [matTooltip]="'wsg-admin.revoke-unit-lock-by-key' | translate : {unitKey: unit.key}"
                         [color]="'warn'"
                         matTooltipPosition="above"
-                        (click)="openRevokeDialog(unit, holder)">
+                        (click)="openRevokeDialog(unit, holder, lock.acquiredAt)">
                   <mat-icon>lock_open</mat-icon>
                 </button>
               } @else {

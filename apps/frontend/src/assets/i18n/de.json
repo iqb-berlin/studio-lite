@@ -576,6 +576,7 @@
     "revoke-unit-lock-question": "{{name}} bearbeitet „{{unitKey}}“ seit {{since}}. Wird die Bearbeitung entzogen, kann {{name}} ungespeicherte Änderungen nicht mehr speichern.",
     "revoke-unit-lock-confirm": "Entziehen",
     "unit-lock-revoked": "Bearbeitung entzogen",
+    "unit-lock-changed": "Die Bearbeitung von „{{unitKey}}“ hat sich inzwischen geändert. Die Tabelle zeigt jetzt den aktuellen Stand.",
     "delete-unit-item": "Item löschen",
     "delete-unit-item-question": "Soll das Item mit der UUID {{uuid}} gelöscht werden?",
     "delete-unit-item-by-uuid": "{{uuid}} löschen",
