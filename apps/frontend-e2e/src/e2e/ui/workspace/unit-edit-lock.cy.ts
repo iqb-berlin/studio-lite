@@ -146,10 +146,21 @@ describe('Editing a unit', () => {
       .its('status').should('equal', 201);
     cy.intercept('GET', '/api/my-unit-locks').as('ownLocks');
     cy.intercept('DELETE', `/api/my-unit-locks/${unitId}`).as('forgotten');
+    cy.window().then(win => {
+      cy.spy(win.navigator.locks, 'query').as('whichTabsHold');
+    });
 
     showTabAgain();
     cy.wait('@ownLocks');
-    cy.clock(Date.now(), ['Date']).tick(61 * 1000);
+    // The lock counts as unheld from when the browser said no tab holds it, by the date of the page then: the date
+    // moves on from there, not from the start of the test, which is seconds before on a slow machine. The answer's
+    // reactions have all run by the next task.
+    cy.get<sinon.SinonSpy>('@whichTabsHold').should('have.been.called')
+      .then(query => (query.firstCall.returnValue as Promise<unknown>)
+        .then(() => new Cypress.Promise<void>(next => { setTimeout(next); })));
+    cy.window().then(win => {
+      cy.clock(win.Date.now(), ['Date']).tick(61 * 1000);
+    });
     showTabAgain();
 
     cy.wait('@forgotten').its('response.statusCode').should('equal', 200);
