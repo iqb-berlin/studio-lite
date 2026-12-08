@@ -127,6 +127,23 @@ describe('AppComponent', () => {
     expect(band()).toBeNull();
   });
 
+  // Like the links and the user menu, the band belongs to the studio, not to a review or a printout
+  it('should keep the band about a unit taken from this tab off a review and a printout', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    const band = (): HTMLElement | null => fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    notice.show({ unitKey: 'M7' });
+
+    ['review', 'print'].forEach(path => {
+      fixture.componentInstance.currentRoutePath = path;
+      fixture.detectChanges();
+      expect(band()).toBeNull();
+    });
+
+    fixture.componentInstance.currentRoutePath = 'wsg-admin';
+    fixture.detectChanges();
+    expect(band()).not.toBeNull();
+  });
+
   // Whoever logs in next in this tab was not editing the unit
   it('should take the band about a unit taken from this tab away on logout', () => {
     const notice = TestBed.inject(UnitLockNoticeService);

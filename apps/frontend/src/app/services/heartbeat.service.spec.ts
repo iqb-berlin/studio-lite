@@ -289,6 +289,18 @@ describe('HeartbeatService', () => {
         expect(passive).toEqual([false]);
       });
     });
+
+    // The passivity is measured in the server's time: a browser clock behind it must not age the tab
+    it('should not count a tab as passive from the start when the browser clock is behind the server', async () => {
+      appServiceMock.getServerTime.mockImplementation(() => Date.now() + ACTIVE_THRESHOLD_MS + 10 * 60 * 1000);
+      configureTestingModule();
+      service = TestBed.inject(HeartbeatService);
+      const passive: boolean[] = [];
+      service.tabPassive$.subscribe(value => passive.push(value));
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(passive).toEqual([false]);
+    });
   });
 
   it('should not log out while activity keeps the pulse fresh', async () => {

@@ -6,8 +6,9 @@ import {
 
 /**
  * How long one attempt may take. A profile or vocabulary normally arrives within 0.4 s, redirect included; in the
- * CI one fetch from skohub.io in twenty hung for 8 to 34 s, while the next attempt took a tenth of a second
- * (#2426). Without a limit such a fetch never failed, so it was never tried again, and the request waited with it.
+ * CI, fetches from skohub.io hung for up to a minute (#2426). Without a limit such a fetch never failed, and the
+ * request waited with it. The limit bounds the wait; the next attempt helps when one fetch hangs, but not when the
+ * host stalls for minutes, as it did for whole bursts of parallel fetches (#2428).
  */
 export const FETCH_TIMEOUT_MS = 3000;
 // The vocabulary hosts answer a burst of parallel requests with an occasional connection reset. One lost
