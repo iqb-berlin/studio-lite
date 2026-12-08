@@ -10,7 +10,7 @@
   min-height: 100%;
 }
 
-body:has(.unit-lock-notice) {
+:root:has(.unit-lock-notice) {
   --st-page-top: calc(70px + var(--st-unit-lock-notice-height));
 }
 a,a:visited,a:active,a:hover,a:hover {
