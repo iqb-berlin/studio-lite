@@ -1,5 +1,7 @@
 # The specs and the Cypress config of the working tree, read-only: what Cypress writes as root stays
 # in the container (#1790). The translations stay the image's, built with the frontend under test.
+# E2E_OUTSIDE_HOST_NAME: the API, in a container of its own, reaches the hosts the API specs start in the
+# Cypress container under the name of its service (#2426).
 x-e2e-volumes: &e2e-volumes
   - "./apps/frontend-e2e/src:/usr/src/studio-lite/apps/frontend-e2e/src:ro"
   - "./apps/frontend-e2e/cypress.config.ts:/usr/src/studio-lite/apps/frontend-e2e/cypress.config.ts:ro"
@@ -7,6 +9,8 @@ x-e2e-volumes: &e2e-volumes
 services:
   test-e2e:
     image: ${REGISTRY_PATH}iqbberlin/studio-lite-frontend-e2e:${TAG}
+    environment:
+      E2E_OUTSIDE_HOST_NAME: test-e2e
     command:
       - "e2e"
       - "frontend-e2e"
@@ -18,6 +22,8 @@ services:
 
   test-e2e-electron:
     image: ${REGISTRY_PATH}iqbberlin/studio-lite-frontend-e2e:${TAG}
+    environment:
+      E2E_OUTSIDE_HOST_NAME: test-e2e-electron
     command:
       - "e2e"
       - "frontend-e2e"
@@ -28,6 +34,8 @@ services:
 
   test-e2e-api:
     image: ${REGISTRY_PATH}iqbberlin/studio-lite-frontend-e2e:${TAG}
+    environment:
+      E2E_OUTSIDE_HOST_NAME: test-e2e-api
     command:
       - "e2e"
       - "frontend-e2e"

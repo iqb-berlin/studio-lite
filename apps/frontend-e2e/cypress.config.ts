@@ -113,7 +113,14 @@ let outsideHost: Server | undefined;
 let outsideAnswer: unknown = null;
 
 /**
- * A host outside the studio for the API to fetch profiles and vocabularies from, on this machine as the API is: it
+ * The name under which the API reaches the machine Cypress runs on. Unset, the API runs on the same machine, as in
+ * the pipeline of a pull request; in a container of its own, as in the release pipeline, the compose file names the
+ * Cypress container here. Destructured, as in connectDatabase (#1590).
+ */
+const { E2E_OUTSIDE_HOST_NAME: outsideHostName } = process.env;
+
+/**
+ * A host outside the studio for the API to fetch profiles and vocabularies from, on the machine Cypress runs on: it
  * answers every request with the JSON given, or without one keeps every request waiting, as skohub.io sometimes
  * does (#2426). The setting holds for the requests that come after it. Answers the host's address, ending in a slash.
  */
@@ -125,10 +132,11 @@ async function outsideHostAnswering({ answer }: { answer: unknown }): Promise<st
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify(outsideAnswer));
     });
-    await new Promise<void>(resolve => { host.listen(0, '127.0.0.1', resolve); });
+    // reached from another container, on every address of this one
+    await new Promise<void>(resolve => { host.listen(0, outsideHostName ? undefined : '127.0.0.1', resolve); });
     outsideHost = host;
   }
-  return `http://127.0.0.1:${(outsideHost.address() as AddressInfo).port}/`;
+  return `http://${outsideHostName || '127.0.0.1'}:${(outsideHost.address() as AddressInfo).port}/`;
 }
 
 /**
