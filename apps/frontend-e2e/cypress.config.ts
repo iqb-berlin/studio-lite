@@ -1,7 +1,9 @@
 import { defineConfig } from 'cypress';
 import { nxE2EPreset } from '@nx/cypress/plugins/cypress-preset';
+import { readFileSync } from 'fs';
 import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
+import { join } from 'path';
 import { Client } from 'pg';
 import AdmZip from 'adm-zip';
 import coverageTask from '@cypress/code-coverage/task';
@@ -42,12 +44,32 @@ async function connectDatabase(): Promise<Client> {
 }
 
 /**
+ * The vocabularies the profiles of the specs name, as their hosts answer them: `<address>index.jsonld`, or the
+ * address itself where it names a `.json` file, with `id` set to the address as the API stores it (#2424). They are
+ * written before every spec, so the API serves them from the database at once, and a host that keeps the API
+ * waiting, as skohub.io does under load, fails no spec (#2428). A copy that has aged does no harm: the API's refresh
+ * in the background replaces it as soon as the host answers. To refresh the file, fetch every address in it again.
+ */
+const metadataVocabularies = readFileSync(join(__dirname, 'src/fixtures/metadata-vocabularies.json'), 'utf8');
+
+/**
  * Empties what a spec builds: users, workspace groups with all they hold, resource packages and the
- * defaults naming them. Modules, other settings and metadata profiles stay.
+ * defaults naming them. Modules, other settings and metadata profiles stay; the vocabularies of the
+ * test profiles are written where missing ({@link metadataVocabularies}).
  */
 async function resetDatabase(): Promise<null> {
   const client = await connectDatabase();
   try {
+    // A row already stored stays: the API may have refreshed it from its host
+    await client.query(
+      'INSERT INTO "public"."metadata_vocabulary" ' +
+      '("id", "type", "title", "description", "hasTopConcept", "@context") ' +
+      'SELECT "id", "type", "title", "description", "hasTopConcept", "@context" ' +
+      'FROM jsonb_to_recordset($1::jsonb) AS v(' +
+      '"id" VARCHAR, "type" VARCHAR, "title" JSONB, "description" JSONB, "hasTopConcept" JSONB, "@context" JSONB) ' +
+      'ON CONFLICT ("id") DO NOTHING;',
+      [metadataVocabularies]
+    );
     await client.query(
       'TRUNCATE TABLE  "public"."resource_package" RESTART IDENTITY;'
     );
