@@ -104,7 +104,9 @@ describe('UnitLockService', () => {
 
   it('should know whether the open unit is edited only once its locks have come', fakeAsync(() => {
     const locks = new Subject<UnitLockDto[]>();
-    backend.getUnitLocks.mockReturnValue(locks);
+    // the session's lock is asked for again once this tab holds the unit's browser lock
+    const again = new Subject<UnitLockDto[]>();
+    backend.getUnitLocks.mockReturnValueOnce(locks).mockReturnValueOnce(again);
 
     service.openUnit(7).subscribe();
     flushMicrotasks();
@@ -112,7 +114,11 @@ describe('UnitLockService', () => {
     expect(service.locksLoaded()).toBe(false);
     locks.next([lock(7, true)]);
     flushMicrotasks();
+    expect(service.locksLoaded()).toBe(false);
+    again.next([lock(7, true)]);
+    flushMicrotasks();
     expect(service.locksLoaded()).toBe(true);
+    expect(service.editing()).toBe(true);
   }));
 
   // #2385: asked for side by side, the list named the lock the server removed a moment later
@@ -433,6 +439,30 @@ describe('UnitLockService', () => {
 
       grant();
       flushMicrotasks();
+
+      expect(tabLocks.held().has(7)).toBe(false);
+    }));
+
+    // Another tab gives back a lock of the session that no tab holds, under the unit's browser lock (#2414). Given
+    // back between the answer and this tab's lock, the unit opened for editing without the server's lock.
+    it('should open a unit for reading whose lock was given back while this tab took its own', fakeAsync(() => {
+      backend.getUnitLocks.mockReturnValueOnce(of([lock(7, true)])).mockReturnValueOnce(of([]));
+
+      service.openUnit(7).subscribe();
+      flushMicrotasks();
+
+      expect(service.editing()).toBe(false);
+      expect(tabLocks.held().has(7)).toBe(false);
+    }));
+
+    it('should not keep the tab\'s lock of a unit left while its locks are asked for again', fakeAsync(() => {
+      backend.getUnitLocks.mockReturnValueOnce(of([lock(7, true)])).mockReturnValueOnce(new Subject());
+      const opening = service.openUnit(7).subscribe();
+      flushMicrotasks();
+
+      // as the units area leaves a unit for the next
+      opening.unsubscribe();
+      open(8, []);
 
       expect(tabLocks.held().has(7)).toBe(false);
     }));

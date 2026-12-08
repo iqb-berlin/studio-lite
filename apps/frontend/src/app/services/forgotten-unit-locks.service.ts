@@ -43,13 +43,17 @@ export class ForgottenUnitLocksService {
    * again. A lock is given back once two askings in a row, the grace apart, have found that no tab holds it.
    */
   watch(): Observable<unknown> {
-    return defer(() => fromEvent(document, 'visibilitychange').pipe(
-      map(() => document.visibilityState === 'visible'),
-      startWith(document.visibilityState === 'visible'),
-      distinctUntilChanged(),
-      switchMap(visible => (visible ? timer(0, UNIT_LOCKS_POLL_INTERVAL_MS) : EMPTY)),
-      filter(() => (this.appService.authData?.userId || 0) > 0 && TabLockService.canTellTabsApart()),
-      exhaustMap(() => this.giveBackUnheld())
+    return defer(() => merge(
+      // what was found belongs to the login before: a lock of the next one is not to go back at its first finding
+      this.appService.authDataChanged.pipe(tap(() => this.unheldSince.clear())),
+      fromEvent(document, 'visibilitychange').pipe(
+        map(() => document.visibilityState === 'visible'),
+        startWith(document.visibilityState === 'visible'),
+        distinctUntilChanged(),
+        switchMap(visible => (visible ? timer(0, UNIT_LOCKS_POLL_INTERVAL_MS) : EMPTY)),
+        filter(() => (this.appService.authData?.userId || 0) > 0 && TabLockService.canTellTabsApart()),
+        exhaustMap(() => this.giveBackUnheld())
+      )
     ));
   }
 
