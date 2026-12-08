@@ -3,7 +3,7 @@
  * Contains functions for creating, deleting, and managing units
  */
 
-import type { WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
+import type { UnitLockDto, WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
 import { UnitData } from '../testData';
 import { clickIndexTabWorkspace, goToWsMenu } from './navigation';
 import { waitForSuccess } from './common';
@@ -451,21 +451,28 @@ export function holdUnitLockAPI(wsId: string, unitId: string): void {
 }
 
 /**
- * Takes the edit lock of a unit from whoever holds it, as the group admin does in the units table (#2416).
+ * Takes the edit lock of a unit from whoever holds it, as the group admin does in the units table (#2416): reads
+ * the lock from the group's list first, since only the lock taken at the time sent is taken.
  * @param groupName - The group of the unit's workspace
  * @param token - A token of the group's admin
  * @example
  * revokeUnitLockAPI(baseGroup, unitId, adminToken);
  */
 export function revokeUnitLockAPI(groupName: string, unitId: string, token: string): void {
+  const headers = { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` };
   cy.getWsGroupsAPI(token).then(resp => {
     const group = (resp.body as WorkspaceGroupInListDto[]).find(({ name }) => name === groupName);
     expect(group?.id, `group ${groupName}`).to.be.a('number');
-    cy.request({
-      method: 'DELETE',
-      url: `/api/workspace-groups/${group?.id}/unit-locks/${unitId}`,
-      headers: { 'app-version': Cypress.expose('version'), authorization: `bearer ${token}` }
-    }).its('status').should('equal', 200);
+    cy.request({ method: 'GET', url: `/api/workspace-groups/${group?.id}/unit-locks`, headers }).then(locks => {
+      const lock = (locks.body as UnitLockDto[]).find(({ unitId: id }) => String(id) === unitId);
+      expect(lock?.acquiredAt, `lock of unit ${unitId}`).to.be.a('string');
+      cy.request({
+        method: 'DELETE',
+        url: `/api/workspace-groups/${group?.id}/unit-locks/${unitId}`,
+        qs: { acquiredAt: lock?.acquiredAt },
+        headers
+      }).its('status').should('equal', 200);
+    });
   });
 }
 

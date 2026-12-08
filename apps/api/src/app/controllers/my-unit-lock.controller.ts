@@ -5,6 +5,7 @@ import {
   ApiBearerAuth, ApiOkResponse, ApiParam, ApiTags
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
+import { ReviewAccountGuard } from '../guards/review-account.guard';
 import { UnitLockService } from '../services/unit-lock.service';
 import { SessionId } from '../decorators/session-id.decorator';
 import { BackgroundRequest } from '../decorators/background-request.decorator';
@@ -17,6 +18,9 @@ import { BackgroundRequest } from '../decorators/background-request.decorator';
  *
  * Both routes run in the background: the studio asks every minute, and that is no interaction of the
  * person, so it must not keep the session active.
+ *
+ * A review login is refused: it holds no locks, and it names its session itself when it logs in, unchecked,
+ * so with another's session id it would list and give back that session's locks.
  */
 @Controller('my-unit-locks')
 export class MyUnitLockController {
@@ -25,7 +29,7 @@ export class MyUnitLockController {
   /** The units whose locks the session holds. */
   @BackgroundRequest()
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReviewAccountGuard)
   @ApiBearerAuth()
   @ApiOkResponse({ type: [Number], description: 'The ids of the units whose locks the session holds.' })
   @ApiTags('unit lock')
@@ -36,7 +40,7 @@ export class MyUnitLockController {
   /** Gives the session's lock of the unit back. Does nothing when the session holds none. */
   @BackgroundRequest()
   @Delete(':unit_id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReviewAccountGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'unit_id', type: Number })
   @ApiOkResponse({ description: 'The session holds no lock of the unit any more.' })

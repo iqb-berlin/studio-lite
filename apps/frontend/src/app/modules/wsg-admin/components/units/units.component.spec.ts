@@ -51,7 +51,7 @@ describe('UnitsComponent', () => {
       getAllUnitsForGroup: jest.fn().mockReturnValue(of([])),
       deleteWorkspaceUnit: jest.fn().mockReturnValue(of(true)),
       getUnitLocksForGroup: jest.fn().mockReturnValue(of([])),
-      revokeUnitLock: jest.fn().mockReturnValue(of(true))
+      revokeUnitLock: jest.fn().mockReturnValue(of('revoked'))
     };
     mockWsgAdminService = {
       selectedWorkspaceGroupId: new BehaviorSubject<number>(1)
@@ -205,21 +205,36 @@ describe('UnitsComponent', () => {
         .toEqual([3, 2, 1, 4]);
     });
 
-    it('should take the unit once asked, and show who edits what anew', () => {
+    const holder = { name: 'Muster, Erika', since: '08.12.2026 09:00' };
+    const acquiredAt = new Date('2026-12-08T08:00:00.123Z');
+
+    it('should take the lock the dialog named once asked, and show who edits what anew', () => {
       mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
 
-      component.openRevokeDialog(units[0], { name: 'Muster, Erika', since: '08.12.2026 09:00' });
+      component.openRevokeDialog(units[0], holder, acquiredAt);
 
-      expect(mockBackendService.revokeUnitLock).toHaveBeenCalledWith(1, 1);
+      expect(mockBackendService.revokeUnitLock).toHaveBeenCalledWith(1, 1, acquiredAt);
       expect(mockBackendService.getUnitLocksForGroup).toHaveBeenCalledWith(1);
       expect(mockSnackBar.open).toHaveBeenCalledWith('wsg-admin.unit-lock-revoked', '', { duration: 3000 });
+    });
+
+    // given back or taken by another session since the table was loaded (#2416)
+    it('should show who edits the unit now, and say so, when the lock named is gone', () => {
+      mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      mockBackendService.revokeUnitLock.mockReturnValue(of('changed'));
+
+      component.openRevokeDialog(units[0], holder, acquiredAt);
+
+      expect(mockBackendService.getUnitLocksForGroup).toHaveBeenCalledWith(1);
+      expect(mockSnackBar.open).toHaveBeenCalledWith('wsg-admin.unit-lock-changed', '', { duration: 5000 });
+      expect(mockSnackBar.open).not.toHaveBeenCalledWith('wsg-admin.unit-lock-revoked', '', { duration: 3000 });
     });
 
     // Esc, a click beside the dialog and navigation close it with undefined (#1844)
     it.each([false, undefined])('should not take the unit when its confirmation closes with %s', result => {
       mockDialog.open.mockReturnValue({ afterClosed: () => of(result) });
 
-      component.openRevokeDialog(units[0], { name: 'Muster, Erika', since: '08.12.2026 09:00' });
+      component.openRevokeDialog(units[0], holder, acquiredAt);
 
       expect(mockBackendService.revokeUnitLock).not.toHaveBeenCalled();
     });

@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import { AuthService } from '../services/auth.service';
 import { WorkspaceUserService } from '../services/workspace-user.service';
+import { unitIdOf } from '../utils/unit-ids';
 
 /**
  * Reading a workspace group (`GET workspace-groups/:workspace_group_id`): its settings, which a member
@@ -24,7 +25,8 @@ export class WorkspaceGroupAccessGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
     const userId = Number(req.user?.id) || 0;
-    const workspaceGroupId = Number(req.params.workspace_group_id) || 0;
+    // read as the route reads it (#2431)
+    const workspaceGroupId = unitIdOf(req.params.workspace_group_id);
     if (userId && workspaceGroupId) {
       if (await this.authService.isWorkspaceGroupAdmin(userId, workspaceGroupId)) return true;
       if (await this.workspaceUserService.hasAccessToWorkspaceGroup(userId, workspaceGroupId)) return true;

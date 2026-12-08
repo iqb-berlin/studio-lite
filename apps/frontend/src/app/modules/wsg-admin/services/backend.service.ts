@@ -1,7 +1,9 @@
 import { Injectable, Inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {
+  HttpClient, HttpContext, HttpErrorResponse, HttpParams, HttpStatusCode
+} from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import {
   UserFullDto,
   UserInListDto,
@@ -15,6 +17,10 @@ import {
   WorkspaceReportDto
 } from '@studio-lite-lib/api-dto';
 import { succeeded } from '../../../utils/succeeded.utils';
+import { ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
+
+/** How taking a unit from whoever edits it ended: `changed` when the lock shown is gone (#2416). */
+export type UnitLockRevocation = 'revoked' | 'changed' | 'failed';
 
 /**
  * Every call the group administration makes: the workspaces of a group, who works in them and at
@@ -61,11 +67,22 @@ export class BackendService {
       );
   }
 
-  /** Takes the unit from whoever edits it (#2416). */
-  revokeUnitLock(groupId: number, unitId: number): Observable<boolean> {
+  /**
+   * Takes the unit from whoever edits it (#2416): only the lock taken at `acquiredAt`, the one the table shows.
+   * Given back or taken by another session since, it is gone, and the 409 for it is the caller's to show.
+   */
+  revokeUnitLock(groupId: number, unitId: number, acquiredAt: Date): Observable<UnitLockRevocation> {
     return this.http
-      .delete(`${this.serverUrl}workspace-groups/${groupId}/unit-locks/${unitId}`)
-      .pipe(succeeded());
+      .delete(`${this.serverUrl}workspace-groups/${groupId}/unit-locks/${unitId}`, {
+        params: new HttpParams().set('acquiredAt', new Date(acquiredAt).toISOString()),
+        context: new HttpContext().set(ERRORS_SHOWN_BY_CALLER, [HttpStatusCode.Conflict])
+      })
+      .pipe(
+        map((): UnitLockRevocation => 'revoked'),
+        catchError((error: HttpErrorResponse) => of<UnitLockRevocation>(
+          error.status === HttpStatusCode.Conflict ? 'changed' : 'failed'
+        ))
+      );
   }
 
   deleteWorkspaceUnit(workspaceId: number, unitId: number): Observable<boolean> {

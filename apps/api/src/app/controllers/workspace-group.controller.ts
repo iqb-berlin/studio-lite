@@ -1,16 +1,18 @@
 import {
   Body,
-  Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards
+  Controller, Delete, Get, Param, ParseDatePipe, ParseIntPipe, Patch, Post, Query, UseGuards
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse
@@ -162,17 +164,25 @@ export class WorkspaceGroupController {
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_group_id', type: Number })
   @ApiParam({ name: 'unit_id', type: Number })
+  @ApiQuery({
+    name: 'acquiredAt',
+    type: String,
+    description: 'When the lock to take was taken, as the list of the locks names it.'
+  })
   @ApiOkResponse({
-    description: 'The edit lock of the unit is taken from whichever session held it; nothing for a unit ' +
+    description: 'The edit lock of the unit taken at acquiredAt is taken from its holder; nothing for a unit ' +
       'outside the workspace-group (#2416).'
   })
+  @ApiBadRequestResponse({ description: 'acquiredAt is missing or no date.' })
   @ApiForbiddenResponse({ description: 'No privileges in the workspace-group.' })
+  @ApiConflictResponse({ description: 'The unit has no lock taken at acquiredAt: it was given back or taken since.' })
   @ApiTags('workspace-group')
   async revokeUnitLock(
     @WorkspaceGroupId() id: number,
-    @Param('unit_id', ParseIntPipe) unitId: number
+    @Param('unit_id', ParseIntPipe) unitId: number,
+    @Query('acquiredAt', ParseDatePipe) acquiredAt: Date
   ): Promise<void> {
-    await this.unitLockService.revoke(id, unitId);
+    await this.unitLockService.revoke(id, unitId, acquiredAt);
   }
 
   @Get('admins')

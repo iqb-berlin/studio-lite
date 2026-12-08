@@ -5,6 +5,7 @@ import { Reflector } from '@nestjs/core';
 import { AuthService } from '../services/auth.service';
 import { WorkspaceService } from '../services/workspace.service';
 import { ANY_WORKSPACE_GROUP_ADMIN_KEY } from '../decorators/any-workspace-group-admin.decorator';
+import { unitIdOf } from '../utils/unit-ids';
 
 /**
  * Guards the group-admin area: the requesting user has to administer the workspace group the route
@@ -54,8 +55,9 @@ export class IsWorkspaceGroupAdminGuard implements CanActivate {
   }
 
   /**
-   * The group the route is about, undefined when it names none, and 0 for a `workspace_id` that
-   * belongs to no workspace. That one used to be answered with a 404 by
+   * The group the route is about, undefined when it names none, and 0 for a `workspace_group_id` not spelled
+   * like an id, read as {@link WorkspaceGroupId} reads it (#2431), or for a `workspace_id` that belongs to no
+   * workspace. That one used to be answered with a 404 by
    * {@link WorkspaceService.findOne}, and a foreign one with 403, which told anyone which ids exist
    * (#2023, as #1930 for {@link AccessLevelOrGroupAdminGuard}).
    */
@@ -65,7 +67,7 @@ export class IsWorkspaceGroupAdminGuard implements CanActivate {
       const [groupId] = await this.workspaceService.findGroupIdsOfWorkspaces([Number(params.workspace_id)]);
       return groupId || 0;
     }
-    if (params.workspace_group_id) return Number(params.workspace_group_id);
+    if (params.workspace_group_id) return unitIdOf(params.workspace_group_id);
     return undefined;
   }
 }

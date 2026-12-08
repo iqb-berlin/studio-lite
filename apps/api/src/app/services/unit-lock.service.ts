@@ -1,5 +1,5 @@
 import {
-  HttpException, Injectable, NotFoundException, UnauthorizedException
+  ConflictException, HttpException, Injectable, NotFoundException, UnauthorizedException
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -186,13 +186,16 @@ export class UnitLockService {
   }
 
   /**
-   * Takes the lock of the unit from whichever session holds it (#2416): the group admin's way to free a unit
-   * whose holder does not give it back. Only for a unit in a workspace of the group; for any other this does
-   * nothing, as {@link release} does for a lock of another session.
+   * Takes the lock of the unit from its holder (#2416): the group admin's way to free a unit whose holder does
+   * not give it back. `acquiredAt` names the lock the admin was shown, when it was taken. Has the unit been
+   * given back or taken by another session since, there is no such lock: it would be someone else's, so it
+   * stays, and the admin is told with a 409. Only for a unit in a workspace of the group; for any other this
+   * does nothing, as {@link release} does for a lock of another session.
    */
-  async revoke(groupId: number, unitId: number): Promise<void> {
+  async revoke(groupId: number, unitId: number, acquiredAt: Date): Promise<void> {
     if (!(await this.unitsRepository.exists({ where: { id: unitId, workspace: { groupId } } }))) return;
-    await this.unitLockRepository.delete({ unitId });
+    const { affected } = await this.unitLockRepository.delete({ unitId, acquiredAt });
+    if (!affected) throw new ConflictException(`Unit ${unitId} has no lock taken at ${acquiredAt.toISOString()}`);
   }
 
   /**
