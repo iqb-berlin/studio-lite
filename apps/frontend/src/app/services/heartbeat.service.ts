@@ -1,5 +1,5 @@
 import {
-  Injectable, NgZone, OnDestroy, inject
+  Injectable, NgZone, OnDestroy, inject, signal
 } from '@angular/core';
 import {
   of, BehaviorSubject, timer, Subject, asapScheduler, merge, fromEvent
@@ -47,6 +47,8 @@ export class HeartbeatService implements OnDestroy {
   private readonly languageService = inject(LanguageService);
 
   private readonly lastActivityPulse$ = new BehaviorSubject<number>(Date.now());
+  // input in this tab only: a pulse from another tab of the browser does not count here
+  private readonly lastTabInput = signal(Date.now());
   private readonly activitySync$ = new Subject<void>();
   private readonly ngUnsubscribe = new Subject<void>();
   private readonly STORAGE_KEY = 'st_activity_pulse';
@@ -57,6 +59,17 @@ export class HeartbeatService implements OnDestroy {
     map(lastPulse => this.calculateActivityStatus(lastPulse)),
     distinctUntilChanged((prev, curr) => prev.activePercentage === curr.activePercentage &&
       prev.passivePercentage === curr.passivePercentage),
+    shareReplay(1)
+  );
+
+  /**
+   * Whether this tab has had no input for the active threshold, whatever the other tabs of the browser
+   * did. They share the session, but a unit is edited in one tab: its lock is to end when nobody works
+   * there, even while the session goes on in another tab (#2414).
+   */
+  readonly tabPassive$ = timer(0, UI_BAR_REFRESH_INTERVAL_MS).pipe(
+    map(() => this.getNow() - this.lastTabInput() >= this.activityThresholdMs),
+    distinctUntilChanged(),
     shareReplay(1)
   );
 
@@ -97,6 +110,7 @@ export class HeartbeatService implements OnDestroy {
   refreshActivityPulse(): void {
     const now = this.getNow();
     this.lastActivityPulse$.next(now);
+    this.lastTabInput.set(now);
     localStorage.setItem(this.STORAGE_KEY, now.toString());
   }
 

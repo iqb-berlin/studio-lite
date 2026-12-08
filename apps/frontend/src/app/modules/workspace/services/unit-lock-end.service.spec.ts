@@ -17,7 +17,7 @@ describe('UnitLockEndService', () => {
   const holder: UnitLockDto = {
     unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
-  let activityStatus: Subject<{ activePercentage: number; passivePercentage: number }>;
+  let tabPassive: Subject<boolean>;
   let refusals: Subject<UnitLockRefusal>;
   let unitLock: { editing: WritableSignal<boolean>; release: jest.Mock; noteRefused: jest.Mock };
   let workspaceService: { selectedUnit$: BehaviorSubject<number>; saveUnitData: jest.Mock; showUnitAnew: jest.Mock };
@@ -26,11 +26,11 @@ describe('UnitLockEndService', () => {
   let dialog: { open: jest.Mock };
   let watching: Subscription;
 
-  const turnPassive = () => activityStatus.next({ activePercentage: 0, passivePercentage: 100 });
-  const turnActive = () => activityStatus.next({ activePercentage: 100, passivePercentage: 100 });
+  const turnPassive = () => tabPassive.next(true);
+  const turnActive = () => tabPassive.next(false);
 
   beforeEach(() => {
-    activityStatus = new Subject();
+    tabPassive = new Subject();
     refusals = new Subject();
     unitLock = { editing: signal(true), release: jest.fn(() => of(true)), noteRefused: jest.fn() };
     workspaceService = {
@@ -44,7 +44,7 @@ describe('UnitLockEndService', () => {
     dialog = { open: jest.fn(() => ({ afterClosed: () => dialogClosed.pipe(take(1)) })) };
     TestBed.configureTestingModule({
       providers: [
-        { provide: HeartbeatService, useValue: { activityStatus$: activityStatus } },
+        { provide: HeartbeatService, useValue: { tabPassive$: tabPassive } },
         { provide: WorkspaceBackendService, useValue: { lockRefusals$: refusals } },
         { provide: UnitLockService, useValue: unitLock },
         { provide: WorkspaceService, useValue: workspaceService },
@@ -62,7 +62,8 @@ describe('UnitLockEndService', () => {
     return config.data;
   });
 
-  describe('when the session turns passive while the open unit is edited', () => {
+  // Measured in the tab that edits: another tab in use keeps the session, not the editing here (#2414).
+  describe('when the tab has had no input for 30 minutes while the open unit is edited', () => {
     it('should give the lock back, show the unit for reading and say so', () => {
       turnPassive();
 
@@ -105,7 +106,7 @@ describe('UnitLockEndService', () => {
       expect(dialog.open).not.toHaveBeenCalled();
     });
 
-    it('should end the editing once for each time the session turns passive', () => {
+    it('should end the editing once for each time the tab turns passive', () => {
       turnPassive();
       dialogClosed.next(true);
       turnPassive();
@@ -116,7 +117,7 @@ describe('UnitLockEndService', () => {
     });
   });
 
-  it('should leave a unit that is only read as it is when the session turns passive', () => {
+  it('should leave a unit that is only read as it is when the tab turns passive', () => {
     unitLock.editing.set(false);
 
     turnPassive();

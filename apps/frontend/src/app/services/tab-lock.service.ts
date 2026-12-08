@@ -41,6 +41,29 @@ export class TabLockService {
     giveBack();
   }
 
+  /** Whether the browser offers its locks here, so that a tab can tell which units the others edit. */
+  static canTellTabsApart(): boolean {
+    return !!TabLockService.lockManager();
+  }
+
+  /**
+   * Runs the work while holding the lock of the unit, if no tab holds it, and answers with what the work
+   * answers; with null, without running it, if a tab holds it or the browser has no locks. Meant for giving
+   * back a lock that no tab holds (#2414): a tab that opens the unit meanwhile is told that another tab
+   * edits it, and does not take the lock on the server just before it is given back.
+   */
+  whileUnheld<T>(unitId: number, work: () => Promise<T>): Promise<T | null> {
+    const locks = TabLockService.lockManager();
+    if (!locks || this.giveBacks.has(unitId)) return Promise.resolve(null);
+    return new Promise<T | null>(answer => {
+      let result: T | null = null;
+      // the browser holds the lock until the work is done, and the answer comes once it is given back
+      locks.request(TabLockService.lockName(unitId), { ifAvailable: true }, lock => (
+        lock ? work().then(done => { result = done; }) : undefined
+      )).then(() => answer(result), () => answer(null));
+    });
+  }
+
   /**
    * Which of the units another tab holds. If the browser's answer fails, all of them: a lock given back by
    * mistake would keep the tab that edits the unit from saving it, while one kept by mistake is only

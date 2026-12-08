@@ -4,7 +4,7 @@ import {
   from, merge, Observable, of
 } from 'rxjs';
 import {
-  distinctUntilChanged, exhaustMap, filter, map, switchMap, tap
+  distinctUntilChanged, exhaustMap, filter, switchMap, tap
 } from 'rxjs/operators';
 import { HeartbeatService } from '../../../services/heartbeat.service';
 import { UnitLockRefusal, WorkspaceBackendService } from './workspace-backend.service';
@@ -19,9 +19,10 @@ import {
 /**
  * Ends the editing of a unit that the user did not end (#2386).
  *
- * - When the session turns passive -- 30 minutes without input, after which another session may take the
- *   lock --, the open unit is saved if anything is unsaved, its lock is given back and it is shown for
- *   reading. Until another session has taken it, the lock still counts, so saving works.
+ * - When the tab turns passive -- 30 minutes without input in this tab --, the open unit is saved if
+ *   anything is unsaved, its lock is given back and it is shown for reading. Measured in the tab, not in
+ *   the session: work in another tab keeps the session, and with it the lock, but nobody edits here
+ *   (#2414). Until another session has taken the lock, it still counts, so saving works.
  * - When the server refuses a change because this session does not hold the lock -- another session took
  *   it while the computer slept, say --, nothing can be saved any more. A dialog names who edits the unit
  *   now, and the unit is shown as it is stored.
@@ -45,8 +46,7 @@ export class UnitLockEndService {
   }
 
   private passiveEditing(): Observable<unknown> {
-    return this.heartbeatService.activityStatus$.pipe(
-      map(status => status.activePercentage === 0),
+    return this.heartbeatService.tabPassive$.pipe(
       distinctUntilChanged(),
       filter(passive => passive && this.unitLock.editing()),
       exhaustMap(() => this.endEditing(this.workspaceService.selectedUnit$.getValue()))

@@ -9,7 +9,7 @@ import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-co
 import { UnitLockService } from './unit-lock.service';
 import { WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
-import { TabLockService } from './tab-lock.service';
+import { TabLockService } from '../../../services/tab-lock.service';
 
 /** The browser lock of this tab, and the units other tabs of the browser edit (#2408). */
 class FakeTabLocks {
