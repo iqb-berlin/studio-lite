@@ -1,6 +1,6 @@
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
-import { of } from 'rxjs';
+import { delay, of } from 'rxjs';
 import { UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { ForgottenUnitLocksService } from './forgotten-unit-locks.service';
 import { AppService } from './app.service';
@@ -48,14 +48,16 @@ describe('ForgottenUnitLocksService', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  // a tab that is reloaded takes its locks again within that minute
-  it('should give back a lock none of the tabs has held for a minute, not when it is first found', fakeAsync(() => {
+  // A tab that is reloaded takes its locks again within that minute. The answer to the first asking may come
+  // later than the one to the second: the second finding gives the lock back all the same (#2414).
+  it('should give back a lock no tab held at two askings in a row, not when it is first found', fakeAsync(() => {
+    backend.getOwnUnitLocks.mockReturnValueOnce(of([7]).pipe(delay(200)));
     const watching = watch();
-    tick();
+    tick(200);
     expect(backend.getOwnUnitLocks).toHaveBeenCalledTimes(1);
     expect(backend.releaseOwnUnitLock).not.toHaveBeenCalled();
 
-    nextMinute();
+    tick(UNIT_LOCKS_POLL_INTERVAL_MS - 200);
     expect(backend.releaseOwnUnitLock).toHaveBeenCalledWith(7);
     watching.unsubscribe();
   }));

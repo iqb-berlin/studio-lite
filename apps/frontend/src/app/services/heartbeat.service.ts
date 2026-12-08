@@ -47,9 +47,8 @@ export class HeartbeatService implements OnDestroy {
   private readonly languageService = inject(LanguageService);
 
   private readonly lastActivityPulse$ = new BehaviorSubject<number>(Date.now());
-  // input in this tab only: a pulse from another tab of the browser does not count here. In the server's time,
-  // which tabPassive$ compares it with, so the constructor sets its start
-  private readonly lastTabInput = signal(0);
+  // input in this tab only: a pulse from another tab of the browser does not count here
+  private readonly lastTabInput = signal(Date.now());
   private readonly activitySync$ = new Subject<void>();
   private readonly ngUnsubscribe = new Subject<void>();
   private readonly STORAGE_KEY = 'st_activity_pulse';
@@ -124,8 +123,6 @@ export class HeartbeatService implements OnDestroy {
     private appService: AppService,
     private backendService: BackendService
   ) {
-    this.lastTabInput.set(this.getNow());
-
     // Listen for activity in other tabs
     window.addEventListener('storage', event => {
       if (event.key === this.STORAGE_KEY && event.newValue) {

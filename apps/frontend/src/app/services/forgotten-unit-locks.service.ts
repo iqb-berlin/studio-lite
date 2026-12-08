@@ -10,8 +10,13 @@ import { AppService } from './app.service';
 import { BackendService } from './backend.service';
 import { TabLockService } from './tab-lock.service';
 
-/** How long none of the tabs must have held a lock before it is given back: a reloaded tab takes it again. */
-export const FORGOTTEN_UNIT_LOCK_GRACE_MS = 60 * 1000;
+/**
+ * How long none of the tabs must have held a lock before it is given back: a reloaded tab takes it again within
+ * seconds. Less than the minute between two askings, so that the second finding gives it back: measured when the
+ * answers come, the second can come a few milliseconds sooner after the first, and a whole minute would then wait
+ * another round (#2414).
+ */
+export const FORGOTTEN_UNIT_LOCK_GRACE_MS = 50 * 1000;
 
 /**
  * Gives back the session's edit locks that none of its tabs holds (#2414). A tab gives its lock back when
@@ -35,7 +40,7 @@ export class ForgottenUnitLocksService {
 
   /**
    * Asks every minute while someone is logged in and the tab is visible, and at once when it is shown
-   * again. A lock is given back once none of the tabs has held it for a minute.
+   * again. A lock is given back once two askings in a row, the grace apart, have found that no tab holds it.
    */
   watch(): Observable<unknown> {
     return defer(() => fromEvent(document, 'visibilitychange').pipe(
