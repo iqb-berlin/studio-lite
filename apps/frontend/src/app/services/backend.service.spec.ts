@@ -185,24 +185,69 @@ describe('BackendService', () => {
       const authReq = httpMock.expectOne(`${serverUrl}auth-data`);
       authReq.error(new ProgressEvent('error'));
 
-      const logoutReq = httpMock.expectOne(`${serverUrl}logout`);
+      const logoutReq = httpMock.expectOne(`${serverUrl}logout-silent`);
       expect(logoutReq.request.body).toEqual({ refreshToken: 'test-refresh' });
       logoutReq.flush({});
     });
 
-    it('should not log out a second time when the interceptor ended the session already', done => {
+    // The stored pair may be another tab's by now, logged in meanwhile: ending the session with it
+    // would log that tab out, and dropping it would do the same for every tab
+    it('should end only its own session when another tab has logged in meanwhile', done => {
+      const tokenFor = (sid: string): string => `header.${btoa(JSON.stringify({ sid }))}.signature`;
+      const otherTabToken = tokenFor('3f9b1c2e-8a4d-4e6f-b1c2-d3e4f5a6b7c8');
       service.login('testUser', 'password', false).subscribe(result => {
         expect(result).toBe(false);
+        expect(localStorage.getItem('id_token')).toBe(otherTabToken);
+        expect(localStorage.getItem('refresh_token')).toBe('other-tab-refresh');
         done();
       });
 
-      httpMock.expectOne(`${serverUrl}login`).flush({ accessToken: 'test-token', refreshToken: 'test-refresh' });
-      // As the interceptor does when the token of a 401 cannot be refreshed
-      localStorage.removeItem('id_token');
-      localStorage.removeItem('refresh_token');
-      httpMock.expectOne(`${serverUrl}auth-data`).flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+      httpMock.expectOne(`${serverUrl}login`)
+        .flush({ accessToken: tokenFor('9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'), refreshToken: 'test-refresh' });
+      localStorage.setItem('id_token', otherTabToken);
+      localStorage.setItem('refresh_token', 'other-tab-refresh');
+      httpMock.expectOne(`${serverUrl}auth-data`).error(new ProgressEvent('error'));
 
       httpMock.expectNone(`${serverUrl}logout`);
+      expect(httpMock.expectOne(`${serverUrl}logout-silent`).request.body).toEqual({ refreshToken: 'test-refresh' });
+    });
+
+    // A login with a token stored continues its session, which other tabs may be working in
+    it('should leave a session alone that the login only continued', done => {
+      const tokenFor = (sid: string): string => `header.${btoa(JSON.stringify({ sid }))}.signature`;
+      const sessionToken = tokenFor('9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d');
+      localStorage.setItem('id_token', sessionToken);
+      localStorage.setItem('refresh_token', 'other-tab-refresh');
+      service.login('testUser', 'password', false).subscribe(result => {
+        expect(result).toBe(false);
+        expect(localStorage.getItem('id_token')).toBe(sessionToken);
+        expect(localStorage.getItem('refresh_token')).toBe('test-refresh');
+        done();
+      });
+
+      httpMock.expectOne(`${serverUrl}login`).flush({ accessToken: sessionToken, refreshToken: 'test-refresh' });
+      httpMock.expectOne(`${serverUrl}auth-data`).error(new ProgressEvent('error'));
+
+      httpMock.expectNone(`${serverUrl}logout-silent`);
+      httpMock.expectNone(`${serverUrl}logout`);
+    });
+
+    // The interceptor may have exchanged the pair for the repeated read, and failed with it: the
+    // pair it stored is of the same session, and the exchanged token still names it
+    it('should drop a pair of its own session that the interceptor stored', done => {
+      const tokenFor = (sid: string): string => `header.${btoa(JSON.stringify({ sid }))}.signature`;
+      const sessionToken = tokenFor('9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d');
+      service.login('testUser', 'password', false).subscribe(() => {
+        expect(localStorage.getItem('id_token')).toBeNull();
+        expect(localStorage.getItem('refresh_token')).toBeNull();
+        done();
+      });
+
+      httpMock.expectOne(`${serverUrl}login`).flush({ accessToken: sessionToken, refreshToken: 'test-refresh' });
+      localStorage.setItem('refresh_token', 'exchanged-refresh');
+      httpMock.expectOne(`${serverUrl}auth-data`).error(new ProgressEvent('error'));
+
+      expect(httpMock.expectOne(`${serverUrl}logout-silent`).request.body).toEqual({ refreshToken: 'test-refresh' });
     });
 
     // The gateway in front (iqb-gate) refused it, and its library has said why: the login page
@@ -237,7 +282,7 @@ describe('BackendService', () => {
         httpMock.expectOne(`${serverUrl}auth-data`)
           .flush({ code: 'human-verification-required' }, { status: 428, statusText: 'Precondition Required' });
         // The gateway lets the logout through: it is no read and no save of a person
-        httpMock.expectOne(`${serverUrl}logout`).flush({});
+        httpMock.expectOne(`${serverUrl}logout-silent`).flush({});
       });
 
       it('should still answer false for a 403 of the studio itself', done => {

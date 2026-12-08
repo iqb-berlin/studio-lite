@@ -88,14 +88,22 @@ export class LoginComponent implements OnInit, OnDestroy {
         this.loginForm.get('name')?.value, this.loginForm.get('pw')?.value, initLoginMode
       // Not given up with the page (no takeUntil): its answer holds tokens and a session on the
       // server, which have to arrive to be kept or cleaned up (#1617). A page left meanwhile only
-      // skips its own part.
+      // skips its own part, and shows errors again once the answer is in.
       ).subscribe({
         next: async ok => {
-          if (!this.destroyed()) await this.validLoginCheck(ok, initLoginMode);
+          if (this.destroyed()) {
+            this.appService.errorMessagesDisabled = false;
+          } else {
+            await this.validLoginCheck(ok, initLoginMode);
+          }
         },
         // Only the gateway's refusal comes as an error, and its library has said why already
         error: () => {
-          if (!this.destroyed()) this.endLoginAttempt();
+          if (this.destroyed()) {
+            this.appService.errorMessagesDisabled = false;
+          } else {
+            this.endLoginAttempt();
+          }
         }
       });
     }
@@ -130,8 +138,13 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     // A login still waiting for its answer, as behind the gateway's challenge, goes on without the
-    // page: what the page switched on for it would otherwise stay on
-    if (this.isSubmitting) this.endLoginAttempt();
+    // page: its loading indicator would otherwise stay on. Error messages stay held back until the
+    // answer is in -- the interceptor reports a failed login before the answer reaches this class,
+    // and on the page open by then that report would stand without a login form to explain it.
+    if (this.isSubmitting) {
+      this.isSubmitting = false;
+      this.appService.dataLoading = false;
+    }
     this.destroyed.set(true);
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();

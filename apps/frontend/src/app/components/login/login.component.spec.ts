@@ -275,14 +275,19 @@ describe('LoginComponent', () => {
       expect(answer.observed).toBe(true);
     });
 
-    it('should switch off what the attempt switched on', () => {
+    it('should switch off its loading indicator', () => {
       expect(appService.dataLoading).toBe(false);
-      expect(appService.errorMessagesDisabled).toBe(false);
+    });
+
+    // The interceptor reports a failed login before its answer arrives here: switched on again with
+    // the page, a wrong password would be reported on the page open by then
+    it('should hold error messages back until the answer is in', () => {
+      expect(appService.errorMessagesDisabled).toBe(true);
     });
 
     it('should not take the person away from the page open by then when the login succeeds', fakeAsync(() => {
       const router = TestBed.inject(Router);
-      jest.spyOn(router, 'navigate');
+      jest.spyOn(router, 'navigateByUrl');
       component.redirectTo = '/a/1';
       // The page the person went to loads something of its own
       appService.dataLoading = true;
@@ -290,20 +295,20 @@ describe('LoginComponent', () => {
       answer.next(true);
       flush();
 
-      expect(router.navigate).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
       expect(appService.dataLoading).toBe(true);
+      expect(appService.errorMessagesDisabled).toBe(false);
     }));
 
     it('should say nothing on the page open by then when the login fails', fakeAsync(() => {
       const snackBar = TestBed.inject(MatSnackBar);
       jest.spyOn(snackBar, 'open');
-      appService.errorMessagesDisabled = true;
 
       answer.next(false);
       flush();
 
       expect(snackBar.open).not.toHaveBeenCalled();
-      expect(appService.errorMessagesDisabled).toBe(true);
+      expect(appService.errorMessagesDisabled).toBe(false);
     }));
 
     it('should leave the page open by then alone when the gateway refuses the login', () => {
@@ -312,6 +317,7 @@ describe('LoginComponent', () => {
       answer.error(new HttpErrorResponse({ status: 428, error: { code: 'human-verification-required' } }));
 
       expect(appService.dataLoading).toBe(true);
+      expect(appService.errorMessagesDisabled).toBe(false);
     });
   });
 

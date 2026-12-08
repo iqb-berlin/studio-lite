@@ -88,11 +88,7 @@ export class BackendService {
                   return true;
                 }),
                 catchError(error => {
-                  // Not logged in after all: the tokens of a login reported as failed would
-                  // still log the next page load in, and the session the login opened on the
-                  // server would live out its time without a client that could end it. Unless the
-                  // interceptor ended it already, when the token could not be refreshed for it
-                  if (localStorage.getItem('refresh_token')) this.logout();
+                  this.endFailedLogin(sessionId, accessToken, refreshToken);
                   return BackendService.loginFailure(error);
                 })
               );
@@ -100,6 +96,30 @@ export class BackendService {
           return of(false);
         })
       );
+  }
+
+  /**
+   * Not logged in after all: the tokens of a login reported as failed would still log the next page
+   * load in, and the session the login opened on the server would live out its time without a
+   * client that could end it. It is ended with the login's own refresh token, which names its
+   * session even once the interceptor has exchanged it -- not with the stored one, as logout()
+   * would: another tab may have logged in meanwhile, and its session is not this login's to end.
+   * For the same reason the stored pair is dropped only while it still belongs to this login. A
+   * session the login only continued is left alone: it is the one the other tabs work in.
+   */
+  private endFailedLogin(continuedSessionId: string | undefined, accessToken: string, refreshToken: string): void {
+    const sessionId = BackendService.getSessionIdFromToken(accessToken);
+    if (sessionId !== undefined && sessionId === continuedSessionId) return;
+    const storedIsThisLogins = localStorage.getItem('refresh_token') === refreshToken ||
+      (sessionId !== undefined && BackendService.getSessionIdFromToken() === sessionId);
+    if (storedIsThisLogins) {
+      localStorage.removeItem('id_token');
+      localStorage.removeItem('refresh_token');
+      this.appService.authData = AppService.defaultAuthData;
+    }
+    this.http
+      .post(`${this.serverUrl}logout-silent`, { refreshToken }, { context: logoutContext() })
+      .subscribe();
   }
 
   private static loginFailure(error: unknown): Observable<boolean> {
