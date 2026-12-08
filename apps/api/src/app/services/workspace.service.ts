@@ -34,6 +34,7 @@ import { GroupAdminUnprocessableWorkspaceException } from '../exceptions/group-a
 import { assertFitsColumn } from '../utils/column-length';
 import { eachWithLimit } from '../utils/each-with-limit';
 import { keepRichNoteTagLabelsInWorkspaces } from '../utils/rich-note-tag-labels';
+import { assertAccessLevels } from '../utils/access-level';
 import { SettingService } from './setting.service';
 import { removeLocksWithoutWriteAccess } from '../utils/locks-without-write-access';
 
@@ -116,6 +117,7 @@ export class WorkspaceService {
     workspaces: UserWorkspaceAccessDto[]
   ) {
     this.logger.log(`Set workspace for userId: ${userId}.`);
+    assertAccessLevels(workspaces);
     // Nothing validates the body: an id sent as a string would never equal a stored one, and what the
     // user has seen would be forgotten in the workspaces they keep
     const workspaceIds = workspaces.map(workspace => Number(workspace.id));

@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 import {
   CodingReportDto, CreateWorkspaceDto, UsersWorkspaceInListDto,
-  WorkspaceSettingsDto, RenameGroupNameDto, UnitRichNoteTagDto
+  WorkspaceSettingsDto, RenameGroupNameDto, UnitRichNoteTagDto, UserWorkspaceAccessDto
 } from '@studio-lite-lib/api-dto';
 // `unstable_mockModule` is missing from the global `jest` object's type (see users.service.spec.ts).
 import { jest as jestEsm } from '@jest/globals';
@@ -179,6 +179,19 @@ describe('WorkspaceService', () => {
       expect(workspaceIds).toEqual([1, 4, 5]);
       expect((removeLocksWithoutWriteAccess as jest.Mock).mock.invocationCallOrder[0])
         .toBeGreaterThan((workspaceUsersRepository.save as jest.Mock).mock.invocationCallOrder[0]);
+    });
+
+    // Stored as it came, a level off the ladder opened the workspace with a level nobody knows, and null
+    // locked its user out (#2380). Refused before the delete, the user keeps the access they had.
+    it('should refuse a level off the ladder and keep the access the user had', async () => {
+      // as it arrives: the type holds nothing back at runtime
+      const body: UserWorkspaceAccessDto[] =
+        JSON.parse('[{ "id": 1, "accessLevel": 2 }, { "id": 4, "accessLevel": 99 }]');
+
+      await expect(service.setWorkspacesByUser(7, 2, body)).rejects.toThrow(BadRequestException);
+
+      expect(workspaceUserService.deleteAllByWorkspaceGroup).not.toHaveBeenCalled();
+      expect(workspaceUsersRepository.save).not.toHaveBeenCalled();
     });
   });
 

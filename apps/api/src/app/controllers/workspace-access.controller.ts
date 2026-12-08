@@ -2,8 +2,8 @@ import {
   Body, Controller, Get, Patch, UseFilters, UseGuards
 } from '@nestjs/common';
 import {
-  ApiBearerAuth, ApiForbiddenResponse, ApiInternalServerErrorResponse, ApiNotFoundResponse, ApiOkResponse,
-  ApiParam, ApiTags
+  ApiBadRequestResponse, ApiBearerAuth, ApiForbiddenResponse, ApiInternalServerErrorResponse, ApiNotFoundResponse,
+  ApiOkResponse, ApiParam, ApiTags
 } from '@nestjs/swagger';
 import { UserWorkspaceAccessDto, WorkspaceUserInListDto } from '@studio-lite-lib/api-dto';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
@@ -40,6 +40,7 @@ export class WorkspaceAccessController {
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiOkResponse({ description: 'Workspace users updated successfully.' })
+  @ApiBadRequestResponse({ description: 'An access level is no whole number from 0 to 4.' })
   @ApiForbiddenResponse({ description: 'No privileges in group-admin.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error.' })
   @ApiTags('workspace access')

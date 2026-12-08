@@ -658,6 +658,19 @@ describe('UsersService', () => {
       expect((removeLocksWithoutWriteAccess as jest.Mock).mock.invocationCallOrder[0])
         .toBeGreaterThan((workspaceUsersRepository.save as jest.Mock).mock.invocationCallOrder[0]);
     });
+
+    // Stored as it came, a level off the ladder opened the workspace with a level nobody knows, and null
+    // locked its user out (#2380). Refused before the delete, the workspace keeps the users it had.
+    it('should refuse a level off the ladder and keep the users the workspace had', async () => {
+      // as it arrives: the type holds nothing back at runtime
+      const body: UserWorkspaceAccessDto[] =
+        JSON.parse('[{ "id": 1, "accessLevel": 2 }, { "id": 3, "accessLevel": null }]');
+
+      await expect(service.setUsersByWorkspace(1, body)).rejects.toThrow(BadRequestException);
+
+      expect(workspaceUsersRepository.delete).not.toHaveBeenCalled();
+      expect(workspaceUsersRepository.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('commentAuthorOf', () => {
