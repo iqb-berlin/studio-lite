@@ -571,6 +571,11 @@
     "delete-unit-by-key": "{{unitKey}} löschen",
     "unit-deleted": "Aufgabe gelöscht",
     "unit-not-deleted": "Konnte Aufgabe nicht löschen",
+    "revoke-unit-lock": "Bearbeitung entziehen",
+    "revoke-unit-lock-by-key": "Bearbeitung von {{unitKey}} entziehen",
+    "revoke-unit-lock-question": "{{name}} bearbeitet „{{unitKey}}“ seit {{since}}. Wird die Bearbeitung entzogen, kann {{name}} ungespeicherte Änderungen nicht mehr speichern.",
+    "revoke-unit-lock-confirm": "Entziehen",
+    "unit-lock-revoked": "Bearbeitung entzogen",
     "delete-unit-item": "Item löschen",
     "delete-unit-item-question": "Soll das Item mit der UUID {{uuid}} gelöscht werden?",
     "delete-unit-item-by-uuid": "{{uuid}} löschen",
@@ -1686,7 +1691,8 @@
     "lastChangedMetadata": "Änderungsdatum (Eigenschaften)",
     "lastChangedMetadataUser": "Bearbeiter:in (Eigenschaften)",
     "lastChangedScheme": "Änderungsdatum (Kodierschema)",
-    "lastChangedSchemeUser": "Bearbeiter:in (Kodierschema)"
+    "lastChangedSchemeUser": "Bearbeiter:in (Kodierschema)",
+    "lock": "In Bearbeitung"
   },
   "unit-item": {
     "uuid": "UUID",

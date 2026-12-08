@@ -11,6 +11,7 @@ import { WorkspaceReportClass } from '../classes/workspace-report.class';
 import { UnitItemService } from '../services/unit-item.service';
 import { UsersService } from '../services/users.service';
 import { IsAdminGuard } from '../guards/is-admin.guard';
+import { UnitLockService } from '../services/unit-lock.service';
 
 describe('WorkspaceGroupController', () => {
   let controller: WorkspaceGroupController;
@@ -25,7 +26,8 @@ describe('WorkspaceGroupController', () => {
         { provide: WorkspaceService, useValue: createMock<WorkspaceService>() },
         { provide: UnitService, useValue: createMock<UnitService>() },
         { provide: UnitItemService, useValue: createMock<UnitItemService>() },
-        { provide: UsersService, useValue: createMock<UsersService>() }
+        { provide: UsersService, useValue: createMock<UsersService>() },
+        { provide: UnitLockService, useValue: createMock<UnitLockService>() }
       ]
     })
       .overrideGuard(JwtAuthGuard).useValue({ canActivate: () => true })
@@ -43,7 +45,10 @@ describe('WorkspaceGroupController', () => {
   });
 
   // The guards are the authorisation of each method; no other unit test sees them (#1953).
-  it.each(['patch', 'createWorkspace', 'findWorkspaces', 'findUnits', 'findUnitItems', 'findReport'] as const)(
+  it.each([
+    'patch', 'createWorkspace', 'findWorkspaces', 'findUnits', 'findUnitItems', 'findReport', 'findUnitLocks',
+    'revokeUnitLock'
+  ] as const)(
     'should let only admins of the group reach %s',
     method => {
       expect(Reflect.getMetadata('__guards__', WorkspaceGroupController.prototype[method]))

@@ -571,6 +571,11 @@
     "delete-unit-by-key": "Delete {{unitKey}}",
     "unit-deleted": "Unit deleted",
     "unit-not-deleted": "Could not delete unit",
+    "revoke-unit-lock": "Revoke editing",
+    "revoke-unit-lock-by-key": "Revoke editing of {{unitKey}}",
+    "revoke-unit-lock-question": "{{name}} has been editing \"{{unitKey}}\" since {{since}}. Once the editing is revoked, {{name}} can no longer save unsaved changes.",
+    "revoke-unit-lock-confirm": "Revoke",
+    "unit-lock-revoked": "Editing revoked",
     "delete-unit-item": "Delete item",
     "delete-unit-item-question": "Delete the item with the UUID {{uuid}}?",
     "delete-unit-item-by-uuid": "Delete {{uuid}}",
@@ -1682,7 +1687,8 @@
     "lastChangedMetadata": "Date of change (properties)",
     "lastChangedMetadataUser": "Changed by (properties)",
     "lastChangedScheme": "Date of change (coding scheme)",
-    "lastChangedSchemeUser": "Changed by (coding scheme)"
+    "lastChangedSchemeUser": "Changed by (coding scheme)",
+    "lock": "Being edited"
   },
   "unit-item": {
     "uuid": "UUID",

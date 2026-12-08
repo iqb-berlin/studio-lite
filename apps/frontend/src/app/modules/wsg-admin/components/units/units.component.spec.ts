@@ -8,7 +8,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { UnitInViewDto } from '@studio-lite-lib/api-dto';
+import { UnitInViewDto, UnitLockDto } from '@studio-lite-lib/api-dto';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { AppService } from '../../../../services/app.service';
 import { I18nService } from '../../../../services/i18n.service';
@@ -29,6 +29,8 @@ describe('UnitsComponent', () => {
   let mockBackendService: {
     getAllUnitsForGroup: jest.Mock;
     deleteWorkspaceUnit: jest.Mock;
+    getUnitLocksForGroup: jest.Mock;
+    revokeUnitLock: jest.Mock;
   };
   let mockWsgAdminService: {
     selectedWorkspaceGroupId: BehaviorSubject<number>;
@@ -47,12 +49,14 @@ describe('UnitsComponent', () => {
   beforeEach(async () => {
     mockBackendService = {
       getAllUnitsForGroup: jest.fn().mockReturnValue(of([])),
-      deleteWorkspaceUnit: jest.fn().mockReturnValue(of(true))
+      deleteWorkspaceUnit: jest.fn().mockReturnValue(of(true)),
+      getUnitLocksForGroup: jest.fn().mockReturnValue(of([])),
+      revokeUnitLock: jest.fn().mockReturnValue(of(true))
     };
     mockWsgAdminService = {
       selectedWorkspaceGroupId: new BehaviorSubject<number>(1)
     };
-    mockI18nService = {};
+    mockI18nService = { dateTimeFormat: 'dd.MM.yyyy HH:mm' };
     mockSnackBar = {
       open: jest.fn()
     };
@@ -165,5 +169,59 @@ describe('UnitsComponent', () => {
 
     expect(mockSnackBar.open).toHaveBeenCalledWith('wsg-admin.unit-not-deleted', 'error', { duration: 3000 });
     expect(mockBackendService.getAllUnitsForGroup).not.toHaveBeenCalled();
+    // someone may edit it since the locks were loaded, and the row then shows it (#2416)
+    expect(mockBackendService.getUnitLocksForGroup).toHaveBeenCalledWith(1);
+  });
+
+  describe('the units someone edits (#2416)', () => {
+    const lockOf = (unitId: number, acquiredAt: string, ownSession = false): UnitLockDto => ({
+      unitId, userName: 'Muster, Erika', acquiredAt: new Date(acquiredAt), ownSession
+    });
+    const units: UnitInViewDto[] = [1, 2, 3, 4].map(id => ({ id, key: `M${id}`, workspaceId: 10 }));
+
+    it('should offer to take a unit from whoever else edits it, instead of deleting it', () => {
+      component.dataSource.data = units.slice(0, 3);
+      component.locks.set([lockOf(1, '2026-12-08T09:00:00Z'), lockOf(2, '2026-12-08T09:00:00Z', true)]);
+      fixture.detectChanges();
+
+      const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('tr.mat-mdc-row'));
+      const marked = (selector: string) => rows.map(row => !!row.querySelector(selector));
+      expect(marked('[data-cy="wsg-admin-unit-lock"]')).toEqual([true, false, false]);
+      expect(marked('[data-cy="wsg-admin-revoke-unit-lock"]')).toEqual([true, false, false]);
+    });
+
+    it('should sort the oldest lock first, and the units nobody else edits last', () => {
+      component.dataSource.data = [...units];
+      component.locks.set([
+        lockOf(2, '2026-12-08T10:00:00Z'),
+        lockOf(3, '2026-12-08T08:00:00Z'),
+        lockOf(4, '2026-12-08T07:00:00Z', true)
+      ]);
+      fixture.detectChanges();
+
+      component.sort.sort({ id: 'lock', start: 'asc', disableClear: false });
+
+      expect(component.dataSource.sortData([...units], component.sort).map(unit => unit.id))
+        .toEqual([3, 2, 1, 4]);
+    });
+
+    it('should take the unit once asked, and show who edits what anew', () => {
+      mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
+
+      component.openRevokeDialog(units[0], { name: 'Muster, Erika', since: '08.12.2026 09:00' });
+
+      expect(mockBackendService.revokeUnitLock).toHaveBeenCalledWith(1, 1);
+      expect(mockBackendService.getUnitLocksForGroup).toHaveBeenCalledWith(1);
+      expect(mockSnackBar.open).toHaveBeenCalledWith('wsg-admin.unit-lock-revoked', '', { duration: 3000 });
+    });
+
+    // Esc, a click beside the dialog and navigation close it with undefined (#1844)
+    it.each([false, undefined])('should not take the unit when its confirmation closes with %s', result => {
+      mockDialog.open.mockReturnValue({ afterClosed: () => of(result) });
+
+      component.openRevokeDialog(units[0], { name: 'Muster, Erika', since: '08.12.2026 09:00' });
+
+      expect(mockBackendService.revokeUnitLock).not.toHaveBeenCalled();
+    });
   });
 });
