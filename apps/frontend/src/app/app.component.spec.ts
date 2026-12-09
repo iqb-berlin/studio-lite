@@ -116,7 +116,7 @@ describe('AppComponent', () => {
     notice.show({
       unitKey: 'M7',
       lock: {
-        unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-08T09:00:00Z'), ownSession: false
+        unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-08T09:00:00Z'), ownSession: false
       }
     });
     fixture.detectChanges();

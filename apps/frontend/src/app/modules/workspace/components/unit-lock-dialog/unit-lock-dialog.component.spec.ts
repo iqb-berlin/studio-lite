@@ -6,7 +6,7 @@ import { UnitLockDialogComponent, UnitLockDialogData } from './unit-lock-dialog.
 
 describe('UnitLockDialogComponent', () => {
   const holder: UnitLockDto = {
-    unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+    unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
 
   // without a loader, the translate pipe shows the keys

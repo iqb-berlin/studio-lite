@@ -276,6 +276,7 @@ export class UnitLockService {
   private static dto(lock: UnitLock, sessionId: string, user: User | null | undefined): UnitLockDto {
     return {
       unitId: lock.unitId,
+      userId: lock.userId,
       userName: user ? userDisplayName(user) : '',
       acquiredAt: lock.acquiredAt,
       ownSession: lock.sessionId === sessionId

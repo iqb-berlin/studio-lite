@@ -16,7 +16,7 @@ import { UnitLockNoticeService } from '../../../services/unit-lock-notice.servic
 
 describe('UnitLockEndService', () => {
   const holder: UnitLockDto = {
-    unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+    unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
   let tabPassive: Subject<boolean>;
   let refusals: Subject<UnitLockRefusal>;

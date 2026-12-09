@@ -276,10 +276,10 @@ describe('UnitLockService', () => {
 
       expect(locks).toEqual([
         {
-          unitId: 7, userName: 'me', acquiredAt: ACQUIRED, ownSession: true
+          unitId: 7, userId: 1, userName: 'me', acquiredAt: ACQUIRED, ownSession: true
         },
         {
-          unitId: 8, userName: 'kim', acquiredAt: ACQUIRED, ownSession: false
+          unitId: 8, userId: 2, userName: 'kim', acquiredAt: ACQUIRED, ownSession: false
         }
       ]);
     });

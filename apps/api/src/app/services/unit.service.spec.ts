@@ -36,7 +36,7 @@ import { UnitLock } from '../entities/unit-lock.entity';
 
 /** The lock another session holds on the unit (#2384). */
 const lockOf = (unitId: number): UnitLockDto => ({
-  unitId, userName: 'kim', acquiredAt: new Date(), ownSession: false
+  unitId, userId: 2, userName: 'kim', acquiredAt: new Date(), ownSession: false
 });
 
 describe('UnitService', () => {

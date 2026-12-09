@@ -35,27 +35,30 @@
               <!-- sorted by the bytes it holds; "-" where there is no definition (#2309) -->
               {{ unit.definitionSize | bytes }}
             } @else if (column === 'lock') {
-              <!-- who edits the unit; the own session's lock is not marked, as in the unit list (#2416) -->
-              @let lock = unit.id | unitHeldByOther : locks();
+              <!-- who edits the unit (#2416), the admin's own in this and other browsers as well (#2445) -->
+              @let lock = unit.id | unitLockOf : locks();
               @if (lock) {
+                @let kind = lock | unitLockKind : ownUserId;
                 <div class="unit-lock-mark"
                      data-cy="wsg-admin-unit-lock"
-                     [matTooltip]="'unit-lock.held-by' | translate : (lock | unitLockHolder)">
+                     [matTooltip]="lockTooltips[kind] | translate : (lock | unitLockHolder)">
                 </div>
               }
             } @else if (column !== 'delete') {
               {{ unit[column] }}
             } @else {
-              <!-- the server would not delete a unit someone edits: the editing is taken first (#2416) -->
-              @let lock = unit.id | unitHeldByOther : locks();
+              <!-- the server would not delete a unit someone edits: the editing is taken first (#2416); the admin's
+                   own as well, so that the tab editing it learns of it rather than of a unit gone (#2445) -->
+              @let lock = unit.id | unitLockOf : locks();
               @if (lock) {
                 @let holder = lock | unitLockHolder;
+                @let kind = lock | unitLockKind : ownUserId;
                 <button mat-icon-button
                         data-cy="wsg-admin-revoke-unit-lock"
                         [matTooltip]="'wsg-admin.revoke-unit-lock-by-key' | translate : {unitKey: unit.key}"
                         [color]="'warn'"
                         matTooltipPosition="above"
-                        (click)="openRevokeDialog(unit, holder, lock.acquiredAt)">
+                        (click)="openRevokeDialog(unit, holder, lock.acquiredAt, kind)">
                   <mat-icon>lock_open</mat-icon>
                 </button>
               } @else {

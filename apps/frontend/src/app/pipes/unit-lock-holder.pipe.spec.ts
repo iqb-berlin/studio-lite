@@ -8,7 +8,7 @@ describe('UnitLockHolderPipe', () => {
     const pipe = new UnitLockHolderPipe('en-US', i18nService);
 
     expect(pipe.transform({
-      unitId: 7, userName: 'kim', acquiredAt: new Date(2026, 11, 7, 12, 5), ownSession: false
+      unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date(2026, 11, 7, 12, 5), ownSession: false
     })).toEqual({ name: 'kim', since: '07.12.2026 12:05' });
   });
 });
