@@ -219,6 +219,8 @@
     "active-sessions": "{{count}} aktive Sessions, letzte Aktivität:",
     "sessions-more": "und {{count}} weitere",
     "show-workspaces": "Arbeitsbereiche anzeigen",
+    "show-workspaces-count": "Arbeitsbereiche anzeigen ({{count}})",
+    "workspace-access": "Zugriffe",
     "workspaces-of": "Arbeitsbereiche von \"{{name}}\"",
     "workspace-group": "Bereichsgruppe",
     "workspace": "Arbeitsbereich",

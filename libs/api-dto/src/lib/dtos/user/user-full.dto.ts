@@ -41,4 +41,13 @@ export class UserFullDto {
 
   @ApiProperty({ type: [UserSessionInfoDto] })
   sessions?: UserSessionInfoDto[];
+
+  // Only for administrators: a group admin may read the list, but not learn how many workspaces an
+  // account has in other groups (#2441).
+  @ApiProperty({
+    required: false,
+    description: 'The workspaces the user is assigned to, as GET users/{id}/workspaces lists them. ' +
+      'Only in the answer to an administrator.'
+  })
+  workspaceCount?: number;
 }
