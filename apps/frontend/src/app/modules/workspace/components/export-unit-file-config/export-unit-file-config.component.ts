@@ -1,5 +1,5 @@
 import {
-  Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output
+  Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, signal
 } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
 import { VeronaModuleFactory } from '@studio-lite/shared-code';
@@ -36,10 +36,10 @@ import {
 export class ExportUnitFileConfigComponent implements OnInit, OnChanges, OnDestroy {
   unitsWithOutPlayer: number[] = [];
   enablePlayerOption = true;
-  enableWidgetOption = true;
+  protected readonly enableWidgetOption = signal(true);
   // Held here and only reported to the dialog: the box is unchecked while the dialog is checked for
   // changes, and a value bound back from the dialog would change under Angular's check (#2435)
-  addWidgets = false;
+  protected readonly addWidgets = signal(false);
   fileStates: ExportFileState[] = [];
   @Input() exportFormat: ExportFormat = 'json';
   @Input() selectedUnitIds: number[] = [];
@@ -81,7 +81,7 @@ export class ExportUnitFileConfigComponent implements OnInit, OnChanges, OnDestr
   }
 
   setAddWidgets(checked: boolean): void {
-    this.addWidgets = checked;
+    this.addWidgets.set(checked);
     this.addWidgetsChange.emit(checked);
   }
 
@@ -117,7 +117,7 @@ export class ExportUnitFileConfigComponent implements OnInit, OnChanges, OnDestr
       this.fileStates
     );
     this.fileSelectionChange.emit(getExportFileSelection(this.fileStates));
-    this.enableWidgetOption = canAddWidgets(this.selectedUnitIds, this.exportContents);
-    if (!this.enableWidgetOption && this.addWidgets) this.setAddWidgets(false);
+    this.enableWidgetOption.set(canAddWidgets(this.selectedUnitIds, this.exportContents));
+    if (!this.enableWidgetOption() && this.addWidgets()) this.setAddWidgets(false);
   }
 }
