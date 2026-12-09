@@ -1,6 +1,6 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
   UnitDefinitionDto,
@@ -15,6 +15,7 @@ import Unit from '../entities/unit.entity';
 import UnitDefinition from '../entities/unit-definition.entity';
 import { isCodingScheme } from '../utils/coding-scheme';
 import { definitionColumns } from '../utils/definition-columns';
+import { widgetTypes } from '../utils/unit-dependencies';
 
 /** What the summary of a definition reads of it; no row without a stored definition. */
 interface DefinitionSummaryRow {
@@ -119,6 +120,23 @@ export class UnitDefinitionService {
       select: { dependenciesToPlay: true, dependenciesToEdit: true }
     });
     return [...(unitDefinition?.dependenciesToPlay ?? []), ...(unitDefinition?.dependenciesToEdit ?? [])];
+  }
+
+  /**
+   * Of the given units, those that name a widget, in one query for all of them: the export dialog
+   * offers the widgets only then (#2435), and asks in the words the export uses to collect them.
+   */
+  async findUnitIdsWithWidgets(unitIds: number[]): Promise<Set<number>> {
+    if (!unitIds.length) return new Set();
+    const definitions = await this.unitDefinitionsRepository.find({
+      where: { unitId: In(unitIds) },
+      select: { unitId: true, dependenciesToPlay: true, dependenciesToEdit: true }
+    });
+    return new Set(definitions
+      .filter(definition => widgetTypes([
+        ...(definition.dependenciesToPlay ?? []), ...(definition.dependenciesToEdit ?? [])
+      ]).length > 0)
+      .map(definition => definition.unitId));
   }
 
   /**

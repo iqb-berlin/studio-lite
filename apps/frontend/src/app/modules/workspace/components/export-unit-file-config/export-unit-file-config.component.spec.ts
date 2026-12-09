@@ -37,6 +37,7 @@ const unitWithComments: UnitExportContentsDto = {
   codingScheme: false,
   comments: true,
   richNotes: false,
+  widgets: false,
   variableIdConflicts: [],
   schemeProblems: []
 };
@@ -239,6 +240,43 @@ describe('ExportUnitFileConfigComponent', () => {
 
       expect(isDisabled('addPlayers')).toBe(true);
       expect(fixture.nativeElement.textContent).toContain('unit-download.no-player');
+    });
+  });
+
+  // #2435: offered when a chosen unit names a widget, but checked only by hand, like the players
+  describe('widgets', () => {
+    const unitWithWidget: UnitExportContentsDto = { ...unitWithComments, unitId: 2, widgets: true };
+
+    it('should offer the widgets unchecked when a chosen unit names one', async () => {
+      backendService.exportContents = of([unitWithComments, unitWithWidget]);
+      create([1, 2]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(isDisabled('addWidgets')).toBe(false);
+      expect(checkbox('addWidgets')?.querySelector('input')?.checked).toBe(false);
+      expect(fixture.nativeElement.textContent).not.toContain('unit-download.no-widgets');
+    });
+
+    it('should lock and uncheck the widgets when the unit that names one is no longer chosen', async () => {
+      backendService.exportContents = of([unitWithComments, unitWithWidget]);
+      create([1, 2]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const addWidgets: boolean[] = [];
+      component.addWidgetsChange.subscribe(checked => addWidgets.push(checked));
+      checkbox('addWidgets')?.querySelector('input')?.click();
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('selectedUnitIds', [1]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(addWidgets).toEqual([true, false]);
+      expect(isDisabled('addWidgets')).toBe(true);
+      expect(checkbox('addWidgets')?.querySelector('input')?.checked).toBe(false);
+      expect(fixture.nativeElement.textContent).toContain('unit-download.no-widgets');
     });
   });
 });

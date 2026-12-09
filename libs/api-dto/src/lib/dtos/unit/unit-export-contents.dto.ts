@@ -29,6 +29,10 @@ export class UnitExportContentsDto {
   @ApiProperty()
   richNotes!: boolean;
 
+  /** The unit names a widget: not a file of the unit, but the dialog offers to add it (#2435) */
+  @ApiProperty()
+  widgets!: boolean;
+
   /** Ids the export would write twice; not a file, but asked with the rest before the export (#2119) */
   @ApiProperty({ type: [VariableIdConflictDto] })
   variableIdConflicts!: VariableIdConflictDto[];

@@ -3,6 +3,7 @@ import { Directive, inject, ViewContainerRef } from '@angular/core';
 import { from, takeUntil } from 'rxjs';
 import { Overlay } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
+import { widgetForType } from '@studio-lite/shared-code';
 import { UnitDefinitionDirective } from './unit-definition.directive';
 import { PageData } from '../modules/workspace/models/page-data.interface';
 import { Progress } from '../modules/workspace/models/types';
@@ -15,7 +16,6 @@ import { WidgetCallData } from '../modules/workspace/models/widget-call-data.int
 import { ModuleService } from '../services/module.service';
 import { WidgetOverlayComponent } from '../modules/workspace/components/widget-overlay/widget-overlay.component';
 import { readSpecVersion } from '../utils/spec-version.utils';
-import { widgetForType } from '../utils/widget-for-type.utils';
 
 /**
  * Hosting a PLAYER, on top of {@link VeronaModuleDirective}: it speaks the player's half of the

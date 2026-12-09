@@ -15,6 +15,7 @@
           [(exportFormat)]="unitExportSettings.exportFormat"
           [selectedUnitIds]="unitExportSettings.unitIdList"
           [(addPlayers)]="unitExportSettings.addPlayers"
+          (addWidgetsChange)="unitExportSettings.addWidgets = $event"
           (fileSelectionChange)="setFileSelection($event)"
           (unitsWithOutPlayerChange)="unitSelectionTable.disabled = $event"
           (exportProblemsChange)="setUnitsWithExportProblems($event)">

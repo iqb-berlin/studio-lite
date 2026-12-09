@@ -8,8 +8,9 @@ import { UnitIndexDependency } from '../interfaces/unit-json-specs.interface';
  * The dependency lists of a unit (#1602) in the two export formats and back.
  *
  * Unit XML (unit-xml 17.7) knows a file and a service, each `for` the module that needs it, but no
- * type: every file becomes `<File>`, a widget is left out -- the testcenter checks widgets through
- * the booklet. Read back, a file named like a resource package is one to unpack.
+ * type: every file becomes `<File>`, a widget is left out -- the format has no element for it, and the
+ * testcenter finds the widget a player calls for by its model in the workspace. Read back, a file
+ * named like a resource package is one to unpack.
  *
  * unit-index 18.1 knows a file with its delivery and a widget by its type, but no service.
  */
@@ -38,6 +39,16 @@ function toUnitXmlEntries(list: UnitDependency[], target: UnitXmlDependencyTarge
       target,
       name: dependency.id
     }));
+}
+
+/**
+ * The widget types a unit names, each once. A widget is no file of the unit but a module like its
+ * player: the export lays it beside the units only when asked to (#2435).
+ */
+export function widgetTypes(dependencies: UnitDependency[]): string[] {
+  return [...new Set(dependencies
+    .filter(dependency => dependency.type === 'WIDGET')
+    .map(dependency => dependency.id))];
 }
 
 /** The `<Dependencies>` entries of a unit XML, those to play first. */

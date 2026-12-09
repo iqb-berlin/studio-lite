@@ -7,6 +7,7 @@ import {
 import { UnitService } from '../services/unit.service';
 import { UnitCommentService } from '../services/unit-comment.service';
 import { UnitRichNoteService } from '../services/unit-rich-note.service';
+import { UnitDefinitionService } from '../services/unit-definition.service';
 
 const entry = (value: unknown): MetadataValuesEntry => ({ id: 'e1', value } as unknown as MetadataValuesEntry);
 
@@ -75,6 +76,7 @@ describe('unit export contents', () => {
       const unitService = createMock<UnitService>();
       const unitCommentService = createMock<UnitCommentService>();
       const unitRichNoteService = createMock<UnitRichNoteService>();
+      const unitDefinitionService = createMock<UnitDefinitionService>();
       unitService.findAllExportSources.mockResolvedValue([
         {
           id: 3,
@@ -86,8 +88,15 @@ describe('unit export contents', () => {
       ]);
       unitCommentService.findUnitIdsWithComments.mockResolvedValue(new Set([3]));
       unitRichNoteService.findUnitIdsWithNotes.mockResolvedValue(new Set());
+      unitDefinitionService.findUnitIdsWithWidgets.mockResolvedValue(new Set([3]));
 
-      const contents = await findUnitExportContents(5, unitService, unitCommentService, unitRichNoteService);
+      const contents = await findUnitExportContents(
+        5,
+        unitService,
+        unitCommentService,
+        unitRichNoteService,
+        unitDefinitionService
+      );
 
       expect(contents).toEqual([{
         unitId: 3,
@@ -97,6 +106,7 @@ describe('unit export contents', () => {
         codingScheme: false,
         comments: true,
         richNotes: false,
+        widgets: true,
         variableIdConflicts: [],
         schemeProblems: []
       }]);
@@ -107,6 +117,7 @@ describe('unit export contents', () => {
       const unitService = createMock<UnitService>();
       const unitCommentService = createMock<UnitCommentService>();
       const unitRichNoteService = createMock<UnitRichNoteService>();
+      const unitDefinitionService = createMock<UnitDefinitionService>();
       unitService.findAllExportSources.mockResolvedValue([{
         id: 3,
         player: null,
@@ -116,8 +127,15 @@ describe('unit export contents', () => {
       }]);
       unitCommentService.findUnitIdsWithComments.mockResolvedValue(new Set());
       unitRichNoteService.findUnitIdsWithNotes.mockResolvedValue(new Set());
+      unitDefinitionService.findUnitIdsWithWidgets.mockResolvedValue(new Set());
 
-      const [contents] = await findUnitExportContents(5, unitService, unitCommentService, unitRichNoteService);
+      const [contents] = await findUnitExportContents(
+        5,
+        unitService,
+        unitCommentService,
+        unitRichNoteService,
+        unitDefinitionService
+      );
 
       expect(contents.variableIdConflicts.map(conflict => conflict.id)).toEqual(['05']);
     });
@@ -127,6 +145,7 @@ describe('unit export contents', () => {
       const unitService = createMock<UnitService>();
       const unitCommentService = createMock<UnitCommentService>();
       const unitRichNoteService = createMock<UnitRichNoteService>();
+      const unitDefinitionService = createMock<UnitDefinitionService>();
       unitService.findAllExportSources.mockResolvedValue([{
         id: 3,
         player: null,
@@ -150,8 +169,15 @@ describe('unit export contents', () => {
       }]);
       unitCommentService.findUnitIdsWithComments.mockResolvedValue(new Set());
       unitRichNoteService.findUnitIdsWithNotes.mockResolvedValue(new Set());
+      unitDefinitionService.findUnitIdsWithWidgets.mockResolvedValue(new Set());
 
-      const [contents] = await findUnitExportContents(5, unitService, unitCommentService, unitRichNoteService);
+      const [contents] = await findUnitExportContents(
+        5,
+        unitService,
+        unitCommentService,
+        unitRichNoteService,
+        unitDefinitionService
+      );
 
       // a copy from more than one source leaves the coding incomplete, but it runs
       expect(contents.schemeProblems).toEqual([{ type: 'NAME_TWICE', variable: 'text_1' }]);
@@ -162,6 +188,7 @@ describe('unit export contents', () => {
       const unitService = createMock<UnitService>();
       const unitCommentService = createMock<UnitCommentService>();
       const unitRichNoteService = createMock<UnitRichNoteService>();
+      const unitDefinitionService = createMock<UnitDefinitionService>();
       unitService.findAllExportSources.mockResolvedValue([
         {
           id: 3,
@@ -183,8 +210,15 @@ describe('unit export contents', () => {
       ]);
       unitCommentService.findUnitIdsWithComments.mockResolvedValue(new Set());
       unitRichNoteService.findUnitIdsWithNotes.mockResolvedValue(new Set());
+      unitDefinitionService.findUnitIdsWithWidgets.mockResolvedValue(new Set());
 
-      const contents = await findUnitExportContents(5, unitService, unitCommentService, unitRichNoteService);
+      const contents = await findUnitExportContents(
+        5,
+        unitService,
+        unitCommentService,
+        unitRichNoteService,
+        unitDefinitionService
+      );
 
       expect(contents.map(({ unitId, variableIdConflicts, schemeProblems }) => (
         { unitId, variableIdConflicts, schemeProblems }

@@ -78,3 +78,4 @@ export {
   SchemeProblem, SchemeProblemType, SchemeValidation, findSchemeProblems
 } from './lib/scheme-problems';
 export { UnitSizeLevels, DEFAULT_UNIT_SIZE_LEVELS, areValidUnitSizeLevels } from './lib/unit-size-levels';
+export { WidgetCandidate, widgetForType } from './lib/widget-for-type';
