@@ -186,13 +186,27 @@ describe('UnitsComponent', () => {
     // the admin's own lock as well, held in this browser (#2445)
     it('should offer to take a unit from whoever edits it, instead of deleting it', () => {
       component.dataSource.data = units.slice(0, 3);
-      component.locks.set([lockOf(1, '2026-12-08T09:00:00Z'), lockOf(2, '2026-12-08T09:00:00Z', true)]);
+      component.locks.set([lockOf(1, '2026-12-08T09:00:00Z'), lockOf(2, '2026-12-08T09:00:00Z', true, 5)]);
       fixture.detectChanges();
 
       const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('tr.mat-mdc-row'));
-      const marked = (selector: string) => rows.map(row => !!row.querySelector(selector));
-      expect(marked('[data-cy="wsg-admin-unit-lock"]')).toEqual([true, true, false]);
-      expect(marked('[data-cy="wsg-admin-revoke-unit-lock"]')).toEqual([true, true, false]);
+      expect(rows.map(row => !!row.querySelector('[data-cy="wsg-admin-unit-lock"]'))).toEqual([true, true, false]);
+      expect(rows.map(row => row.querySelector('[data-cy="wsg-admin-delete-unit"]')?.getAttribute('aria-disabled')))
+        .toEqual(['true', 'true', null]);
+    });
+
+    // greyed out, but still showing why: the click must not reach the deletion (#2445)
+    it.each([
+      ['not ask', [lockOf(1, '2026-12-08T09:00:00Z')], 0],
+      ['ask', [], 1]
+    ])('should %s to delete a unit, as someone edits it or not', (_, locks, asked) => {
+      component.dataSource.data = units.slice(0, 1);
+      component.locks.set(locks);
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('[data-cy="wsg-admin-delete-unit"]').click();
+
+      expect(mockDialog.open).toHaveBeenCalledTimes(asked);
     });
 
     // #2445
@@ -209,7 +223,7 @@ describe('UnitsComponent', () => {
         .map(mark => mark.injector.get(MatTooltip).message);
       expect(tooltips).toEqual([
         'unit-lock.held-by', 'wsg-admin.unit-lock-held-this-browser', 'wsg-admin.unit-lock-held-other-browser'
-      ]);
+      ].map(held => `${held} wsg-admin.unit-lock-click-to-revoke`));
     });
 
     // #2445
@@ -218,7 +232,7 @@ describe('UnitsComponent', () => {
       component.locks.set([lockOf(1, '2026-12-08T09:00:00Z', true, 5)]);
       fixture.detectChanges();
 
-      fixture.nativeElement.querySelector('[data-cy="wsg-admin-revoke-unit-lock"]').click();
+      fixture.nativeElement.querySelector('[data-cy="wsg-admin-unit-lock"]').click();
 
       expect(mockDialog.open.mock.calls[0][1].data.content)
         .toBe('wsg-admin.revoke-unit-lock-question-this-browser');

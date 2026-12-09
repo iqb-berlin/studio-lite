@@ -54,12 +54,13 @@ describe('The units someone edits, in the group administration', () => {
     const row = () => cy.contains('tr', unit.shortname);
     cy.findAdminGroupSettings(baseGroup).click();
     clickIndexTabWsgAdmin('units');
+    row().find('[data-cy="wsg-admin-delete-unit"]').should('have.attr', 'aria-disabled', 'true');
     row().find('[data-cy="wsg-admin-unit-lock"]').trigger('mouseenter');
     cy.get('.mat-mdc-tooltip').should('contain.text', `${standardUser.username} bearbeitet diese Aufgabe seit`);
 
     // named by when it was taken, in the query (#2416)
     cy.intercept({ method: 'DELETE', pathname: `/api/workspace-groups/*/unit-locks/${ids.unitId}` }).as('revoke');
-    row().find('[data-cy="wsg-admin-revoke-unit-lock"]').click();
+    row().find('[data-cy="wsg-admin-unit-lock"]').click();
     cy.get('mat-dialog-container')
       .should('contain.text', `${standardUser.username} bearbeitet „${unit.shortname}“ seit`)
       .contains('button', 'Entziehen')
@@ -67,7 +68,7 @@ describe('The units someone edits, in the group administration', () => {
     cy.wait('@revoke').its('response.statusCode').should('equal', 200);
 
     row().find('[data-cy="wsg-admin-unit-lock"]').should('not.exist');
-    row().find('[data-cy="wsg-admin-revoke-unit-lock"]').should('not.exist');
+    row().find('[data-cy="wsg-admin-delete-unit"]').should('not.have.attr', 'aria-disabled');
     cy.requestWorkspaceAPI('GET', `${ids.wsId}/units/locks`, ids.adminToken).its('body').should('deep.equal', []);
   });
 
@@ -86,7 +87,7 @@ describe('The units someone edits, in the group administration', () => {
 
     cy.intercept({ method: 'DELETE', pathname: `/api/workspace-groups/*/unit-locks/${ids.inOtherTab}` })
       .as('revokeOwn');
-    row(inOtherTab.shortname).find('[data-cy="wsg-admin-revoke-unit-lock"]').click();
+    row(inOtherTab.shortname).find('[data-cy="wsg-admin-unit-lock"]').click();
     cy.get('mat-dialog-container')
       .should('contain.text', `Sie bearbeiten „${inOtherTab.shortname}“ seit`)
       .contains('button', 'Entziehen')

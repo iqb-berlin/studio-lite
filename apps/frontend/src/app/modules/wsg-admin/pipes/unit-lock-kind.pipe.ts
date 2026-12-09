@@ -7,7 +7,8 @@ import { UnitLockDto } from '@studio-lite-lib/api-dto';
  *
  * A lock of this browser is not said to be held in another tab, although it mostly is: a tab closed while it
  * edits leaves its lock behind, given back a minute or two later, and over plain HTTP not at all
- * (`ForgottenUnitLocksService`).
+ * (`ForgottenUnitLocksService`). Another session may, on the other hand, be an earlier one of this browser, logged
+ * in anew without logging out; it counts for as long as it was active within the last 30 minutes.
  */
 export type UnitLockKind = 'other-person' | 'this-browser' | 'other-browser';
 
