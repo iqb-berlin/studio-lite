@@ -1,5 +1,5 @@
 import {
-  Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output
+  Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, signal
 } from '@angular/core';
 import { Subject, takeUntil } from 'rxjs';
 import { VeronaModuleFactory } from '@studio-lite/shared-code';
@@ -13,15 +13,16 @@ import { WorkspaceBackendService } from '../../services/workspace-backend.servic
 import { WorkspaceService } from '../../services/workspace.service';
 import { ModuleService } from '../../../../services/module.service';
 import {
-  ExportFileSelection, ExportFileState, ExportFormat, getExportFileSelection, getExportFileStates
+  canAddWidgets, ExportFileSelection, ExportFileState, ExportFormat, getExportFileSelection, getExportFileStates
 } from '../../utils/export-file-options.utils';
 
 /**
  * The file half of the export dialog: the format (XML or JSON) and what travels with the units --
- * players and the optional files (metadata, items, coding scheme, comments, rich notes).
+ * players, widgets and the optional files (metadata, items, coding scheme, comments, rich notes).
  *
  * The optional files follow the chosen units: a file is offered and checked once one of them has
- * content for it, and locked with a hint while none has ({@link getExportFileStates}).
+ * content for it, and locked with a hint while none has ({@link getExportFileStates}). The widgets
+ * are offered the same way, but like the players only added when asked for ({@link canAddWidgets}).
  *
  * Units without a player are named here, because an export that is meant to run elsewhere is
  * incomplete without one. The player is checked against the whole workspace, not the chosen units.
@@ -35,12 +36,17 @@ import {
 export class ExportUnitFileConfigComponent implements OnInit, OnChanges, OnDestroy {
   unitsWithOutPlayer: number[] = [];
   enablePlayerOption = true;
+  protected readonly enableWidgetOption = signal(true);
+  // Held here and only reported to the dialog: the box is unchecked while the dialog is checked for
+  // changes, and a value bound back from the dialog would change under Angular's check (#2435)
+  protected readonly addWidgets = signal(false);
   fileStates: ExportFileState[] = [];
   @Input() exportFormat: ExportFormat = 'json';
   @Input() selectedUnitIds: number[] = [];
   @Input() addPlayers!: boolean;
   @Output() exportFormatChange = new EventEmitter<ExportFormat>();
   @Output() addPlayersChange: EventEmitter<boolean> = new EventEmitter<boolean>();
+  @Output() addWidgetsChange = new EventEmitter<boolean>();
   @Output() fileSelectionChange = new EventEmitter<ExportFileSelection>();
   @Output() unitsWithOutPlayerChange = new EventEmitter<number[]>();
   // Units of the workspace whose export would go wrong, asked with the export contents: an id written
@@ -72,6 +78,11 @@ export class ExportUnitFileConfigComponent implements OnInit, OnChanges, OnDestr
 
   ngOnChanges(): void {
     this.updateFileStates();
+  }
+
+  setAddWidgets(checked: boolean): void {
+    this.addWidgets.set(checked);
+    this.addWidgetsChange.emit(checked);
   }
 
   setFileChecked(state: ExportFileState, checked: boolean): void {
@@ -106,5 +117,7 @@ export class ExportUnitFileConfigComponent implements OnInit, OnChanges, OnDestr
       this.fileStates
     );
     this.fileSelectionChange.emit(getExportFileSelection(this.fileStates));
+    this.enableWidgetOption.set(canAddWidgets(this.selectedUnitIds, this.exportContents));
+    if (!this.enableWidgetOption() && this.addWidgets()) this.setAddWidgets(false);
   }
 }

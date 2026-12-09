@@ -67,6 +67,7 @@ describe('ExportUnitComponent', () => {
     @Input() addPlayers!: boolean;
     @Output() exportFormatChange = new EventEmitter<'xml' | 'json'>();
     @Output() addPlayersChange = new EventEmitter<boolean>();
+    @Output() addWidgetsChange = new EventEmitter<boolean>();
     @Output() fileSelectionChange = new EventEmitter<ExportFileSelection>();
     @Output() unitsWithOutPlayerChange = new EventEmitter<number[]>();
     @Output() exportProblemsChange = new EventEmitter<UnitExportContentsDto[] | null>();
@@ -235,11 +236,13 @@ describe('ExportUnitComponent', () => {
       .componentInstance as MockExportUnitFileConfigComponent;
 
     fileConfig.addPlayersChange.emit(true);
+    fileConfig.addWidgetsChange.emit(true);
     fileConfig.fileSelectionChange.emit({
       addMetadata: false, addCodingScheme: true, addComments: true, addRichNotes: true
     });
 
     expect(component.unitExportSettings.addPlayers).toBe(true);
+    expect(component.unitExportSettings.addWidgets).toBe(true);
     expect(component.unitExportSettings.addMetadata).toBe(false);
     expect(component.unitExportSettings.addCodingScheme).toBe(true);
     expect(component.unitExportSettings.addComments).toBe(true);
@@ -330,6 +333,7 @@ describe('ExportUnitComponent', () => {
       codingScheme: true,
       comments: false,
       richNotes: false,
+      widgets: false,
       variableIdConflicts: [{
         id: '05',
         variables: [{ kind: 'base', id: '05', alias: '_00a' }, { kind: 'derived', id: 'd_1', alias: '05' }]

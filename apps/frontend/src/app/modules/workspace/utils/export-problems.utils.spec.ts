@@ -23,6 +23,7 @@ describe('exportProblems', () => {
     codingScheme: true,
     comments: false,
     richNotes: false,
+    widgets: false,
     variableIdConflicts,
     schemeProblems
   });

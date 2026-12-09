@@ -6,6 +6,7 @@ import { CodingSchemeFactory } from '@iqb/responses';
 import type { UnitService } from '../services/unit.service';
 import type { UnitCommentService } from '../services/unit-comment.service';
 import type { UnitRichNoteService } from '../services/unit-rich-note.service';
+import type { UnitDefinitionService } from '../services/unit-definition.service';
 
 /*
  * What counts as content of an optional export file. The export writes a file only when its
@@ -50,21 +51,24 @@ export function hasItems(metadata?: UnitMetadataValues | null): boolean {
 
 /**
  * For every unit of the workspace, which optional export files it would fill, and its player.
- * Metadata, items and the coding scheme are read from the unit itself; comments and rich notes are
- * asked for all units at once. With them come the ids the export would write twice and what the
- * schemer finds that makes the coding fail, which the dialog warns about (#2119, #2135).
+ * Metadata, items and the coding scheme are read from the unit itself; comments, rich notes and
+ * whether a unit names a widget (#2435) are asked for all units at once. With them come the ids the
+ * export would write twice and what the schemer finds that makes the coding fail, which the dialog
+ * warns about (#2119, #2135).
  */
 export async function findUnitExportContents(
   workspaceId: number,
   unitService: UnitService,
   unitCommentService: UnitCommentService,
-  unitRichNoteService: UnitRichNoteService
+  unitRichNoteService: UnitRichNoteService,
+  unitDefinitionService: UnitDefinitionService
 ): Promise<UnitExportContentsDto[]> {
   const units = await unitService.findAllExportSources(workspaceId);
   const unitIds = units.map(unit => unit.id);
-  const [unitsWithComments, unitsWithRichNotes] = await Promise.all([
+  const [unitsWithComments, unitsWithRichNotes, unitsWithWidgets] = await Promise.all([
     unitCommentService.findUnitIdsWithComments(unitIds),
-    unitRichNoteService.findUnitIdsWithNotes(unitIds)
+    unitRichNoteService.findUnitIdsWithNotes(unitIds),
+    unitDefinitionService.findUnitIdsWithWidgets(unitIds)
   ]);
   return units.map(unit => ({
     unitId: unit.id,
@@ -74,6 +78,7 @@ export async function findUnitExportContents(
     codingScheme: hasCodingScheme(unit.scheme),
     comments: unitsWithComments.has(unit.id),
     richNotes: unitsWithRichNotes.has(unit.id),
+    widgets: unitsWithWidgets.has(unit.id),
     variableIdConflicts: findVariableIdConflicts(unit.variables, unit.scheme),
     schemeProblems: findSchemeProblems(unit.variables, unit.scheme, CodingSchemeFactory.validate)
       .filter(problem => problem.breaking)

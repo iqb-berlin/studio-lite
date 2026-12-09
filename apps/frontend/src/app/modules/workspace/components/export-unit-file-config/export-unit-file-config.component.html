@@ -40,4 +40,17 @@
       {{'unit-download.units-without-player' | translate}}
     </div>
   }
+
+  <mat-checkbox data-cy="export-file-addWidgets"
+                [disabled]="!enableWidgetOption()"
+                [ngModel]="addWidgets()" class="margin-bottom"
+                (ngModelChange)="setAddWidgets($event)">
+    {{'unit-download.add-widgets' | translate}}
+  </mat-checkbox>
+
+  @if (!enableWidgetOption()) {
+    <div class="config-message margin-bottom">
+      {{'unit-download.no-widgets' | translate}}
+    </div>
+  }
 </mat-card>

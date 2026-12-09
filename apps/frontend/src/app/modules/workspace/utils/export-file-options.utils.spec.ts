@@ -1,6 +1,6 @@
 import { UnitExportContentsDto } from '@studio-lite-lib/api-dto';
 import {
-  ExportFileState, getExportFileSelection, getExportFileStates
+  canAddWidgets, ExportFileState, getExportFileSelection, getExportFileStates
 } from './export-file-options.utils';
 
 const unit = (unitId: number, contents: Partial<UnitExportContentsDto> = {}): UnitExportContentsDto => ({
@@ -11,6 +11,7 @@ const unit = (unitId: number, contents: Partial<UnitExportContentsDto> = {}): Un
   codingScheme: false,
   comments: false,
   richNotes: false,
+  widgets: false,
   variableIdConflicts: [],
   schemeProblems: [],
   ...contents
@@ -91,6 +92,20 @@ describe('export file options', () => {
       expect(states.every(state => state.available)).toBe(true);
       expect(states.filter(state => state.checked).map(state => state.option.flag))
         .toEqual(['addMetadata', 'addItems', 'addCodingScheme']);
+    });
+  });
+
+  // #2435: a widget is no file of the unit, but offered only when one of the chosen units names one
+  describe('canAddWidgets', () => {
+    it('offers the widgets when one of the chosen units names one, and only then', () => {
+      const contents = [unit(1), unit(2, { widgets: true })];
+
+      expect(canAddWidgets([1, 2], contents)).toBe(true);
+      expect(canAddWidgets([1], contents)).toBe(false);
+    });
+
+    it('offers the widgets when the contents are unknown', () => {
+      expect(canAddWidgets([1], null)).toBe(true);
     });
   });
 

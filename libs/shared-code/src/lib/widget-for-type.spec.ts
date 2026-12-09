@@ -1,14 +1,12 @@
-import { VeronaModuleKeyCollection } from '@studio-lite/shared-code';
-import { VeronaModuleClass } from '../models/verona-module.class';
-import { widgetForType } from './widget-for-type.utils';
+import { VeronaModuleKeyCollection } from './helper/verona-module-key-collection.class';
+import { WidgetCandidate, widgetForType } from './widget-for-type';
 
 describe('widgetForType', () => {
   // A widget as the API lists it: the key carries major and minor version, the sort key comes from it
-  const widget = (key: string, model: string): VeronaModuleClass => ({
-    key,
+  const widget = (key: string, model: string): WidgetCandidate => ({
     sortKey: VeronaModuleKeyCollection.getSortKey(key),
     metadata: { id: key.split('@')[0], model }
-  }) as VeronaModuleClass;
+  });
 
   // The API lists the versions of a widget oldest first, and the first match was the old one (#2225)
   it('should take the newest version of a widget installed in two', () => {

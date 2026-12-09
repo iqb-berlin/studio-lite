@@ -277,6 +277,7 @@ describe('WorkspaceUnitController', () => {
       ]);
       jest.spyOn(unitCommentService, 'findUnitIdsWithComments').mockResolvedValue(new Set([2]));
       jest.spyOn(unitRichNoteService, 'findUnitIdsWithNotes').mockResolvedValue(new Set([1]));
+      jest.spyOn(unitDefinitionService, 'findUnitIdsWithWidgets').mockResolvedValue(new Set([2]));
 
       expect(await controller.findExportContents(7)).toEqual([
         {
@@ -287,6 +288,7 @@ describe('WorkspaceUnitController', () => {
           codingScheme: true,
           comments: false,
           richNotes: true,
+          widgets: false,
           variableIdConflicts: [],
           schemeProblems: []
         },
@@ -298,6 +300,7 @@ describe('WorkspaceUnitController', () => {
           codingScheme: false,
           comments: true,
           richNotes: false,
+          widgets: true,
           variableIdConflicts: [],
           schemeProblems: []
         }
@@ -305,6 +308,7 @@ describe('WorkspaceUnitController', () => {
       expect(unitService.findAllExportSources).toHaveBeenCalledWith(7);
       expect(unitCommentService.findUnitIdsWithComments).toHaveBeenCalledWith([1, 2]);
       expect(unitRichNoteService.findUnitIdsWithNotes).toHaveBeenCalledWith([1, 2]);
+      expect(unitDefinitionService.findUnitIdsWithWidgets).toHaveBeenCalledWith([1, 2]);
     });
   });
 

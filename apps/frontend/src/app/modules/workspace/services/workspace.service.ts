@@ -360,6 +360,19 @@ export class WorkspaceService {
   }
 
   /**
+   * Fulfilled once no save of the open unit is under way, whether it succeeded or failed; at once
+   * when none is. Leaving the unit waits for it, so that it asks only about what is still unsaved
+   * then (#2434). A save asked for meanwhile follows the running one directly (see saveUnitData) and
+   * is waited for as well: the extra step lets that save start before the next look.
+   */
+  whenSaved(): Promise<void> {
+    if (!this.runningSave) return Promise.resolve();
+    return this.runningSave
+      .then(() => undefined, () => undefined)
+      .then(() => this.whenSaved());
+  }
+
+  /**
    * Sends what each store holds at the start and takes exactly that as saved: what is edited while
    * the requests are under way stays a change for the next save (#1845).
    */

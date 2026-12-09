@@ -11,6 +11,11 @@ export class UnitDownloadSettingsDto {
   @ApiProperty()
   addPlayers = false;
 
+  // The widgets the units name, beside the players (#2435). Not set by a caller that does not know
+  // it, and so false: no pipe fills in the defaults of this class.
+  @ApiProperty({ required: false, default: false })
+  addWidgets?: boolean;
+
   @ApiProperty()
   addComments = false;
 
