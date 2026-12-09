@@ -20,6 +20,8 @@ import { ConfirmDialogData } from '../models/confirm-dialog.interface';
  * the studio considers incomplete is offered with a warning rather than refused -- the unit may be saved
  * half-finished, and a key that only breaks the format rules is one that units in use carry (#1842).
  * Saving is refused only as the save button refuses it: for a key that is taken, too long or empty (#2127).
+ * While a save is under way, it waits for the save and asks only about what is unsaved then: the changes
+ * being saved are no longer the user's to discard (#2434).
  */
 @Injectable({
   providedIn: 'root'
@@ -35,6 +37,13 @@ export class UnitRoutingCanDeactivateGuard {
   ) { }
 
   canDeactivate(): Observable<boolean> | Promise<boolean> | boolean {
+    if (this.workspaceService.saving()) {
+      return from(this.workspaceService.whenSaved()).pipe(switchMap(() => this.askIfUnsaved()));
+    }
+    return this.askIfUnsaved();
+  }
+
+  private askIfUnsaved(): Observable<boolean> {
     if (this.unitStores.changed() && this.unitLock.editsShownUnit()) {
       const isValid = this.workspaceService.isValidFormKey.value;
       const hasWarning = !isValid;
