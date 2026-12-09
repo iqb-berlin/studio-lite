@@ -25,6 +25,7 @@ import { succeeded } from '../utils/succeeded.utils';
 import { isNoAnswer } from '../utils/no-answer.utils';
 import { withTrimmedEmail } from '../utils/email.utils';
 import { randomSessionId } from '../utils/session-id.utils';
+import { tokenPayload } from '../utils/token-payload.utils';
 
 /**
  * The API calls that belong to no single area: logging in and out, the token refresh, the user's own
@@ -289,19 +290,6 @@ export class BackendService {
   }
 
   private static getSessionIdFromToken(token: string | null = localStorage.getItem('id_token')): string | undefined {
-    if (!token) return undefined;
-    try {
-      const base64Url = token.split('.')[1];
-      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-      const jsonPayload = decodeURIComponent(
-        atob(base64)
-          .split('')
-          .map(c => `%${(`00${c.charCodeAt(0).toString(16)}`).slice(-2)}`)
-          .join('')
-      );
-      return (JSON.parse(jsonPayload) as { sid: string }).sid;
-    } catch {
-      return undefined;
-    }
+    return tokenPayload(token)?.sid;
   }
 }

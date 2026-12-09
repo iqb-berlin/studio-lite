@@ -146,6 +146,7 @@
     "imprint": "Legal notice/privacy",
     "logout": "Log out",
     "confirm-logout": "Do you want to log out?",
+    "login-changed-elsewhere": "There was a login or logout in another window of this browser. This window has therefore been reloaded; anything not saved here has been discarded.",
     "changePassword": "Change password",
     "password-info": "The password must be at least three characters long and must not contain spaces.",
     "password": "Password",

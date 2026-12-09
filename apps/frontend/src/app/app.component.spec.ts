@@ -22,6 +22,7 @@ import { LanguageService } from './services/language.service';
 import { LanguageUrlSerializer } from './services/language-url-serializer';
 import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
 import { UnitLockNoticeService } from './services/unit-lock-notice.service';
+import { LoginChangeService } from './services/login-change.service';
 
 @Component({ template: '', standalone: true })
 class EmptyComponent {}
@@ -42,6 +43,7 @@ describe('AppComponent', () => {
   // German unless a test says otherwise; the serializer reads the prefix on every url it writes.
   let language: { codes: string[]; prefix: string; active: { code: string } };
   let forgottenUnitLocks: Subject<void>;
+  let loginChange: Subject<void>;
 
   beforeEach(async () => {
     backendService = createMock<BackendService>({
@@ -52,6 +54,7 @@ describe('AppComponent', () => {
 
     language = { codes: ['de', 'en'], prefix: '', active: { code: 'de' } };
     forgottenUnitLocks = new Subject();
+    loginChange = new Subject();
 
     await TestBed.configureTestingModule({
       imports: [AppComponent, TranslateModule.forRoot()],
@@ -70,7 +73,8 @@ describe('AppComponent', () => {
           provide: I18nService,
           useValue: createMock<I18nService>({ dateTimeFormat: 'dd.MM.yyyy HH:mm', timeZone: 'UTC' })
         },
-        { provide: ForgottenUnitLocksService, useValue: { watch: () => forgottenUnitLocks } }
+        { provide: ForgottenUnitLocksService, useValue: { watch: () => forgottenUnitLocks } },
+        { provide: LoginChangeService, useValue: { watch: () => loginChange } }
       ]
     }).overrideComponent(AppComponent, {
       remove: { imports: [UserMenuComponent, LanguageMenuComponent] },
@@ -99,6 +103,15 @@ describe('AppComponent', () => {
 
     fixture.destroy();
     expect(forgottenUnitLocks.observed).toBe(false);
+  });
+
+  // A tab went on with the token another tab had stored, in the name of that login (#2440).
+  it('should follow a login or logout in another tab for as long as the page is open', () => {
+    fixture.detectChanges();
+    expect(loginChange.observed).toBe(true);
+
+    fixture.destroy();
+    expect(loginChange.observed).toBe(false);
   });
 
   // Below the header in every part of the studio, until it is closed (#2417)

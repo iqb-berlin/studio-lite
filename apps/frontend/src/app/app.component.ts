@@ -30,6 +30,7 @@ import { LoginAgainDirective } from './directives/login-again.directive';
 import { LanguageMenuComponent } from './components/language-menu/language-menu.component';
 import { LanguageService } from './services/language.service';
 import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
+import { LoginChangeService } from './services/login-change.service';
 import { UnitLockNoticeService } from './services/unit-lock-notice.service';
 import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
 
@@ -62,6 +63,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private i18nService = inject(I18nService);
   private languageService = inject(LanguageService);
   private forgottenUnitLocks = inject(ForgottenUnitLocksService);
+  private loginChange = inject(LoginChangeService);
   unitLockNotice = inject(UnitLockNoticeService);
   private ngUnsubscribe = new Subject<void>();
 
@@ -75,6 +77,8 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     // in every part of the studio: a lock is forgotten while its session works elsewhere (#2414)
     this.forgottenUnitLocks.watch().pipe(takeUntil(this.ngUnsubscribe)).subscribe();
+    // a login or logout in another tab reloads this one (#2440)
+    this.loginChange.watch().pipe(takeUntil(this.ngUnsubscribe)).subscribe();
     // the band about a unit taken from this tab belongs to the login it came in (#2417)
     this.appService.authDataChanged
       .pipe(filter(authData => !authData.userId), takeUntil(this.ngUnsubscribe))
