@@ -146,6 +146,7 @@
     "imprint": "Impressum/Datenschutz",
     "logout": "Abmelden",
     "confirm-logout": "Möchten Sie sich abmelden?",
+    "login-changed-elsewhere": "In einem anderen Fenster dieses Browsers wurde ab- oder angemeldet. Dieses Fenster ist deshalb neu geladen; was hier nicht gespeichert war, ist verworfen.",
     "changePassword": "Kennwort ändern",
     "password-info": "Das Kennwort muss mindestens drei Zeichen lang sein und darf keine Leerzeichen enthalten.",
     "password": "Kennwort",
