@@ -117,6 +117,15 @@ export function getExportFileStates(
     });
 }
 
+/**
+ * Whether the dialog offers to add widgets (#2435): once one of the chosen units names one. A widget
+ * is no file of the unit, so it is not checked when it becomes available. Without an answer on the
+ * contents (`null`) it is offered, like the files; the export then adds what the units name.
+ */
+export function canAddWidgets(selectedUnitIds: number[], contents: UnitExportContentsDto[] | null): boolean {
+  return contents === null || contents.some(unit => unit.widgets && selectedUnitIds.includes(unit.unitId));
+}
+
 /** The flags the states stand for, to be merged into the download settings. */
 export function getExportFileSelection(states: ExportFileState[]): ExportFileSelection {
   return states.reduce<ExportFileSelection>(

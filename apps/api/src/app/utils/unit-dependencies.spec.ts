@@ -1,7 +1,7 @@
 import { UnitDependency } from '@studio-lite/shared-code';
 import { ExportReportMessage, ExportReportScope } from '../classes/export-report.class';
 import {
-  fromUnitIndexDependencies, fromUnitXmlDependencies, toUnitIndexDependencies, toUnitXmlDependencies
+  fromUnitIndexDependencies, fromUnitXmlDependencies, toUnitIndexDependencies, toUnitXmlDependencies, widgetTypes
 } from './unit-dependencies';
 
 const all: UnitDependency[] = [
@@ -94,5 +94,15 @@ describe('unit dependencies in the unit index', () => {
   it('should leave out what does not fit the shape of unit-index', () => {
     expect(fromUnitIndexDependencies([{ unpackBeforeProviding: true }, 7, null, { fileName: '' }])).toEqual([]);
     expect(fromUnitIndexDependencies('GeoGebra.itcr.zip')).toEqual([]);
+  });
+});
+
+// the widgets the export lays beside the units on request, and the dialog offers when a unit names one (#2435)
+describe('widget types of a unit', () => {
+  it('should name each widget of both lists once, and no file or service', () => {
+    const molecules: UnitDependency = { id: 'MOLECULE_EDITOR', type: 'WIDGET' };
+
+    expect(widgetTypes([...all, molecules, { id: 'PERIODIC_TABLE', type: 'WIDGET' }]))
+      .toEqual(['PERIODIC_TABLE', 'MOLECULE_EDITOR']);
   });
 });

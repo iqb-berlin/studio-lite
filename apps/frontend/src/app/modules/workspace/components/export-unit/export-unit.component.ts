@@ -47,6 +47,7 @@ export class ExportUnitComponent implements OnDestroy {
     addComments: false,
     addRichNotes: false,
     addPlayers: false,
+    addWidgets: false,
     addTestTakersReview: 0,
     addTestTakersMonitor: 0,
     addTestTakersHot: 0,

@@ -7,6 +7,7 @@ import {
 // It is aliased because the global `jest` -- used for `jest.fn()` below -- types its mocks
 // loosely, and importing over that name would make every `mockReturnValue` a type error.
 import { jest as jestEsm } from '@jest/globals';
+import { VeronaModuleKeyCollection } from '@studio-lite/shared-code';
 import type { UnitService } from '../services/unit.service';
 import type { UnitMetadataService } from '../services/unit-metadata.service';
 import type { UnitDefinitionService } from '../services/unit-definition.service';
@@ -308,10 +309,13 @@ describe('UnitDownloadClass', () => {
     const calc = { id: 'CALC', type: 'WIDGET' as const };
     const service = { id: 'https://example.org/api', type: 'SERVICE' as const };
 
+    // widgets: the installed ones by key, with the type each answers to
     const exportUnits = async (
       exportFormat: 'xml' | 'json',
       units: Record<string, UnitDefinitionDto>,
-      installed: string[] = []
+      installed: string[] = [],
+      settings: Partial<UnitDownloadSettingsDto> = {},
+      widgets: Record<string, string> = {}
     ) => {
       mockZip.addFile.mockClear();
       const keys = Object.keys(units);
@@ -330,7 +334,15 @@ describe('UnitDownloadClass', () => {
         ...(units[keys[id - 1]].dependenciesToPlay ?? []), ...(units[keys[id - 1]].dependenciesToEdit ?? [])
       ]);
       unitDefinitionServiceMock.findOnesScheme.mockResolvedValue({ scheme: '', schemeType: '' } as UnitSchemeDto);
-      veronaModuleServiceMock.findAll.mockResolvedValue([]);
+      const listed = (key: string, model: string) => ({
+        key, sortKey: VeronaModuleKeyCollection.getSortKey(key), metadata: { id: key.split('@')[0], model }
+      }) as unknown as VeronaModuleInListDto;
+      veronaModuleServiceMock.findAll.mockImplementation(async type => (type === 'WIDGET' ?
+        Object.entries(widgets).map(([key, model]) => listed(key, model)) :
+        [listed('iqb-player-aspect@3.0', 'aspect')]));
+      veronaModuleServiceMock.findFileById.mockImplementation(async key => ({
+        key, fileName: `${key}.html`, file: `html of ${key}`
+      }) as unknown as VeronaModuleFileDto);
       resourcePackageServiceMock.findZippedResourcePackage.mockImplementation(async fileName => {
         const name = installed.find(packageName => packageName.toLowerCase() === fileName.toLowerCase());
         return name ? { fileName: name, file: Buffer.from(`zip of ${name}`) } : null;
@@ -351,7 +363,8 @@ describe('UnitDownloadClass', () => {
           addComments: false,
           addTestTakersHot: 0,
           addTestTakersMonitor: 0,
-          addTestTakersReview: 0
+          addTestTakersReview: 0,
+          ...settings
         } as unknown as UnitDownloadSettingsDto,
         exportFormat,
         resourcePackageServiceMock
@@ -409,12 +422,34 @@ describe('UnitDownloadClass', () => {
       expect(findZipped).toHaveBeenCalledWith('GeoGebra.itcr.zip', 1);
     });
 
-    it('should lay no widget, service or other file beside the units', async () => {
+    // a widget is a module like the player and comes only when asked for, not with the players (#2435)
+    it('should lay no service or other file beside the units, nor a widget unasked', async () => {
       const { files } = await exportUnits('xml', {
         U1: { definition: '{}', dependenciesToPlay: [calc, service, { id: 'sheet.pdf', type: 'FILE' }] }
-      }, ['CALC', 'sheet.pdf']);
+      }, ['CALC', 'sheet.pdf'], { addPlayers: true }, { 'calculator@1.0': 'CALC' });
 
-      expect(files.sort()).toEqual(['U1.voud', 'U1.xml']);
+      expect(files.sort()).toEqual(['U1.voud', 'U1.xml', 'iqb-player-aspect@3.0.html']);
+    });
+
+    // #2435: the widget the preview opens, once, however many units name it
+    it('should lay a widget two units name once beside them, in its newest version, when asked for', async () => {
+      const { files, fileNamed } = await exportUnits('xml', {
+        U1: { definition: '{}', dependenciesToPlay: [calc] },
+        U2: { definition: '{}', dependenciesToEdit: [calc] }
+      }, [], { addWidgets: true }, { 'calculator@1.0': 'CALC', 'calculator@1.2': 'CALC' });
+
+      expect(files.filter(name => name.startsWith('calculator'))).toEqual(['calculator@1.2.html']);
+      expect(fileNamed('calculator@1.2.html')).toBe('html of calculator@1.2');
+    });
+
+    // #2435: the preview and the unit check name a missing widget already
+    it('should leave a widget that is not installed out without a message, and lay the others', async () => {
+      const { files, fileNamed } = await exportUnits('json', {
+        U1: { definition: '{}', dependenciesToPlay: [calc, { id: 'MOLECULE_EDITOR', type: 'WIDGET' }] }
+      }, [], { addWidgets: true }, { 'calculator@1.0': 'CALC' });
+
+      expect(files.sort()).toEqual(['U1.json', 'U1.voud', 'calculator@1.0.html']);
+      expect(fileNamed('_export-report.json')).toBeUndefined();
     });
 
     // the studio keeps no files but packages, and a 5.0 editor may name others (#1602)

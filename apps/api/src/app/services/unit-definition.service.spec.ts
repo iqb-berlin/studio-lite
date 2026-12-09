@@ -5,6 +5,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import { UnitDefinitionDto, UnitMetadataValues, UnitSchemeDto } from '@studio-lite-lib/api-dto';
+import { UnitDependency } from '@studio-lite/shared-code';
 import { UnitDefinitionService } from './unit-definition.service';
 import Unit from '../entities/unit.entity';
 import UnitDefinition from '../entities/unit-definition.entity';
@@ -95,6 +96,30 @@ describe('UnitDefinitionService', () => {
       unitDefinitionsRepository.findOne.mockResolvedValue(null);
 
       expect((await service.findOnesDefinition(1)).definition).toBe('');
+    });
+  });
+
+  // the export dialog offers the widgets only for units that name one (#2435)
+  describe('findUnitIdsWithWidgets', () => {
+    it('should name the units with a widget to play or to edit, not those with files alone', async () => {
+      const definition = (unitId: number, toPlay: UnitDependency[], toEdit: UnitDependency[]) => (
+        { unitId, dependenciesToPlay: toPlay, dependenciesToEdit: toEdit } as UnitDefinition
+      );
+      const widget: UnitDependency = { id: 'CALC', type: 'WIDGET' };
+      const file: UnitDependency = { id: 'sheet.pdf', type: 'FILE' };
+      unitDefinitionsRepository.find.mockResolvedValue([
+        definition(1, [file, widget], []),
+        definition(2, [], [widget]),
+        definition(3, [file], [file]),
+        definition(4, null, null)
+      ]);
+
+      expect(await service.findUnitIdsWithWidgets([1, 2, 3, 4])).toEqual(new Set([1, 2]));
+    });
+
+    it('should not ask the database for no units', async () => {
+      expect(await service.findUnitIdsWithWidgets([])).toEqual(new Set());
+      expect(unitDefinitionsRepository.find).not.toHaveBeenCalled();
     });
   });
 

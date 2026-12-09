@@ -313,8 +313,8 @@ export class WorkspaceUnitController {
 
   /**
    * For every unit of the workspace, which optional export files it would fill -- metadata, items,
-   * coding scheme, comments, rich notes. The export dialog offers a file only when one of the chosen
-   * units has content for it.
+   * coding scheme, comments, rich notes -- and whether it names a widget. The export dialog offers a
+   * file, and the widgets, only when one of the chosen units has content for it (#2435).
    */
   @Get('export-contents')
   @UseGuards(JwtAuthGuard, WorkspaceGuard, WorkspaceAccessGuard)
@@ -328,7 +328,8 @@ export class WorkspaceUnitController {
       workspaceId,
       this.unitService,
       this.unitCommentService,
-      this.unitRichNoteService
+      this.unitRichNoteService,
+      this.unitDefinitionService
     );
   }
 
