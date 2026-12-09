@@ -172,6 +172,18 @@ describe('Admin BackendService', () => {
     });
   });
 
+  describe('getUserWorkspaces', () => {
+    it('answers null, not an empty list, when the workspaces cannot be loaded (#942)', done => {
+      service.getUserWorkspaces(3).subscribe(result => {
+        expect(result).toBeNull();
+        done();
+      });
+
+      httpMock.expectOne(`${baseUrl}users/3/workspaces`)
+        .flush('', { status: 500, statusText: 'Server Error' });
+    });
+  });
+
   // Blanks copied along with an address made the account unsaveable in the dialog (#2147).
   describe('user data', () => {
     it('should send a new user with the e-mail address trimmed (#2147)', () => {

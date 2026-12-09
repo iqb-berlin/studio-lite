@@ -12,6 +12,7 @@ import {
   CreateWorkspaceGroupDto,
   UserFullDto,
   UserInListDto,
+  AssignedWorkspaceDto,
   WorkspaceGroupFullDto,
   WorkspaceGroupInListDto,
   UnitExportConfigDto,
@@ -111,6 +112,18 @@ export class BackendService {
       .get<UserFullDto[]>(`${this.serverUrl}users`, requestOptions)
       .pipe(
         catchError(() => of([]))
+      );
+  }
+
+  /**
+   * The workspaces the user is assigned to (#942). `null` when they could not be loaded: an empty list
+   * would show the account as one without a workspace.
+   */
+  getUserWorkspaces(userId: number): Observable<AssignedWorkspaceDto[] | null> {
+    return this.http
+      .get<AssignedWorkspaceDto[]>(`${this.serverUrl}users/${userId}/workspaces`)
+      .pipe(
+        catchError(() => of(null))
       );
   }
 

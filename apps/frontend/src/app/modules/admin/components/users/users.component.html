@@ -138,7 +138,7 @@
         </mat-cell>
       </ng-container>
 
-      <ng-container matColumnDef="delete">
+      <ng-container matColumnDef="actions">
         <mat-header-cell *matHeaderCellDef mat-sort-header [disabled]="true" class="header-right"></mat-header-cell>
         <mat-cell *matCellDef="let row" class="cell-right">
           @if (row.id !== ownUserId) {
@@ -151,6 +151,13 @@
               <mat-icon>delete</mat-icon>
             </button>
           }
+          <button mat-icon-button
+                  [matTooltip]="'user.show-workspaces' | translate"
+                  matTooltipPosition="above"
+                  (click)="$event.stopPropagation(); showWorkspaces(row)"
+                  data-cy="admin-users-workspaces">
+            <mat-icon>info</mat-icon>
+          </button>
         </mat-cell>
       </ng-container>
 

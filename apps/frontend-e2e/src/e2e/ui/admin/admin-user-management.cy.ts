@@ -1,3 +1,4 @@
+import { AccessLevel } from '@studio-lite/shared-code';
 import {
   addFirstUser,
   clearFormControl,
@@ -20,7 +21,7 @@ import {
 import { addState } from '../../../support/helpers/group-admin';
 import { selectProfileForGroupFromAdmin } from '../../../support/metadata/metadata-util';
 import { IqbProfile } from '../../../support/metadata/iqbProfile';
-import { secondaryUser, standardUser } from '../../../support/testData';
+import { secondaryUser, standardUser, UserData } from '../../../support/testData';
 
 describe('Admin User Management', () => {
   const editTarget = secondaryUser;
@@ -81,6 +82,49 @@ describe('Admin User Management', () => {
           cy.contains('mat-row', standardUser.username)
             .find('[data-cy="admin-users-delete-user"]')
             .should('exist');
+          cy.deleteUsersAPI([String(user.body)], token).its('status').should('equal', 200);
+        });
+      });
+    });
+
+    // Which accounts are left without a workspace, and may be deleted after asking (#942)
+    it('shows the workspaces of an account with the role in each (#942)', () => {
+      // a user, group and workspaces no other test here creates, so that a failure leaves nothing in their way
+      const assignedUser: UserData = { username: 'arbeitsbereiche942', password: '5678', isAdmin: false };
+      cy.window().then(win => {
+        const token = win.localStorage.getItem('id_token') || '';
+        cy.createUserAPI(assignedUser, token).then(user => {
+          expect(user.status, assignedUser.username).to.equal(201);
+          cy.createGroupAPI({ id: '', name: 'Gruppe #942' }, token).then(group => {
+            expect(group.status, 'group').to.equal(201);
+            ['Bereich A', 'Bereich B'].forEach(name => {
+              cy.createWsAPI(String(group.body), { id: '', name }, token).then(ws => {
+                expect(ws.status, name).to.equal(201);
+                cy.setUsersOfWsAPI(String(ws.body), [{ id: String(user.body), access: AccessLevel.Developer }], token)
+                  .its('status').should('equal', 200);
+              });
+            });
+            goToAdminUsers();
+            cy.contains('mat-row', assignedUser.username)
+              .find('[data-cy="admin-users-workspaces"]')
+              .click();
+            cy.get('[data-cy="user-workspaces-row"]').should('have.length', 2);
+            cy.get('[data-cy="user-workspaces-row"]').then(rows => {
+              expect(Array.from(rows).map(row => Array.from(row.children).map(cell => cell.textContent?.trim())))
+                .to.deep.equal([
+                  ['Gruppe #942', 'Bereich A', 'Entwickler:in'],
+                  ['Gruppe #942', 'Bereich B', 'Entwickler:in']
+                ]);
+            });
+            cy.get('mat-dialog-container button[mat-dialog-close]').click();
+            // the own account: an administrator, but assigned to none of them
+            cy.contains('mat-row', Cypress.expose('username'))
+              .find('[data-cy="admin-users-workspaces"]')
+              .click();
+            cy.get('[data-cy="user-workspaces-none"]').should('be.visible');
+            cy.get('mat-dialog-container button[mat-dialog-close]').click();
+            cy.deleteGroupsAPI([String(group.body)], token).its('status').should('equal', 200);
+          });
           cy.deleteUsersAPI([String(user.body)], token).its('status').should('equal', 200);
         });
       });

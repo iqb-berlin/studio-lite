@@ -1,0 +1,33 @@
+<h1 mat-dialog-title>{{ title }}</h1>
+<div mat-dialog-content>
+  @let list = workspaces();
+  @if (list === undefined) {
+    <mat-spinner class="loading" diameter="40"></mat-spinner>
+  } @else if (list === null) {
+    <p class="not-loaded" data-cy="user-workspaces-not-loaded">{{ 'user.workspaces-not-loaded' | translate }}</p>
+  } @else if (list.length === 0) {
+    <p data-cy="user-workspaces-none">{{ 'user.no-workspaces' | translate }}</p>
+  } @else {
+    <table class="workspaces-table" data-cy="user-workspaces-table">
+      <thead>
+        <tr>
+          <th class="workspaces-header">{{ 'user.workspace-group' | translate }}</th>
+          <th class="workspaces-header">{{ 'user.workspace' | translate }}</th>
+          <th class="workspaces-header">{{ 'user.role' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (workspace of list; track workspace.id) {
+          <tr data-cy="user-workspaces-row">
+            <td class="workspaces-cell">{{ workspace.groupName }}</td>
+            <td class="workspaces-cell">{{ workspace.name }}</td>
+            <td class="workspaces-cell">{{ 'access-rights.access-level-' + workspace.accessLevel | translate }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>
+<div mat-dialog-actions align="end">
+  <button mat-raised-button mat-dialog-close cdkFocusInitial>{{ 'close' | translate }}</button>
+</div>

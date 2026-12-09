@@ -21,6 +21,7 @@ import { of, Subject } from 'rxjs';
 import { ADMIN_USER_LIST_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { AppConfig } from '../../../../classes/app-config.class';
 import { WorkspaceGroupToCheckCollection } from '../../models/workspace-group-to-check-collection.class';
+import { UserWorkspacesComponent } from '../user-workspaces/user-workspaces.component';
 import { environment } from '../../../../../environments/environment';
 import { UsersComponent } from './users.component';
 import { AppService } from '../../../../services/app.service';
@@ -366,6 +367,32 @@ describe('UsersComponent', () => {
     component.deleteSession(user, { sessionId: 's1', activityStatus: 'active' });
 
     expect(mockBackendService.deleteUserSession).not.toHaveBeenCalled();
+  });
+
+  // What an administrator looks up before deleting an account (#942)
+  describe('the workspaces of an account', () => {
+    beforeEach(() => {
+      (mockBackendService.getUsersFullWithActivity as jest.Mock)
+        .mockReturnValue(of([{ id: 7, name: 'own' }, { id: 3, name: 'hugo' }] as UserFullDto[]));
+      component.updateUserList();
+      fixture.detectChanges();
+    });
+
+    const iconOf = (name: string): HTMLElement => {
+      const row = Array.from(fixture.nativeElement.querySelectorAll('mat-row') as NodeListOf<HTMLElement>)
+        .find(element => element.textContent?.includes(name));
+      return row?.querySelector('[data-cy="admin-users-workspaces"]') as HTMLElement;
+    };
+
+    it('should open them for the account of the row, without selecting the row', () => {
+      iconOf('hugo').click();
+
+      expect(mockDialog.open).toHaveBeenCalledWith(
+        UserWorkspacesComponent,
+        expect.objectContaining({ data: { id: 3, name: 'hugo' } })
+      );
+      expect(component.tableSelectionRow.selected).toEqual([]);
+    });
   });
 
   describe('deleteOrphanedSessions', () => {

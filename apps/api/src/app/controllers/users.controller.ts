@@ -15,7 +15,7 @@ import {
   ApiTags
 } from '@nestjs/swagger';
 import {
-  CreateUserDto, IdArrayDto, UserFullDto, WorkspaceGroupInListDto, WorkspaceUserInListDto
+  AssignedWorkspaceDto, CreateUserDto, IdArrayDto, UserFullDto, WorkspaceGroupInListDto, WorkspaceUserInListDto
 } from '@studio-lite-lib/api-dto';
 import { UsersService } from '../services/users.service';
 import { AuthService } from '../services/auth.service';
@@ -67,6 +67,22 @@ export class UsersController {
       return this.usersService.findAllFull();
     }
     return this.usersService.findAllUsers();
+  }
+
+  /**
+   * The workspaces the user is assigned to, with group and level (#942). For administrators only:
+   * a group admin must not learn the workspaces of other groups from it.
+   */
+  @Get(':id/workspaces')
+  @UseGuards(JwtAuthGuard, IsAdminGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: 'The workspaces the user is assigned to.', type: [AssignedWorkspaceDto] })
+  @ApiBadRequestResponse({ description: 'The id is no number.' })
+  @ApiForbiddenResponse({ description: 'No admin privileges.' })
+  @ApiNotFoundResponse({ description: 'No user with this id.' })
+  @ApiTags('users')
+  async findWorkspaces(@Param('id', ParseIntPipe) id: number): Promise<AssignedWorkspaceDto[]> {
+    return this.usersService.findWorkspacesOf(id);
   }
 
   /** The groups the user administers -- the other side of `workspace-groups/:id/admins`. */

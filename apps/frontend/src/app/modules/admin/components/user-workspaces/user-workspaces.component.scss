@@ -1,0 +1,24 @@
+.loading {
+  margin: 16px auto;
+}
+
+.not-loaded {
+  color: var(--mat-sys-error);
+}
+
+.workspaces-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.workspaces-header,
+.workspaces-cell {
+  padding: 4px 12px 4px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.workspaces-header {
+  font-weight: 500;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}

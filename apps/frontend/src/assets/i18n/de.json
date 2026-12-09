@@ -216,6 +216,13 @@
     "passive-sessions": "{{count}} passive Sessions (Eingeloggt, aber inaktiv), letzte Aktivität:",
     "active-sessions": "{{count}} aktive Sessions, letzte Aktivität:",
     "sessions-more": "und {{count}} weitere",
+    "show-workspaces": "Arbeitsbereiche anzeigen",
+    "workspaces-of": "Arbeitsbereiche von \"{{name}}\"",
+    "workspace-group": "Bereichsgruppe",
+    "workspace": "Arbeitsbereich",
+    "role": "Rolle",
+    "no-workspaces": "Keinem Arbeitsbereich zugeordnet.",
+    "workspaces-not-loaded": "Die Arbeitsbereiche konnten nicht geladen werden.",
     "activity-remaining": "Verbleibende aktive Zeit (Session wird durch Arbeit verlängert)",
     "passive-remaining": "Passiv-Phase (automatischer Logout nach Ablauf)"
   },

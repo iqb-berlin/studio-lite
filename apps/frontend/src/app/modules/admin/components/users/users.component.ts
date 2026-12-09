@@ -43,6 +43,7 @@ import { ChangeResultService } from '../../../../services/change-result.service'
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { UserFullNamePipe } from '../../../../pipes/user-full-name.pipe';
 import { sortNameColumnAsShown } from '../../../../utils/user-name-sort.utils';
+import { UserWorkspacesComponent, UserWorkspacesData } from '../user-workspaces/user-workspaces.component';
 
 /**
  * The user administration: every account with its sessions and what it may administer, and the acts
@@ -65,7 +66,7 @@ import { sortNameColumnAsShown } from '../../../../utils/user-name-sort.utils';
 })
 export class UsersComponent implements OnInit, OnDestroy {
   objectsDatasource = new TextSortTableDataSource<UserFullDto>();
-  displayedColumns = ['active', 'name', 'displayName', 'isAdmin', 'email', 'id', 'description', 'delete'];
+  displayedColumns = ['active', 'name', 'displayName', 'isAdmin', 'email', 'id', 'description', 'actions'];
   tableSelectionRow = new SelectionModel <UserFullDto>(false, []);
   selectedUser = 0;
   userWorkspaceGroups = new WorkspaceGroupToCheckCollection([]);
@@ -97,7 +98,7 @@ export class UsersComponent implements OnInit, OnDestroy {
     private heartbeatService: HeartbeatService,
     private snackBar: MatSnackBar,
     private translateService: TranslateService,
-    private deleteConfirmDialog: MatDialog,
+    private dialog: MatDialog,
     private appBackendService: AppBackendService,
     private router: Router
   ) {
@@ -212,7 +213,7 @@ export class UsersComponent implements OnInit, OnDestroy {
     const content = (users.length === 1) ?
       this.translateService.instant('admin.delete-user', { name: users[0].name }) :
       this.translateService.instant('admin.delete-users', { count: users.length });
-    const dialogRef = this.deleteConfirmDialog.open(DeleteDialogComponent, {
+    const dialogRef = this.dialog.open(DeleteDialogComponent, {
       width: '400px',
       data: {
         title: this.translateService.instant('admin.delete-users-title'),
@@ -238,6 +239,14 @@ export class UsersComponent implements OnInit, OnDestroy {
     });
   }
 
+  // Which workspaces the account is assigned to, as looked up before deleting it (#942)
+  showWorkspaces(user: UserFullDto): void {
+    this.dialog.open<UserWorkspacesComponent, UserWorkspacesData>(UserWorkspacesComponent, {
+      width: '600px',
+      data: { id: user.id, name: user.name ?? '' }
+    });
+  }
+
   // The user comes from the clicked row, not from the table selection: the dot stops the
   // click from reaching the row, so requiring a selection made the only way to remove an
   // orphaned session depend on having selected that row beforehand.
@@ -246,7 +255,7 @@ export class UsersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const dialogRef = this.deleteConfirmDialog.open(DeleteDialogComponent, {
+    const dialogRef = this.dialog.open(DeleteDialogComponent, {
       width: '400px',
       data: {
         title: this.translateService.instant('delete'),
@@ -277,7 +286,7 @@ export class UsersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const dialogRef = this.deleteConfirmDialog.open(DeleteDialogComponent, {
+    const dialogRef = this.dialog.open(DeleteDialogComponent, {
       width: '400px',
       data: {
         title: this.translateService.instant('delete'),

@@ -10,6 +10,7 @@ import { jest as jestEsm } from '@jest/globals';
 import {
   CreateUserDto, UserFullDto, UserWorkspaceAccessDto
 } from '@studio-lite-lib/api-dto';
+import { AccessLevel } from '@studio-lite/shared-code';
 // The class itself arrives through the dynamic import below; this keeps its name usable as a
 // type, which a `const` from `await import()` cannot be.
 import type { UsersService } from './users.service';
@@ -91,6 +92,7 @@ describe('UsersService', () => {
   const mockRepository = () => ({
     find: jest.fn(),
     findOne: jest.fn(),
+    exists: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
     update: jest.fn(),
@@ -275,6 +277,46 @@ describe('UsersService', () => {
 
       expect(user.activityStatus).toBe('orphaned');
       expect(user.isLoggedIn).toBe(false);
+    });
+  });
+
+  // What the administrators' user list shows of each account's workspaces (#942)
+  describe('findWorkspacesOf', () => {
+    const assignment = (groupName: string, name: string, accessLevel: AccessLevel) => ({
+      userId: 1,
+      workspaceId: name.length,
+      accessLevel,
+      workspace: { name, groupId: groupName.length, workspaceGroup: { name: groupName } }
+    }) as WorkspaceUser;
+
+    it('should not take an account that does not exist for one without a workspace', async () => {
+      jest.spyOn(usersRepository, 'exists').mockResolvedValue(false);
+
+      await expect(service.findWorkspacesOf(42)).rejects.toThrow(AdminUserNotFoundException);
+    });
+
+    it('should list the workspaces of the one user, sorted by group and then by name', async () => {
+      jest.spyOn(usersRepository, 'exists').mockResolvedValue(true);
+      const find = jest.spyOn(workspaceUsersRepository, 'find').mockResolvedValue([
+        assignment('Mathe', 'Zahlen', AccessLevel.Developer),
+        assignment('Deutsch', 'Schreiben', AccessLevel.Super),
+        assignment('Mathe', 'Geometrie', AccessLevel.Commenter)
+      ]);
+
+      const result = await service.findWorkspacesOf(1);
+
+      expect(find).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 1 } }));
+      expect(result).toEqual([
+        {
+          id: 9, name: 'Schreiben', groupId: 7, groupName: 'Deutsch', accessLevel: AccessLevel.Super
+        },
+        {
+          id: 9, name: 'Geometrie', groupId: 5, groupName: 'Mathe', accessLevel: AccessLevel.Commenter
+        },
+        {
+          id: 6, name: 'Zahlen', groupId: 5, groupName: 'Mathe', accessLevel: AccessLevel.Developer
+        }
+      ]);
     });
   });
 
