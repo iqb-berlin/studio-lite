@@ -21,7 +21,7 @@ const otherTabStores = (idToken: string | null) => {
   } else {
     localStorage.removeItem('id_token');
   }
-  window.dispatchEvent(new StorageEvent('storage', { key: 'id_token', newValue: idToken }));
+  window.dispatchEvent(new StorageEvent('storage', { key: 'id_token', newValue: idToken, storageArea: localStorage }));
 };
 
 // A tab went on with the token another tab had stored, and what it saved went out in that login's name (#2440).
@@ -87,7 +87,7 @@ describe('LoginChangeService', () => {
     watch();
 
     localStorage.setItem('id_token', token(2, 'b'));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'id_token', newValue: null }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'id_token', newValue: null, storageArea: localStorage }));
 
     expect(reloadAt).toHaveBeenCalledWith('/#/home');
     expect(flagged()).toBe(true);
@@ -110,6 +110,45 @@ describe('LoginChangeService', () => {
     authDataChanged.next({});
 
     otherTabStores(token(2, 'a'));
+
+    expect(reloadAt).not.toHaveBeenCalled();
+  });
+
+  // Another tab's login may be stored already while its event is still on its way.
+  it('should keep its login when its auth data is loaded again', () => {
+    localStorage.setItem('id_token', token(2, 'a'));
+    watch();
+
+    localStorage.setItem('id_token', token(1, 'b'));
+    authDataChanged.next({ userId: 2 });
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: 'id_token',
+      newValue: token(1, 'b'),
+      storageArea: localStorage
+    }));
+
+    expect(reloadAt).toHaveBeenCalledWith('/#/home');
+    expect(flagged()).toBe(true);
+  });
+
+  it('should be without a login after its own logout', () => {
+    localStorage.setItem('id_token', token(2, 'a'));
+    watch();
+    localStorage.removeItem('id_token');
+    authDataChanged.next(AppService.defaultAuthData);
+
+    otherTabStores(token(2, 'b'));
+
+    expect(reloadAt).toHaveBeenCalled();
+    expect(flagged()).toBe(false);
+  });
+
+  // A module clears its storage: it runs in a frame of the studio's own origin, and the event reaches the tab.
+  it('should stay when the storage of the tab itself is cleared', () => {
+    localStorage.setItem('id_token', token(2, 'a'));
+    watch();
+
+    window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null, storageArea: sessionStorage }));
 
     expect(reloadAt).not.toHaveBeenCalled();
   });

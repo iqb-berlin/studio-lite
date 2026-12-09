@@ -36,7 +36,7 @@ export class LoginChangeService {
   private readonly languageService = inject(LanguageService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translateService = inject(TranslateService);
-  // the login the tab's view belongs to: the stored one at start and whenever the tab's own login changes
+  // the login the tab's view belongs to: the stored one at start, then what the tab's own login or logout stores
   private readonly viewLogin = signal('');
   // the notice is to show or shown: a tab reloaded once more before it is closed is to show it again
   private readonly noticeOpen = signal(false);
@@ -50,11 +50,20 @@ export class LoginChangeService {
       this.viewLogin.set(LoginChangeService.storedLogin());
       return merge(
         this.noticeAfterReload(),
-        this.appService.authDataChanged.pipe(tap(() => {
-          this.viewLogin.set(LoginChangeService.storedLogin());
+        // Auth data loaded again for the same login changes nothing: by then another tab may have
+        // stored its login, whose event is still on its way and is to find the view's login.
+        this.appService.authDataChanged.pipe(tap(authData => {
+          if (authData === AppService.defaultAuthData) {
+            this.viewLogin.set('');
+          } else if (!this.viewLogin()) {
+            this.viewLogin.set(LoginChangeService.storedLogin());
+          }
         })),
-        // `storage` reaches the other tabs only; a key of null is the storage cleared
+        // `storage` reaches the other tabs only; a key of null is the storage cleared. The modules
+        // run in frames of the studio's own origin: what they do to the tab's own storage reaches
+        // the tab as well, and that is no login.
         fromEvent<StorageEvent>(window, 'storage').pipe(
+          filter(event => event.storageArea === localStorage),
           filter(event => event.key === 'id_token' || event.key === null),
           filter(event => (event.newValue === null && this.viewLogin() !== '') ||
             LoginChangeService.storedLogin() !== this.viewLogin()),

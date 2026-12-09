@@ -35,7 +35,11 @@ describe('A login in another tab', () => {
       cy.window().then(win => {
         win.localStorage.setItem('id_token', session.body.accessToken);
         win.localStorage.setItem('refresh_token', session.body.refreshToken);
-        win.dispatchEvent(new win.StorageEvent('storage', { key: 'id_token', newValue: session.body.accessToken }));
+        win.dispatchEvent(new win.StorageEvent('storage', {
+          key: 'id_token',
+          newValue: session.body.accessToken,
+          storageArea: win.localStorage
+        }));
       });
     });
 
