@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import {
   computed, Signal, signal, WritableSignal
 } from '@angular/core';
-import { of, Subject } from 'rxjs';
+import {
+  map, of, Subject, timer
+} from 'rxjs';
 import {
   UnitInListDto,
   UnitPropertiesDto,
@@ -785,6 +787,25 @@ describe('WorkspaceService', () => {
       expect(backendService.setUnitProperties).toHaveBeenCalledWith(1, { id: 1, player: 'newPlayer' });
       expect(propertiesStore.getChangedData()).toEqual({ id: 1, editor: 'newEditor' });
       expect(propertiesStore.getData().player).toBe('newPlayer');
+    });
+
+    // #2434: leaving the unit waits for the save; one asked for meanwhile follows it and is waited for as well
+    it('should report saved only once a save asked for during the running one is done too', async () => {
+      const propertiesStore = new UnitPropertiesStore({ id: 1, key: 'test', name: 'Test' });
+      propertiesStore.setPlayer('newPlayer');
+      unitStores.propertiesStore.set(propertiesStore);
+      // answered as a server answers: after the code already waiting has run. Not fakeAsync: it does not
+      // reach the native awaits of the save, which then never starts the second one
+      const answer = () => timer(0).pipe(map(() => true));
+      backendService.setUnitProperties.mockReturnValueOnce(answer()).mockReturnValueOnce(answer());
+
+      service.saveUnitData();
+      const savingWhenReported = service.whenSaved().then(() => service.saving());
+      propertiesStore.setEditor('newEditor');
+      service.saveUnitData();
+
+      await expect(savingWhenReported).resolves.toBe(false);
+      expect(backendService.setUnitProperties).toHaveBeenCalledTimes(2);
     });
 
     // #1361: a renamed alias or a removed variable reaches the items with the save of the definition

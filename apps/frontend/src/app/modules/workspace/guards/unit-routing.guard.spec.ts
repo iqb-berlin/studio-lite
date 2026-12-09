@@ -30,6 +30,8 @@ describe('UnitRoutingCanDeactivateGuard', () => {
     isValidFormKey: BehaviorSubject<boolean>;
     unitKeyRefused: jest.Mock<boolean, []>;
     saveUnitData: jest.Mock<Promise<boolean>, []>;
+    saving: jest.Mock<boolean, []>;
+    whenSaved: jest.Mock<Promise<void>, []>;
   };
   let unitStores: DeepMocked<UnitStoresService>;
   const unitLock = { editsShownUnit: jest.fn<boolean, []>() };
@@ -68,7 +70,9 @@ describe('UnitRoutingCanDeactivateGuard', () => {
     workspaceService = {
       isValidFormKey: new BehaviorSubject<boolean>(true),
       unitKeyRefused: jest.fn(() => false),
-      saveUnitData: jest.fn(async () => true)
+      saveUnitData: jest.fn(async () => true),
+      saving: jest.fn(() => false),
+      whenSaved: jest.fn(async () => undefined)
     };
     unitStores = createMock<UnitStoresService>();
     unitStores.changed.mockReturnValue(true);
@@ -143,6 +147,39 @@ describe('UnitRoutingCanDeactivateGuard', () => {
     confirmDialog.open.mockReturnValue(createDialogRef('MAYBE'));
 
     await expect(getResult()).resolves.toBe(false);
+  });
+
+  describe('while a save is under way (#2434)', () => {
+    let saveDone: () => void;
+
+    beforeEach(() => {
+      workspaceService.saving.mockReturnValue(true);
+      workspaceService.whenSaved.mockReturnValue(new Promise<void>(resolve => { saveDone = resolve; }));
+      confirmDialog.open.mockReturnValue(createDialogRef('NO'));
+    });
+
+    it('waits for the save and then lets through without asking about what it saved', async () => {
+      const result = getResult();
+      await Promise.resolve();
+      expect(confirmDialog.open).not.toHaveBeenCalled();
+
+      unitStores.changed.mockReturnValue(false);
+      saveDone();
+
+      await expect(result).resolves.toBe(true);
+      expect(confirmDialog.open).not.toHaveBeenCalled();
+    });
+
+    it('asks only once the save is done, when something is still unsaved then', async () => {
+      const result = getResult();
+      await Promise.resolve();
+      expect(confirmDialog.open).not.toHaveBeenCalled();
+
+      saveDone();
+
+      await expect(result).resolves.toBe(true);
+      expect(confirmDialog.open).toHaveBeenCalledTimes(1);
+    });
   });
 
   // #2127: a key that only breaks the format rules is warned about and stays savable, as with the
