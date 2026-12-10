@@ -531,18 +531,10 @@ describe('UnitLockService', () => {
     }));
   });
 
-  // #2406: the lock in the unit list comes and goes without a click
+  // #2406: the lock in the unit list comes and goes without a click. When a hidden tab asks is everyWhileVisible's.
   describe('while the workspace is open', () => {
-    let visibility: DocumentVisibilityState;
-
-    const show = (state: DocumentVisibilityState) => {
-      visibility = state;
-      document.dispatchEvent(new Event('visibilitychange'));
-    };
-
     beforeEach(() => {
-      visibility = 'visible';
-      jest.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+      jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     });
 
     afterEach(() => jest.restoreAllMocks());
@@ -563,39 +555,6 @@ describe('UnitLockService', () => {
       polling.unsubscribe();
       tick(UNIT_LOCKS_POLL_INTERVAL_MS);
       expect(backend.getUnitLocks).toHaveBeenCalledTimes(2);
-    }));
-
-    it('should not ask while the tab is hidden, and ask at once when it is shown again', fakeAsync(() => {
-      open(7, []);
-      backend.getUnitLocks.mockClear();
-      const polling = service.pollLocks().subscribe();
-
-      show('hidden');
-      tick(2 * UNIT_LOCKS_POLL_INTERVAL_MS);
-      expect(backend.getUnitLocks).not.toHaveBeenCalled();
-
-      show('visible');
-      tick();
-      expect(backend.getUnitLocks).toHaveBeenCalledTimes(1);
-      tick(UNIT_LOCKS_POLL_INTERVAL_MS);
-      expect(backend.getUnitLocks).toHaveBeenCalledTimes(2);
-
-      polling.unsubscribe();
-    }));
-
-    it('should not ask in a tab opened hidden until it is shown', fakeAsync(() => {
-      visibility = 'hidden';
-      open(7, []);
-      backend.getUnitLocks.mockClear();
-      const polling = service.pollLocks().subscribe();
-
-      tick(2 * UNIT_LOCKS_POLL_INTERVAL_MS);
-      expect(backend.getUnitLocks).not.toHaveBeenCalled();
-      show('visible');
-      tick();
-      expect(backend.getUnitLocks).toHaveBeenCalledTimes(1);
-
-      polling.unsubscribe();
     }));
   });
 

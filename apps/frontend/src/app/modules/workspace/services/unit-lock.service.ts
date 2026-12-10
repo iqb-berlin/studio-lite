@@ -1,10 +1,10 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  defer, EMPTY, forkJoin, from, fromEvent, Observable, of, ReplaySubject, Subject, timer
+  forkJoin, from, Observable, of, ReplaySubject, Subject
 } from 'rxjs';
 import {
-  distinctUntilChanged, finalize, map, shareReplay, skip, startWith, switchMap, tap
+  finalize, map, shareReplay, skip, switchMap, tap
 } from 'rxjs/operators';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
@@ -12,6 +12,7 @@ import { UnitLockAnswer, UnitLockRefusal, WorkspaceBackendService } from './work
 import { WorkspaceService } from './workspace.service';
 import { TabLockService } from '../../../services/tab-lock.service';
 import { ReadOnlyReason, UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
+import { everyWhileVisible } from '../../../utils/while-visible.utils';
 
 /** The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408). */
 export type UnitEditAnswer = UnitLockAnswer | 'other-tab';
@@ -176,16 +177,7 @@ export class UnitLockService {
    * runs in the background, so an open tab keeps neither its session nor its lock alive by asking.
    */
   pollLocks(): Observable<void> {
-    return defer(() => fromEvent(document, 'visibilitychange').pipe(
-      map(() => document.visibilityState === 'visible'),
-      startWith(document.visibilityState === 'visible'),
-      distinctUntilChanged(),
-      switchMap((visible, index) => {
-        if (!visible) return EMPTY;
-        return timer(index === 0 ? UNIT_LOCKS_POLL_INTERVAL_MS : 0, UNIT_LOCKS_POLL_INTERVAL_MS);
-      }),
-      map(() => this.refreshLocks())
-    ));
+    return everyWhileVisible(UNIT_LOCKS_POLL_INTERVAL_MS).pipe(map(() => this.refreshLocks()));
   }
 
   /**
