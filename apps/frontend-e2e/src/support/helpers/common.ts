@@ -30,6 +30,21 @@ export function waitForSuccess(alias: string): void {
 }
 
 /**
+ * Hides the tab and shows it again, as after a look at another tab: what the studio asks for every minute
+ * while the tab is visible, it asks for at once then (#2406, #2448). A held clock would trip the timers of rxjs.
+ * @example
+ * showTabAgain();
+ */
+export function showTabAgain(): void {
+  cy.document().then(doc => {
+    ['hidden', 'visible'].forEach(state => {
+      Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
+      doc.dispatchEvent(new Event('visibilitychange'));
+    });
+  });
+}
+
+/**
  * Selects a checkbox for a unit in the unit list
  * @param name - Unit name to select
  * @example

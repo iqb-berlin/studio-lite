@@ -1,6 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { baseGroup, standardUser, UnitData } from '../../../support/testData';
-import { clickIndexTabWsgAdmin, holdUnitLockAPI } from '../../../support/helpers';
+import { clickIndexTabWsgAdmin, holdUnitLockAPI, showTabAgain } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
 // The group admin's table of units shows who edits which unit, and takes the unit from them (#2416). The
@@ -11,8 +11,9 @@ describe('The units someone edits, in the group administration', () => {
   const unit: UnitData = { shortname: 'G2416', name: 'Bearbeitet', group: '' };
   const inOtherTab: UnitData = { shortname: 'G2445T', name: 'Im anderen Tab', group: '' };
   const inOtherBrowser: UnitData = { shortname: 'G2445B', name: 'Im anderen Browser', group: '' };
+  const takenLater: UnitData = { shortname: 'G2448', name: 'Später genommen', group: '' };
   const ids = {
-    wsId: '', unitId: '', adminToken: '', secondaryWsId: '', inOtherTab: '', inOtherBrowser: ''
+    wsId: '', unitId: '', adminToken: '', secondaryWsId: '', inOtherTab: '', inOtherBrowser: '', takenLater: ''
   };
   // Holds the unit's lock among the browser's tabs (TabLockService, by its name there), as the tab editing it
   // does: a lock of the session that no tab holds would be given back within two minutes (#2414).
@@ -31,6 +32,10 @@ describe('The units someone edits, in the group administration', () => {
       cy.createUnitAPI(base.wsId, unit, base.token).then(resp => {
         expect(resp.status, unit.shortname).to.equal(201);
         ids.unitId = String(resp.body);
+      });
+      cy.createUnitAPI(base.wsId, takenLater, base.token).then(resp => {
+        expect(resp.status, takenLater.shortname).to.equal(201);
+        ids.takenLater = String(resp.body);
       });
       cy.createUnitAPI(base.secondaryWsId, inOtherTab, base.token).then(resp => {
         expect(resp.status, inOtherTab.shortname).to.equal(201);
@@ -100,5 +105,31 @@ describe('The units someone edits, in the group administration', () => {
       .its('body')
       .then(locks => expect((locks as { unitId: number }[]).map(lock => lock.unitId))
         .to.deep.equal([Number(ids.inOtherBrowser)]));
+  });
+
+  // The table asks every minute, and at once when the tab is shown again (#2448): that is the way taken here, as
+  // a held clock trips the timers of rxjs. The minute itself is checked in units.component.spec.
+  it('marks a unit once someone takes it after the table opened, and unmarks it once it is given back', () => {
+    const row = () => cy.contains('tr', takenLater.shortname);
+    cy.findAdminGroupSettings(baseGroup).click();
+    clickIndexTabWsgAdmin('units');
+    row().find('[data-cy="wsg-admin-delete-unit"]').should('not.have.attr', 'aria-disabled');
+    row().find('[data-cy="wsg-admin-unit-lock"]').should('not.exist');
+
+    cy.loginAPI(standardUser.username, standardUser.password).then(session => {
+      expect(session.status, 'login of the user who edits').to.equal(201);
+      const token = session.body.accessToken;
+      cy.requestWorkspaceAPI('POST', `${ids.wsId}/units/${ids.takenLater}/lock`, token)
+        .its('status').should('equal', 201);
+      showTabAgain();
+      row().find('[data-cy="wsg-admin-unit-lock"]').should('exist');
+      row().find('[data-cy="wsg-admin-delete-unit"]').should('have.attr', 'aria-disabled', 'true');
+
+      cy.requestWorkspaceAPI('DELETE', `${ids.wsId}/units/${ids.takenLater}/lock`, token)
+        .its('status').should('equal', 200);
+      showTabAgain();
+      row().find('[data-cy="wsg-admin-unit-lock"]').should('not.exist');
+      row().find('[data-cy="wsg-admin-delete-unit"]').should('not.have.attr', 'aria-disabled');
+    });
   });
 });

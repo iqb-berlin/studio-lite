@@ -12,6 +12,7 @@ import { UnitItemService } from '../services/unit-item.service';
 import { UsersService } from '../services/users.service';
 import { IsAdminGuard } from '../guards/is-admin.guard';
 import { UnitLockService } from '../services/unit-lock.service';
+import { BACKGROUND_REQUEST_KEY } from '../decorators/background-request.decorator';
 
 describe('WorkspaceGroupController', () => {
   let controller: WorkspaceGroupController;
@@ -83,5 +84,12 @@ describe('WorkspaceGroupController', () => {
 
     expect(await controller.findReport(2)).toEqual([]);
     expect(WorkspaceReportClass.build).toHaveBeenCalledWith(workspaceService, unitService, 2);
+  });
+
+  // Asked for every minute while the table is open: counted as activity, it would keep the admin's session
+  // active, and with it the locks of that session (#2448).
+  it('should not count listing the locks of the group as activity', () => {
+    expect(Reflect.getMetadata(BACKGROUND_REQUEST_KEY, WorkspaceGroupController.prototype.findUnitLocks))
+      .toBe('always');
   });
 });

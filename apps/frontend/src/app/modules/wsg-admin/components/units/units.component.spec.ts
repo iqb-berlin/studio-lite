@@ -12,6 +12,7 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { UnitInViewDto, UnitLockDto } from '@studio-lite-lib/api-dto';
 import { BehaviorSubject, of, Subject } from 'rxjs';
+import { UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { AppService } from '../../../../services/app.service';
 import { I18nService } from '../../../../services/i18n.service';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
@@ -97,7 +98,11 @@ describe('UnitsComponent', () => {
         add: { imports: [MockSearchFilterComponent] }
       })
       .compileComponents();
+  });
 
+  // Created outside the async function, whose continuation runs outside the zones: the timers the component
+  // sets would otherwise run in real time, out of the reach of fakeAsync.
+  beforeEach(() => {
     fixture = TestBed.createComponent(UnitsComponent);
     component = fixture.componentInstance;
   });
@@ -166,6 +171,7 @@ describe('UnitsComponent', () => {
   });
 
   it('should say when a unit could not be deleted and keep the list', () => {
+    fixture.detectChanges();
     mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
     mockBackendService.deleteWorkspaceUnit.mockReturnValue(of(false));
 
@@ -257,6 +263,7 @@ describe('UnitsComponent', () => {
     const acquiredAt = new Date('2026-12-08T08:00:00.123Z');
 
     it('should take the lock the dialog named once asked, and show who edits what anew', () => {
+      fixture.detectChanges();
       mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
 
       component.openRevokeDialog(units[0], holder, acquiredAt, 'other-person');
@@ -268,6 +275,7 @@ describe('UnitsComponent', () => {
 
     // given back or taken by another session since the table was loaded (#2416)
     it('should show who edits the unit now, and say so, when the lock named is gone', () => {
+      fixture.detectChanges();
       mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
       mockBackendService.revokeUnitLock.mockReturnValue(of('changed'));
 
@@ -285,6 +293,92 @@ describe('UnitsComponent', () => {
       component.openRevokeDialog(units[0], holder, acquiredAt, 'other-person');
 
       expect(mockBackendService.revokeUnitLock).not.toHaveBeenCalled();
+    });
+
+    // a lock taken or given back after the table opened shows without loading the page anew
+    describe('while the table is open (#2448)', () => {
+      const keysShown = (): string[] => Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll('td.cdk-column-key')
+      ).map(cell => cell.textContent?.trim() || '');
+      const lockMarks = (): boolean[] => Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll('tr.mat-mdc-row')
+      ).map(row => !!row.querySelector('[data-cy="wsg-admin-unit-lock"]'));
+      const open = (shown: UnitInViewDto[], locks: UnitLockDto[]) => {
+        mockBackendService.getAllUnitsForGroup.mockReturnValue(of(shown));
+        mockBackendService.getUnitLocksForGroup.mockReturnValue(of(locks));
+        fixture.detectChanges();
+        tick();
+        fixture.detectChanges();
+      };
+
+      beforeEach(() => {
+        jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
+      it('should show a lock taken since the table opened, a minute later', fakeAsync(() => {
+        open(units.slice(0, 2), []);
+        expect(lockMarks()).toEqual([false, false]);
+
+        mockBackendService.getUnitLocksForGroup.mockReturnValue(of([lockOf(2, '2026-12-08T09:00:00Z')]));
+        tick(UNIT_LOCKS_POLL_INTERVAL_MS);
+        fixture.detectChanges();
+
+        expect(lockMarks()).toEqual([false, true]);
+        fixture.destroy();
+      }));
+
+      // a failure would otherwise offer to delete every unit someone edits
+      it('should keep the locks shown when asking for them fails', fakeAsync(() => {
+        open(units.slice(0, 2), [lockOf(1, '2026-12-08T09:00:00Z')]);
+
+        mockBackendService.getUnitLocksForGroup.mockReturnValue(of(null));
+        tick(UNIT_LOCKS_POLL_INTERVAL_MS);
+        fixture.detectChanges();
+
+        expect(lockMarks()).toEqual([true, false]);
+        fixture.destroy();
+      }));
+
+      // rows moving by themselves would move under the pointer, as in the user list (ce597a6f6)
+      it('should keep the rows in place when the minute\'s asking finds a lock, and move them after a click',
+        fakeAsync(() => {
+          open(units.slice(0, 3), []);
+          component.sort.sort({ id: 'lock', start: 'asc', disableClear: false });
+          fixture.detectChanges();
+          expect(keysShown()).toEqual(['M1', 'M2', 'M3']);
+
+          mockBackendService.getUnitLocksForGroup.mockReturnValue(of([lockOf(3, '2026-12-08T09:00:00Z')]));
+          tick(UNIT_LOCKS_POLL_INTERVAL_MS);
+          fixture.detectChanges();
+          expect(lockMarks()).toEqual([false, false, true]);
+          expect(keysShown()).toEqual(['M1', 'M2', 'M3']);
+
+          mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
+          mockBackendService.revokeUnitLock.mockReturnValue(of('changed'));
+          component.openRevokeDialog(units[0], holder, acquiredAt, 'other-person');
+          fixture.detectChanges();
+          expect(keysShown()).toEqual(['M3', 'M1', 'M2']);
+          fixture.destroy();
+        }));
+
+      it('should not show an answer that comes after the answer to a later question', fakeAsync(() => {
+        open(units.slice(0, 2), []);
+        const minutes = new Subject<UnitLockDto[] | null>();
+        const afterRevoking = new Subject<UnitLockDto[] | null>();
+        mockBackendService.getUnitLocksForGroup.mockReturnValueOnce(minutes).mockReturnValueOnce(afterRevoking);
+        tick(UNIT_LOCKS_POLL_INTERVAL_MS);
+        mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
+        component.openRevokeDialog(units[0], holder, acquiredAt, 'other-person');
+
+        afterRevoking.next([lockOf(2, '2026-12-08T09:00:00Z')]);
+        minutes.next([lockOf(1, '2026-12-08T08:00:00Z')]);
+        fixture.detectChanges();
+
+        expect(lockMarks()).toEqual([false, true]);
+        fixture.destroy();
+      }));
     });
   });
 });

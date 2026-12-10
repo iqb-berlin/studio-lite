@@ -19,10 +19,13 @@ import { MatPaginator } from '@angular/material/paginator';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
-import { Subject, takeUntil } from 'rxjs';
+import {
+  merge, Subject, switchMap, takeUntil
+} from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { BytesPipe, ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-components';
+import { UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { BackendService } from '../../services/backend.service';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { I18nService } from '../../../../services/i18n.service';
@@ -34,6 +37,7 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
 import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
 import { UnitLockKind, UnitLockKindPipe } from '../../pipes/unit-lock-kind.pipe';
 import { unitLockOf, UnitLockOfPipe } from '../../pipes/unit-lock-of.pipe';
+import { everyWhileVisible } from '../../../../utils/while-visible.utils';
 
 @Component({
   selector: 'studio-lite-units',
@@ -53,6 +57,9 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
   dataSource = new TextSortTableDataSource<UnitInViewDto>([]);
   /** Who edits which unit of the group (#2416). */
   readonly locks = signal<UnitLockDto[]>([]);
+  private readonly locksAsked = new Subject<void>();
+  // whether the answer to come follows something the admin did, and so may move the rows
+  private resortWithLocks = false;
   /** Tells the admin's own locks from those of others (#2445). */
   protected readonly ownUserId: number;
 
@@ -103,10 +110,27 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.watchLocks();
     setTimeout(() => {
       this.updateUnits();
       this.updateLocks();
     });
+  }
+
+  /**
+   * Shows who edits what as the server last named it: asked for when the table opens, after a lock was taken or a
+   * unit was not deleted, and every minute while the tab is visible (#2448) -- a lock taken or given back
+   * meanwhile would otherwise show until the page is loaded again. Only the latest question is answered: an
+   * earlier answer coming late would show what has changed since.
+   */
+  private watchLocks(): void {
+    merge(this.locksAsked, everyWhileVisible(UNIT_LOCKS_POLL_INTERVAL_MS))
+      .pipe(
+        switchMap(() => this.backendService
+          .getUnitLocksForGroup(this.wsgAdminService.selectedWorkspaceGroupId.value)),
+        takeUntil(this.ngUnsubscribe)
+      )
+      .subscribe(locks => this.showLocks(locks));
   }
 
   private updateUnits(): void {
@@ -122,15 +146,22 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
       });
   }
 
-  /** Sorted by the lock column, the rows move with the locks. */
+  /** Asks for the locks after something the admin did: sorted by the lock column, the rows move with them. */
   private updateLocks(): void {
-    this.backendService
-      .getUnitLocksForGroup(this.wsgAdminService.selectedWorkspaceGroupId.value)
-      .pipe(takeUntil(this.ngUnsubscribe))
-      .subscribe(locks => {
-        this.locks.set(locks);
-        if (this.sort?.active === 'lock') this.dataSource.data = [...this.dataSource.data];
-      });
+    this.resortWithLocks = true;
+    this.locksAsked.next();
+  }
+
+  /**
+   * A lock that comes or goes with the minute's asking keeps its row where it is, as the user list does: rows
+   * moving by themselves would move under the pointer (ce597a6f6). A failed asking leaves the locks shown.
+   */
+  private showLocks(locks: UnitLockDto[] | null): void {
+    const resort = this.resortWithLocks;
+    this.resortWithLocks = false;
+    if (!locks) return;
+    this.locks.set(locks);
+    if (resort && this.sort?.active === 'lock') this.dataSource.data = [...this.dataSource.data];
   }
 
   ngAfterViewInit(): void {

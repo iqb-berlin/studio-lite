@@ -2,7 +2,7 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { baseGroup, standardUser } from '../../../support/testData';
 import {
   clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout, revokeUnitLockAPI,
-  selectUnit, startEditing
+  selectUnit, showTabAgain, startEditing
 } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
@@ -43,13 +43,6 @@ describe('Editing a unit', () => {
   const answerWithoutDate = () => cy.intercept('/api/**', req => {
     req.on('response', res => {
       Reflect.deleteProperty(res.headers, 'date');
-    });
-  });
-  // hidden and shown again, as after a look at another tab
-  const showTabAgain = () => cy.document().then(doc => {
-    ['hidden', 'visible'].forEach(state => {
-      Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
-      doc.dispatchEvent(new Event('visibilitychange'));
     });
   });
   const lockForAnotherSession = (id: string) => {

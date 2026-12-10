@@ -17,7 +17,7 @@ import {
   WorkspaceReportDto
 } from '@studio-lite-lib/api-dto';
 import { succeeded } from '../../../utils/succeeded.utils';
-import { ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
+import { backgroundRequestContext, ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
 
 /** How taking a unit from whoever edits it ended: `changed` when the lock shown is gone (#2416). */
 export type UnitLockRevocation = 'revoked' | 'changed' | 'failed';
@@ -59,11 +59,17 @@ export class BackendService {
       );
   }
 
-  /** The units of the group that someone edits, with who and since when (#2416); none if unknown. */
-  getUnitLocksForGroup(groupId: number): Observable<UnitLockDto[]> {
-    return this.http.get<UnitLockDto[]>(`${this.serverUrl}workspace-groups/${groupId}/unit-locks`)
+  /**
+   * The units of the group that someone edits, with who and since when (#2416), or null when the request failed.
+   * Asked for every minute while the table is open (#2448), so it runs in the background: it must not keep the
+   * session active.
+   */
+  getUnitLocksForGroup(groupId: number): Observable<UnitLockDto[] | null> {
+    return this.http.get<UnitLockDto[]>(`${this.serverUrl}workspace-groups/${groupId}/unit-locks`, {
+      context: backgroundRequestContext()
+    })
       .pipe(
-        catchError(() => of([]))
+        catchError(() => of(null))
       );
   }
 
