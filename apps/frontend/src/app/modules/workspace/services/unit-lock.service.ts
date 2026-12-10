@@ -243,10 +243,14 @@ export class UnitLockService {
 
   /**
    * Says in the band below the header that a change made in the open unit is not saved, and why: the unit is only
-   * read (#2443). The editor and the schemer report it, which take no change of a unit only read.
+   * read (#2443). The editor and the schemer report it, which take no change of a unit only read. A band that says
+   * the unit's editing was taken from this tab stays: it says as much, and that the work before is lost too (#2417).
    */
   showReadOnlyChange(): void {
-    this.notice.show({ unitKey: this.unitKey(this.unitId()), readOnly: this.readOnlyReason() });
+    const unitId = this.unitId();
+    const shown = this.notice.notice();
+    if (shown && !shown.readOnly && shown.unitId === unitId) return;
+    this.notice.show({ unitId, unitKey: this.unitKey(unitId), readOnly: this.readOnlyReason() });
   }
 
   /** Gives back the lock of the unit, if this tab edits it. */

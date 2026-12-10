@@ -622,7 +622,26 @@ describe('UnitLockService', () => {
 
         service.showReadOnlyChange();
 
-        expect(TestBed.inject(UnitLockNoticeService).notice()).toEqual({ unitKey: 'M7', readOnly: 'read-only' });
+        expect(TestBed.inject(UnitLockNoticeService).notice())
+          .toEqual({ unitId: 7, unitKey: 'M7', readOnly: 'read-only' });
+      }));
+
+    // after a loss, the editor started anew for reading takes input still: the band of the loss stays (#2417)
+    it('should leave the band that says the editing of the open unit was taken, and only of that one',
+      fakeAsync(() => {
+        const notice = TestBed.inject(UnitLockNoticeService);
+        open(7, []);
+        units.set({ '': [{ id: 6, key: 'M6' }], 'Block 1': [{ id: 7, key: 'M7' }] });
+        notice.show({ unitId: 6, unitKey: 'M6' });
+
+        service.showReadOnlyChange();
+
+        expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', readOnly: 'read-only' });
+
+        notice.show({ unitId: 7, unitKey: 'M7' });
+        service.showReadOnlyChange();
+
+        expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7' });
       }));
   });
 });

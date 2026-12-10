@@ -9,6 +9,7 @@ export type ReadOnlyReason = 'no-access-level' | 'other-tab' | 'read-only';
 
 /** A unit the band below the header names. */
 export interface UnitLockNotice {
+  unitId: number;
   unitKey: string;
   /** The lock of the session that edits the unit now, if any does, when its editing was taken from this tab (#2417). */
   lock?: UnitLockDto;

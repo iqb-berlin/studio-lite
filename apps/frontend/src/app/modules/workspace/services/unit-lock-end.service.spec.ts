@@ -175,7 +175,7 @@ describe('UnitLockEndService', () => {
       lost.next({ unitId: 7, lock: holder });
 
       expect(workspaceService.showUnitAnew).toHaveBeenCalledWith(7);
-      expect(notice()).toEqual({ unitKey: 'M7', lock: holder });
+      expect(notice()).toEqual({ unitId: 7, unitKey: 'M7', lock: holder });
       expect(dialog.open).not.toHaveBeenCalled();
     });
 
@@ -184,7 +184,7 @@ describe('UnitLockEndService', () => {
       unitLock.editing.set(false);
       TestBed.tick();
 
-      expect(notice()).toEqual({ unitKey: 'M7', lock: undefined });
+      expect(notice()).toEqual({ unitId: 7, unitKey: 'M7', lock: undefined });
 
       unitLock.editing.set(true);
       TestBed.tick();
