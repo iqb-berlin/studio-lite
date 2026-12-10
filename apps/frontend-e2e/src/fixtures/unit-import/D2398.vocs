@@ -1,0 +1,9 @@
+{
+  "version": "3.2",
+  "variableCodings": [
+    { "id": "a", "sourceType": "BASE" },
+    { "id": "b", "sourceType": "BASE" },
+    { "id": "d1", "alias": "Part", "sourceType": "SUM_SCORE", "deriveSources": ["a", "b"] },
+    { "id": "d2", "alias": "Total", "sourceType": "SUM_SCORE", "deriveSources": ["d1", "b"] }
+  ]
+}

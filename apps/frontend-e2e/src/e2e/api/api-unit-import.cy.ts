@@ -173,6 +173,23 @@ describe('The unit import', () => {
     });
   });
 
+  it('keeps the base IDs of nested derivations across a JSON export and reimport (#2398)', () => {
+    const checkSources = (zip: string) => cy.task<string>('zipEntryText', { zip, name: 'D2398.vova.json' })
+      .then(text => {
+        expect(JSON.parse(text).derivedVariables).to.deep.equal([
+          { id: 'Part', basedOn: ['a', 'b'] },
+          { id: 'Total', basedOn: ['a', 'b'] }
+        ]);
+      });
+    const files = ['unit-import/D2398.xml', 'unit-import/D2398.voud', 'unit-import/D2398.vocs'];
+    cy.uploadUnitFilesAPI(wsId, files, token).its('body.messages').should('deep.equal', []);
+    exportAndDelete('D2398', 'json').then(zip => {
+      checkSources(zip);
+      cy.importUnitsAPI(wsId, zip, token).its('body.messages').should('deep.equal', []);
+    });
+    exportAndDelete('D2398', 'json').then(checkSources);
+  });
+
   // #2360: the export lays the files of such a key into a folder, and named them with it: the import, which looks
   // beside the unit file, found none of them, and the unit came back empty
   describe('a key with "/"', () => {

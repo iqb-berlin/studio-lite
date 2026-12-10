@@ -1,4 +1,4 @@
-import { parseDerivedCodings, schemeWithVariables } from './coding-scheme';
+import { exportedDerivedVariables, parseDerivedCodings, schemeWithVariables } from './coding-scheme';
 
 const schemeOf = (variableCodings: unknown[]): string => JSON.stringify({ version: '3.0', variableCodings });
 
@@ -27,6 +27,49 @@ describe('parseDerivedCodings', () => {
     expect(parseDerivedCodings('null')).toEqual([]);
     expect(parseDerivedCodings(schemeOf([null, 'sum', { id: 'sum', sourceType: 'SUM_SCORE' }]))
       .map(coding => coding.id)).toEqual(['sum']);
+  });
+});
+
+describe('exportedDerivedVariables', () => {
+  it('uses the current definition on each export and drops a mapping when its source disappears (#2398)', () => {
+    const scheme = schemeOf([
+      { id: 'a', sourceType: 'BASE', alias: 'old' },
+      { id: 'byName', sourceType: 'COPY_VALUE', deriveSources: ['current'] },
+      { id: 'byId', sourceType: 'COPY_VALUE', deriveSources: ['a'] }
+    ]);
+    const base = { id: 'a', alias: 'current', type: 'string' };
+    expect(exportedDerivedVariables(scheme, [base])).toEqual([
+      { id: 'byName', basedOn: ['a'] }, { id: 'byId', basedOn: ['a'] }
+    ]);
+    expect(exportedDerivedVariables(scheme, [{ ...base, type: 'NO_VALUE' }])).toEqual([
+      { id: 'byName', basedOn: [] }, { id: 'byId', basedOn: [] }
+    ]);
+    expect(exportedDerivedVariables(scheme, [])).toEqual([]);
+  });
+
+  it('does not guess when a technical ID is duplicated or both a base and a derivation (#2398)', () => {
+    const variables = [
+      { id: 'a', type: 'string' }, { id: 'a', type: 'integer' }, { id: 'b', type: 'integer' }
+    ];
+    const scheme = schemeOf([
+      { id: 'b', sourceType: 'COPY_VALUE', deriveSources: ['c'] },
+      { id: 'fromA', sourceType: 'COPY_VALUE', deriveSources: ['a'] },
+      { id: 'fromB', sourceType: 'COPY_VALUE', deriveSources: ['b'] }
+    ]);
+    expect(exportedDerivedVariables(scheme, [...variables, { id: 'c', type: 'integer' }])).toEqual([]);
+  });
+
+  it('prefers technical IDs and skips ambiguous aliases and dependent mappings', () => {
+    const variables = [
+      { id: 'a', alias: 'dup', type: 'string' }, { id: 'b', alias: 'dup', type: 'string' },
+      { id: 'c', alias: 'a', type: 'string' }
+    ];
+    const scheme = schemeOf([
+      { id: 'ok', sourceType: 'COPY_VALUE', deriveSources: ['a'] },
+      { id: 'bad', sourceType: 'COPY_VALUE', deriveSources: ['dup'] },
+      { id: 'total', sourceType: 'SUM_SCORE', deriveSources: ['ok', 'bad'] }
+    ]);
+    expect(exportedDerivedVariables(scheme, variables)).toEqual([{ id: 'ok', basedOn: ['a'] }]);
   });
 });
 
