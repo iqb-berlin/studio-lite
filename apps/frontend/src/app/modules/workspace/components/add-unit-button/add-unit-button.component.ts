@@ -16,6 +16,7 @@ import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatButton } from '@angular/material/button';
 import { SelectUnitComponent, SelectUnitData } from '../select-unit/select-unit.component';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { NewUnitComponent } from '../new-unit/new-unit.component';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
@@ -56,6 +57,7 @@ export class AddUnitButtonComponent extends SelectUnitDirective implements OnDes
   @Input() selectedUnitId!: number;
   @Input() disabled!: boolean;
   private changeResult = inject(ChangeResultService);
+  private unitLock = inject(UnitLockService);
 
   constructor(
     public workspaceService: WorkspaceService,
@@ -103,10 +105,7 @@ export class AddUnitButtonComponent extends SelectUnitDirective implements OnDes
                     'workspace.unit-not-added',
                     'workspace.error'
                   );
-                  if (respOk) {
-                    this.addUnitGroup(createUnitDto.groupName);
-                    this.updateUnitList(respOk);
-                  }
+                  if (respOk) this.showCreated(respOk, createUnitDto.groupName);
                   this.appService.dataLoading = false;
                 });
             }
@@ -136,14 +135,18 @@ export class AddUnitButtonComponent extends SelectUnitDirective implements OnDes
           .addUnit(this.workspaceService.selectedWorkspaceId, createUnitDto)
           .subscribe(respOk => {
             this.changeResult.show(!!respOk, 'workspace.unit-added', 'workspace.unit-not-added', 'workspace.error');
-            if (respOk) {
-              this.addUnitGroup(createUnitDto.groupName);
-              this.updateUnitList(respOk);
-            }
+            if (respOk) this.showCreated(respOk, createUnitDto.groupName);
             this.appService.dataLoading = false;
           });
       }
     });
+  }
+
+  /** Lists the unit just created and opens it, for editing: no one else can edit it yet (#2459). */
+  private showCreated(unitId: number, groupName: string | undefined): void {
+    this.addUnitGroup(groupName);
+    this.unitLock.editWhenOpened(unitId);
+    this.updateUnitList(unitId);
   }
 
   private addUnitGroup(newGroup: string | undefined) {

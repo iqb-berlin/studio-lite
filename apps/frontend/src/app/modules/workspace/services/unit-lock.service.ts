@@ -46,6 +46,8 @@ export class UnitLockService {
   private openings = 0;
   // the unit being opened or open, 0 once the workspace is left
   private openedUnitId = 0;
+  // the unit just created, which opens for editing (#2459); 0 for none
+  private editOnOpening = 0;
   // locks given back whose answer has not come yet: until it has, the server may still list them (#2385)
   private releasing: Observable<boolean>[] = [];
   private readonly lostSubject = new Subject<UnitLockRefusal>();
@@ -115,10 +117,15 @@ export class UnitLockService {
    * The locks are asked for once every lock given back has been answered. Asked for side by side, the
    * list could still name a lock the server removes a moment later, and a unit left and opened again at
    * once would open for editing without its lock: the server refuses every change then (#2384).
+   *
+   * A unit just created takes its lock first, and then opens as one whose lock the session holds (#2459).
    */
   openUnit(unitId: number): Observable<void> {
     this.openings += 1;
     this.openedUnitId = unitId;
+    // 0 is the workspace without a unit, which has no lock to take
+    const forEditing = unitId > 0 && this.editOnOpening === unitId;
+    this.editOnOpening = 0;
     this.locksLoadedState.set(false);
     const workspaceId = this.workspaceService.selectedWorkspaceId;
     this.giveBackLeft(workspaceId, this.locksState()
@@ -126,6 +133,8 @@ export class UnitLockService {
       .map(lock => lock.unitId));
     const released = this.releasing.length ? forkJoin(this.releasing) : of([]);
     return released.pipe(
+      // not granted, the unit opens for reading
+      switchMap(() => (forEditing ? this.acquire(unitId) : of(null))),
       switchMap(() => this.backendService.getUnitLocks(workspaceId)),
       switchMap(locks => from(this.takeTabLock(unitId, locks)).pipe(
         switchMap(taken => (taken ? this.locksUnderTabLock(workspaceId, unitId) : of(locks)))
@@ -136,6 +145,17 @@ export class UnitLockService {
         this.locksLoadedState.set(true);
       })
     );
+  }
+
+  /**
+   * Opens the unit for editing if it is the next one opened: a unit just created, which no one else can edit
+   * yet (#2459). The next opening forgets it, whichever unit it opens. The opening takes the lock, not the
+   * creating: on the way to the new unit the workspace is built anew, and leaving the one before gives back
+   * every lock this tab holds, as it would one taken before. For the same reason, leaving the workspace keeps
+   * the unit noted.
+   */
+  editWhenOpened(unitId: number): void {
+    this.editOnOpening = unitId;
   }
 
   /**

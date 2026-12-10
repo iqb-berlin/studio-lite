@@ -286,6 +286,52 @@ describe('UnitLockService', () => {
     expect(service.locks()).toEqual([]);
   }));
 
+  describe('when a unit was just created (#2459)', () => {
+    // the server names the lock once it was taken
+    beforeEach(() => {
+      let taken = false;
+      backend.lockUnit.mockImplementation(() => {
+        taken = true;
+        return of({ granted: true, lock: lock(9, true) });
+      });
+      backend.getUnitLocks.mockImplementation(() => of(taken ? [lock(9, true)] : []));
+    });
+
+    const openUnit = (unitId: number) => {
+      selectedUnit$.next(unitId);
+      service.openUnit(unitId).subscribe();
+      flushMicrotasks();
+    };
+
+    // Created from an open unit, the workspace is built anew on the way to the new one, and is left in between.
+    it('should take its lock when it opens, and edit it, though the workspace was left in between', fakeAsync(() => {
+      service.editWhenOpened(9);
+      service.leaveWorkspace();
+
+      openUnit(9);
+
+      expect(backend.lockUnit).toHaveBeenCalledWith(4, 9);
+      expect(service.editing()).toBe(true);
+    }));
+
+    it('should take no lock when another unit opens first, and none when it opens after that', fakeAsync(() => {
+      service.editWhenOpened(9);
+
+      openUnit(8);
+      openUnit(9);
+
+      expect(backend.lockUnit).not.toHaveBeenCalled();
+      expect(service.editing()).toBe(false);
+    }));
+
+    // with none created, the workspace opened without a unit asked for the lock of unit 0, and showed its 404
+    it('should take no lock when the workspace opens without a unit', fakeAsync(() => {
+      openUnit(0);
+
+      expect(backend.lockUnit).not.toHaveBeenCalled();
+    }));
+  });
+
   // #2387: the unit list marks the units others edit
   it('should ask which units others edit with every load of the unit list, and keep its own lock',
     fakeAsync(() => {
