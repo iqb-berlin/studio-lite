@@ -399,7 +399,7 @@ describe('WorkspaceBackendService', () => {
   // The edit lock of a unit (#87)
   describe('unit locks', () => {
     const holder: UnitLockDto = {
-      unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+      unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
     };
 
     it('should ask for the locks in the background, so that asking keeps no session active', () => {
@@ -452,7 +452,7 @@ describe('WorkspaceBackendService', () => {
   // A change the server refuses for the edit lock is shown by the workspace, not by the error box (#2386)
   describe('changes refused for the edit lock', () => {
     const holder: UnitLockDto = {
-      unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+      unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
     };
     const unitUrl = `${serverUrl}workspaces/4/units/7`;
     const changes: [string, () => Observable<unknown>, string, unknown][] = [

@@ -233,7 +233,7 @@ describe('SelectUnitListComponent', () => {
   // #2387: a unit another session edits must not be deleted, moved, submitted or returned
   describe('locks', () => {
     const lock = (unitId: number, ownSession: boolean): UnitLockDto => ({
-      unitId, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession
+      unitId, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession
     });
     const rows = (selector: string): boolean[] => Array.from(fixture.nativeElement.querySelectorAll('mat-row'))
       .map(row => !!(row as HTMLElement).querySelector(selector));

@@ -3,8 +3,7 @@ import { UnitLockDto } from '@studio-lite-lib/api-dto';
 
 /**
  * The lock another session holds on the unit, if any (#2387): the lists mark such a unit, and whoever is
- * about to delete, move, submit or return it cannot select it. The group admin's table offers to take it
- * from its holder (#2416). The session's own lock is not meant.
+ * about to delete, move, submit or return it cannot select it. The session's own lock is not meant.
  */
 @Pipe({
   name: 'unitHeldByOther',

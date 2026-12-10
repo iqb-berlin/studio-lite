@@ -31,8 +31,9 @@ import { DeleteDialogComponent } from '../../../../components/delete-dialog/dele
 import { AppService } from '../../../../services/app.service';
 import { IncludePipe } from '../../../../pipes/include.pipe';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
-import { UnitHeldByOtherPipe } from '../../../../pipes/unit-held-by-other.pipe';
 import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
+import { UnitLockKind, UnitLockKindPipe } from '../../pipes/unit-lock-kind.pipe';
+import { unitLockOf, UnitLockOfPipe } from '../../pipes/unit-lock-of.pipe';
 
 @Component({
   selector: 'studio-lite-units',
@@ -42,8 +43,8 @@ import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
   imports: [
     MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatSortHeader,
     MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, FormsModule, TranslateModule, SearchFilterComponent, RouterLink,
-    DatePipe, MatPaginator, MatTooltip, MatIcon, MatIconButton, IncludePipe, BytesPipe, UnitHeldByOtherPipe,
-    UnitLockHolderPipe
+    DatePipe, MatPaginator, MatTooltip, MatIcon, MatIconButton, IncludePipe, BytesPipe, UnitLockOfPipe,
+    UnitLockKindPipe, UnitLockHolderPipe
   ]
 })
 
@@ -52,6 +53,23 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
   dataSource = new TextSortTableDataSource<UnitInViewDto>([]);
   /** Who edits which unit of the group (#2416). */
   readonly locks = signal<UnitLockDto[]>([]);
+  /** Tells the admin's own locks from those of others (#2445). */
+  protected readonly ownUserId: number;
+
+  /** Who edits the unit, said in the lock's tooltip: another person, or the admin in this or another browser. */
+  protected readonly lockTooltips: Record<UnitLockKind, string> = {
+    'other-person': 'unit-lock.held-by',
+    'this-browser': 'wsg-admin.unit-lock-held-this-browser',
+    'other-browser': 'wsg-admin.unit-lock-held-other-browser'
+  };
+
+  /** What the confirmation asks before the editing is taken, for each kind of lock. */
+  private static readonly REVOKE_QUESTIONS: Record<UnitLockKind, string> = {
+    'other-person': 'wsg-admin.revoke-unit-lock-question',
+    'this-browser': 'wsg-admin.revoke-unit-lock-question-this-browser',
+    'other-browser': 'wsg-admin.revoke-unit-lock-question-other-browser'
+  };
+
   displayedColumns: string[] = [
     'id',
     'key',
@@ -81,6 +99,7 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
               private snackBar: MatSnackBar,
               private appService: AppService,
               private dialog: MatDialog) {
+    this.ownUserId = appService.authData.userId;
   }
 
   ngOnInit(): void {
@@ -124,11 +143,12 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * The oldest lock first, as the one forgotten longest is the one looked for, and the units nobody else edits
-   * last (#2416): with ten rows a page, a lock on page 7 would be found by nobody.
+   * The oldest lock first, as the one forgotten longest is the one looked for -- the admin's own as well
+   * (#2445) --, and the units nobody edits last (#2416): with ten rows a page, a lock on page 7 would be found by
+   * nobody.
    */
   private lockedSince(unitId: number): number {
-    const lock = new UnitHeldByOtherPipe().transform(unitId, this.locks());
+    const lock = unitLockOf(unitId, this.locks());
     return lock ? new Date(lock.acquiredAt).getTime() : Number.MAX_SAFE_INTEGER;
   }
 
@@ -183,14 +203,19 @@ export class UnitsComponent implements OnInit, AfterViewInit, OnDestroy {
    * Takes the unit from whoever edits it, once asked (#2416). Their changes since their last save are lost,
    * which the question says.
    */
-  openRevokeDialog(unit: UnitInViewDto, holder: { name: string; since: string }, acquiredAt: Date): void {
+  openRevokeDialog(
+    unit: UnitInViewDto,
+    holder: { name: string; since: string },
+    acquiredAt: Date,
+    kind: UnitLockKind
+  ): void {
     this.dialog
       .open(ConfirmDialogComponent, {
         width: '400px',
         data: <ConfirmDialogData>{
           title: this.translateService.instant('wsg-admin.revoke-unit-lock'),
           content: this.translateService
-            .instant('wsg-admin.revoke-unit-lock-question', { ...holder, unitKey: unit.key }),
+            .instant(UnitsComponent.REVOKE_QUESTIONS[kind], { ...holder, unitKey: unit.key }),
           confirmButtonLabel: this.translateService.instant('wsg-admin.revoke-unit-lock-confirm'),
           showCancel: true
         }

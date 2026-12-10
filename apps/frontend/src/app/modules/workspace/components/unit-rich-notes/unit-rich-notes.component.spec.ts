@@ -181,7 +181,7 @@ describe('UnitRichNotesComponent', () => {
     unitLockMock.editing.set(lockState === 'editing');
     unitLockMock.heldByOther.set(lockState === 'held by another session' ?
       {
-        unitId: 10, userName: 'kim', acquiredAt: new Date(), ownSession: false
+        unitId: 10, userId: 2, userName: 'kim', acquiredAt: new Date(), ownSession: false
       } :
       undefined);
     closeDialogWith(undefined);

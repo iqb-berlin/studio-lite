@@ -3,7 +3,7 @@ import { UnitHeldByOtherPipe } from './unit-held-by-other.pipe';
 
 describe('UnitHeldByOtherPipe', () => {
   const lock = (unitId: number, ownSession: boolean): UnitLockDto => ({
-    unitId, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession
+    unitId, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession
   });
   const pipe = new UnitHeldByOtherPipe();
 

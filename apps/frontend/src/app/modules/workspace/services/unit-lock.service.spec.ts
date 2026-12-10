@@ -33,7 +33,11 @@ class FakeTabLocks {
 }
 
 const lock = (unitId: number, ownSession: boolean): UnitLockDto => ({
-  unitId, userName: ownSession ? 'me' : 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession
+  unitId,
+  userId: ownSession ? 1 : 2,
+  userName: ownSession ? 'me' : 'kim',
+  acquiredAt: new Date('2026-12-07T11:00:00Z'),
+  ownSession
 });
 
 describe('UnitLockService', () => {

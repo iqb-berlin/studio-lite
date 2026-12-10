@@ -35,38 +35,43 @@
               <!-- sorted by the bytes it holds; "-" where there is no definition (#2309) -->
               {{ unit.definitionSize | bytes }}
             } @else if (column === 'lock') {
-              <!-- who edits the unit; the own session's lock is not marked, as in the unit list (#2416) -->
-              @let lock = unit.id | unitHeldByOther : locks();
+              <!-- who edits the unit (#2416), the admin's own in this and other browsers as well; a button that takes
+                   the unit from them, in the colour of the studio's buttons, where it is seen without scrolling
+                   (#2445) -->
+              @let lock = unit.id | unitLockOf : locks();
               @if (lock) {
-                <div class="unit-lock-mark"
-                     data-cy="wsg-admin-unit-lock"
-                     [matTooltip]="'unit-lock.held-by' | translate : (lock | unitLockHolder)">
-                </div>
+                @let holder = lock | unitLockHolder;
+                @let kind = lock | unitLockKind : ownUserId;
+                @let revokeHint = 'wsg-admin.unit-lock-click-to-revoke' | translate;
+                <button mat-icon-button
+                        type="button"
+                        color="primary"
+                        data-cy="wsg-admin-unit-lock"
+                        [matTooltip]="(lockTooltips[kind] | translate : holder) + ' ' + revokeHint"
+                        [attr.aria-label]="'wsg-admin.revoke-unit-lock-by-key' | translate : {unitKey: unit.key}"
+                        (click)="openRevokeDialog(unit, holder, lock.acquiredAt, kind)">
+                  <mat-icon>lock</mat-icon>
+                </button>
               }
             } @else if (column !== 'delete') {
               {{ unit[column] }}
             } @else {
-              <!-- the server would not delete a unit someone edits: the editing is taken first (#2416) -->
-              @let lock = unit.id | unitHeldByOther : locks();
-              @if (lock) {
-                @let holder = lock | unitLockHolder;
-                <button mat-icon-button
-                        data-cy="wsg-admin-revoke-unit-lock"
-                        [matTooltip]="'wsg-admin.revoke-unit-lock-by-key' | translate : {unitKey: unit.key}"
-                        [color]="'warn'"
-                        matTooltipPosition="above"
-                        (click)="openRevokeDialog(unit, holder, lock.acquiredAt)">
-                  <mat-icon>lock_open</mat-icon>
-                </button>
-              } @else {
-                <button mat-icon-button
-                        [matTooltip]="'wsg-admin.delete-unit-by-key' | translate : {unitKey: unit.key}"
-                        [color]="'warn'"
-                        matTooltipPosition="above"
-                        (click)="openDeleteDialog(unit)">
-                  <mat-icon>delete</mat-icon>
-                </button>
-              }
+              <!-- the server would not delete a unit someone edits: the editing is taken first, with the lock (#2416);
+                   the admin's own as well, so that the tab editing it learns of it rather than of a unit gone (#2445).
+                   disabledInteractive: the greyed-out button still says why, and still takes clicks. -->
+              @let locked = !!(unit.id | unitLockOf : locks());
+              @let deleteTooltip = locked ? 'wsg-admin.delete-locked-unit' : 'wsg-admin.delete-unit-by-key';
+              <button mat-icon-button
+                      type="button"
+                      data-cy="wsg-admin-delete-unit"
+                      disabledInteractive
+                      [disabled]="locked"
+                      [matTooltip]="deleteTooltip | translate : {unitKey: unit.key}"
+                      [color]="'warn'"
+                      matTooltipPosition="above"
+                      (click)="!locked && openDeleteDialog(unit)">
+                <mat-icon>delete</mat-icon>
+              </button>
             }
           </td>
         </ng-container>

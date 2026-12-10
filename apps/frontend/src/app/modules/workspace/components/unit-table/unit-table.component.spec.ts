@@ -92,10 +92,10 @@ describe('UnitTableComponent', () => {
   it('marks the units another session edits, not the one this session edits', () => {
     fixture.componentRef.setInput('locks', [
       {
-        unitId: 1, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+        unitId: 1, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
       },
       {
-        unitId: 2, userName: 'me', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: true
+        unitId: 2, userId: 1, userName: 'me', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: true
       }
     ]);
     fixture.detectChanges();

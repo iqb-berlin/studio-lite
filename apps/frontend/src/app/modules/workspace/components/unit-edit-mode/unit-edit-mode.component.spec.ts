@@ -14,7 +14,7 @@ describe('UnitEditModeComponent', () => {
   let fixture: ComponentFixture<UnitEditModeComponent>;
   let component: UnitEditModeComponent;
   const holder: UnitLockDto = {
-    unitId: 7, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+    unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
   let unitLock: { editing: WritableSignal<boolean>; acquire: jest.Mock; release: jest.Mock };
   let workspaceService: { selectedUnit$: BehaviorSubject<number>; showUnitAnew: jest.Mock };

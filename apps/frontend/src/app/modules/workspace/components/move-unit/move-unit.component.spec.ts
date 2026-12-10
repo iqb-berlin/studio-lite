@@ -55,7 +55,7 @@ describe('MoveUnitComponent', () => {
   };
 
   const heldLock: UnitLockDto = {
-    unitId: 5, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
+    unitId: 5, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
   let unitLockMock: { locks: () => UnitLockDto[]; refreshLocks: jest.Mock };
 
