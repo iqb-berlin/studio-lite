@@ -11,6 +11,7 @@ import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-co
 import { UnitLockAnswer, UnitLockRefusal, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
 import { TabLockService } from '../../../services/tab-lock.service';
+import { ReadOnlyReason, UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
 
 /** The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408). */
 export type UnitEditAnswer = UnitLockAnswer | 'other-tab';
@@ -86,10 +87,18 @@ export class UnitLockService {
     return this.editing() || accessLevel < AccessLevel.Commenter ? accessLevel : AccessLevel.Commenter;
   });
 
+  /** Why the open unit is only read, while this tab does not edit it: the bar above the unit list says it. */
+  readonly readOnlyReason = computed<ReadOnlyReason>(() => {
+    if (this.workspaceService.userAccessLevel() < AccessLevel.Developer) return 'no-access-level';
+    if (this.editedInOtherTab()) return 'other-tab';
+    return 'read-only';
+  });
+
   constructor(
     private backendService: WorkspaceBackendService,
     private workspaceService: WorkspaceService,
-    private tabLocks: TabLockService
+    private tabLocks: TabLockService,
+    private notice: UnitLockNoticeService
   ) {
     // with every load of the unit list, which marks the units others edit (#2387)
     toObservable(this.workspaceService.units)
@@ -225,6 +234,23 @@ export class UnitLockService {
       }
     });
     return answer$.asObservable();
+  }
+
+  /** The key of a unit of the open workspace, as the unit list names it; empty for a unit it does not hold. */
+  unitKey(unitId: number): string {
+    return Object.values(this.workspaceService.units()).flat().find(unit => unit.id === unitId)?.key ?? '';
+  }
+
+  /**
+   * Says in the band below the header that a change made in the open unit is not saved, and why: the unit is only
+   * read (#2443). The editor and the schemer report it, which take no change of a unit only read. A band that says
+   * the unit's editing was taken from this tab stays: it says as much, and that the work before is lost too (#2417).
+   */
+  showReadOnlyChange(): void {
+    const unitId = this.unitId();
+    const shown = this.notice.notice();
+    if (shown && !shown.readOnly && shown.unitId === unitId) return;
+    this.notice.show({ unitId, unitKey: this.unitKey(unitId), readOnly: this.readOnlyReason() });
   }
 
   /** Gives back the lock of the unit, if this tab edits it. */

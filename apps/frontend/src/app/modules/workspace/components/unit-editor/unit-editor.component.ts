@@ -12,6 +12,7 @@ import { TrackIframeActivityDirective } from '../../../../directives/track-ifram
 import { UnitLockService } from '../../services/unit-lock.service';
 import { readSpecVersion } from '../../../../utils/spec-version.utils';
 import { whenTrue } from '../../../../utils/when-true.utils';
+import { ReadOnlyChanges } from '../../classes/read-only-changes';
 
 /**
  * Hosts the EDITOR a unit names and keeps the definition store in step with what it reports.
@@ -46,10 +47,17 @@ export class UnitEditorComponent extends VeronaModuleDirective {
   }
 
   @ViewChild('hostingIframe') hostingIframe!: ElementRef;
+  // counts the input in the editor's frame
+  @ViewChild(TrackIframeActivityDirective) private frameActivity?: TrackIframeActivityDirective;
   editorApiVersion = 1;
   private readonly unitLock = inject(UnitLockService);
   // whether the editor running was started for editing; it is started anew when that changes (#87)
   private startedForEditing: boolean | undefined;
+  // what the editor reports of a unit only read, measured against what it was started with (#2443)
+  private readonly readOnlyChanges = new ReadOnlyChanges();
+  // whether the start command went out while the unit was only read; an editor started for editing runs on for a
+  // while after the editing ended, and what it reports then belongs to the editing (#2417)
+  private startedReadOnly = false;
 
   // Editor spec 4.0 dropped definitionReportPolicy together with voeGetDefinitionRequest: the editor
   // always reports the full definition from then on. EditorConfig is additionalProperties: false in
@@ -97,6 +105,8 @@ export class UnitEditorComponent extends VeronaModuleDirective {
   }
 
   onSelectedUnitChange(): void {
+    // until it is started on the unit now open, the editor reports the one before: that is not told (#2443)
+    this.startedReadOnly = false;
     if (this.unitLoaded.getValue()) {
       this.unitLoaded.next(false);
       this.message = '';
@@ -159,6 +169,8 @@ export class UnitEditorComponent extends VeronaModuleDirective {
               '*'
             );
           }
+        } else if (msgData.sessionId === this.sessionId && this.startedReadOnly) {
+          this.tellReadOnlyChange(msgData);
         }
         break;
 
@@ -174,6 +186,20 @@ export class UnitEditorComponent extends VeronaModuleDirective {
         // eslint-disable-next-line no-console
         console.warn(`processMessagePost ignored message: ${msgType}`);
         break;
+    }
+  }
+
+  /**
+   * A change the editor reports of a unit only read is not taken. An editor without a reading mode of its own lets
+   * the user work on regardless, and the work is lost once editing starts: the user is told that it is not saved
+   * (#2443). An editor of Verona 1 reports only that the unit changed, the definition comes on request.
+   */
+  private tellReadOnlyChange(msgData: { unitDefinition?: unknown }): void {
+    const reported = this.editorApiVersion > 1 ? msgData.unitDefinition : null;
+    // a report without a definition changes nothing, as it changes nothing while the unit is edited
+    if (reported !== null && typeof reported !== 'string') return;
+    if (this.readOnlyChanges.isChange(reported, this.frameActivity?.inputs() ?? 0)) {
+      this.unitLock.showReadOnlyChange();
     }
   }
 
@@ -208,12 +234,15 @@ export class UnitEditorComponent extends VeronaModuleDirective {
   postStore(unitDefinitionStore: UnitDefinitionStore): void {
     const unitDef = unitDefinitionStore.getData();
     if (this.postMessageTarget) {
+      const definition = unitDef.definition ? unitDef.definition : '';
+      this.startedReadOnly = !this.unitLock.editing();
+      this.readOnlyChanges.restart(definition, this.frameActivity?.inputs() ?? 0);
       if (this.editorApiVersion === 1) {
         this.postMessageTarget.postMessage(
           {
             type: 'vo.ToAuthoringModule.DataTransfer',
             sessionId: this.sessionId,
-            unitDefinition: unitDef.definition ? unitDef.definition : ''
+            unitDefinition: definition
           },
           '*'
         );
@@ -228,7 +257,7 @@ export class UnitEditorComponent extends VeronaModuleDirective {
               role: this.role(),
               sharedParameters: this.sharedParameters
             },
-            unitDefinition: unitDef.definition ? unitDef.definition : '',
+            unitDefinition: definition,
             ...(unitDef.definitionType && { unitDefinitionType: unitDef.definitionType })
           },
           '*'

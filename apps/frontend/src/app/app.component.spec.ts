@@ -121,12 +121,13 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     expect(band()).toBeNull();
 
-    notice.show({ unitKey: 'M7' });
+    notice.show({ unitId: 7, unitKey: 'M7' });
     fixture.detectChanges();
     expect(band()?.textContent).toContain('unit-lock.lost-notice');
     expect(band()?.textContent).not.toContain('unit-lock.lost-notice-held');
 
     notice.show({
+      unitId: 7,
       unitKey: 'M7',
       lock: {
         unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-08T09:00:00Z'), ownSession: false
@@ -140,11 +141,24 @@ describe('AppComponent', () => {
     expect(band()).toBeNull();
   });
 
+  // A change made in a module while the unit is only read is not saved, and the band says why (#2443)
+  it.each([
+    ['read-only', 'unit-lock.read-only-change'],
+    ['other-tab', 'unit-lock.other-tab-change'],
+    ['no-access-level', 'unit-lock.no-access-level-change']
+  ] as const)('should say that a change of a unit only read is not saved, as it is %s', (readOnly, text) => {
+    TestBed.inject(UnitLockNoticeService).show({ unitId: 7, unitKey: 'M7', readOnly });
+    fixture.detectChanges();
+
+    const band: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    expect(band.textContent).toContain(text);
+  });
+
   // Like the links and the user menu, the band belongs to the studio, not to a review or a printout
   it('should keep the band about a unit taken from this tab off a review and a printout', () => {
     const notice = TestBed.inject(UnitLockNoticeService);
     const band = (): HTMLElement | null => fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
-    notice.show({ unitKey: 'M7' });
+    notice.show({ unitId: 7, unitKey: 'M7' });
 
     ['review', 'print'].forEach(path => {
       fixture.componentInstance.currentRoutePath = path;
@@ -161,7 +175,7 @@ describe('AppComponent', () => {
   it('should take the band about a unit taken from this tab away on logout', () => {
     const notice = TestBed.inject(UnitLockNoticeService);
     fixture.detectChanges();
-    notice.show({ unitKey: 'M7' });
+    notice.show({ unitId: 7, unitKey: 'M7' });
 
     appService.authData = AppService.defaultAuthData;
 

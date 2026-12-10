@@ -1744,6 +1744,9 @@
     "lost-notice-held": "Editing of \"{{unitKey}}\" has ended: {{name}} has been editing the unit since {{since}}. Unsaved changes could not be saved any more.",
     "lost-notice": "Editing of \"{{unitKey}}\" was revoked. Unsaved changes could not be saved any more.",
     "lost-notice-close": "Close notice",
+    "read-only-change": "The unit \"{{unitKey}}\" is open for reading only. Changes will not be saved. To edit it, click \"Edit\".",
+    "other-tab-change": "The unit \"{{unitKey}}\" is being edited in another tab. Changes made here will not be saved.",
+    "no-access-level-change": "The unit \"{{unitKey}}\" is read-only. Changes will not be saved.",
     "ok": "OK"
   }
 }

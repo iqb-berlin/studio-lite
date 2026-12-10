@@ -102,7 +102,7 @@ export class UnitLockEndService {
     return this.unitLock.lost$.pipe(
       tap(loss => {
         this.workspaceService.showUnitAnew(loss.unitId);
-        this.notice.show({ unitKey: this.keyOf(loss.unitId), lock: loss.lock });
+        this.notice.show({ unitId: loss.unitId, unitKey: this.unitLock.unitKey(loss.unitId), lock: loss.lock });
       })
     );
   }
@@ -112,10 +112,6 @@ export class UnitLockEndService {
       filter(editing => editing),
       tap(() => this.notice.clear())
     );
-  }
-
-  private keyOf(unitId: number): string {
-    return Object.values(this.workspaceService.units()).flat().find(unit => unit.id === unitId)?.key ?? '';
   }
 
   /** Opens the dialog and answers once it is closed, however it is closed. */

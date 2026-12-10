@@ -16,6 +16,7 @@ import { AppService } from '../../../../services/app.service';
 import { UnitDefinitionStore } from '../../classes/unit-definition-store';
 import { UnitLockService } from '../../services/unit-lock.service';
 import { VeronaModuleClass } from '../../../../models/verona-module.class';
+import { HeartbeatService } from '../../../../services/heartbeat.service';
 
 describe('UnitEditorComponent', () => {
   let component: UnitEditorComponent;
@@ -28,7 +29,9 @@ describe('UnitEditorComponent', () => {
   let moduleServiceMock: ModuleService;
   let appServiceMock: AppService;
   let translateServiceMock: TranslateService;
-  let unitLockMock: { editing: WritableSignal<boolean>; unitAccessLevel: WritableSignal<AccessLevel> };
+  let unitLockMock: {
+    editing: WritableSignal<boolean>; unitAccessLevel: WritableSignal<AccessLevel>; showReadOnlyChange: jest.Mock
+  };
 
   beforeEach(async () => {
     backendServiceMock = {
@@ -65,7 +68,7 @@ describe('UnitEditorComponent', () => {
       instant: jest.fn().mockReturnValue('')
     } as unknown as TranslateService;
 
-    unitLockMock = { editing: signal(true), unitAccessLevel: signal(AccessLevel.Guest) };
+    unitLockMock = { editing: signal(true), unitAccessLevel: signal(AccessLevel.Guest), showReadOnlyChange: jest.fn() };
 
     await TestBed.configureTestingModule({
       imports: [
@@ -103,13 +106,17 @@ describe('UnitEditorComponent', () => {
           useValue: unitLockMock
         },
         {
+          provide: HeartbeatService,
+          useValue: createMock<HeartbeatService>()
+        },
+        {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
         }],
       schemas: [NO_ERRORS_SCHEMA]
     })
       .overrideComponent(UnitEditorComponent, {
-        set: { template: '<iframe #hostingIframe></iframe>' }
+        set: { template: '<iframe #hostingIframe studioLiteTrackIframeActivity></iframe>' }
       })
       .compileComponents();
 
@@ -609,6 +616,114 @@ describe('UnitEditorComponent', () => {
     }));
 
     expect(store.setData).not.toHaveBeenCalled();
+  });
+
+  // An editor without a reading mode of its own lets the user work on a unit only read, and the work is lost once
+  // editing starts (#2443).
+  describe('a change reported of a unit only read', () => {
+    let editorWindow: Window;
+    let store: UnitDefinitionStore;
+
+    const input = () => editorWindow.dispatchEvent(new Event('mousedown'));
+    const report = (data: object) => component.handleIncomingMessage(new MessageEvent('message', {
+      data: { sessionId: 's1', ...data },
+      source: editorWindow
+    }));
+    const reportDefinition = (unitDefinition: string) => report({
+      type: 'voeDefinitionChangedNotification', unitDefinition, variables: []
+    });
+    const start = (editorApiVersion: number) => {
+      component.editorApiVersion = editorApiVersion;
+      component.postStore(store);
+    };
+
+    beforeEach(() => {
+      const frame: HTMLIFrameElement = fixture.nativeElement.querySelector('iframe');
+      editorWindow = frame.contentWindow as Window;
+      jest.spyOn(editorWindow, 'postMessage').mockImplementation();
+      component.postMessageTarget = editorWindow;
+      component.sessionId = 's1';
+      store = new UnitDefinitionStore(5, { definition: 'stored' });
+      jest.spyOn(store, 'setData');
+      unitStoresMock.definitionStore.mockReturnValue(store);
+      unitLockMock.editing.set(false);
+    });
+
+    it('should tell that a change made in the editor is not saved', () => {
+      start(5);
+      input();
+
+      reportDefinition('changed');
+
+      expect(unitLockMock.showReadOnlyChange).toHaveBeenCalledTimes(1);
+      expect(store.setData).not.toHaveBeenCalled();
+    });
+
+    it('should count only the input since the editor was started on the unit', () => {
+      input();
+      start(5);
+
+      reportDefinition('changed');
+
+      expect(unitLockMock.showReadOnlyChange).not.toHaveBeenCalled();
+    });
+
+    it('should tell nothing while the unit is edited', () => {
+      unitLockMock.editing.set(true);
+      start(5);
+      input();
+
+      reportDefinition('changed');
+
+      expect(unitLockMock.showReadOnlyChange).not.toHaveBeenCalled();
+      expect(store.setData).toHaveBeenCalled();
+    });
+
+    // The editor started for editing runs on until it is started anew for reading; what it reports meanwhile is
+    // work of the editing, whose end the user is told of on its own (#2417)
+    it('should tell nothing of a change the editor started for editing reports once the editing ended', () => {
+      unitLockMock.editing.set(true);
+      start(5);
+      input();
+      unitLockMock.editing.set(false);
+
+      reportDefinition('changed');
+
+      expect(unitLockMock.showReadOnlyChange).not.toHaveBeenCalled();
+    });
+
+    // the band would name the unit now open
+    it('should tell nothing of a change reported once another unit is chosen, before the editor is started on it',
+      () => {
+        workspaceServiceMock.loadUnitProperties = jest.fn().mockReturnValue(NEVER);
+        component.unitLoaded.next(true);
+        start(5);
+        input();
+        component.onSelectedUnitChange();
+
+        reportDefinition('changed');
+
+        expect(unitLockMock.showReadOnlyChange).not.toHaveBeenCalled();
+      });
+
+    it('should tell nothing of a report without a definition', () => {
+      start(5);
+      input();
+
+      report({ type: 'voeDefinitionChangedNotification', sharedParameters: [] });
+
+      expect(unitLockMock.showReadOnlyChange).not.toHaveBeenCalled();
+    });
+
+    // An editor of Verona 1 reports only that the unit changed
+    it('should tell a change an editor of Verona 1 reports', () => {
+      start(1);
+      input();
+
+      report({ type: 'vo.FromAuthoringModule.ChangedNotification' });
+
+      expect(unitLockMock.showReadOnlyChange).toHaveBeenCalledTimes(1);
+    });
   });
 
   // The editor learns its role only when it starts (#87).

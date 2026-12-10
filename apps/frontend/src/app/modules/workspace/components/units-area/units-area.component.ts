@@ -20,6 +20,7 @@ import { UnitSelectionComponent } from '../unit-selection/unit-selection.compone
 import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
 import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
 import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
+import { ReadOnlyReason } from '../../../../services/unit-lock-notice.service';
 
 @Component({
   selector: 'studio-lite-units-area',
@@ -37,15 +38,13 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
   private ngUnsubscribe = new Subject<void>();
 
   /** Why the open unit is only read, said in the bar, and at more length in its tooltip. */
-  readonly readOnlyHint = computed(() => {
-    if (this.workspaceService.userAccessLevel() < AccessLevel.Developer) {
-      return { label: 'access-rights.no-access-level', tooltip: 'access-rights.no-access-level' };
-    }
-    if (this.unitLock.editedInOtherTab()) {
-      return { label: 'unit-lock.other-tab', tooltip: 'unit-lock.other-tab-hint' };
-    }
-    return { label: 'unit-lock.read-only', tooltip: 'unit-lock.read-only' };
-  });
+  readonly readOnlyHint = computed(() => UnitsAreaComponent.READ_ONLY_HINTS[this.unitLock.readOnlyReason()]);
+
+  private static readonly READ_ONLY_HINTS: Record<ReadOnlyReason, { label: string; tooltip: string }> = {
+    'no-access-level': { label: 'access-rights.no-access-level', tooltip: 'access-rights.no-access-level' },
+    'other-tab': { label: 'unit-lock.other-tab', tooltip: 'unit-lock.other-tab-hint' },
+    'read-only': { label: 'unit-lock.read-only', tooltip: 'unit-lock.read-only' }
+  };
 
   constructor(
     public workspaceService: WorkspaceService,

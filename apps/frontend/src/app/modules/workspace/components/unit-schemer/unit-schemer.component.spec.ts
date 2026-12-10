@@ -19,11 +19,14 @@ describe('UnitSchemerComponent', () => {
   let component: UnitSchemerComponent;
   let fixture: ComponentFixture<UnitSchemerComponent>;
   let unitStores: UnitStoresService;
-  const unitLock = { editing: signal(true), unitAccessLevel: signal(AccessLevel.Developer) };
+  const unitLock = {
+    editing: signal(true), unitAccessLevel: signal(AccessLevel.Developer), showReadOnlyChange: jest.fn()
+  };
 
   beforeEach(async () => {
     unitLock.editing.set(true);
     unitLock.unitAccessLevel.set(AccessLevel.Developer);
+    unitLock.showReadOnlyChange.mockClear();
     await TestBed.configureTestingModule({
       imports: [
         MatSnackBarModule,
@@ -220,6 +223,68 @@ describe('UnitSchemerComponent', () => {
       });
 
       expect(schemeStore.setData).not.toHaveBeenCalled();
+    });
+
+    // The schemer takes no input while the unit is only read; a schemer that does lost the work unseen (#2443)
+    describe('a scheme reported of a unit only read', () => {
+      const report = (codingScheme: string) => fromSchemer({
+        type: 'vosSchemeChangedNotification', sessionId: 's1', codingScheme, codingSchemeType: 'iqb@3.4'
+      });
+      const input = () => schemerWindow.dispatchEvent(new Event('keydown'));
+
+      const start = (editing: boolean) => {
+        unitLock.editing.set(editing);
+        component.postStore(new UnitSchemeStore(5, { scheme: 'stored', schemeType: 'iqb@3.4' }));
+      };
+
+      beforeEach(() => {
+        jest.spyOn(unitStores, 'schemeStore').mockReturnValue(createMock<UnitSchemeStore>());
+        component.postMessageTarget = schemerWindow;
+        component.sessionId = 's1';
+      });
+
+      it('tells that a scheme changed after input is not saved', () => {
+        start(false);
+        input();
+
+        report('changed');
+
+        expect(unitLock.showReadOnlyChange).toHaveBeenCalledTimes(1);
+      });
+
+      // the band would name the unit now open
+      it('tells nothing of a scheme reported once another unit is chosen, before the schemer is started on it', () => {
+        jest.spyOn(TestBed.inject(WorkspaceService), 'loadUnitProperties').mockReturnValue(NEVER);
+        component.unitLoaded.next(true);
+        start(false);
+        input();
+        component.onSelectedUnitChange();
+
+        report('changed');
+
+        expect(unitLock.showReadOnlyChange).not.toHaveBeenCalled();
+      });
+
+      it('tells nothing of an empty scheme reported once the unit is edited, before the schemer starts anew', () => {
+        start(false);
+        input();
+        unitLock.editing.set(true);
+
+        report('');
+
+        expect(unitLock.showReadOnlyChange).not.toHaveBeenCalled();
+      });
+
+      // what a schemer started for editing reports once the editing ended belongs to the editing (#2417)
+      it('tells nothing of a scheme the schemer started for editing reports once the editing ended', () => {
+        start(true);
+        input();
+        unitLock.editing.set(false);
+
+        report('changed');
+
+        expect(unitLock.showReadOnlyChange).not.toHaveBeenCalled();
+      });
     });
 
     // The schemer kept for the next unit is started under the session of that unit, so a scheme it still
