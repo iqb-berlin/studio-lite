@@ -104,13 +104,15 @@
       }
     }
   </div>
-  <!-- a unit whose editing was taken from this tab, in any part of the studio until it is closed (#2417); not in a
-       review or a printout: like the links and the user menu, it belongs to the studio, not to them, and the review
-       places its own header at a fixed height -->
+  <!-- a unit whose editing was taken from this tab (#2417), or changed while it is only read (#2443), in any part of
+       the studio until it is closed; not in a review or a printout: like the links and the user menu, it belongs to
+       the studio, not to them, and the review places its own header at a fixed height -->
   @if (currentRoutePath !== 'review' && currentRoutePath !== 'print' && unitLockNotice.notice(); as notice) {
     @let holder = notice.lock ? (notice.lock | unitLockHolder) : undefined;
-    @let text = (holder ? 'unit-lock.lost-notice-held' : 'unit-lock.lost-notice')
-      | translate : { unitKey: notice.unitKey, name: holder?.name, since: holder?.since };
+    @let text = notice.readOnly ?
+      (readOnlyChangeTexts[notice.readOnly] | translate : { unitKey: notice.unitKey }) :
+      ((holder ? 'unit-lock.lost-notice-held' : 'unit-lock.lost-notice')
+        | translate : { unitKey: notice.unitKey, name: holder?.name, since: holder?.since });
     <div class="unit-lock-notice fx-row-space-between-center fx-gap-10 hide-on-print"
          role="status"
          data-cy="unit-lock-notice">

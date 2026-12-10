@@ -63,6 +63,26 @@ describe('Editor API 5.0 in the editor tab', () => {
     });
   });
 
+  // An editor that lets the user work on a unit only read lost the work unseen: the studio takes no change of it,
+  // and the editor is started anew once "Bearbeiten" is clicked (#2443). The click on the editor's button is the
+  // input, and the definition it reports the change.
+  it('says in a band below the header that a change made in a unit only read is not saved', () => {
+    cy.visitWs(primaryWorkspace);
+    selectUnit(unit.shortname);
+    clickIndexTabWorkspace('editor');
+    cy.getIFrameBody(editorFrame).within(() => {
+      cy.get('#role', { timeout: 30000 }).should('have.text', 'COMMENTER');
+    });
+    cy.get('[data-cy="unit-lock-notice"]').should('not.exist');
+
+    cy.getIFrameBody(editorFrame).within(() => {
+      cy.get('#report-dependencies').click();
+    });
+
+    cy.get('[data-cy="unit-lock-notice"]').should('contain.text',
+      'Die Aufgabe „EDITOR_API“ ist nur zum Lesen geöffnet. Änderungen werden nicht gespeichert.');
+  });
+
   // The studio dropped what the editor reports the unit needs (#1602). The test widget is installed,
   // the GeoGebra package is not, and a file other than a package the studio never has.
   it('keeps what the unit needs and warns in the preview about what the studio lacks', () => {

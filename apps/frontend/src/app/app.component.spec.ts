@@ -140,6 +140,19 @@ describe('AppComponent', () => {
     expect(band()).toBeNull();
   });
 
+  // A change made in a module while the unit is only read is not saved, and the band says why (#2443)
+  it.each([
+    ['read-only', 'unit-lock.read-only-change'],
+    ['other-tab', 'unit-lock.other-tab-change'],
+    ['no-access-level', 'unit-lock.no-access-level-change']
+  ] as const)('should say that a change of a unit only read is not saved, as it is %s', (readOnly, text) => {
+    TestBed.inject(UnitLockNoticeService).show({ unitKey: 'M7', readOnly });
+    fixture.detectChanges();
+
+    const band: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    expect(band.textContent?.trim()).toMatch(new RegExp(`^${text}`));
+  });
+
   // Like the links and the user menu, the band belongs to the studio, not to a review or a printout
   it('should keep the band about a unit taken from this tab off a review and a printout', () => {
     const notice = TestBed.inject(UnitLockNoticeService);

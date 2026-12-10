@@ -14,6 +14,7 @@ import { RolePipe } from '../../pipes/role.pipe';
 import { TrackIframeActivityDirective } from '../../../../directives/track-iframe-activity.directive';
 import { UnitLockService } from '../../services/unit-lock.service';
 import { whenTrue } from '../../../../utils/when-true.utils';
+import { ReadOnlyChanges } from '../../classes/read-only-changes';
 
 /**
  * Hosts the SCHEMER a unit names -- where the coding scheme is built. It follows the definition
@@ -44,9 +45,16 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
   }
 
   @ViewChild('hostingIframe') hostingIframe!: ElementRef;
+  // counts the input in the schemer's frame
+  @ViewChild(TrackIframeActivityDirective) private frameActivity?: TrackIframeActivityDirective;
   private readonly unitLock = inject(UnitLockService);
   // whether the schemer running was started for editing; it is started anew when that changes (#87)
   private startedForEditing: boolean | undefined;
+  // what the schemer reports of a unit only read, measured against what it was started with (#2443)
+  private readonly readOnlyChanges = new ReadOnlyChanges();
+  // whether the start command went out while the unit was only read; a schemer started for editing runs on for a
+  // while after the editing ended, and what it reports then belongs to the editing (#2417)
+  private startedReadOnly = false;
 
   protected startSubscriptions(): void {
     this.subscribeForPostMessages();
@@ -79,7 +87,8 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
 
       case 'vosSchemeChangedNotification':
         if (msgData.sessionId === this.sessionId) {
-          // the scheme of a unit only read is not taken, whatever the schemer reports (#87)
+          // the scheme of a unit only read is not taken, whatever the schemer reports (#87); that it is not saved,
+          // the user is told, should the schemer have let them work on it (#2443)
           if (msgData.codingScheme && this.unitLock.editing()) {
             this.unitStores
               .schemeStore()
@@ -89,6 +98,9 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
             //     type: 'vosGetSchemeRequest',
             //     sessionId: this.sessionId
             //   }, '*');
+          } else if (this.startedReadOnly && !this.unitLock.editing() && typeof msgData.codingScheme === 'string' &&
+            this.readOnlyChanges.isChange(msgData.codingScheme, this.frameActivity?.inputs() ?? 0)) {
+            this.unitLock.showReadOnlyChange();
           }
           if (msgData.sharedParameters) {
             this.sharedParameters = this.getMergedSharedParameters(msgData.sharedParameters);
@@ -157,6 +169,9 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
       this.unitStores.definitionStore()?.getData().variables ||
       unitScheme.variables;
     if (this.postMessageTarget) {
+      const scheme = unitScheme.scheme || '';
+      this.startedReadOnly = !this.unitLock.editing();
+      this.readOnlyChanges.restart(scheme, this.frameActivity?.inputs() ?? 0);
       this.postMessageTarget.postMessage(
         {
           type: 'vosStartCommand',
@@ -167,7 +182,7 @@ export class UnitSchemerComponent extends UnitDefinitionDirective {
             directDownloadUrl: this.backendService.getDirectDownloadLink(this.workspaceService.selectedWorkspaceId),
             sharedParameters: this.sharedParameters
           },
-          codingScheme: unitScheme.scheme || '',
+          codingScheme: scheme,
           codingSchemeType: unitScheme.schemeType || '',
           // the schemer still reads only the VariableInfo 1.x spelling, and the editor's unsaved
           // list may come in 2.x (#1708)

@@ -10,6 +10,7 @@ import { UnitLockService } from './unit-lock.service';
 import { UnitLockRefusal, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
 import { TabLockService } from '../../../services/tab-lock.service';
+import { UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
 
 /** The browser lock of this tab, and the units other tabs of the browser edit (#2408). */
 class FakeTabLocks {
@@ -596,5 +597,32 @@ describe('UnitLockService', () => {
 
       polling.unsubscribe();
     }));
+  });
+
+  // The bar above the unit list and the band below the header say why a unit is only read (#2443)
+  describe('why the open unit is only read', () => {
+    it.each([
+      [AccessLevel.Commenter, true, 'no-access-level'],
+      [AccessLevel.Developer, true, 'other-tab'],
+      [AccessLevel.Developer, false, 'read-only']
+    ])('should say for access level %s, the unit edited in another tab %s: %s',
+      (level, inOtherTab, reason) => fakeAsync(() => {
+        userAccessLevel.set(level);
+        if (inOtherTab) tabLocks.otherTabs.add(7);
+
+        open(7, inOtherTab ? [lock(7, true)] : []);
+
+        expect(service.readOnlyReason()).toBe(reason);
+      })());
+
+    it('should name the open unit and why it is only read in the band, when a change made in it is not saved',
+      fakeAsync(() => {
+        open(7, []);
+        units.set({ '': [{ id: 6, key: 'M6' }], 'Block 1': [{ id: 7, key: 'M7' }] });
+
+        service.showReadOnlyChange();
+
+        expect(TestBed.inject(UnitLockNoticeService).notice()).toEqual({ unitKey: 'M7', readOnly: 'read-only' });
+      }));
   });
 });
