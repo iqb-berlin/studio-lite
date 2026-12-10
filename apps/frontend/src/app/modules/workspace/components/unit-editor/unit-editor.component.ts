@@ -105,6 +105,8 @@ export class UnitEditorComponent extends VeronaModuleDirective {
   }
 
   onSelectedUnitChange(): void {
+    // until it is started on the unit now open, the editor reports the one before: that is not told (#2443)
+    this.startedReadOnly = false;
     if (this.unitLoaded.getValue()) {
       this.unitLoaded.next(false);
       this.message = '';

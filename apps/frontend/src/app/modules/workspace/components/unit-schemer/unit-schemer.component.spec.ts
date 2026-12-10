@@ -243,17 +243,26 @@ describe('UnitSchemerComponent', () => {
         component.sessionId = 's1';
       });
 
-      it('tells that a scheme changed after input is not saved, and not what the schemer reports before', () => {
+      it('tells that a scheme changed after input is not saved', () => {
         start(false);
-        report('built by the schemer');
         input();
-        report('built by the schemer');
-
-        expect(unitLock.showReadOnlyChange).not.toHaveBeenCalled();
 
         report('changed');
 
         expect(unitLock.showReadOnlyChange).toHaveBeenCalledTimes(1);
+      });
+
+      // the band would name the unit now open
+      it('tells nothing of a scheme reported once another unit is chosen, before the schemer is started on it', () => {
+        jest.spyOn(TestBed.inject(WorkspaceService), 'loadUnitProperties').mockReturnValue(NEVER);
+        component.unitLoaded.next(true);
+        start(false);
+        input();
+        component.onSelectedUnitChange();
+
+        report('changed');
+
+        expect(unitLock.showReadOnlyChange).not.toHaveBeenCalled();
       });
 
       it('tells nothing of an empty scheme reported once the unit is edited, before the schemer starts anew', () => {

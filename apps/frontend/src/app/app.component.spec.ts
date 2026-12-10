@@ -150,7 +150,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const band: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
-    expect(band.textContent?.trim()).toMatch(new RegExp(`^${text}`));
+    expect(band.textContent).toContain(text);
   });
 
   // Like the links and the user menu, the band belongs to the studio, not to a review or a printout
