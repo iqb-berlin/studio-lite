@@ -1,10 +1,10 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  defer, EMPTY, forkJoin, from, fromEvent, Observable, of, ReplaySubject, Subject, timer
+  forkJoin, from, Observable, of, ReplaySubject, Subject
 } from 'rxjs';
 import {
-  distinctUntilChanged, finalize, map, shareReplay, skip, startWith, switchMap, tap
+  finalize, map, shareReplay, skip, switchMap, tap
 } from 'rxjs/operators';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
@@ -12,6 +12,7 @@ import { UnitLockAnswer, UnitLockRefusal, WorkspaceBackendService } from './work
 import { WorkspaceService } from './workspace.service';
 import { TabLockService } from '../../../services/tab-lock.service';
 import { ReadOnlyReason, UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
+import { everyWhileVisible } from '../../../utils/while-visible.utils';
 
 /** The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408). */
 export type UnitEditAnswer = UnitLockAnswer | 'other-tab';
@@ -45,6 +46,8 @@ export class UnitLockService {
   private openings = 0;
   // the unit being opened or open, 0 once the workspace is left
   private openedUnitId = 0;
+  // the unit just created, which opens for editing (#2459); 0 for none
+  private editOnOpening = 0;
   // locks given back whose answer has not come yet: until it has, the server may still list them (#2385)
   private releasing: Observable<boolean>[] = [];
   private readonly lostSubject = new Subject<UnitLockRefusal>();
@@ -114,10 +117,15 @@ export class UnitLockService {
    * The locks are asked for once every lock given back has been answered. Asked for side by side, the
    * list could still name a lock the server removes a moment later, and a unit left and opened again at
    * once would open for editing without its lock: the server refuses every change then (#2384).
+   *
+   * A unit just created takes its lock first, and then opens as one whose lock the session holds (#2459).
    */
   openUnit(unitId: number): Observable<void> {
     this.openings += 1;
     this.openedUnitId = unitId;
+    // 0 is the workspace without a unit, which has no lock to take
+    const forEditing = unitId > 0 && this.editOnOpening === unitId;
+    this.editOnOpening = 0;
     this.locksLoadedState.set(false);
     const workspaceId = this.workspaceService.selectedWorkspaceId;
     this.giveBackLeft(workspaceId, this.locksState()
@@ -125,6 +133,8 @@ export class UnitLockService {
       .map(lock => lock.unitId));
     const released = this.releasing.length ? forkJoin(this.releasing) : of([]);
     return released.pipe(
+      // not granted, the unit opens for reading
+      switchMap(() => (forEditing ? this.acquire(unitId) : of(null))),
       switchMap(() => this.backendService.getUnitLocks(workspaceId)),
       switchMap(locks => from(this.takeTabLock(unitId, locks)).pipe(
         switchMap(taken => (taken ? this.locksUnderTabLock(workspaceId, unitId) : of(locks)))
@@ -135,6 +145,17 @@ export class UnitLockService {
         this.locksLoadedState.set(true);
       })
     );
+  }
+
+  /**
+   * Opens the unit for editing if it is the next one opened: a unit just created, which no one else can edit
+   * yet (#2459). The next opening forgets it, whichever unit it opens. The opening takes the lock, not the
+   * creating: on the way to the new unit the workspace is built anew, and leaving the one before gives back
+   * every lock this tab holds, as it would one taken before. For the same reason, leaving the workspace keeps
+   * the unit noted.
+   */
+  editWhenOpened(unitId: number): void {
+    this.editOnOpening = unitId;
   }
 
   /**
@@ -176,16 +197,7 @@ export class UnitLockService {
    * runs in the background, so an open tab keeps neither its session nor its lock alive by asking.
    */
   pollLocks(): Observable<void> {
-    return defer(() => fromEvent(document, 'visibilitychange').pipe(
-      map(() => document.visibilityState === 'visible'),
-      startWith(document.visibilityState === 'visible'),
-      distinctUntilChanged(),
-      switchMap((visible, index) => {
-        if (!visible) return EMPTY;
-        return timer(index === 0 ? UNIT_LOCKS_POLL_INTERVAL_MS : 0, UNIT_LOCKS_POLL_INTERVAL_MS);
-      }),
-      map(() => this.refreshLocks())
-    ));
+    return everyWhileVisible(UNIT_LOCKS_POLL_INTERVAL_MS).pipe(map(() => this.refreshLocks()));
   }
 
   /**

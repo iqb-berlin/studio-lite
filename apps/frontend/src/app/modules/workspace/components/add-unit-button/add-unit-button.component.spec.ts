@@ -23,6 +23,7 @@ import { WorkspaceBackendService } from '../../services/workspace-backend.servic
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UnitLockService } from '../../services/unit-lock.service';
 import { NewUnitComponent } from '../new-unit/new-unit.component';
 import { SelectUnitComponent } from '../select-unit/select-unit.component';
 
@@ -50,6 +51,7 @@ describe('AddUnitButtonComponent', () => {
     };
   };
   let appService: { dataLoading: boolean };
+  let unitLock: { editWhenOpened: jest.Mock<void, [number]> };
   let snackBar: { open: jest.Mock<void, [string, string, { duration: number }]> };
   let translateService: TranslateService;
   let router: Router;
@@ -79,6 +81,7 @@ describe('AddUnitButtonComponent', () => {
       }
     };
     appService = { dataLoading: false };
+    unitLock = { editWhenOpened: jest.fn() };
     snackBar = { open: jest.fn() };
     router = { navigate: jest.fn() } as unknown as Router;
     route = { parent: {}, root: {} } as unknown as ActivatedRoute;
@@ -95,6 +98,7 @@ describe('AddUnitButtonComponent', () => {
         { provide: AppBackendService, useValue: appBackendService },
         { provide: WorkspaceService, useValue: workspaceService },
         { provide: AppService, useValue: appService },
+        { provide: UnitLockService, useValue: unitLock },
         { provide: MatSnackBar, useValue: snackBar },
         { provide: Router, useValue: router },
         { provide: ActivatedRoute, useValue: route },
@@ -114,7 +118,14 @@ describe('AddUnitButtonComponent', () => {
     fixture.detectChanges();
   });
 
-  it('adds a new unit and refreshes the list', fakeAsync(() => {
+  // the unit opens for editing once the list selects it (#2459)
+  const expectOpenedForEditing = (unitId: number, updateUnitList: jest.SpyInstance) => {
+    expect(unitLock.editWhenOpened).toHaveBeenCalledWith(unitId);
+    expect(unitLock.editWhenOpened.mock.invocationCallOrder[0])
+      .toBeLessThan(updateUnitList.mock.invocationCallOrder[0]);
+  };
+
+  it('adds a new unit, refreshes the list and opens the unit for editing', fakeAsync(() => {
     const createUnit: CreateUnitDto = {
       key: 'U1',
       name: 'Unit 1',
@@ -137,6 +148,7 @@ describe('AddUnitButtonComponent', () => {
       schemer: 'schemer-x'
     });
     expect(updateUnitListSpy).toHaveBeenCalledWith(123);
+    expectOpenedForEditing(123, updateUnitListSpy);
     expect(appService.dataLoading).toBe(false);
   }));
 
@@ -219,7 +231,7 @@ describe('AddUnitButtonComponent', () => {
     expect(workspaceService.workspaceSettings.unitGroups).toEqual(['Gruppe 2', 'Gruppe 10', 'lesen']);
   }));
 
-  it('adds a unit from an existing source', fakeAsync(() => {
+  it('adds a unit from an existing source and opens it for editing', fakeAsync(() => {
     const existing: UnitInListDto = {
       id: 11,
       key: 'U11',
@@ -252,6 +264,7 @@ describe('AddUnitButtonComponent', () => {
       createFromKey: 'U11'
     });
     expect(updateUnitListSpy).toHaveBeenCalledWith(123);
+    expectOpenedForEditing(123, updateUnitListSpy);
   }));
 
   describe('through the dialogs', () => {
@@ -382,6 +395,7 @@ describe('AddUnitButtonComponent', () => {
       expect(snackBar.open).toHaveBeenCalledWith('workspace.unit-not-added', 'workspace.error', { duration: 3000 });
       expect(appBackendService.setWorkspaceSettings).not.toHaveBeenCalled();
       expect(component.updateUnitList).not.toHaveBeenCalled();
+      expect(unitLock.editWhenOpened).not.toHaveBeenCalled();
     });
   });
 

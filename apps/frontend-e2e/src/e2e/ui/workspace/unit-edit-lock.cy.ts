@@ -1,15 +1,15 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { baseGroup, standardUser } from '../../../support/testData';
 import {
-  clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout, revokeUnitLockAPI,
-  selectUnit, showTabAgain, startEditing
+  addUnit, clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout,
+  revokeUnitLockAPI, selectUnit, showTabAgain, startEditing
 } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
-// A unit opens for reading. Whoever may write starts editing it from the bar above the unit list and
-// holds its lock meanwhile; another session holding the unit is named in a dialog (#87, #2385). The
-// editing ends without the user ending it after 30 minutes without input, or when the server refuses a
-// change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
+// A unit opens for reading, one just created for editing (#2459). Whoever may write starts editing it from the
+// bar above the unit list and holds its lock meanwhile; another session holding the unit is named in a dialog
+// (#87, #2385). The editing ends without the user ending it after 30 minutes without input, or when the server
+// refuses a change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
 // for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
 // Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408). A tab that
 // learns from asking that its unit was taken from it says so in a band below the header (#2417).
@@ -101,6 +101,24 @@ describe('Editing a unit', () => {
     description().should('be.disabled').and('have.value', 'geändert');
     cy.get('[data-cy="workspace-unit-edit-button"]').should('exist');
     locksOfTheWorkspace().its('body').should('deep.equal', []);
+  });
+
+  // No one else can edit a unit just created (#2459). Created from an open unit, the workspace is built anew on the
+  // way to the new one, and leaving the one before gives back the locks this tab holds: the lock must outlast that.
+  it('opens a unit just created for editing', () => {
+    openUnit();
+
+    addUnit('NEU1');
+
+    cy.get('[data-cy="workspace-unit-end-edit-button"]').should('exist');
+    description().should('be.enabled');
+    cy.location('hash').then(hash => {
+      const [, , , newUnitId] = hash.split('/');
+      locksOfTheWorkspace().its('body')
+        .should('have.length', 1)
+        .its(0)
+        .should('include', { unitId: Number(newUnitId), ownSession: true });
+    });
   });
 
   // The tabs of a browser share the session, and input in one keeps it active for all of them; the editing in a

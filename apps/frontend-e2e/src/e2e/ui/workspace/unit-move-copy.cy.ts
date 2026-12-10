@@ -25,6 +25,8 @@ describe('Workspace Unit Move & Copy Operations', () => {
   it('creates unit from existing unit within same workspace', () => {
     cy.visitWs(primaryWorkspace);
     addUnitFromExisting(`${baseGroup}: ${primaryWorkspace}`, moveCopyUnits.copySource, moveCopyUnits.newFromExisting);
+    // no one else can edit it yet (#2459)
+    cy.get('[data-cy="workspace-unit-end-edit-button"]').should('exist');
     cy.visitWs(primaryWorkspace);
     cy.contains(moveCopyUnits.copySource.shortname).should('exist');
     cy.contains(moveCopyUnits.newFromExisting.shortname).should('exist');
