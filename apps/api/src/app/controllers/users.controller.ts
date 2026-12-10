@@ -61,10 +61,13 @@ export class UsersController {
     type: Boolean,
     required: false
   })
-  async findAll(@Query('full',
-    new ParseBoolPipe({ optional: true })) full?: boolean): Promise<WorkspaceUserInListDto[] | UserFullDto[]> {
+  async findAll(
+    @UserId() userId: number,
+    @Query('full', new ParseBoolPipe({ optional: true })) full?: boolean
+  ): Promise<WorkspaceUserInListDto[] | UserFullDto[]> {
     if (full) {
-      return this.usersService.findAllFull();
+      // The workspace counts only for administrators: see the class comment on group admins (#2441).
+      return this.usersService.findAllFull(await this.authService.isAdminUser(userId));
     }
     return this.usersService.findAllUsers();
   }

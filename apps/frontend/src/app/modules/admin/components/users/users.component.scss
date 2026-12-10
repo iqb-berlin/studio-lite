@@ -12,6 +12,12 @@
   row-gap: 4px;
 }
 
+// Room for the header with its sort arrow; the button holds only the number (#2441). Header and cells alike,
+// or the rows would not line up.
+.mat-column-workspaces {
+  flex: 0 0 110px;
+}
+
 .active-dot, .inactive-dot, .passive-dot, .orphaned-dot {
   display: inline-block;
   flex-shrink: 0;

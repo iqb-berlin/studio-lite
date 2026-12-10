@@ -178,34 +178,45 @@ export class UsersService {
     return returnUsers;
   }
 
-  async findAllFull(workspaceId?: number): Promise<UserFullDto[]> {
+  /**
+   * Every account with its sessions, for the administration's user list. `withWorkspaceCount` adds
+   * how many workspaces each one is assigned to, as {@link findWorkspacesOf} lists them (#2441). Only
+   * an administrator's list may carry it: group admins read the same list.
+   */
+  async findAllFull(withWorkspaceCount = false): Promise<UserFullDto[]> {
     const sessionStatusByUser = await this.getSessionStatusByUser();
-    const validUsers: number[] = [];
-    if (workspaceId) {
-      const workspaceUsers: WorkspaceUser[] = await this.workspaceUsersRepository.find({ where: { workspaceId } });
-      workspaceUsers.forEach(wsU => validUsers.push(wsU.userId));
-    }
+    const workspaceCountByUser = withWorkspaceCount ? await this.countWorkspacesByUser() : undefined;
     const users = await this.findUsersOrderedByName();
     return users.map(user => {
-      if (!workspaceId || validUsers.includes(user.id)) {
-        const status = sessionStatusByUser.get(user.id);
-        return <UserFullDto>{
-          id: user.id,
-          name: user.name,
-          isAdmin: user.isAdmin,
-          description: user.description,
-          lastName: user.lastName,
-          firstName: user.firstName,
-          email: user.email,
-          emailPublishApproved: user.emailPublishApproved,
-          lastActivity: status?.lastActivity,
-          isLoggedIn: status?.isLoggedIn || false,
-          activityStatus: status?.activityStatus || 'inactive',
-          sessions: status?.sessions || []
-        };
-      }
-      return null;
-    }).filter(u => u !== null) as UserFullDto[];
+      const status = sessionStatusByUser.get(user.id);
+      return <UserFullDto>{
+        id: user.id,
+        name: user.name,
+        isAdmin: user.isAdmin,
+        description: user.description,
+        lastName: user.lastName,
+        firstName: user.firstName,
+        email: user.email,
+        emailPublishApproved: user.emailPublishApproved,
+        lastActivity: status?.lastActivity,
+        isLoggedIn: status?.isLoggedIn || false,
+        activityStatus: status?.activityStatus || 'inactive',
+        sessions: status?.sessions || [],
+        ...(workspaceCountByUser && { workspaceCount: workspaceCountByUser.get(user.id) ?? 0 })
+      };
+    });
+  }
+
+  // Counted by the database: the list is polled every 15 s by each open administration tab.
+  // An account without a workspace is absent.
+  private async countWorkspacesByUser(): Promise<Map<number, number>> {
+    const rows = await this.workspaceUsersRepository
+      .createQueryBuilder('workspaceUser')
+      .select('workspaceUser.userId', 'userId')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('workspaceUser.userId')
+      .getRawMany<{ userId: number; count: string }>();
+    return new Map(rows.map(row => [Number(row.userId), Number(row.count)]));
   }
 
   /**

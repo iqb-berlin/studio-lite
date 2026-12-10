@@ -378,20 +378,74 @@ describe('UsersComponent', () => {
       fixture.detectChanges();
     });
 
-    const iconOf = (name: string): HTMLElement => {
+    const buttonOf = (name: string): HTMLElement => {
       const row = Array.from(fixture.nativeElement.querySelectorAll('mat-row') as NodeListOf<HTMLElement>)
         .find(element => element.textContent?.includes(name));
       return row?.querySelector('[data-cy="admin-users-workspaces"]') as HTMLElement;
     };
 
     it('should open them for the account of the row, without selecting the row', () => {
-      iconOf('hugo').click();
+      buttonOf('hugo').click();
 
       expect(mockDialog.open).toHaveBeenCalledWith(
         UserWorkspacesComponent,
         expect.objectContaining({ data: { id: 3, name: 'hugo' } })
       );
       expect(component.tableSelectionRow.selected).toEqual([]);
+    });
+
+    // The button says how many there are (#2441)
+    it('should show the number of workspaces on the button', () => {
+      (mockBackendService.getUsersFullWithActivity as jest.Mock).mockReturnValue(of([
+        { id: 7, name: 'own', workspaceCount: 0 },
+        { id: 3, name: 'hugo', workspaceCount: 1 },
+        { id: 4, name: 'erna', workspaceCount: 12 }
+      ] as UserFullDto[]));
+
+      component.updateUserList();
+      fixture.detectChanges();
+
+      expect(['own', 'hugo', 'erna'].map(name => buttonOf(name).textContent?.trim()))
+        .toEqual(['0', '1', '12']);
+    });
+
+    // A bare number tells a screen reader nothing; the label says what it counts (#2441)
+    it('should name the number in the label of the button', () => {
+      const translateService = TestBed.inject(TranslateService);
+      translateService.setTranslation('de', {
+        user: { 'show-workspaces-count': 'Arbeitsbereiche anzeigen ({{count}})' }
+      });
+      translateService.use('de');
+      (mockBackendService.getUsersFullWithActivity as jest.Mock).mockReturnValue(of([
+        { id: 4, name: 'erna', workspaceCount: 12 }
+      ] as UserFullDto[]));
+
+      component.updateUserList();
+      fixture.detectChanges();
+
+      expect(buttonOf('erna').getAttribute('aria-label')).toBe('Arbeitsbereiche anzeigen (12)');
+    });
+
+    // The poll changes rows in place; sorted by the count, a changed one must move (#2441)
+    it('should sort again by the count when the poll brings a changed one', () => {
+      const users = (hugo: number) => [
+        { id: 7, name: 'own', workspaceCount: 1 },
+        { id: 3, name: 'hugo', workspaceCount: hugo },
+        { id: 4, name: 'erna', workspaceCount: 2 }
+      ] as UserFullDto[];
+      const shownOrder = () => Array.from(fixture.nativeElement.querySelectorAll('mat-row') as NodeListOf<HTMLElement>)
+        .map(row => ['own', 'hugo', 'erna'].find(name => row.textContent?.includes(name)));
+      (mockBackendService.getUsersFullWithActivity as jest.Mock).mockReturnValue(of(users(0)));
+      component.updateUserList();
+      component.sort.sort({ id: 'workspaceCount', start: 'asc', disableClear: true });
+      fixture.detectChanges();
+      expect(shownOrder()).toEqual(['hugo', 'own', 'erna']);
+
+      (mockBackendService.getUsersFull as jest.Mock).mockReturnValue(of(users(3)));
+      component.updateUserList(false);
+      fixture.detectChanges();
+
+      expect(shownOrder()).toEqual(['own', 'erna', 'hugo']);
     });
   });
 

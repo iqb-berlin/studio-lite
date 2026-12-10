@@ -1,4 +1,4 @@
-import type { AssignedWorkspaceDto } from '@studio-lite-lib/api-dto';
+import type { AssignedWorkspaceDto, UserFullDto } from '@studio-lite-lib/api-dto';
 import { AccessLevel } from '@studio-lite/shared-code';
 import {
   baseGroup, groupAdminUser, primaryWorkspace, secondaryUser, secondaryWorkspace, standardUser
@@ -66,6 +66,33 @@ describe('GET /api/users/{id}/workspaces', () => {
   // Deleted since the list was loaded, an account is not one without a workspace
   it('404 negative test: should not find an account that does not exist', () => {
     workspacesOf(999999, adminToken).its('status').should('equal', 404);
+  });
+
+  // The administrators' user list says how many workspaces each account has: as many as listed above
+  it('200 positive test: GET /api/users?full=true should count the workspaces of each account (#2441)', () => {
+    cy.getUsersFullAPI(true, adminToken).then(resp => {
+      expect(resp.status).to.equal(200);
+      const countOf = (username: string) => (resp.body as UserFullDto[])
+        .find(({ name }) => name === username)?.workspaceCount;
+      expect(countOf(standardUser.username), standardUser.username).to.equal(2);
+      [groupAdminUser, secondaryUser].forEach(({ username }) => {
+        expect(countOf(username), username).to.equal(0);
+      });
+    });
+  });
+
+  // A group admin reads the same list, without the counts: they would tell the workspaces of other groups
+  it('200 positive test: GET /api/users?full=true should give a group admin no counts (#2441)', () => {
+    cy.loginAPI(groupAdminUser.username, groupAdminUser.password).then(login => {
+      expect(login.status, 'login').to.equal(201);
+      cy.getUsersFullAPI(true, login.body.accessToken).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect(resp.body, 'users').not.to.have.length(0);
+        (resp.body as UserFullDto[]).forEach(user => {
+          expect(user, user.name).not.to.have.property('workspaceCount');
+        });
+      });
+    });
   });
 
   // The list of users is open to group admins; the workspaces of other groups are not.

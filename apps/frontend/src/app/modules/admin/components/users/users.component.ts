@@ -17,7 +17,7 @@ import {
 } from '@studio-lite-lib/api-dto';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatFabButton, MatIconButton } from '@angular/material/button';
+import { MatButton, MatFabButton, MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 
 import { MatIcon } from '@angular/material/icon';
@@ -60,13 +60,16 @@ import { UserWorkspacesComponent, UserWorkspacesData } from '../user-workspaces/
   imports: [
     UsersMenuComponent, SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell,
     MatCheckbox, MatCellDef, MatCell, MatSortHeader, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatTooltip,
-    FormsModule, TranslateModule, IsSelectedIdPipe, MatFabButton, MatIconButton, MatIcon, EntriesDividerComponent,
-    CountSessionsWithStatusPipe, SessionSummaryPipe, UserFullNamePipe
+    FormsModule, TranslateModule, IsSelectedIdPipe, MatButton, MatFabButton, MatIconButton, MatIcon,
+    EntriesDividerComponent, CountSessionsWithStatusPipe, SessionSummaryPipe, UserFullNamePipe
   ]
 })
 export class UsersComponent implements OnInit, OnDestroy {
   objectsDatasource = new TextSortTableDataSource<UserFullDto>();
-  displayedColumns = ['active', 'name', 'displayName', 'isAdmin', 'email', 'id', 'description', 'actions'];
+  displayedColumns = [
+    'active', 'name', 'displayName', 'isAdmin', 'email', 'id', 'workspaces', 'description', 'actions'
+  ];
+
   tableSelectionRow = new SelectionModel <UserFullDto>(false, []);
   selectedUser = 0;
   userWorkspaceGroups = new WorkspaceGroupToCheckCollection([]);
@@ -419,6 +422,11 @@ export class UsersComponent implements OnInit, OnDestroy {
     return typeof document !== 'undefined' && document.visibilityState === 'visible';
   }
 
+  private isSortedBy(column: string): boolean {
+    const sort = this.objectsDatasource.sort;
+    return sort?.active === column && sort.direction !== '';
+  }
+
   private setObjectsDatasource(users: UserFullDto[], forceRecreate = false): void {
     this.loggedInUserCount = users.filter(u => u.isLoggedIn).length;
     const allSessions = users.flatMap(user => user.sessions || []);
@@ -431,9 +439,11 @@ export class UsersComponent implements OnInit, OnDestroy {
 
     if (canUpdateInPlace) {
       let dataStructureChanged = false;
+      let workspaceCountChanged = false;
       users.some(updatedUser => {
         const existing = this.objectsDatasource.data.find(u => u.id === updatedUser.id);
         if (existing) {
+          workspaceCountChanged ||= existing.workspaceCount !== updatedUser.workspaceCount;
           Object.assign(existing, updatedUser);
           return false;
         }
@@ -442,6 +452,10 @@ export class UsersComponent implements OnInit, OnDestroy {
       });
       if (dataStructureChanged) {
         this.objectsDatasource.data = users;
+      } else if (workspaceCountChanged && this.isSortedBy('workspaceCount')) {
+        // Rows changed in place are not sorted again: a count changed elsewhere would stay where its
+        // old one stood (#2441). Handing the rows over again sorts them.
+        this.objectsDatasource.data = [...this.objectsDatasource.data];
       }
       return;
     }
