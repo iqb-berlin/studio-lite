@@ -34,6 +34,7 @@ import { UsersService } from '../services/users.service';
 import { IsAdminGuard } from '../guards/is-admin.guard';
 import { UnitLockService } from '../services/unit-lock.service';
 import { SessionId } from '../decorators/session-id.decorator';
+import { BackgroundRequest } from '../decorators/background-request.decorator';
 
 /**
  * `workspace-groups/:workspace_group_id` -- a single group: read by its members, its admin and any
@@ -148,6 +149,11 @@ export class WorkspaceGroupController {
     return this.unitItemService.findAllForGroup(id);
   }
 
+  /**
+   * The table of the group's units asks for them every minute while it is open (#2448), so the list must not
+   * count as an interaction: it would keep the admin's session active, and with it the session's locks.
+   */
+  @BackgroundRequest()
   @Get('unit-locks')
   @UseGuards(JwtAuthGuard, IsWorkspaceGroupAdminGuard)
   @ApiBearerAuth()
