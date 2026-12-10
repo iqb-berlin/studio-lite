@@ -109,12 +109,15 @@ describe('Player API 7.0 and older', () => {
       cy.get('#request-next').click();
     });
     cy.url().should('include', `/review/${reviewId}/u/1`);
+    // back only once the player has the next unit: before, the review would start it on this unit again (#2455)
     cy.getIFrameBody(reviewPlayer).within(() => {
+      cy.get('#starts', { timeout: 10000 }).should('have.text', '2');
       cy.get('#request-previous').click();
     });
     cy.url().should('include', `/review/${reviewId}/u/0`);
     cy.getIFrameBody(reviewPlayer).within(() => {
-      cy.get('#data-parts', { timeout: 10000 }).should('have.text', '{"a":"answer-a","b":"answer-b"}');
+      cy.get('#starts', { timeout: 10000 }).should('have.text', '3');
+      cy.get('#data-parts').should('have.text', '{"a":"answer-a","b":"answer-b"}');
       cy.get('#progress').should('have.text', 'SOME/COMPLETE');
     });
   });
@@ -130,18 +133,23 @@ describe('Player API 7.0 and older', () => {
       cy.get('#request-next').click();
     });
     cy.url().should('include', `/review/${reviewId}/u/1`);
+    // The next unit shows no data parts, as this one did: only the count of starts tells that the player has it.
+    // Sent back before, the player never left this unit and reported it too late for its next start (#2455).
     cy.getIFrameBody(reviewPlayer).within(() => {
-      cy.get('#data-parts', { timeout: 10000 }).should('have.text', '{}');
+      cy.get('#starts', { timeout: 10000 }).should('have.text', '2');
+      cy.get('#data-parts').should('have.text', '{}');
       cy.get('#request-previous').click();
     });
     cy.url().should('include', `/review/${reviewId}/u/0`);
     cy.getIFrameBody(reviewPlayer).within(() => {
-      cy.get('#data-parts', { timeout: 10000 }).should('contain', 'final-answer');
+      cy.get('#starts', { timeout: 10000 }).should('have.text', '3');
+      cy.get('#data-parts').should('contain', 'final-answer');
       cy.get('#request-next').click();
     });
     cy.url().should('include', `/review/${reviewId}/u/1`);
     cy.getIFrameBody(reviewPlayer).within(() => {
-      cy.get('#data-parts', { timeout: 10000 }).should('have.text', '{}');
+      cy.get('#starts', { timeout: 10000 }).should('have.text', '4');
+      cy.get('#data-parts').should('have.text', '{}');
     });
   });
 });
