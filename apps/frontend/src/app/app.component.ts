@@ -31,7 +31,7 @@ import { LanguageMenuComponent } from './components/language-menu/language-menu.
 import { LanguageService } from './services/language.service';
 import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
 import { LoginChangeService } from './services/login-change.service';
-import { UnitLockNoticeService } from './services/unit-lock-notice.service';
+import { ReadOnlyReason, UnitLockNoticeService } from './services/unit-lock-notice.service';
 import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
 
 /**
@@ -65,6 +65,13 @@ export class AppComponent implements OnInit, OnDestroy {
   private forgottenUnitLocks = inject(ForgottenUnitLocksService);
   private loginChange = inject(LoginChangeService);
   unitLockNotice = inject(UnitLockNoticeService);
+  /** What the band says of a change made while a unit is only read, by why it is (#2443). */
+  protected readonly readOnlyChangeTexts: Record<ReadOnlyReason, string> = {
+    'no-access-level': 'unit-lock.no-access-level-change',
+    'other-tab': 'unit-lock.other-tab-change',
+    'read-only': 'unit-lock.read-only-change'
+  };
+
   private ngUnsubscribe = new Subject<void>();
 
   currentRoutePath = ''; // home, about, print, admin, a , wsg-admin, review

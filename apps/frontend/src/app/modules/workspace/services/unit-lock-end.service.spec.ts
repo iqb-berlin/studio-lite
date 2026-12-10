@@ -22,13 +22,16 @@ describe('UnitLockEndService', () => {
   let refusals: Subject<UnitLockRefusal>;
   let lost: Subject<UnitLockRefusal>;
   let unitLock: {
-    editing: WritableSignal<boolean>; release: jest.Mock; noteRefused: jest.Mock; lost$: Subject<UnitLockRefusal>
+    editing: WritableSignal<boolean>;
+    release: jest.Mock;
+    noteRefused: jest.Mock;
+    lost$: Subject<UnitLockRefusal>;
+    unitKey: (unitId: number) => string;
   };
   let workspaceService: {
     selectedUnit$: BehaviorSubject<number>;
     saveUnitData: jest.Mock;
     showUnitAnew: jest.Mock;
-    units: WritableSignal<object>;
   };
   let changed: WritableSignal<boolean>;
   let dialogClosed: Subject<boolean>;
@@ -43,13 +46,16 @@ describe('UnitLockEndService', () => {
     refusals = new Subject();
     lost = new Subject();
     unitLock = {
-      editing: signal(true), release: jest.fn(() => of(true)), noteRefused: jest.fn(), lost$: lost
+      editing: signal(true),
+      release: jest.fn(() => of(true)),
+      noteRefused: jest.fn(),
+      lost$: lost,
+      unitKey: unitId => ({ 6: 'M6', 7: 'M7' }[unitId] ?? '')
     };
     workspaceService = {
       selectedUnit$: new BehaviorSubject(7),
       saveUnitData: jest.fn(() => Promise.resolve(true)),
-      showUnitAnew: jest.fn(),
-      units: signal({ '': [{ id: 6, key: 'M6' }], 'Block 1': [{ id: 7, key: 'M7' }] })
+      showUnitAnew: jest.fn()
     };
     changed = signal(false);
     dialogClosed = new Subject();

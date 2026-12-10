@@ -1746,6 +1746,9 @@
     "lost-notice-held": "Die Bearbeitung von „{{unitKey}}“ ist beendet: {{name}} bearbeitet die Aufgabe seit {{since}}. Ungespeicherte Änderungen konnten nicht mehr gespeichert werden.",
     "lost-notice": "Die Bearbeitung von „{{unitKey}}“ wurde entzogen. Ungespeicherte Änderungen konnten nicht mehr gespeichert werden.",
     "lost-notice-close": "Hinweis schließen",
+    "read-only-change": "Die Aufgabe „{{unitKey}}“ ist nur zum Lesen geöffnet. Änderungen werden nicht gespeichert. Zum Bearbeiten klicken Sie auf „Bearbeiten“.",
+    "other-tab-change": "Die Aufgabe „{{unitKey}}“ wird in einem anderen Tab bearbeitet. Änderungen hier werden nicht gespeichert.",
+    "no-access-level-change": "Die Aufgabe „{{unitKey}}“ ist schreibgeschützt. Änderungen werden nicht gespeichert.",
     "ok": "OK"
   }
 }

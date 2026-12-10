@@ -18,6 +18,7 @@ import { environment } from '../../../../../environments/environment';
 import { UnitsAreaComponent } from './units-area.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitLockService } from '../../services/unit-lock.service';
+import { ReadOnlyReason } from '../../../../services/unit-lock-notice.service';
 import { UnitLockEndService } from '../../services/unit-lock-end.service';
 import { UnitSelectionComponent } from '../unit-selection/unit-selection.component';
 import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
@@ -37,7 +38,7 @@ describe('UnitsAreaComponent', () => {
     leaveWorkspace: jest.Mock;
     pollLocks: () => Subject<void>;
     editing: WritableSignal<boolean>;
-    editedInOtherTab: WritableSignal<boolean>;
+    readOnlyReason: WritableSignal<ReadOnlyReason>;
     locksLoaded: WritableSignal<boolean>;
   };
   let lockEnds: Subject<void>;
@@ -84,7 +85,7 @@ describe('UnitsAreaComponent', () => {
       leaveWorkspace: jest.fn(),
       pollLocks: () => lockPolls,
       editing: signal(false),
-      editedInOtherTab: signal(false),
+      readOnlyReason: signal<ReadOnlyReason>('read-only'),
       locksLoaded: signal(true)
     };
     userAccessLevel = signal(AccessLevel.Guest);
@@ -211,12 +212,14 @@ describe('UnitsAreaComponent', () => {
     });
 
     it.each([
-      [AccessLevel.Commenter, false, { hint: 'access-rights.no-access-level', save: false, editMode: false }],
-      [AccessLevel.Developer, false, { hint: 'unit-lock.read-only', save: false, editMode: true }],
-      [AccessLevel.Developer, true, { hint: undefined, save: true, editMode: true }]
-    ])('should show a user of access level %s, editing %s: %j', (level, editing, expected) => {
+      [AccessLevel.Commenter, false, 'no-access-level',
+        { hint: 'access-rights.no-access-level', save: false, editMode: false }],
+      [AccessLevel.Developer, false, 'read-only', { hint: 'unit-lock.read-only', save: false, editMode: true }],
+      [AccessLevel.Developer, true, 'read-only', { hint: undefined, save: true, editMode: true }]
+    ] as const)('should show a user of access level %s, editing %s, %s: %j', (level, editing, reason, expected) => {
       userAccessLevel.set(level);
       unitLockMock.editing.set(editing);
+      unitLockMock.readOnlyReason.set(reason);
 
       expect(bar()).toEqual(expected);
     });
@@ -224,7 +227,7 @@ describe('UnitsAreaComponent', () => {
     // #2408: the hint names the other tab, and "Bearbeiten" stays, for the time that tab is done
     it('should say that another tab edits the unit, and still offer editing', () => {
       userAccessLevel.set(AccessLevel.Developer);
-      unitLockMock.editedInOtherTab.set(true);
+      unitLockMock.readOnlyReason.set('other-tab');
 
       expect(bar()).toEqual({ hint: 'unit-lock.other-tab', save: false, editMode: true });
       expect(fixture.componentInstance.readOnlyHint().tooltip).toBe('unit-lock.other-tab-hint');

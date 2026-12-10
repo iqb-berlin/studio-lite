@@ -80,4 +80,32 @@ describe('TrackIframeActivityDirective', () => {
     expect(heartbeatServiceMock.registerUserActivity).toHaveBeenCalledTimes(1);
     expect(heartbeatServiceMock.refreshActivityPulse).not.toHaveBeenCalled();
   });
+
+  // A host tells by it whether a change a module reports follows work in it (#2443)
+  it('should count each key, mouse button and touch in the frame, and no mouse move', () => {
+    const iframe = fixture.componentInstance.iframe.nativeElement;
+    iframe.dispatchEvent(new Event('load'));
+    const directive = fixture.debugElement.query(element => element.name === 'iframe')
+      .injector.get(TrackIframeActivityDirective);
+
+    ['mousemove', 'keydown', 'keydown', 'mousedown', 'touchstart', 'mousemove']
+      .forEach(type => iframe.contentWindow?.dispatchEvent(new Event(type)));
+
+    expect(directive.inputs()).toBe(4);
+  });
+
+  it('should count an input whose way to the window a module stops', () => {
+    const iframe = fixture.componentInstance.iframe.nativeElement;
+    iframe.dispatchEvent(new Event('load'));
+    const directive = fixture.debugElement.query(element => element.name === 'iframe')
+      .injector.get(TrackIframeActivityDirective);
+    const frameDocument = iframe.contentDocument as Document;
+    const field = frameDocument.createElement('input');
+    frameDocument.body.appendChild(field);
+    field.addEventListener('keydown', event => event.stopPropagation());
+
+    field.dispatchEvent(new Event('keydown', { bubbles: true }));
+
+    expect(directive.inputs()).toBe(1);
+  });
 });
