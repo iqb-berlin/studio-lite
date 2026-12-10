@@ -31,6 +31,9 @@
 </head>
 <body>
   <p id="status">waiting</p>
+  <!-- how many start commands came: a test tells by it that the next unit has started, even where that unit shows
+       what the one before showed (#2455) -->
+  <p id="starts">0</p>
   <p id="definition"></p>
   <p id="data-parts"></p>
   <p id="progress"></p>
@@ -46,6 +49,7 @@
   <script>
     let sessionId = '';
     let finalReportArmed = false;
+    let starts = 0;
     // The frame is a srcdoc of the host and shares its origin: messages go there and nowhere else
     const hostOrigin = window.parent.location.origin;
 
@@ -71,6 +75,8 @@
         document.getElementById('data-parts').textContent = JSON.stringify(unitState.dataParts || {});
         document.getElementById('progress').textContent =
           `${unitState.presentationProgress}/${unitState.responseProgress}`;
+        starts += 1;
+        document.getElementById('starts').textContent = String(starts);
       } else if (message.type === 'vopWidgetReturn' && message.sessionId === sessionId) {
         document.getElementById('return-call-id').textContent = message.callId;
         document.getElementById('return-state').textContent = message.state;
