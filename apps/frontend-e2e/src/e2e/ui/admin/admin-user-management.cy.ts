@@ -105,6 +105,20 @@ describe('Admin User Management', () => {
               });
             });
             goToAdminUsers();
+            // the column "Zugriffe" shows the number on the button (#2441)
+            cy.translate(Cypress.expose('locale')).then(json => {
+              cy.contains('mat-header-cell', json.user['workspace-access']).should('be.visible');
+            });
+            cy.contains('mat-row', assignedUser.username)
+              .find('[data-cy="admin-users-workspaces"]')
+              .invoke('text')
+              .invoke('trim')
+              .should('equal', '2');
+            cy.contains('mat-row', Cypress.expose('username'))
+              .find('[data-cy="admin-users-workspaces"]')
+              .invoke('text')
+              .invoke('trim')
+              .should('equal', '0');
             cy.contains('mat-row', assignedUser.username)
               .find('[data-cy="admin-users-workspaces"]')
               .click();

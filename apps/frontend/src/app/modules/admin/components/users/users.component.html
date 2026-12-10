@@ -127,6 +127,24 @@
         </mat-cell>
       </ng-container>
 
+      <!-- How many workspaces the account is assigned to; the button opens them (#942, #2441) -->
+      <ng-container matColumnDef="workspaces">
+        <mat-header-cell *matHeaderCellDef
+          mat-sort-header="workspaceCount">
+          {{'user.workspace-access' | translate}}
+        </mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <button mat-stroked-button
+                  [matTooltip]="'user.show-workspaces' | translate"
+                  matTooltipPosition="above"
+                  [attr.aria-label]="'user.show-workspaces-count' | translate: { count: row.workspaceCount }"
+                  (click)="$event.stopPropagation(); showWorkspaces(row)"
+                  data-cy="admin-users-workspaces">
+            {{row.workspaceCount}}
+          </button>
+        </mat-cell>
+      </ng-container>
+
       <ng-container matColumnDef="description">
         <mat-header-cell *matHeaderCellDef
           mat-sort-header="description">
@@ -151,13 +169,6 @@
               <mat-icon>delete</mat-icon>
             </button>
           }
-          <button mat-icon-button
-                  [matTooltip]="'user.show-workspaces' | translate"
-                  matTooltipPosition="above"
-                  (click)="$event.stopPropagation(); showWorkspaces(row)"
-                  data-cy="admin-users-workspaces">
-            <mat-icon>info</mat-icon>
-          </button>
         </mat-cell>
       </ng-container>
 

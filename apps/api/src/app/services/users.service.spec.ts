@@ -2,7 +2,9 @@ import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { DeleteResult, EntityManager, Repository } from 'typeorm';
+import {
+  DeleteResult, EntityManager, Repository, SelectQueryBuilder
+} from 'typeorm';
 // `unstable_mockModule` is missing from the global `jest` object's type, so it comes from here.
 // It is aliased because the global `jest` -- used for `jest.fn()` below -- types its mocks
 // loosely, and importing over that name would make every `mockReturnValue` a type error.
@@ -277,6 +279,39 @@ describe('UsersService', () => {
 
       expect(user.activityStatus).toBe('orphaned');
       expect(user.isLoggedIn).toBe(false);
+    });
+
+    // How many workspaces each account has, for the administrators' list (#2441)
+    describe('with the workspace counts', () => {
+      let createQueryBuilder: jest.Mock;
+
+      beforeEach(() => {
+        givenSessions([]);
+        jest.spyOn(usersRepository, 'find').mockResolvedValue([{ id: 1 }, { id: 2 }, { id: 3 }] as User[]);
+        // the database counts; COUNT comes back as text
+        const query = createMock<SelectQueryBuilder<WorkspaceUser>>();
+        ['select', 'addSelect', 'groupBy'].forEach(step => {
+          (query[step as 'select'] as jest.Mock).mockReturnValue(query);
+        });
+        query.getRawMany.mockResolvedValue([{ userId: 1, count: '3' }, { userId: 3, count: '1' }]);
+        createQueryBuilder = jest.fn().mockReturnValue(query);
+        Object.assign(workspaceUsersRepository, { createQueryBuilder });
+      });
+
+      it('should count the assignments of each account, with 0 for one in no workspace', async () => {
+        const users = await service.findAllFull(true);
+
+        expect(users.map(({ id, workspaceCount }) => ({ id, workspaceCount }))).toEqual([
+          { id: 1, workspaceCount: 3 }, { id: 2, workspaceCount: 0 }, { id: 3, workspaceCount: 1 }
+        ]);
+      });
+
+      it('should leave the counts out unless asked for them', async () => {
+        const users = await service.findAllFull();
+
+        expect(users.every(user => !('workspaceCount' in user))).toBe(true);
+        expect(createQueryBuilder).not.toHaveBeenCalled();
+      });
     });
   });
 

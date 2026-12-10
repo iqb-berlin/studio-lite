@@ -220,6 +220,8 @@
     "active-sessions": "{{count}} active sessions, last activity:",
     "sessions-more": "and {{count}} more",
     "show-workspaces": "Show workspaces",
+    "show-workspaces-count": "Show workspaces ({{count}})",
+    "workspace-access": "Access",
     "workspaces-of": "Workspaces of \"{{name}}\"",
     "workspace-group": "Workspace group",
     "workspace": "Workspace",

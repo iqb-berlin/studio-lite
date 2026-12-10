@@ -48,20 +48,24 @@ describe('UsersController', () => {
       const mockUsers = [{ id: 1, name: 'U1' }] as WorkspaceUserInListDto[];
       usersService.findAllUsers.mockResolvedValue(mockUsers);
 
-      const result = await controller.findAll(false);
+      const result = await controller.findAll(1, false);
 
       expect(result).toBe(mockUsers);
       expect(usersService.findAllUsers).toHaveBeenCalled();
     });
 
-    it('should return all full users if full is true', async () => {
-      const mockUsers = [{ id: 1, name: 'U1', isLoggedIn: true }] as UserFullDto[];
-      usersService.findAllFull.mockResolvedValue(mockUsers);
+    // The list is open to group admins; how many workspaces an account has, only to administrators
+    it.each([
+      [true, 'an administrator'],
+      [false, 'a group admin']
+    ])('should ask for the workspace counts: %s for %s (#2441)', async (isAdmin: boolean) => {
+      authService.isAdminUser.mockResolvedValue(isAdmin);
+      usersService.findAllFull.mockResolvedValue([] as UserFullDto[]);
 
-      const result = await controller.findAll(true);
+      await controller.findAll(5, true);
 
-      expect(result).toEqual(mockUsers);
-      expect(usersService.findAllFull).toHaveBeenCalled();
+      expect(authService.isAdminUser).toHaveBeenCalledWith(5);
+      expect(usersService.findAllFull).toHaveBeenCalledWith(isAdmin);
     });
   });
 
