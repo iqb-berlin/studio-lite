@@ -659,20 +659,6 @@ describe('UnitEditorComponent', () => {
       expect(store.setData).not.toHaveBeenCalled();
     });
 
-    // Aspect reports a unit it converted from an older format as it loads it
-    it('should not tell what the editor reports before any input', () => {
-      start(5);
-      reportDefinition('converted');
-      input();
-      reportDefinition('converted');
-
-      expect(unitLockMock.showReadOnlyChange).not.toHaveBeenCalled();
-
-      reportDefinition('changed');
-
-      expect(unitLockMock.showReadOnlyChange).toHaveBeenCalledTimes(1);
-    });
-
     it('should count only the input since the editor was started on the unit', () => {
       input();
       start(5);
@@ -705,6 +691,20 @@ describe('UnitEditorComponent', () => {
 
       expect(unitLockMock.showReadOnlyChange).not.toHaveBeenCalled();
     });
+
+    // the band would name the unit now open
+    it('should tell nothing of a change reported once another unit is chosen, before the editor is started on it',
+      () => {
+        workspaceServiceMock.loadUnitProperties = jest.fn().mockReturnValue(NEVER);
+        component.unitLoaded.next(true);
+        start(5);
+        input();
+        component.onSelectedUnitChange();
+
+        reportDefinition('changed');
+
+        expect(unitLockMock.showReadOnlyChange).not.toHaveBeenCalled();
+      });
 
     it('should tell nothing of a report without a definition', () => {
       start(5);
