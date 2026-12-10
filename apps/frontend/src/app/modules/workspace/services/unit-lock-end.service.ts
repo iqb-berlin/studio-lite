@@ -102,7 +102,7 @@ export class UnitLockEndService {
     return this.unitLock.lost$.pipe(
       tap(loss => {
         this.workspaceService.showUnitAnew(loss.unitId);
-        this.notice.show({ unitKey: this.unitLock.unitKey(loss.unitId), lock: loss.lock });
+        this.notice.show({ unitId: loss.unitId, unitKey: this.unitLock.unitKey(loss.unitId), lock: loss.lock });
       })
     );
   }
