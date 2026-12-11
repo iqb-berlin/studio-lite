@@ -30,6 +30,9 @@ export class SplitterPaneComponent {
     if (targetSize > 0 || this.isLast) {
       this.size = this.applyConstraints(targetSize);
       this.setStyle(this.size);
+    } else {
+      this.size = 0;
+      this.shareFreeSpace();
     }
   }
 
@@ -48,8 +51,24 @@ export class SplitterPaneComponent {
   }
 
   setStyle(paneSize: number): void {
-    this.elementRef.nativeElement.style.flexShrink = this.isLast ? 1 : 0;
-    this.elementRef.nativeElement.style.flexGrow = this.isLast ? 1 : 0;
-    this.elementRef.nativeElement.style.flexBasis = this.isLast ? 'auto' : `${paneSize}px`;
+    if (this.isLast) {
+      this.shareFreeSpace();
+      return;
+    }
+    this.elementRef.nativeElement.style.flexShrink = 0;
+    this.elementRef.nativeElement.style.flexGrow = 0;
+    this.elementRef.nativeElement.style.flexBasis = `${paneSize}px`;
+  }
+
+  /**
+   * A pane without a width of its own -- the last one, or one sized 'auto' that has not been dragged -- takes an
+   * equal part of the space the others leave, whatever it shows. Sized by its content, it would widen as soon as
+   * more of the content loads, and the panes beside it would jump: a pane pinned beside a unit did so after every
+   * unit opened, and the tab bars in both, measured anew, crashed Chrome's renderer.
+   */
+  private shareFreeSpace(): void {
+    this.elementRef.nativeElement.style.flexShrink = 1;
+    this.elementRef.nativeElement.style.flexGrow = 1;
+    this.elementRef.nativeElement.style.flexBasis = '0px';
   }
 }
