@@ -145,7 +145,9 @@ export class WorkspaceService {
    * afterwards: asked for during the save, the server could answer with the ones before it (#2243).
    */
   readonly settingsSaving = computed(() => this.settingsSavesState() > 0);
-  states: State[] = [];
+  private readonly statesState = signal<State[]>([]);
+  /** The states of the workspace group, in the order the group defines them. */
+  readonly states = this.statesState.asReadonly();
   private readonly dropBoxState = signal<DropBox | null>(null);
   /** The workspace units from here are submitted to, if there is one the server accepts (#1805, #2232). */
   readonly dropBox = this.dropBoxState.asReadonly();
@@ -341,7 +343,7 @@ export class WorkspaceService {
         .subscribe(res => {
           if (res.settings) {
             this.workspaceSettings.states = res.settings.states;
-            this.states = res.settings.states || [];
+            this.statesState.set(res.settings.states || []);
             this.workspaceSettings.richNoteTags = res.settings.richNoteTags;
           }
         });

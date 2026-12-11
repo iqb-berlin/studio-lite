@@ -886,7 +886,12 @@
     "workspace-group": "Bereichsgruppe",
     "role": "Eigene Rolle",
     "drop-box": "Abgabebereich",
-    "no-module": "Keiner festgelegt"
+    "no-module": "Keiner festgelegt",
+    "states": "Status",
+    "all-units": "Alle Aufgaben",
+    "no-unit-group": "Ohne Aufgabengruppe",
+    "no-state": "Ohne Status",
+    "share": "{{share}} %"
   },
   "workspace": {
     "no-responses": "Es liegen keine Kodierungen vor",

@@ -60,7 +60,8 @@ describe('UnitSelectionComponent', () => {
       workspaceSettings: { unitGroups: [] },
       selectedWorkspaceId: 1,
       resetUnitList: jest.fn(),
-      selectedUnit$: new Subject<number>()
+      selectedUnit$: new Subject<number>(),
+      states: signal([])
     } as unknown as WorkspaceService;
 
     backendServiceMock = {

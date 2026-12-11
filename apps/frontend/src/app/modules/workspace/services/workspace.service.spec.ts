@@ -365,6 +365,7 @@ describe('WorkspaceService', () => {
 
       expect(backendService.getWorkspaceGroupStates).toHaveBeenCalledWith(1);
       expect(service.workspaceSettings.states).toEqual(mockStates);
+      expect(service.states()).toEqual(mockStates);
       expect(service.workspaceSettings.richNoteTags).toEqual(mockTags);
     });
 
@@ -387,7 +388,7 @@ describe('WorkspaceService', () => {
 
       service.setWorkspaceGroupStates();
 
-      expect(service.states).toEqual([]);
+      expect(service.states()).toEqual([]);
     });
   });
 

@@ -1,0 +1,66 @@
+.state-card {
+  max-width: 640px;
+}
+
+.state-card-header {
+  margin-bottom: 8px;
+}
+
+.state-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.state-bar-title {
+  margin-bottom: 4px;
+}
+
+.state-bar-total {
+  color: #666;
+}
+
+// the parts side by side, each as wide as its units are many
+.state-bar {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.state-segment {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+// the units without a state the group knows, in no colour a state could have been given
+.no-state {
+  background-color: #bdbdbd;
+}
+
+.state-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.state-legend-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.state-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.state-count {
+  font-weight: 500;
+}

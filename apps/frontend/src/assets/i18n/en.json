@@ -884,7 +884,12 @@
     "workspace-group": "Workspace group",
     "role": "Your role",
     "drop-box": "Drop box",
-    "no-module": "None set"
+    "no-module": "None set",
+    "states": "Status",
+    "all-units": "All units",
+    "no-unit-group": "Without unit group",
+    "no-state": "No status",
+    "share": "{{share}}%"
   },
   "workspace": {
     "no-responses": "There are no coding results",

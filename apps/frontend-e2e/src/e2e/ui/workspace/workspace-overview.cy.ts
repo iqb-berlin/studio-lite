@@ -70,4 +70,21 @@ describe('Workspace overview', () => {
     cy.get('[data-cy="workspace-routes-comments"]').should('have.attr', 'aria-selected', 'true');
     cy.get('studio-lite-unit-data-area').should('have.length', 2);
   });
+
+  it('shows how the units are spread over the states of the workspace group', () => {
+    cy.updateGroupSettingsAPI(base.groupId, {
+      states: [{ id: 1, label: 'Initial', color: '#a51d2d' }, { id: 2, label: 'Finale', color: '#edb211' }]
+    }, base.token).its('status').should('equal', 200);
+    cy.updateUnitStateAPI(base.wsId, base.unitIds[0], '1', base.token).its('status').should('equal', 200);
+
+    cy.visitWs(primaryWorkspace);
+
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('[data-cy="workspace-overview-state"]').should(entries => {
+        expect(Cypress._.map(entries.find('.state-label'), 'innerText'))
+          .to.deep.equal(['Initial', json['workspace-overview']['no-state']]);
+        expect(Cypress._.map(entries.find('.state-count'), 'innerText')).to.deep.equal(['1', '1']);
+      });
+    });
+  });
 });

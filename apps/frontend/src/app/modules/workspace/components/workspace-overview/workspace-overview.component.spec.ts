@@ -16,6 +16,7 @@ class MockWorkspaceService {
   userAccessLevel = signal(AccessLevel.Developer);
   dropBox = signal<DropBox | null>(null);
   defaultModules = signal<DefaultModules>({ editor: '', player: '', schemer: '' });
+  states = signal([]);
 }
 
 describe('WorkspaceOverviewComponent', () => {

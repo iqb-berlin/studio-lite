@@ -1,0 +1,45 @@
+@if (bars().length) {
+  <mat-card class="state-card" data-cy="workspace-overview-states">
+    <mat-card-header class="state-card-header">
+      <mat-card-title>{{ 'workspace-overview.states' | translate }}</mat-card-title>
+    </mat-card-header>
+    <mat-card-content class="state-bars">
+      @for (bar of bars(); track bar.group) {
+        <div class="state-bar-block" data-cy="workspace-overview-state-bar">
+          <div class="state-bar-title">
+            @if (bar.group === null) {
+              {{ 'workspace-overview.all-units' | translate }}
+            } @else {
+              {{ bar.group || ('workspace-overview.no-unit-group' | translate) }}
+            }
+            <span class="state-bar-total">({{ bar.total }})</span>
+          </div>
+          <div class="state-bar">
+            @for (segment of bar.segments; track segment.state?.id) {
+              @let label = segment.state ? segment.state.label : ('workspace-overview.no-state' | translate);
+              <div class="state-segment"
+                   [class.no-state]="!segment.state"
+                   [style.flex-grow]="segment.count"
+                   [style.background-color]="segment.state?.color"
+                   [matTooltip]="label + ': ' + ('workspace-overview.share' | translate: segment)">
+              </div>
+            }
+          </div>
+          <ul class="state-legend">
+            @for (segment of bar.segments; track segment.state?.id) {
+              @let label = segment.state ? segment.state.label : ('workspace-overview.no-state' | translate);
+              <li class="state-legend-entry" data-cy="workspace-overview-state">
+                <span class="state-swatch"
+                      [class.no-state]="!segment.state"
+                      [style.background-color]="segment.state?.color">
+                </span>
+                <span class="state-label">{{ label }}</span>
+                <span class="state-count">{{ segment.count }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </mat-card-content>
+  </mat-card>
+}
