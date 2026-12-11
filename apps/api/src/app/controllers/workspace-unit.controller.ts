@@ -44,6 +44,7 @@ import {
   UnitFullMetadataDto,
   UnitInListDto,
   UnitExportContentsDto,
+  UnitModulesDto,
   UnitMetadataReportDto,
   UnitMetadataValues,
   UnitPropertiesDto,
@@ -331,6 +332,21 @@ export class WorkspaceUnitController {
       this.unitRichNoteService,
       this.unitDefinitionService
     );
+  }
+
+  /**
+   * The editor, player and schemer each unit of the workspace names, for the overview of the module
+   * versions in use. The list of units leaves them out, and `properties` carries the metadata as well.
+   */
+  @Get('modules')
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, WorkspaceAccessGuard)
+  @ApiBearerAuth()
+  @ApiParam({ name: 'workspace_id', type: Number })
+  @ApiOkResponse({ type: [UnitModulesDto] })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
+  @ApiTags('workspace unit')
+  async findModules(@WorkspaceId() workspaceId: number): Promise<UnitModulesDto[]> {
+    return this.unitService.findModules(workspaceId);
   }
 
   @Get(':unit_id/properties')

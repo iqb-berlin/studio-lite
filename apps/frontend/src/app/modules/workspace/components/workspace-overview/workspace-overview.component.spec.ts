@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { createMock } from '@golevelup/ts-jest';
 import { UnitInListDto, VeronaModuleMetadataDto } from '@studio-lite-lib/api-dto';
 import { AccessLevel } from '@studio-lite/shared-code';
 import { WorkspaceOverviewComponent } from './workspace-overview.component';
 import { DefaultModules, DropBox, WorkspaceService } from '../../services/workspace.service';
 import { ModuleService } from '../../../../services/module.service';
+import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { VeronaModuleClass } from '../../../../models/verona-module.class';
 
 // A class rather than createMock: the signals change between the readings.
@@ -17,12 +19,14 @@ class MockWorkspaceService {
   dropBox = signal<DropBox | null>(null);
   defaultModules = signal<DefaultModules>({ editor: '', player: '', schemer: '' });
   states = signal([]);
+  codingShown = signal(true);
+  selectedWorkspaceId = 1;
 }
 
 describe('WorkspaceOverviewComponent', () => {
   let fixture: ComponentFixture<WorkspaceOverviewComponent>;
   let workspaceService: MockWorkspaceService;
-  let moduleService: Pick<ModuleService, 'editors' | 'players' | 'schemers'>;
+  let moduleService: Pick<ModuleService, 'editors' | 'players' | 'schemers' | 'listLoaded' | 'listVersion'>;
 
   const fact = (name: string): string | undefined => {
     fixture.detectChanges();
@@ -32,13 +36,16 @@ describe('WorkspaceOverviewComponent', () => {
 
   beforeEach(async () => {
     workspaceService = new MockWorkspaceService();
-    moduleService = { editors: {}, players: {}, schemers: {} };
+    moduleService = {
+      editors: {}, players: {}, schemers: {}, listLoaded: signal(false), listVersion: signal(0)
+    };
 
     await TestBed.configureTestingModule({
       imports: [WorkspaceOverviewComponent, TranslateModule.forRoot()],
       providers: [
         { provide: WorkspaceService, useValue: workspaceService },
-        { provide: ModuleService, useValue: moduleService }
+        { provide: ModuleService, useValue: moduleService },
+        { provide: WorkspaceBackendService, useValue: { getUnitModules: () => of(null) } }
       ]
     }).compileComponents();
 

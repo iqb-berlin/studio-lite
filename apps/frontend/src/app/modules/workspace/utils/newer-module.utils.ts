@@ -109,7 +109,7 @@ export function writtenFormat(model: string | undefined): string | undefined {
 }
 
 /** The newest stable version of a module newer than the one a key names that passes a test. */
-function newestStableAfter(
+export function newestStableAfter(
   key: string,
   installed: Record<string, ModuleVersion>,
   passes: (version: ModuleVersion) => boolean

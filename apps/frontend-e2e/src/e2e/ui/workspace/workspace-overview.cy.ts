@@ -1,6 +1,6 @@
 import { baseGroup, primaryWorkspace, UnitData } from '../../../support/testData';
 import { clickIndexTabWorkspace, selectUnit, startEditing } from '../../../support/helpers';
-import { createTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
+import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
 const firstUnit: UnitData = { shortname: 'OVERVIEW1', name: 'Erste', group: '' };
 const secondUnit: UnitData = { shortname: 'OVERVIEW2', name: 'Zweite', group: '' };
@@ -18,6 +18,11 @@ describe('Workspace overview', () => {
     createTestBaseAPI({ units: [firstUnit, secondUnit] }).then(created => {
       base = created;
     });
+  });
+
+  // the modules the last test installs
+  after(() => {
+    deleteTestBaseAPI();
   });
 
   it('opens the workspace on its overview', () => {
@@ -85,6 +90,39 @@ describe('Workspace overview', () => {
           .to.deep.equal(['Initial', json['workspace-overview']['no-state']]);
         expect(Cypress._.map(entries.find('.state-count'), 'innerText')).to.deep.equal(['1', '1']);
       });
+    });
+  });
+
+  it('shows which units use an older version of a module than one installed, or one not installed', () => {
+    const older: UnitData = {
+      shortname: 'OVERVIEW3', name: 'Ältere', group: 'Block', player: 'verona-test-player@2.0'
+    };
+    const missing: UnitData = {
+      shortname: 'OVERVIEW4', name: 'Fehlende', group: 'Block', player: 'verona-test-player@1.5'
+    };
+    let missingId = '';
+    cy.addModuleAPI('verona-test-player-2.0.0.html', base.token).its('status').should('equal', 201);
+    cy.addModuleAPI('verona-test-player-2.1.0.html', base.token).its('status').should('equal', 201);
+    cy.createUnitAPI(base.wsId, older, base.token).its('status').should('equal', 201);
+    cy.createUnitAPI(base.wsId, missing, base.token).then(resp => {
+      expect(resp.status, missing.shortname).to.equal(201);
+      missingId = String(resp.body);
+    });
+
+    cy.visitWs(primaryWorkspace);
+
+    cy.translate(Cypress.expose('locale')).then(json => {
+      const status = json['workspace-overview']['module-status'];
+      cy.get('[data-cy="workspace-overview-module-status"]').should(found => {
+        expect(Cypress._.map(found, element => element.innerText.trim())).to.deep.equal([status.missing, status.older]);
+      });
+    });
+    cy.get('[data-cy="workspace-overview-modules"]').contains('tr', 'Block')
+      .find('[data-cy="workspace-overview-module-count"]').first()
+      .click();
+    cy.get('[data-cy="workspace-overview-module-units"] a').should('have.text', missing.shortname).click();
+    cy.then(() => {
+      cy.url().should('include', `/a/${base.wsId}/${missingId}/properties`);
     });
   });
 });

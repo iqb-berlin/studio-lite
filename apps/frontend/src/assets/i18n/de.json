@@ -891,7 +891,20 @@
     "all-units": "Alle Aufgaben",
     "no-unit-group": "Ohne Aufgabengruppe",
     "no-state": "Ohne Status",
-    "share": "{{share}} %"
+    "share": "{{share}} %",
+    "modules": "Module",
+    "no-module": "keiner",
+    "module-kind": {
+      "editor": "Editor",
+      "player": "Player",
+      "schemer": "Kodierung"
+    },
+    "module-status": {
+      "current": "neueste",
+      "older": "älter",
+      "missing": "nicht installiert"
+    },
+    "modules-outdated": "{{outdated}} von {{units}} Aufgaben nutzen eine ältere oder nicht installierte Version."
   },
   "workspace": {
     "no-responses": "Es liegen keine Kodierungen vor",

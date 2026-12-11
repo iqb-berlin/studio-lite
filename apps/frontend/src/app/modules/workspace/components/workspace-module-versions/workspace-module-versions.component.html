@@ -1,0 +1,76 @@
+@if (usage(); as usage) {
+  @if (usage.units) {
+    <mat-card class="module-card" data-cy="workspace-overview-modules">
+      <mat-card-header class="module-card-header">
+        <mat-card-title>{{ 'workspace-overview.modules' | translate }}</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <mat-button-toggle-group class="module-kinds"
+                                 hideSingleSelectionIndicator
+                                 [value]="kind()"
+                                 (change)="selectKind($event.value)">
+          @for (option of kinds(); track option) {
+            <mat-button-toggle [value]="option" [attr.data-cy]="'workspace-overview-module-kind-' + option">
+              {{ 'workspace-overview.module-kind.' + option | translate }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        <p class="module-summary" data-cy="workspace-overview-modules-outdated">
+          {{ 'workspace-overview.modules-outdated' | translate: usage }}
+        </p>
+        <div class="module-table-wrapper">
+          <table class="module-table">
+            <thead>
+              <tr>
+                <th class="module-group" scope="col">{{ 'workspace.unit-group' | translate }}</th>
+                @for (column of usage.columns; track column.key) {
+                  <th class="module-column" scope="col" [class]="'status-' + column.status">
+                    <span class="module-name">{{ column.label || ('workspace-overview.no-module' | translate) }}</span>
+                    @if (column.status !== 'none') {
+                      <span class="module-status" data-cy="workspace-overview-module-status">
+                        {{ 'workspace-overview.module-status.' + column.status | translate }}
+                      </span>
+                    }
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of usage.rows; track row.group) {
+                <tr>
+                  <th class="module-group" scope="row">
+                    {{ row.group || ('workspace-overview.no-unit-group' | translate) }}
+                  </th>
+                  @for (cell of row.cells; track $index) {
+                    @let column = usage.columns[$index];
+                    @let selected = selectedCell()?.group === row.group && selectedCell()?.column === column.key;
+                    <td class="module-cell">
+                      @if (cell.length) {
+                        <button type="button"
+                                class="module-count"
+                                data-cy="workspace-overview-module-count"
+                                [class]="'status-' + column.status"
+                                [class.selected]="selected"
+                                [attr.aria-pressed]="selected"
+                                (click)="selectCell(row.group, column.key)">
+                          {{ cell.length }}
+                        </button>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (selectedUnits().length) {
+          <div class="module-units" data-cy="workspace-overview-module-units">
+            @for (unit of selectedUnits(); track unit.id) {
+              <a class="module-unit" routerLink="../{{ unit.id }}/properties">{{ unit.key }}</a>
+            }
+          </div>
+        }
+      </mat-card-content>
+    </mat-card>
+  }
+}

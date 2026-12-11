@@ -10,6 +10,7 @@ import {
   UnitInListDto,
   UnitMetadataReportDto,
   UnitMetadataValues,
+  UnitModulesDto,
   UnitPropertiesDto
 } from '@studio-lite-lib/api-dto';
 import { byText } from '@studio-lite/shared-code';
@@ -233,6 +234,19 @@ export class UnitService {
       players: players.get(row.workspaceId) ?? {},
       schemers: schemers.get(row.workspaceId) ?? {}
     }]));
+  }
+
+  /** The modules each unit of the workspace names, '' where it names none: the columns may be empty. */
+  async findModules(workspaceId: number): Promise<UnitModulesDto[]> {
+    const units = await this.unitsRepository.find({
+      where: { workspaceId },
+      select: {
+        id: true, editor: true, player: true, schemer: true
+      }
+    });
+    return units.map(unit => ({
+      id: unit.id, editor: unit.editor ?? '', player: unit.player ?? '', schemer: unit.schemer ?? ''
+    }));
   }
 
   private async countModules(

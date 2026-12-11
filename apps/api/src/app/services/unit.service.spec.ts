@@ -257,6 +257,22 @@ describe('UnitService', () => {
     });
   });
 
+  describe('findModules', () => {
+    // the overview counts a unit without a module in a column of its own, which an empty key names
+    it('should give a unit without a module an empty key for it', async () => {
+      unitsRepository.find.mockResolvedValue([
+        {
+          id: 1, editor: 'aspect-editor@2.4', player: null, schemer: undefined
+        }
+      ] as unknown as Unit[]);
+
+      expect(await service.findModules(7)).toEqual([{
+        id: 1, editor: 'aspect-editor@2.4', player: '', schemer: ''
+      }]);
+      expect(unitsRepository.find).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: 7 } }));
+    });
+  });
+
   describe('findAllForWorkspace', () => {
     // Asked for all units at once, where each unit asked twice (#2288).
     beforeEach(() => {

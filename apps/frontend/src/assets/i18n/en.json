@@ -889,7 +889,20 @@
     "all-units": "All units",
     "no-unit-group": "Without unit group",
     "no-state": "No status",
-    "share": "{{share}}%"
+    "share": "{{share}}%",
+    "modules": "Modules",
+    "no-module": "none",
+    "module-kind": {
+      "editor": "Editor",
+      "player": "Player",
+      "schemer": "Coding"
+    },
+    "module-status": {
+      "current": "newest",
+      "older": "older",
+      "missing": "not installed"
+    },
+    "modules-outdated": "{{outdated}} of {{units}} units use an older version or one that is not installed."
   },
   "workspace": {
     "no-responses": "There are no coding results",

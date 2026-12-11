@@ -9,12 +9,13 @@ import { ModuleNamePipe } from '../../pipes/module-name.pipe';
 import {
   WorkspaceStateDistributionComponent
 } from '../workspace-state-distribution/workspace-state-distribution.component';
+import { WorkspaceModuleVersionsComponent } from '../workspace-module-versions/workspace-module-versions.component';
 
 /**
  * The first of the workspace's own tabs: what holds for the workspace as a whole -- its group, how many
  * units it has in how many groups, the user's role in it, where its units are submitted to, and the modules
  * new units start with. All of it is in the browser once the workspace is entered. Below, cards that draw
- * what the unit list holds: how its units are spread over the states.
+ * what the unit list holds: how its units are spread over the states, and which module versions they use.
  */
 @Component({
   selector: 'studio-lite-workspace-overview',
@@ -22,7 +23,7 @@ import {
   styleUrls: ['./workspace-overview.component.scss'],
   imports: [
     MatCard, MatCardHeader, MatCardTitle, MatCardContent, TranslateModule, ModuleNamePipe,
-    WorkspaceStateDistributionComponent
+    WorkspaceStateDistributionComponent, WorkspaceModuleVersionsComponent
   ]
 })
 export class WorkspaceOverviewComponent {
