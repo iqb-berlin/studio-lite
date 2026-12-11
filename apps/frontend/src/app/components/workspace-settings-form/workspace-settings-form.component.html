@@ -1,0 +1,175 @@
+<div class="column-container">
+  <!-- Left Column: Verona Modules -->
+  <div class="half-column">
+    <h4>{{'workspace-settings.modules' | translate }}</h4>
+    <!-- once a load has finished: before, each would say that no module is installed (#2324) -->
+    <!-- the newest versions first and all on request, as in the unit properties; the saved default stays
+         offered beside a new choice, as the version of a unit does there (#2289) -->
+    @if (moduleService.listVersion() > 0) {
+      <div class="fx-row-space-between-start fx-gap-10">
+        <mat-label>
+          {{'workspace-settings.default-editor' | translate}}
+        </mat-label>
+        <studio-lite-select-module class="fx-flex-row-60"
+                                   moduleType="editor"
+                                   [modules]="this.moduleService.editors"
+                                   [value]="settings().defaultEditor"
+                                   [stableOnly]="edited.stableModulesOnly || false"
+                                   [shortList]="true"
+                                   (selectionChanged)="selectModule('editor', $event)"
+                                   data-cy="edit-workspace-settings-editor">
+        </studio-lite-select-module>
+      </div>
+      <div class="fx-row-space-between-start fx-gap-10">
+        <mat-label>
+          {{'workspace-settings.default-player' | translate}}
+        </mat-label>
+        <studio-lite-select-module class="fx-flex-row-60"
+                                   moduleType="player"
+                                   [modules]="this.moduleService.players"
+                                   [value]="settings().defaultPlayer"
+                                   [stableOnly]="edited.stableModulesOnly || false"
+                                   [shortList]="true"
+                                   (selectionChanged)="selectModule('player', $event)"
+                                   data-cy="edit-workspace-settings-player">
+        </studio-lite-select-module>
+      </div>
+      <div class="fx-row-space-between-start fx-gap-10">
+        <mat-label>
+          {{'workspace-settings.default-schemer' | translate}}
+        </mat-label>
+        <studio-lite-select-module class="fx-flex-row-60"
+                                   moduleType="schemer"
+                                   [modules]="this.moduleService.schemers"
+                                   [value]="settings().defaultSchemer"
+                                   [stableOnly]="edited.stableModulesOnly || false"
+                                   [shortList]="true"
+                                   (selectionChanged)="selectModule('schemer', $event)"
+                                   data-cy="edit-workspace-settings-schemer">
+        </studio-lite-select-module>
+      </div>
+    }
+    <div class="fx-row-start-stretch fx-gap-15 margin-bottom">
+      <mat-checkbox [checked]="edited.stableModulesOnly"
+                    data-cy="edit-workspace-settings-stable-only"
+                    (click)="$event.stopPropagation()"
+                    (change)="$event ? setStableChecked($event) : null">
+      </mat-checkbox>
+      <div>{{'workspace-settings.only-stable-modules' | translate}}</div>
+    </div>
+  </div>
+
+  <!-- Right Column: Metadata and Visibility -->
+  <div class="half-column">
+    <div>
+      <h4>{{'metadata.metadata' | translate }}</h4>
+      <div class="fx-column-start-start">
+        <mat-label>{{'metadata.unit-profile' | translate }}</mat-label>
+        @if (unitMDProfiles.length === 0) {
+          <mat-error>{{'metadata.no-unit-profiles-hint' | translate }}</mat-error>
+        }
+        <mat-select  class="select-profile"
+                     placeholder="{{'metadata.select-profile' | translate }}"
+                     [value]="edited.unitMDProfile"
+                     (valueChange)="selectProfile('unitMDProfile', $event)"
+                     (click)="$event.stopPropagation()"
+                     [compareWith]="sameProfile"
+                     data-cy="edit-workspace-settings-select-unit-profile">
+          <!-- null, not undefined: JSON drops an undefined key, and the server keeps the stored profile -->
+          <mat-option [value]="null"></mat-option>
+          <!-- Stored, but not among the group's profiles: shown, as it is what is saved (#2138). Read off
+               the profile the form started from, so that it stays to be chosen again after a click on
+               another. Until the group's profiles are in, every stored profile is shown here by its id:
+               that is what would be saved, and hiding it would show none. -->
+          @if (settings().unitMDProfile && !(settings().unitMDProfile | isProfileSelected: unitMDProfiles)) {
+            <mat-option [value]="settings().unitMDProfile"
+                        data-cy="edit-workspace-settings-unit-profile-not-in-group">
+              {{ settings().unitMDProfile }}
+              @if (profilesLoaded()) {
+                {{ 'metadata.profile-not-in-group' | translate }}
+              }
+            </mat-option>
+          }
+          @for (unitMDProfile of unitMDProfiles; track unitMDProfile) {
+            <mat-option [value]="unitMDProfile.id"
+                        data-cy="edit-workspace-settings-unit-profile">
+              {{unitMDProfile.label }}
+              @if (profileLanguages()[unitMDProfile.id]?.length) {
+                <span class="profile-languages"
+                      [matTooltip]="'metadata.profile-languages' | translate"
+                      data-cy="edit-workspace-settings-profile-languages">({{
+                  profileLanguages()[unitMDProfile.id] | languageCodes }})</span>
+              }
+            </mat-option>
+          }
+        </mat-select>
+      </div>
+      <div class="fx-column-start-start">
+        <mat-label>{{'metadata.item-profile' | translate }}</mat-label>
+        @if (itemMDProfiles.length === 0) {
+          <mat-error>{{'metadata.no-item-profiles-hint' | translate }}</mat-error>
+        }
+        <mat-select class="select-profile"
+                    placeholder="{{'metadata.select-profile' | translate }}"
+                    [value]="edited.itemMDProfile"
+                    (valueChange)="selectProfile('itemMDProfile', $event)"
+                    (click)="$event.stopPropagation()"
+                    [compareWith]="sameProfile"
+                    data-cy="edit-workspace-settings-select-item-profile">
+          <!-- null, not undefined: JSON drops an undefined key, and the server keeps the stored profile -->
+          <mat-option [value]="null"></mat-option>
+          <!-- Stored, but not among the group's profiles: shown, as it is what is saved (#2138). Read off
+               the profile the form started from, so that it stays to be chosen again after a click on
+               another. Until the group's profiles are in, every stored profile is shown here by its id:
+               that is what would be saved, and hiding it would show none. -->
+          @if (settings().itemMDProfile && !(settings().itemMDProfile | isProfileSelected: itemMDProfiles)) {
+            <mat-option [value]="settings().itemMDProfile"
+                        data-cy="edit-workspace-settings-item-profile-not-in-group">
+              {{ settings().itemMDProfile }}
+              @if (profilesLoaded()) {
+                {{ 'metadata.profile-not-in-group' | translate }}
+              }
+            </mat-option>
+          }
+          @for (itemMDProfile of itemMDProfiles; track itemMDProfile) {
+            <mat-option [value]="itemMDProfile.id"
+                        data-cy="edit-workspace-settings-item-profile">
+              {{itemMDProfile.label}}
+              @if (profileLanguages()[itemMDProfile.id]?.length) {
+                <span class="profile-languages"
+                      [matTooltip]="'metadata.profile-languages' | translate"
+                      data-cy="edit-workspace-settings-profile-languages">({{
+                  profileLanguages()[itemMDProfile.id] | languageCodes }})</span>
+              }
+            </mat-option>
+          }
+        </mat-select>
+      </div>
+    </div>
+
+    <div class="margin-top-20">
+      <h4>{{'wsg-settings.route-visibility' | translate}}</h4>
+      <div class="fx-column-start-stretch">
+        <mat-checkbox [checked]="!(edited.hiddenRoutes | include:'metadata')" (change)="toggleRouteVisibility('metadata', $event.checked)"
+                      data-cy="workspace-settings-route-metadata">
+          {{'workspace.routes.metadata' | translate}}
+        </mat-checkbox>
+        <mat-checkbox [checked]="!(edited.hiddenRoutes | include:'editor')" (change)="toggleRouteVisibility('editor', $event.checked)">
+          {{'workspace.routes.editor' | translate}}
+        </mat-checkbox>
+        <mat-checkbox [checked]="!(edited.hiddenRoutes | include:'preview')" (change)="toggleRouteVisibility('preview', $event.checked)">
+          {{'workspace.routes.preview' | translate}}
+        </mat-checkbox>
+        <mat-checkbox [checked]="!(edited.hiddenRoutes | include:'schemer')" (change)="toggleRouteVisibility('schemer', $event.checked)">
+          {{'workspace.routes.schemer' | translate}}
+        </mat-checkbox>
+        <mat-checkbox [checked]="!(edited.hiddenRoutes | include:'comments')" (change)="toggleRouteVisibility('comments', $event.checked)">
+          {{'workspace.routes.comments' | translate}}
+        </mat-checkbox>
+        <mat-checkbox [checked]="!(edited.hiddenRoutes | include:'notes')" (change)="toggleRouteVisibility('notes', $event.checked)">
+          {{'workspace.routes.notes' | translate}}
+        </mat-checkbox>
+      </div>
+    </div>
+  </div>
+</div>

@@ -23,10 +23,6 @@ import { MoveUnitComponent } from '../move-unit/move-unit.component';
 import {
   RequestMessageComponent
 } from '../../../../components/request-message/request-message.component';
-import {
-  EditWorkspaceSettingsComponent
-} from '../../../../components/edit-workspace-settings/edit-workspace-settings.component';
-import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { AppService } from '../../../../services/app.service';
 import { MoveUnitData } from '../../models/move-unit-data.interface';
@@ -65,51 +61,13 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     public uploadReportDialog: MatDialog,
     public translateService: TranslateService,
     private appService: AppService,
-    private editSettingsDialog: MatDialog,
-    private appBackendService: AppBackendService,
     private messageDialog: MatDialog
   ) {
     super();
   }
 
-  async settings(): Promise<void> {
-    const dialogRef = this.editSettingsDialog.open(EditWorkspaceSettingsComponent, {
-      width: '900px',
-      data: {
-        settings: this.workspaceService.workspaceSettings,
-        selectedRow: { id: this.workspaceService.selectedWorkspaceId }
-      }
-    });
-    const result = await lastValueFrom(dialogRef.afterClosed());
-    if (!result) return;
-    const profileChanged = (result.unitMDProfile !== this.workspaceService.workspaceSettings.unitMDProfile) ||
-      (result.itemMDProfile !== this.workspaceService.workspaceSettings.itemMDProfile);
-    // Another profile leaves the open unit first, for the workspace's overview. Marked before that, a workspace
-    // entered while the settings are saved asks for them only once they are: asked for during the save, the
-    // server could answer with the ones before, and they replaced the new (#2243).
-    this.workspaceService.beginSettingsSave();
-    try {
-      if (profileChanged && !await this.selectUnit(0)) return;
-      this.workspaceService.updateWorkspaceSettings(result);
-      const isOK = await lastValueFrom(this.appBackendService.setWorkspaceSettings(
-        this.workspaceService.selectedWorkspaceId, this.workspaceService.workspaceSettings
-      ));
-      if (isOK) {
-        this.snackBar.open(
-          this.translateService.instant('workspace.settings-saved'),
-          '',
-          { duration: 1000 }
-        );
-      } else {
-        this.snackBar.open(
-          this.translateService.instant('workspace.settings-not-saved'),
-          this.translateService.instant('workspace.error'),
-          { duration: 3000 }
-        );
-      }
-    } finally {
-      this.workspaceService.endSettingsSave();
-    }
+  settings(): void {
+    this.router.navigate(['settings'], { relativeTo: this.route });
   }
 
   async moveOrCopyUnit(moveOnly: boolean): Promise<void> {

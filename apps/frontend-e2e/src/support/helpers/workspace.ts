@@ -324,6 +324,33 @@ export function openGroupManagement(): void {
 }
 
 /**
+ * Opens the settings of the workspace, a tab of its own for an admin of its group, from the workspace menu.
+ * An open unit is left for it.
+ * @example
+ * openWorkspaceSettings();
+ */
+export function openWorkspaceSettings(): void {
+  goToWsMenu();
+  cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+  cy.get('[data-cy="workspace-routes-settings"]').should('have.attr', 'aria-selected', 'true');
+  cy.get('[data-cy="workspace-settings"] studio-lite-workspace-settings-form').should('exist');
+}
+
+/**
+ * Saves the settings tab of the workspace and waits for the API: a reload right after the click would cancel
+ * the request (#1743)
+ * @example
+ * saveWorkspaceSettingsTab();
+ */
+export function saveWorkspaceSettingsTab(): void {
+  cy.intercept('PATCH', '/api/workspaces/*/settings').as('saveWsSettingsTab');
+  cy.translate(Cypress.expose('locale')).then(json => {
+    cy.contains('[data-cy="workspace-settings"] studio-lite-save-changes button', json.workspace.save).click();
+  });
+  waitForSuccess('@saveWsSettingsTab');
+}
+
+/**
  * Adds a new group on the unit groups tab
  * @param groupName - Name of the new group
  * @example

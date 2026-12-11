@@ -4,8 +4,10 @@ import { baseGroup, primaryWorkspace } from '../../../support/testData';
 import {
   clickIndexTabWsgAdmin,
   FIRST_WORKSPACE_REQUEST_TIMEOUT,
+  openWorkspaceSettings,
   openWorkspaceSettingsDialog,
   saveWorkspaceSettings,
+  saveWorkspaceSettingsTab,
   selectUnit,
   setRouteVisibility
 } from '../../../support/helpers';
@@ -219,17 +221,12 @@ describe('Workspace Settings – hiddenRoutes', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Another metadata profile leaves the open unit. Built anew then, the workspace asked for its settings while
+  // Another metadata profile left the open unit. Built anew then, the workspace asked for its settings while
   // they were being saved and got the ones before: a tab just hidden showed again, and the dialog, saved once
-  // more, wrote the old profile back (#2243). Now the unit is left for the workspace's overview, and the
-  // workspace stays: what is checked is the outcome, the tab hidden and the profile saved.
+  // more, wrote the old profile back (#2243). The settings are a tab of the workspace now, which the unit is left
+  // for: what is checked is the outcome, the tab hidden and the profile saved.
   describe('Saving another metadata profile from within the workspace', () => {
     let unitId = '';
-
-    const openSettings = () => {
-      cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
-      cy.get('[data-cy="workspace-edit-unit-settings"]').click();
-    };
 
     before(() => {
       cy.createUnitAPI(base.secondaryWsId, { shortname: 'PROFILE1', name: 'Profil', group: '' }, base.token)
@@ -244,30 +241,27 @@ describe('Workspace Settings – hiddenRoutes', () => {
       ).its('status').should('equal', 200);
     });
 
-    it('shows the settings saved, in the tabs and in the dialog opened again', () => {
+    it('shows the settings saved, in the tabs of the unit and in the settings opened again', () => {
       cy.visit(`/#/a/${base.secondaryWsId}/${unitId}/properties`);
       cy.get('[data-cy="workspace-routes-notes"]', { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT }).should('exist');
       // held back on its way to the server, so that a workspace asking for the settings meanwhile is answered first
-      cy.intercept('PATCH', `/api/workspaces/${base.secondaryWsId}/settings`, () => Cypress.Promise.delay(1000))
-        .as('saveSettings');
+      cy.intercept('PATCH', `/api/workspaces/${base.secondaryWsId}/settings`, () => Cypress.Promise.delay(1000));
 
-      openSettings();
+      openWorkspaceSettings();
       cy.get('[data-cy="edit-workspace-settings-select-unit-profile"]').click();
       // the empty option: no profile
       cy.get('mat-option').first().click();
       setRouteVisibility('notes', false);
-      cy.get('[data-cy="edit-workspace-settings-submit-button"]').click();
-      cy.wait('@saveSettings');
+      saveWorkspaceSettingsTab();
 
-      cy.url().should('match', new RegExp(`/a/${base.secondaryWsId}/overview$`));
       selectUnit('PROFILE1');
       cy.get('[data-cy="workspace-routes-properties"]').should('exist');
       cy.get('[data-cy="workspace-routes-notes"]').should('not.exist');
-      openSettings();
+      openWorkspaceSettings();
       cy.get('[data-cy="edit-workspace-settings-select-unit-profile"]').should('exist');
       cy.get('[data-cy="edit-workspace-settings-unit-profile-not-in-group"]').should('not.exist');
       cy.translate(Cypress.expose('locale')).then(json => {
-        cy.contains('studio-lite-edit-workspace-settings mat-checkbox', json.workspace.routes.notes)
+        cy.contains('studio-lite-workspace-settings-form mat-checkbox', json.workspace.routes.notes)
           .find('input[type="checkbox"]')
           .should('not.be.checked');
       });

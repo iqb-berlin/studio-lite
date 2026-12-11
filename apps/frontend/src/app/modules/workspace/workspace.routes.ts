@@ -13,6 +13,7 @@ import { WorkspaceReportsComponent } from './components/workspace-reports/worksp
 import { WorkspaceUserListComponent } from './components/workspace-user-list/workspace-user-list.component';
 import { GroupManageComponent } from './components/group-manage/group-manage.component';
 import { ReviewsComponent } from './components/reviews/reviews.component';
+import { WorkspaceSettingsComponent } from './components/workspace-settings/workspace-settings.component';
 import { ShowMetadataComponent } from './components/show-metadata/show-metadata.component';
 import { CodingReportComponent } from './components/coding-report/coding-report.component';
 import { ExportCodingBookComponent } from './components/export-coding-book/export-coding-book.component';
@@ -38,6 +39,7 @@ export const WORKSPACE_ROUTES: Routes = [
       { path: 'reviews', component: ReviewsComponent, canDeactivate: [canLeavePage] },
       { path: 'groups', component: GroupManageComponent, canDeactivate: [canLeavePage] },
       { path: 'users', component: WorkspaceUserListComponent },
+      { path: 'settings', component: WorkspaceSettingsComponent, canDeactivate: [canLeavePage] },
       {
         path: 'reports',
         component: WorkspaceReportsComponent,

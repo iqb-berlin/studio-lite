@@ -4,7 +4,7 @@
  */
 
 import { clickIndexTabAdmin } from './navigation';
-import { saveWorkspaceSettings } from './admin';
+import { openWorkspaceSettings, saveWorkspaceSettingsTab } from './workspace';
 
 /**
  * Adds Verona modules through the admin interface
@@ -101,8 +101,7 @@ export function verifyModuleConfiguration(
 ): void {
   cy.visit('/');
   cy.visitWs(ws);
-  cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
-  cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+  openWorkspaceSettings();
 
   // Verify editor selection
   cy.get('[data-cy="edit-workspace-settings-editor"]')
@@ -116,11 +115,6 @@ export function verifyModuleConfiguration(
   cy.get('[data-cy="edit-workspace-settings-schemer"]')
     .find('mat-select .mat-mdc-select-value-text')
     .should('contain', expectedSchemer);
-
-  // Close dialog
-  cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickDialogButton(json.cancel || json.close);
-  });
 }
 
 /**
@@ -139,8 +133,7 @@ export function setModuleWithoutVerification(
   schemer: string
 ): void {
   cy.visitWs(ws);
-  cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
-  cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+  openWorkspaceSettings();
 
   // The select itself, not the element around it: it is rendered only once the module list has
   // arrived. A click on the still empty element opened nothing, and the options were then waited
@@ -154,7 +147,7 @@ export function setModuleWithoutVerification(
   selectModule('schemer', schemer);
 
   // Save and wait for the answer: a reload right after the click would cancel the request (#1743)
-  saveWorkspaceSettings();
+  saveWorkspaceSettingsTab();
 
   // Verify configuration persisted
   // verifyModuleConfiguration(ws, editor, player, schemer);
@@ -175,8 +168,7 @@ export function getAvailableModules(
   moduleType: 'editor' | 'player' | 'schemer'
 ): Cypress.Chainable<string[]> {
   cy.visitWs(ws);
-  cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
-  cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+  openWorkspaceSettings();
 
   const selector = `[data-cy="edit-workspace-settings-${moduleType}"]`;
   cy.get(selector).click();

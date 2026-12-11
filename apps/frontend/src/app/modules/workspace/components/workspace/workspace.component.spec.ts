@@ -85,7 +85,15 @@ class MockWorkspaceService {
   userAccessLevel = signal(AccessLevel.Guest);
   setUserAccessLevel = jest.fn((level: AccessLevel) => this.userAccessLevel.set(level));
   // what the service still holds of the workspace open before
-  isWorkspaceGroupAdmin = true;
+  workspaceGroupAdmin = signal(true);
+  get isWorkspaceGroupAdmin(): boolean {
+    return this.workspaceGroupAdmin();
+  }
+
+  set isWorkspaceGroupAdmin(value: boolean) {
+    this.workspaceGroupAdmin.set(value);
+  }
+
   selectedWorkspaceId = 0;
   rightsHeldFor = signal<RightsHolder>(NO_RIGHTS_HOLDER);
   setRightsHeldFor = (holder: RightsHolder) => this.rightsHeldFor.set(holder);
@@ -116,14 +124,16 @@ describe('WorkspaceComponent', () => {
     url: string,
     {
       userId = 1, workspace = loadedWorkspace, answer = of(workspace), settingsSaving = false,
-      heldFor = NO_RIGHTS_HOLDER, child
+      heldFor = NO_RIGHTS_HOLDER, child, groupAdmin = false
     }: {
       userId?: number,
       heldFor?: RightsHolder,
       workspace?: UserWorkspaceFullDto | null,
       answer?: Observable<UserWorkspaceFullDto | null>,
       settingsSaving?: boolean,
-      child?: ChildRoute
+      child?: ChildRoute,
+      // whether the user administers the group of the workspace
+      groupAdmin?: boolean
     } = {}
   ): Promise<void> => {
     routerEvents = new Subject<Event>();
@@ -131,6 +141,7 @@ describe('WorkspaceComponent', () => {
     route.firstChild = child ??
       (url.split('/').length > 3 && !url.endsWith('/overview') ? unitRoute : overviewRoute);
     appService = new MockAppService(userId);
+    appService.isWorkspaceGroupAdmin.mockReturnValue(groupAdmin);
     workspaceServiceMock = new MockWorkspaceService();
     workspaceServiceMock.settingsSaving.set(settingsSaving);
     workspaceServiceMock.rightsHeldFor.set(heldFor);
@@ -226,6 +237,15 @@ describe('WorkspaceComponent', () => {
       await configure('/a/5/overview', { workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer } });
 
       expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'reviews', 'groups', 'users', 'reports']);
+    });
+
+    it('should give an admin of the workspace group its settings', async () => {
+      await configure('/a/5/overview', {
+        workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer },
+        groupAdmin: true
+      });
+
+      expect(tabBar().navTabs.map(tab => tab.name)).toContain('settings');
     });
 
     describe('called by its address without the right to it', () => {

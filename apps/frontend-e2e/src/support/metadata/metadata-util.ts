@@ -2,7 +2,8 @@ import { IqbProfile, IqbProfileExamples, RegistryProfile } from './iqbProfile';
 import {
   clickIndexTabAdmin,
   clickIndexTabWsgAdmin,
-  goToWsMenu,
+  openWorkspaceSettings,
+  saveWorkspaceSettingsTab,
   waitForSuccess
 } from '../helpers';
 
@@ -71,13 +72,12 @@ export function selectProfileForGroup(group: string, profile: IqbProfile) {
 }
 
 export function selectProfileForArea(profiles: IqbProfile[]) {
-  goToWsMenu();
-  cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+  openWorkspaceSettings();
   cy.get('[data-cy="edit-workspace-settings-select-unit-profile"]').click();
   cy.get('[data-cy="edit-workspace-settings-unit-profile"]').contains(profiles[0]).click();
   cy.get('[data-cy="edit-workspace-settings-select-item-profile"]').click();
   cy.get('[data-cy="edit-workspace-settings-item-profile"]').contains(profiles[1]).click();
-  cy.get('[data-cy="edit-workspace-settings-submit-button"]').click();
+  saveWorkspaceSettingsTab();
 }
 
 export function selectProfileForAreaFromGroup(profiles: IqbProfile[], area: string, group: string) {

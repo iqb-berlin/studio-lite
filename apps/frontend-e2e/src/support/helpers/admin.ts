@@ -244,7 +244,7 @@ export function openWorkspaceSettingsDialog(group: string, ws:string): void {
 }
 
 /**
- * Sets a route's visibility checkbox inside the workspace-settings dialog to the given state.
+ * Sets a route's visibility checkbox in the workspace settings, of the dialog or of the tab, to the given state.
  * check/uncheck leave a checkbox alone that is already in that state, so the result does not
  * depend on what earlier tests saved -- a new workspace starts with 'notes' hidden (#1743).
  * @param routeName - one of 'editor' | 'preview' | 'schemer' | 'comments' | 'notes'
@@ -253,7 +253,7 @@ export function openWorkspaceSettingsDialog(group: string, ws:string): void {
 export function setRouteVisibility(routeName: string, setVisible: boolean): void {
   cy.translate(Cypress.expose('locale')).then(json => {
     const routeLabel: string = json.workspace.routes[routeName];
-    cy.contains('studio-lite-edit-workspace-settings mat-checkbox', routeLabel)
+    cy.contains('studio-lite-workspace-settings-form mat-checkbox', routeLabel)
       .find('input[type="checkbox"]')
       .as('checkbox');
     if (setVisible) {

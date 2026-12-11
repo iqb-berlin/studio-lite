@@ -903,7 +903,8 @@
       "reviews": "Aufgabenfolgen",
       "groups": "Aufgabengruppen",
       "users": "Nutzer:innen",
-      "reports": "Berichte"
+      "reports": "Berichte",
+      "settings": "Einstellungen"
     },
     "title": "Arbeitsbereich",
     "workspace-not-loaded": "Konnte Daten für Arbeitsbereich nicht laden",

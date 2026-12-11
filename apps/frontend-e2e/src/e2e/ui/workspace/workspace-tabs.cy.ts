@@ -1,6 +1,6 @@
 import { primaryWorkspace, standardUser, UnitData } from '../../../support/testData';
 import {
-  goToReviewAdmin, goToWsMenu, loginWithUser, openGroupManagement, selectUnit
+  goToReviewAdmin, goToWsMenu, loginWithUser, openGroupManagement, openWorkspaceSettings, selectUnit
 } from '../../../support/helpers';
 import { createTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
@@ -74,6 +74,19 @@ describe('Workspace tabs', () => {
     cy.get('[data-cy="workspace-overview-row"]').click();
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.get('mat-dialog-container').should('contain.text', json.workspace['reject-review-continue']);
+      cy.clickDialogButton(json.workspace.reject);
+    });
+    cy.url().should('match', /\/overview$/);
+  });
+
+  it('asks before the settings changed and not saved are left', () => {
+    cy.visitWs(primaryWorkspace);
+    openWorkspaceSettings();
+    cy.get('[data-cy="edit-workspace-settings-stable-only"] input').click({ force: true });
+
+    cy.get('[data-cy="workspace-overview-row"]').click();
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('mat-dialog-container').should('contain.text', json.workspace['reject-page-changes']);
       cy.clickDialogButton(json.workspace.reject);
     });
     cy.url().should('match', /\/overview$/);

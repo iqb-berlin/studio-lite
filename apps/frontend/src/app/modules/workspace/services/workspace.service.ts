@@ -95,6 +95,9 @@ export class WorkspaceService {
   private readonly unitListState = signal<{ [key: string]: UnitInListDto[] }>({});
   readonly units = this.unitListState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
+  private readonly workspaceGroupAdminState = signal(false);
+  /** Whether the user administers the group of the workspace open last, as `isWorkspaceGroupAdmin`. */
+  readonly workspaceGroupAdmin = this.workspaceGroupAdminState.asReadonly();
   private readonly userAccessLevelState = signal(AccessLevel.Guest);
   /**
    * The user's level in the workspace open last. Entering another one, or the same one as another user, sets it
@@ -112,6 +115,7 @@ export class WorkspaceService {
 
   set isWorkspaceGroupAdmin(value: boolean) {
     this._isWorkspaceGroupAdmin.next(value);
+    this.workspaceGroupAdminState.set(value);
   }
 
   get isWorkspaceGroupAdmin$(): Observable<boolean> {
