@@ -11,7 +11,8 @@ import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 // (#87, #2385). The editing ends without the user ending it after 30 minutes without input, or when the server
 // refuses a change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
 // for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
-// Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408). A tab that
+// Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408), and only one
+// edits at all: a browser edits one unit at a time (#2475). A tab that
 // learns from asking that its unit was taken from it says so in a band below the header (#2417), as does every page
 // of a unit opened only to read by someone who may edit it (#2467).
 // The API itself -- who may take a lock, 423, release -- is checked in e2e/api/api-unit-lock.
@@ -248,6 +249,41 @@ describe('Editing a unit', () => {
 
       cy.then(() => releaseOtherTab?.());
       openUnit();
+      cy.get('[data-cy="workspace-unit-end-edit-button"]').should('exist');
+      description().should('be.enabled');
+    }
+  );
+
+  // The spec holds the browser's lock of editing and that of EDIT2, as another tab editing EDIT2 would.
+  (window.isSecureContext ? it : it.skip)(
+    'names the unit another tab edits, and asks the server for no lock until that tab is done (#2475)',
+    () => {
+      cy.then(() => new Cypress.Promise<void>(held => {
+        navigator.locks.request('studio-lite-editing', () => navigator.locks.request(
+          `studio-lite-unit-${lostUnitId}`,
+          () => new Promise<void>(release => {
+            releaseOtherTab = release;
+            held();
+          })
+        ));
+      }));
+      cy.intercept('POST', `/api/workspaces/${wsId}/units/${unitId}/lock`, cy.spy().as('lock'));
+      openUnit();
+
+      cy.get('[data-cy="units-area-no-access-level"]').should('contain.text', 'Nur lesen');
+      cy.get('[data-cy="workspace-unit-edit-button"]').click();
+      cy.get('[data-cy="unit-lock-dialog-text"]').first()
+        .should('contain.text', 'Sie bearbeiten bereits die Aufgabe „EDIT2“ in einem anderen Tab.');
+      cy.get('[data-cy="unit-lock-dialog-close"]').click();
+      description().should('be.disabled');
+      cy.get('@lock').should('not.have.been.called');
+
+      // the browser hands on its lock of editing once the other tab is done with it
+      cy.then(() => releaseOtherTab?.());
+      cy.then(() => new Cypress.Promise<void>(free => {
+        navigator.locks.request('studio-lite-editing', () => free());
+      }));
+      cy.get('[data-cy="workspace-unit-edit-button"]').click();
       cy.get('[data-cy="workspace-unit-end-edit-button"]').should('exist');
       description().should('be.enabled');
     }

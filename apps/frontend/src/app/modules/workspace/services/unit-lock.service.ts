@@ -18,8 +18,17 @@ import {
 } from '../../../services/unit-lock-notice.service';
 import { everyWhileVisible } from '../../../utils/while-visible.utils';
 
-/** The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408). */
-export type UnitEditAnswer = UnitLockAnswer | 'other-tab';
+/**
+ * Another tab of the browser edits another unit (#2475): its key, empty if the open workspace holds no such unit or
+ * the browser does not say which unit it is.
+ */
+export type OtherUnitInOtherTab = { otherTabUnitKey: string };
+
+/**
+ * The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408), or
+ * another unit (#2475).
+ */
+export type UnitEditAnswer = UnitLockAnswer | 'other-tab' | OtherUnitInOtherTab;
 
 /**
  * Who edits which unit of the open workspace (#87): the locks as the server last named them, and from
@@ -31,7 +40,7 @@ export type UnitEditAnswer = UnitLockAnswer | 'other-tab';
  *
  * The tabs of a browser share the session and so its locks. Of these, a tab edits only the units whose
  * browser lock it holds as well (#2408): a unit another tab edits opens for reading, and leaving it gives
- * back nothing.
+ * back nothing. And a browser edits one unit at a time (#2475): while one tab edits, the others do not.
  */
 @Injectable({
   providedIn: 'root'
@@ -246,7 +255,8 @@ export class UnitLockService {
 
   /**
    * Asks for the lock of the unit: first this tab's, then the server's. Granted, it counts as held; refused
-   * by the server, the holder is noted; held by another tab, the server is not asked (#2408). A lock granted
+   * by the server, the holder is noted; held by another tab, or another tab edits another unit, the server is not
+   * asked, and the answer names the unit that tab edits (#2408, #2475). A lock granted
    * only after the unit was left is given back at once and answered with null: held unseen, it would keep
    * everyone else from the unit for as long as this session stays active. Unless the unit is open again by
    * then: it is no longer unseen, and the unit may already show it.
@@ -267,7 +277,9 @@ export class UnitLockService {
         if (taken) this.tabLocks.give(unitId);
         answer(null);
       } else if (!taken) {
-        answer('other-tab');
+        this.tabLocks.unitsHeldElsewhere().then(elsewhere => {
+          answer(opening === this.openings ? this.otherTabAnswer(unitId, elsewhere) : null);
+        });
       } else {
         this.backendService.lockUnit(workspaceId, unitId).subscribe(serverAnswer => {
           if (opening !== this.openings) {
@@ -295,6 +307,15 @@ export class UnitLockService {
   /** The key of a unit of the open workspace, as the unit list names it; empty for a unit it does not hold. */
   unitKey(unitId: number): string {
     return Object.values(this.workspaceService.units()).flat().find(unit => unit.id === unitId)?.key ?? '';
+  }
+
+  /**
+   * Which unit another tab edits, as the browser names the units other tabs hold (#2475): this one, or another,
+   * named by its key if the open workspace holds it.
+   */
+  private otherTabAnswer(unitId: number, elsewhere: number[]): UnitEditAnswer {
+    if (elsewhere.includes(unitId)) return 'other-tab';
+    return { otherTabUnitKey: elsewhere.map(other => this.unitKey(other)).find(key => key) ?? '' };
   }
 
   /**

@@ -1,13 +1,14 @@
 import { Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { UnitLockService } from './unit-lock.service';
+import { UnitEditAnswer, UnitLockService } from './unit-lock.service';
 import { WorkspaceService } from './workspace.service';
 import { UnitLockDialogComponent, UnitLockDialogData } from '../components/unit-lock-dialog/unit-lock-dialog.component';
 
 /**
  * Starts the editing of the open unit (#87), as "Bearbeiten" asks for it in the bar above the unit list and in the
  * band below the header (#2467). Starting takes the unit's lock; another session holding it is named in a dialog, as
- * is another tab of the browser editing it (#2408). Granted, the unit is shown anew, with what the server holds now:
+ * is another tab of the browser editing it (#2408) or another unit (#2475). Granted, the unit is shown anew, with what
+ * the server holds now:
  * someone may have saved it while it was only read.
  */
 @Injectable({
@@ -32,14 +33,18 @@ export class UnitEditStartService {
       .subscribe(answer => {
         // a failure of another kind is in the error box already
         if (!answer) return;
-        if (answer !== 'other-tab' && answer.granted) {
+        if (answer !== 'other-tab' && 'granted' in answer && answer.granted) {
           this.workspaceService.showUnitAnew(unitId);
         } else {
-          const data: UnitLockDialogData = answer === 'other-tab' ?
-            { reason: 'other-tab' } :
-            { reason: 'held', lock: answer.lock };
-          this.dialog.open(UnitLockDialogComponent, { width: '400px', data });
+          this.dialog.open(UnitLockDialogComponent, { width: '400px', data: UnitEditStartService.dialogData(answer) });
         }
       });
+  }
+
+  // why the unit cannot be edited: another session holds it, another tab edits it (#2408), or another unit (#2475)
+  private static dialogData(answer: Exclude<UnitEditAnswer, null>): UnitLockDialogData {
+    if (answer === 'other-tab') return { reason: 'other-tab' };
+    if ('otherTabUnitKey' in answer) return { reason: 'other-unit', unitKey: answer.otherTabUnitKey };
+    return { reason: 'held', lock: answer.lock };
   }
 }
