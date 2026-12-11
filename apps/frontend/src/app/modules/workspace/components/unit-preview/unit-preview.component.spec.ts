@@ -19,6 +19,7 @@ import { Overlay } from '@angular/cdk/overlay';
 import { ShowCodingResultsComponent } from '@iqb/ngx-coding-components';
 import { CodingSchemeFactory } from '@iqb/responses';
 import { VariableCodingData } from '@iqbspecs/coding-scheme/coding-scheme.interface';
+import { CodingSchemeVersionMajor, CodingSchemeVersionMinor } from '@iqbspecs/coding-scheme';
 import { Response } from '@iqbspecs/response/response.interface';
 import { environment } from '../../../../../environments/environment';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
@@ -876,6 +877,72 @@ describe('UnitPreviewComponent', () => {
         'workspace.error',
         expect.anything()
       );
+    });
+  });
+
+  // #2461: the studio codes in the format its own coding-scheme package knows
+  describe('the hint at a scheme in a newer format', () => {
+    const supported = `${CodingSchemeVersionMajor}.${CodingSchemeVersionMinor}`;
+    let resultsClosed: Subject<void>;
+    let hint: { dismiss: jest.Mock };
+
+    const checkCodingInFormat = async (version?: string) => {
+      const scheme = { ...(version && { version }), variableCodings: [] };
+      jest.spyOn(unitStoresStub, 'loadSchemeStore').mockReturnValue(of(
+        new UnitSchemeStore(5, { scheme: JSON.stringify(scheme), schemeType: 'iqb@3.4' })
+      ));
+      await component.checkCodingChanged();
+    };
+    const resultsPosition = () => (dialogStub.open as jest.Mock).mock.calls[0][1].position;
+
+    beforeEach(() => {
+      resultsClosed = new Subject<void>();
+      hint = { dismiss: jest.fn() };
+      (dialogStub.open as jest.Mock).mockReturnValue({ afterClosed: () => resultsClosed });
+      (snackBarStub.open as jest.Mock).mockReturnValue(hint);
+    });
+
+    it.each([
+      `${CodingSchemeVersionMajor}.${CodingSchemeVersionMinor + 1}`,
+      `${CodingSchemeVersionMajor + 1}.0`
+    ])('should name format %s above the coding results and close with them', async format => {
+      const instant = jest.spyOn(TestBed.inject(TranslateService), 'instant');
+
+      await checkCodingInFormat(format);
+
+      expect(instant).toHaveBeenCalledWith('workspace.coding-scheme-format-newer', { format, supported });
+      expect(snackBarStub.open).toHaveBeenCalledWith('workspace.coding-scheme-format-newer', 'close');
+      expect((snackBarStub.open as jest.Mock).mock.invocationCallOrder[0])
+        .toBeGreaterThan((dialogStub.open as jest.Mock).mock.invocationCallOrder[0]);
+      // room below the results for the hint
+      expect(resultsPosition()).toEqual({ top: '5vh' });
+      expect(hint.dismiss).not.toHaveBeenCalled();
+
+      // as MatDialogRef.afterClosed does: once, then done
+      resultsClosed.next();
+      resultsClosed.complete();
+
+      expect(hint.dismiss).toHaveBeenCalled();
+    });
+
+    it('should close the hint with the preview when the coding results outlive it', async () => {
+      await checkCodingInFormat(`${CodingSchemeVersionMajor}.${CodingSchemeVersionMinor + 1}`);
+
+      component.ngOnDestroy();
+
+      expect(hint.dismiss).toHaveBeenCalled();
+    });
+
+    it.each([
+      supported,
+      `${CodingSchemeVersionMajor - 1}.${CodingSchemeVersionMinor + 1}`,
+      undefined
+    ])('should say nothing of format %s', async format => {
+      await checkCodingInFormat(format);
+
+      expect(dialogStub.open).toHaveBeenCalledWith(ShowCodingResultsComponent, expect.anything());
+      expect(resultsPosition()).toBeUndefined();
+      expect(snackBarStub.open).not.toHaveBeenCalled();
     });
   });
 

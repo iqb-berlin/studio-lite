@@ -1066,6 +1066,7 @@
     "coding-check-error": "Kodierung erst anlegen und verändern!",
     "coding-scheme-not-loaded": "Konnte Kodierschema nicht laden",
     "coding-check": "Kodierung prüfen",
+    "coding-scheme-format-newer": "Diese Aufgabe verwendet Schemaformat {{format}}. Diese Studio-Version unterstützt Format {{supported}}. Das Kodierergebnis kann deshalb abweichen.",
     "coding-report": "Kodierbericht",
     "export-coding-book": "Codebook exportieren",
     "coding-book": "Codebook",
