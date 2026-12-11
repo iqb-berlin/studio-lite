@@ -6,8 +6,7 @@ import {
   renameGroupFromManagement,
   deleteGroupFromManagement,
   closeGroupManagementDialog,
-  openWorkspaceUserListDialog,
-  closeWorkspaceUserListDialog,
+  openWorkspaceUserList,
   workspaceOfPage
 } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
@@ -88,18 +87,14 @@ describe('Unit Groups and Group Management', () => {
     closeGroupManagementDialog();
   });
 
-  it('opens the user list dialog from the workspace menu', () => {
+  it('opens the users of the workspace from the workspace menu', () => {
     cy.visitWs(primaryWorkspace);
-    openWorkspaceUserListDialog();
+    openWorkspaceUserList();
   });
 
   it('user list shows the current user with their access level', () => {
     cy.get('studio-lite-workspace-user-list').within(() => {
       cy.contains(Cypress.expose('username')).should('exist');
     });
-  });
-
-  it('closes the user list dialog', () => {
-    closeWorkspaceUserListDialog();
   });
 });

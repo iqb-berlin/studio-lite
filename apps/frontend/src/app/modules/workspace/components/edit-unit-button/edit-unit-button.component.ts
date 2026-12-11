@@ -20,7 +20,6 @@ import { HttpParams } from '@angular/common/http';
 import { WorkspaceService } from '../../services/workspace.service';
 import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { ReviewsComponent } from '../reviews/reviews.component';
-import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-user-list.component';
 import { ExportUnitComponent } from '../export-unit/export-unit.component';
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
 import {
@@ -71,7 +70,6 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     private editSettingsDialog: MatDialog,
     private appBackendService: AppBackendService,
     private messageDialog: MatDialog,
-    private showUsersDialog: MatDialog,
     private groupDialog: MatDialog,
     private reviewsDialog: MatDialog
   ) {
@@ -365,18 +363,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
   }
 
   userList(): void {
-    this.backendService.getUsersList(this.workspaceService.selectedWorkspaceId).subscribe(dataResponse => {
-      if (dataResponse !== false) {
-        this.showUsersDialog.open(WorkspaceUserListComponent, {
-          width: '800px',
-          data: {
-            title: this.translateService
-              .instant('workspace.user-list', { workspace: this.workspaceService.selectedWorkspaceName }),
-            users: dataResponse
-          }
-        });
-      }
-    });
+    this.router.navigate(['users'], { relativeTo: this.route });
   }
 
   reviews(): void {

@@ -54,6 +54,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   /** The workspace's own views, shown while no unit is open. */
   readonly workspaceTabs: { name: string; duplicable: boolean }[] = [
     { name: 'overview', duplicable: false },
+    { name: 'users', duplicable: false },
     { name: 'reports', duplicable: false }
   ];
 

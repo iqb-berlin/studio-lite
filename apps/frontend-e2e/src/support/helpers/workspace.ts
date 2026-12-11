@@ -379,26 +379,15 @@ export function closeGroupManagementDialog(): void {
 }
 
 /**
- * Opens the user list dialog from the workspace menu
+ * Opens the users of the workspace, a tab of its own, from the workspace menu
  * @example
- * openWorkspaceUserListDialog();
+ * openWorkspaceUserList();
  */
-export function openWorkspaceUserListDialog(): void {
+export function openWorkspaceUserList(): void {
   goToWsMenu();
   cy.get('[data-cy="workspace-edit-unit-user-list"]').click();
+  cy.get('[data-cy="workspace-routes-users"]').should('have.attr', 'aria-selected', 'true');
   cy.get('studio-lite-workspace-user-list').should('exist');
-}
-
-/**
- * Closes the user list dialog
- * @example
- * closeWorkspaceUserListDialog();
- */
-export function closeWorkspaceUserListDialog(): void {
-  cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickDialogButton(json.close);
-  });
-  cy.get('studio-lite-workspace-user-list').should('not.exist');
 }
 
 /**

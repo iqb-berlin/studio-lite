@@ -14,7 +14,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
-  RequestReportDto, UnitDownloadSettingsDto, UsersInWorkspaceDto, WorkspaceSettingsDto
+  RequestReportDto, UnitDownloadSettingsDto, WorkspaceSettingsDto
 } from '@studio-lite-lib/api-dto';
 import { MessageDialogComponent } from '@studio-lite-lib/iqb-components';
 import {
@@ -30,7 +30,6 @@ import { BackendService as AppBackendService } from '../../../../services/backen
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 import { SelectUnitComponent } from '../select-unit/select-unit.component';
-import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-user-list.component';
 import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
 
@@ -554,24 +553,10 @@ describe('EditUnitButtonComponent', () => {
     });
   });
 
-  it('should list the users the backend sends for the workspace', () => {
-    const users: UsersInWorkspaceDto = { users: [], workspaceGroupAdmins: [], admins: [] };
-    mockWorkspaceBackendService.getUsersList.mockReturnValue(of(users));
-
+  it('should lead to the users of the workspace', () => {
     component.userList();
 
-    expect(mockWorkspaceBackendService.getUsersList).toHaveBeenCalledWith(1);
-    expect(mockDialog.open).toHaveBeenCalledWith(WorkspaceUserListComponent, expect.objectContaining({
-      data: { title: 'workspace.user-list', users }
-    }));
-  });
-
-  it('should open no user list when the backend refuses it', () => {
-    mockWorkspaceBackendService.getUsersList.mockReturnValue(of(false));
-
-    component.userList();
-
-    expect(mockDialog.open).not.toHaveBeenCalled();
+    expect(mockRouter.navigate.mock.calls).toEqual([[['users'], { relativeTo: mockActivatedRoute }]]);
   });
 
   it.each([[true, 1], [false, 0]])(
