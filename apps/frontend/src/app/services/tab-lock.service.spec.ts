@@ -5,13 +5,21 @@ class FakeLockManager {
   private readonly held = new Set<string>();
   queryFails = false;
   requestFails = false;
+  // as a browser may: lets go of a lock only in a later task, and only then answers the request
+  slowRelease = false;
 
   request(name: string, options: LockOptions, callback: (lock: Lock | null) => unknown): Promise<unknown> {
     if (this.requestFails) return Promise.reject(new DOMException('denied', 'SecurityError'));
     if (this.held.has(name)) return Promise.resolve(callback(null));
     this.held.add(name);
-    return Promise.resolve(callback({ name, mode: 'exclusive' }))
-      .finally(() => this.held.delete(name));
+    const result = Promise.resolve(callback({ name, mode: 'exclusive' }));
+    if (!this.slowRelease) return result.finally(() => this.held.delete(name));
+    return result.then(value => new Promise(released => {
+      setTimeout(() => {
+        this.held.delete(name);
+        released(value);
+      });
+    }));
   }
 
   query(): Promise<LockManagerSnapshot> {
@@ -55,10 +63,77 @@ describe('TabLockService', () => {
   });
 
   it('should name the units other tabs hold, not its own', async () => {
-    await otherTab.take(9);
     await tab.take(7);
+    // another tab holds a unit while it gives back a lock no tab holds (#2414)
+    let finish = (): void => {};
+    const working = otherTab.whileUnheld(9, () => new Promise<void>(done => { finish = done; }));
 
     expect(await tab.heldElsewhere([7, 8, 9])).toEqual(new Set([9]));
+    expect(await tab.unitsHeldElsewhere()).toEqual([9]);
+    finish();
+    await working;
+  });
+
+  // a browser edits one unit at a time, as it has one session
+  it('should take no unit while another tab edits one, and take it once that tab is done (#2475)', async () => {
+    expect(await otherTab.take(7)).toBe(true);
+
+    expect(await tab.take(8)).toBe(false);
+    expect(tab.held().has(8)).toBe(false);
+
+    otherTab.give(7);
+    await Promise.resolve();
+
+    expect(await tab.take(8)).toBe(true);
+  });
+
+  // a unit just created is taken while the one left is still being given back (#2459)
+  it('should take another unit while it edits one itself (#2475)', async () => {
+    await tab.take(7);
+
+    expect(await tab.take(8)).toBe(true);
+  });
+
+  // the browser lets go of a lock only after a while
+  it('should take another unit right after giving back the last one (#2475)', async () => {
+    await tab.take(7);
+
+    tab.give(7);
+
+    expect(await tab.take(8)).toBe(true);
+  });
+
+  it('should take a unit again right after giving it back while it edits another one (#2475)', async () => {
+    browser.slowRelease = true;
+    await tab.take(7);
+    await tab.take(8);
+
+    tab.give(7);
+
+    expect(await tab.take(7)).toBe(true);
+  });
+
+  // a lock it holds only to give back the unit's on the server is no editing (#2414)
+  it('should not name a unit as held elsewhere that it holds itself only to give it back (#2475)', async () => {
+    let finish = (): void => {};
+    const working = tab.whileUnheld(9, () => new Promise<void>(done => { finish = done; }));
+    await Promise.resolve();
+
+    expect(await tab.unitsHeldElsewhere()).toEqual([]);
+    finish();
+    await working;
+  });
+
+  it('should leave the editing to other tabs when it did not get the unit it asked for (#2475)', async () => {
+    let finish = (): void => {};
+    const working = otherTab.whileUnheld(7, () => new Promise<void>(done => { finish = done; }));
+
+    expect(await tab.take(7)).toBe(false);
+    await Promise.resolve();
+
+    expect(await otherTab.take(8)).toBe(true);
+    finish();
+    await working;
   });
 
   // given back by mistake, the unit could not be saved in the tab that edits it
@@ -67,6 +142,7 @@ describe('TabLockService', () => {
     browser.queryFails = true;
 
     expect(await tab.heldElsewhere([7, 8])).toEqual(new Set([8]));
+    expect(await tab.unitsHeldElsewhere()).toEqual([]);
   });
 
   it('should take a lock the browser refuses to give, as without the browser\'s locks', async () => {

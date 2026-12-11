@@ -1747,6 +1747,9 @@
     "other-tab": "In another tab",
     "other-tab-hint": "You are already editing this unit in another tab.",
     "other-tab-end": "To edit it here, stop editing it there or close that tab.",
+    "other-unit-hint": "You are already editing the unit \"{{unitKey}}\" in another tab.",
+    "other-unit-hint-unnamed": "You are already editing a unit in another tab.",
+    "other-unit-end": "To edit this unit, stop editing there or close that tab.",
     "held-title": "Unit being edited",
     "held-by": "{{name}} has been editing this unit since {{since}}.",
     "held-hint": "You can read and comment on the unit. You can edit it as soon as the editing there has ended.",
@@ -1760,8 +1763,13 @@
     "lost-notice": "Editing of \"{{unitKey}}\" was revoked. Unsaved changes could not be saved any more.",
     "lost-notice-close": "Close notice",
     "read-only-change": "The unit \"{{unitKey}}\" is open for reading only. Changes will not be saved. To edit it, click \"Edit\".",
+    "read-only-change-left": "Changes to \"{{unitKey}}\" were not saved: the unit was open for reading only.",
     "other-tab-change": "The unit \"{{unitKey}}\" is being edited in another tab. Changes made here will not be saved.",
     "no-access-level-change": "The unit \"{{unitKey}}\" is read-only. Changes will not be saved.",
+    "held-change": "The unit \"{{unitKey}}\" is open for reading only: {{name}} has been editing it since {{since}}. Changes made here will not be saved.",
+    "read-only-open": "The unit \"{{unitKey}}\" is open for reading only. To edit it, click \"Edit\".",
+    "other-tab-open": "The unit \"{{unitKey}}\" is being edited in another tab and is open for reading only here.",
+    "held-open": "The unit \"{{unitKey}}\" is open for reading only: {{name}} has been editing it since {{since}}.",
     "ok": "OK"
   }
 }

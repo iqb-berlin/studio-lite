@@ -122,8 +122,9 @@
   }
 }
 
-// A unit whose editing was taken from this tab (#2417): right below the activity bar, one line high, as the
-// pages leave room for it (--st-page-top); a text too long for the window is cut, and whole in the tooltip
+// A unit whose editing was taken from this tab (#2417), changed while only read (#2443), or opened only to read
+// (#2467): right below the activity bar, one line high, as the pages leave room for it (--st-page-top); a text too
+// long for the window is cut, and whole in the tooltip
 .unit-lock-notice {
   position: absolute;
   top: 100%;
@@ -137,6 +138,26 @@
   border-bottom: 2px solid #e65100;
   color: rgba(0, 0, 0, 0.87);
   font-size: 14px;
+}
+
+// the text, and right after it "Bearbeiten" for a unit opened only to read (#2467): the text gives way first
+.unit-lock-notice-start {
+  min-width: 0;
+}
+
+.unit-lock-notice-edit {
+  --mat-button-filled-container-height: 26px;
+  flex-shrink: 0;
+  padding: 0 12px 0 8px;
+  border-radius: 13px;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
+.mat-icon.unit-lock-notice-edit-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
 }
 
 .unit-lock-notice-text {

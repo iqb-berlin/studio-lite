@@ -22,8 +22,9 @@ import { UnitSelectionComponent } from '../unit-selection/unit-selection.compone
 import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
 import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
 import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
-import { ReadOnlyReason } from '../../../../services/unit-lock-notice.service';
+import { ReadOnlyReason, UnitLockNoticeService } from '../../../../services/unit-lock-notice.service';
 import { RoutingHelperService } from '../../services/routing-helper.service';
+import { UnitEditStartService } from '../../services/unit-edit-start.service';
 
 @Component({
   selector: 'studio-lite-units-area',
@@ -56,6 +57,8 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
     public unitLock: UnitLockService,
     private unitLockEnd: UnitLockEndService,
     private router: Router,
+    private unitLockNotice: UnitLockNoticeService,
+    private unitEditStart: UnitEditStartService,
     private route: ActivatedRoute
   ) {}
 
@@ -68,6 +71,10 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
     this.unitLock.pollLocks()
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe();
+    // the band below the header offers "Bearbeiten" as well, while the unit opened is only read (#2467)
+    this.unitLockNotice.editAsked$
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.unitEditStart.start());
     // The unit open is a parameter of the workspace's child route, which the route of the workspace does not
     // carry; the workspace's own tabs, as the overview, are no unit (0). Another tab of the same unit opens
     // nothing anew.

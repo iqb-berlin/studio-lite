@@ -1,4 +1,6 @@
-import { computed, Injectable, signal } from '@angular/core';
+import {
+  computed, Injectable, linkedSignal, signal
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   forkJoin, from, Observable, of, ReplaySubject, Subject
@@ -11,11 +13,22 @@ import { AccessLevel, UNIT_LOCKS_POLL_INTERVAL_MS } from '@studio-lite/shared-co
 import { UnitLockAnswer, UnitLockRefusal, WorkspaceBackendService } from './workspace-backend.service';
 import { WorkspaceService } from './workspace.service';
 import { TabLockService } from '../../../services/tab-lock.service';
-import { ReadOnlyReason, UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
+import {
+  ReadOnlyReason, UnitLockNotice, UnitLockNoticeService
+} from '../../../services/unit-lock-notice.service';
 import { everyWhileVisible } from '../../../utils/while-visible.utils';
 
-/** The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408). */
-export type UnitEditAnswer = UnitLockAnswer | 'other-tab';
+/**
+ * Another tab of the browser edits another unit (#2475): its key, empty if the open workspace holds no such unit or
+ * the browser does not say which unit it is.
+ */
+export type OtherUnitInOtherTab = { otherTabUnitKey: string };
+
+/**
+ * The answer to asking for a unit's lock: the server's, or that another tab of the browser edits the unit (#2408), or
+ * another unit (#2475).
+ */
+export type UnitEditAnswer = UnitLockAnswer | 'other-tab' | OtherUnitInOtherTab;
 
 /**
  * Who edits which unit of the open workspace (#87): the locks as the server last named them, and from
@@ -27,7 +40,7 @@ export type UnitEditAnswer = UnitLockAnswer | 'other-tab';
  *
  * The tabs of a browser share the session and so its locks. Of these, a tab edits only the units whose
  * browser lock it holds as well (#2408): a unit another tab edits opens for reading, and leaving it gives
- * back nothing.
+ * back nothing. And a browser edits one unit at a time (#2475): while one tab edits, the others do not.
  */
 @Injectable({
   providedIn: 'root'
@@ -46,6 +59,8 @@ export class UnitLockService {
   private openings = 0;
   // the unit being opened or open, 0 once the workspace is left
   private openedUnitId = 0;
+  // from the opening of a unit until the workspace is left
+  private readonly workspaceOpen = signal(false);
   // the unit just created, which opens for editing (#2459); 0 for none
   private editOnOpening = 0;
   // locks given back whose answer has not come yet: until it has, the server may still list them (#2385)
@@ -97,6 +112,40 @@ export class UnitLockService {
     return 'read-only';
   });
 
+  private readonly isGroupAdmin = toSignal(this.workspaceService.isWorkspaceGroupAdmin$, { initialValue: false });
+
+  // what the band says of the open unit by what is known of it now; nothing until the unit list names it, which
+  // may come after the locks when the workspace is entered
+  private readonly noticeOfOpenUnit = computed<UnitLockNotice | null>(() => {
+    const unitId = this.unitId();
+    const unitKey = this.unitKey(unitId);
+    if (!(unitId > 0) || !unitKey || this.editing()) return null;
+    const lock = this.heldByOther();
+    const held: UnitLockNotice | null = lock ? {
+      unitId, unitKey, lock, opened: 'held'
+    } : null;
+    if (this.workspaceService.userAccessLevel() < AccessLevel.Developer) return this.isGroupAdmin() ? held : null;
+    return held ?? { unitId, unitKey, opened: this.editedInOtherTab() ? 'other-tab' : 'read-only' };
+  });
+
+  // while the locks of the next unit are asked for, the unit before is still shown, but whether another tab edits
+  // it is not known meanwhile: the band says what it said. Nothing once the workspace is left: no unit is open,
+  // and none would take "Bearbeiten"
+  private readonly shownNotice = linkedSignal<UnitLockNotice | null | undefined, UnitLockNotice | null>({
+    source: () => {
+      if (!this.workspaceOpen()) return null;
+      return this.locksLoaded() ? this.noticeOfOpenUnit() : undefined;
+    },
+    computation: (notice, previous) => (notice === undefined ? previous?.value ?? null : notice)
+  });
+
+  /**
+   * What the band below the header says of the open unit, while it is only read to someone who may edit it (#2467):
+   * whoever may write in the workspace and does not edit it here, and a group admin without write access while
+   * another session holds it -- the notes are theirs to change until then. Who may only read, the bar tells.
+   */
+  readonly readOnlyNotice = this.shownNotice.asReadonly();
+
   constructor(
     private backendService: WorkspaceBackendService,
     private workspaceService: WorkspaceService,
@@ -107,6 +156,7 @@ export class UnitLockService {
     toObservable(this.workspaceService.units)
       .pipe(skip(1))
       .subscribe(() => this.refreshLocks());
+    this.notice.showForOpenUnit(this.readOnlyNotice);
   }
 
   /**
@@ -122,6 +172,7 @@ export class UnitLockService {
    */
   openUnit(unitId: number): Observable<void> {
     this.openings += 1;
+    this.workspaceOpen.set(true);
     this.openedUnitId = unitId;
     // 0 is the workspace without a unit, which has no lock to take
     const forEditing = unitId > 0 && this.editOnOpening === unitId;
@@ -143,6 +194,8 @@ export class UnitLockService {
         // not known, the unit opens for reading
         this.locksState.set(locks ?? []);
         this.locksLoadedState.set(true);
+        // until now, the band says what it said of the unit before, rather than going and coming back
+        this.notice.unitOpened(unitId);
       })
     );
   }
@@ -201,7 +254,8 @@ export class UnitLockService {
 
   /**
    * Asks for the lock of the unit: first this tab's, then the server's. Granted, it counts as held; refused
-   * by the server, the holder is noted; held by another tab, the server is not asked (#2408). A lock granted
+   * by the server, the holder is noted; held by another tab, or another tab edits another unit, the server is not
+   * asked, and the answer names the unit that tab edits (#2408, #2475). A lock granted
    * only after the unit was left is given back at once and answered with null: held unseen, it would keep
    * everyone else from the unit for as long as this session stays active. Unless the unit is open again by
    * then: it is no longer unseen, and the unit may already show it.
@@ -222,7 +276,9 @@ export class UnitLockService {
         if (taken) this.tabLocks.give(unitId);
         answer(null);
       } else if (!taken) {
-        answer('other-tab');
+        this.tabLocks.unitsHeldElsewhere().then(elsewhere => {
+          answer(opening === this.openings ? this.otherTabAnswer(unitId, elsewhere) : null);
+        });
       } else {
         this.backendService.lockUnit(workspaceId, unitId).subscribe(serverAnswer => {
           if (opening !== this.openings) {
@@ -253,14 +309,24 @@ export class UnitLockService {
   }
 
   /**
+   * Which unit another tab edits, as the browser names the units other tabs hold (#2475): this one, or another,
+   * named by its key if the open workspace holds it.
+   */
+  private otherTabAnswer(unitId: number, elsewhere: number[]): UnitEditAnswer {
+    if (elsewhere.includes(unitId)) return 'other-tab';
+    return { otherTabUnitKey: elsewhere.map(other => this.unitKey(other)).find(key => key) ?? '' };
+  }
+
+  /**
    * Says in the band below the header that a change made in the open unit is not saved, and why: the unit is only
-   * read (#2443). The editor and the schemer report it, which take no change of a unit only read. A band that says
-   * the unit's editing was taken from this tab stays: it says as much, and that the work before is lost too (#2417).
+   * read (#2443). The editor and the schemer report it, which take no change of a unit only read. It takes the place
+   * of the band that says the unit is only read (#2467). A band that says the unit's editing was taken from this tab
+   * stays: it says as much, and that the work before is lost too (#2417).
    */
   showReadOnlyChange(): void {
     const unitId = this.unitId();
     const shown = this.notice.notice();
-    if (shown && !shown.readOnly && shown.unitId === unitId) return;
+    if (shown && !shown.readOnly && !shown.opened && shown.unitId === unitId) return;
     this.notice.show({ unitId, unitKey: this.unitKey(unitId), readOnly: this.readOnlyReason() });
   }
 
@@ -293,6 +359,7 @@ export class UnitLockService {
   leaveWorkspace(): void {
     this.openings += 1;
     this.openedUnitId = 0;
+    this.workspaceOpen.set(false);
     const workspaceId = this.workspaceService.selectedWorkspaceId;
     this.giveBackLeft(workspaceId, this.locksState()
       .filter(lock => lock.ownSession)

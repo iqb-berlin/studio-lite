@@ -7,7 +7,7 @@
     </p>
   }
   @for (textKey of textKeys; track textKey) {
-    <p data-cy="unit-lock-dialog-text">{{ textKey | translate }}</p>
+    <p data-cy="unit-lock-dialog-text">{{ textKey | translate: textParams }}</p>
   }
 </mat-dialog-content>
 
