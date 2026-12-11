@@ -5,6 +5,9 @@ import {
 import { provideRouter, Router } from '@angular/router';
 
 import { UserIssuesComponent } from './user-issues.component';
+import { isInView } from '../../utils/in-view.utils';
+
+jest.mock('../../utils/in-view.utils', () => ({ isInView: jest.fn() }));
 
 @Component({ template: '' })
 class PageComponent {}
@@ -37,6 +40,7 @@ describe('UserIssuesComponent', () => {
     // jsdom lays nothing out and has no scrollIntoView
     scrollIntoView = jest.fn();
     gate = Promise.resolve(true);
+    jest.mocked(isInView).mockReset().mockReturnValue(false);
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       value: scrollIntoView, configurable: true, writable: true
     });
@@ -88,6 +92,15 @@ describe('UserIssuesComponent', () => {
     expect(scrollIntoView.mock.contexts[0]).toBe(fixture.nativeElement.querySelectorAll('a.issue-item')[1]);
     arrive(true);
     tick();
+  }));
+
+  it('should leave the list as it is when the workspace is in view already', fakeAsync(() => {
+    jest.mocked(isInView).mockReturnValue(true);
+    visit('/a/2/273/properties', '/home');
+    create();
+
+    expect(isInView).toHaveBeenCalledWith(fixture.nativeElement.querySelectorAll('a.issue-item')[1]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
   }));
 
   it('should stay at the top when the page before was no workspace', fakeAsync(() => {

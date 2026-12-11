@@ -8,8 +8,16 @@ describe('Start page after a workspace', () => {
     name: `Gruppe ${g}`,
     workspaces: Array.from({ length: 10 }, (_, w) => `Bereich ${g}.${w + 1}`)
   }));
-  const target = 'Bereich 3.10';
-  let targetId = '';
+  const linkTo = (workspace: string) => cy
+    .contains('a.issue-item', new RegExp(`^\\s*${workspace.replace('.', '\\.')}\\s*$`));
+
+  // into the workspace from the start page and back over the logo, "Gehe zur Startseite", as a user goes
+  const comeBackFrom = (workspace: string): void => {
+    linkTo(workspace).click();
+    cy.get('[data-cy="workspace-unit-selection-filter-units"]').should('be.visible');
+    cy.title().should('contain', workspace);
+    cy.get('.logo a').click();
+  };
 
   before(() => {
     const username = Cypress.expose('username');
@@ -25,7 +33,6 @@ describe('Start page after a workspace', () => {
             group.workspaces.forEach(name => {
               cy.createWsAPI(String(created.body), { id: '', name }, token).then(ws => {
                 expect(ws.status, name).to.equal(201);
-                if (name === target) targetId = String(ws.body);
                 cy.setUsersOfWsAPI(String(ws.body), [{ id: userId, access: AccessLevel.Developer }], token)
                   .its('status').should('equal', 200);
               });
@@ -38,13 +45,9 @@ describe('Start page after a workspace', () => {
   });
 
   it('scrolls to the workspace left', () => {
-    cy.then(() => cy.visit(`/#/a/${targetId}`));
-    cy.get('[data-cy="workspace-unit-selection-filter-units"]').should('be.visible');
+    comeBackFrom('Bereich 3.10');
 
-    // the logo, "Gehe zur Startseite"
-    cy.get('.logo a').click();
-
-    cy.contains('a.issue-item', new RegExp(`^\\s*${target.replace('.', '\\.')}\\s*$`))
+    linkTo('Bereich 3.10')
       .should(link => {
         // measured on every retry: the page may still be laying itself out
         const list = link[0].closest('.area-container')!.getBoundingClientRect();
@@ -54,5 +57,14 @@ describe('Start page after a workspace', () => {
           Math.min(list.bottom, link[0].ownerDocument.defaultView?.innerHeight ?? list.bottom)
         );
       });
+  });
+
+  // in the first screen, though far enough down that centring it would move the list
+  it('leaves the list at the top when the workspace left is in view already', () => {
+    comeBackFrom('Bereich 1.10');
+
+    linkTo('Bereich 1.10').should('be.visible');
+    cy.get('studio-lite-user-workspaces-area .area-container').its('0.scrollTop').should('equal', 0);
+    cy.get('.home-body').its('0.scrollTop').should('equal', 0);
   });
 });

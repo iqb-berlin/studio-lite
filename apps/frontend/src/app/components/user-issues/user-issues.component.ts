@@ -3,6 +3,7 @@ import {
 } from '@angular/core';
 import { PRIMARY_OUTLET, Router, RouterLink } from '@angular/router';
 import { UserIssue } from '../../models/user-issue.interface';
+import { isInView } from '../../utils/in-view.utils';
 
 @Component({
   selector: 'studio-lite-user-issues',
@@ -25,8 +26,9 @@ export class UserIssuesComponent {
     afterNextRender(() => {
       const index = (this.issues ?? []).findIndex(issue => issue.link === leftLink);
       if (index < 0) return;
-      this.elementRef.nativeElement.querySelectorAll('a.issue-item')[index]
-        ?.scrollIntoView({ block: 'center' });
+      const link = this.elementRef.nativeElement.querySelectorAll('a.issue-item')[index];
+      // one in view already stays where it is: the page does not move for nothing
+      if (link && !isInView(link)) link.scrollIntoView({ block: 'center' });
     });
   }
 }
