@@ -8,6 +8,7 @@ const place = (element: Element, top: number, bottom: number): void => {
 describe('isInView', () => {
   let list: HTMLElement;
   let link: HTMLElement;
+  const windowHeight = window.innerHeight;
 
   beforeEach(() => {
     list = document.createElement('div');
@@ -21,6 +22,7 @@ describe('isInView', () => {
 
   afterEach(() => {
     list.remove();
+    window.innerHeight = windowHeight;
     document.body.style.overflowY = '';
     delete (document.body as Partial<HTMLElement>).getBoundingClientRect;
   });

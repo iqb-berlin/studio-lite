@@ -43,8 +43,9 @@ describe('Start page after a workspace', () => {
   };
 
   let token = '';
-  // the settings outlast the reset between specs: what this one changes, it puts back
-  let config: object = {};
+  // the settings outlast the reset between specs: what this one changes, it puts back. Unread, they
+  // stay as they are: writing back nothing would empty them for every spec after this one.
+  let config: object | undefined;
 
   before(() => {
     const username = Cypress.expose('username');
@@ -76,6 +77,7 @@ describe('Start page after a workspace', () => {
   });
 
   after(() => {
+    if (!config) return;
     cy.patchSettingConfigAPI(config, token).its('status').should('equal', 200);
   });
 
