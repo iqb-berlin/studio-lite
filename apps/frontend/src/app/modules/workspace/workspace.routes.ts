@@ -12,6 +12,7 @@ import { WorkspaceOverviewComponent } from './components/workspace-overview/work
 import { WorkspaceReportsComponent } from './components/workspace-reports/workspace-reports.component';
 import { WorkspaceUserListComponent } from './components/workspace-user-list/workspace-user-list.component';
 import { GroupManageComponent } from './components/group-manage/group-manage.component';
+import { ReviewsComponent } from './components/reviews/reviews.component';
 import { ShowMetadataComponent } from './components/show-metadata/show-metadata.component';
 import { CodingReportComponent } from './components/coding-report/coding-report.component';
 import { ExportCodingBookComponent } from './components/export-coding-book/export-coding-book.component';
@@ -34,6 +35,7 @@ export const WORKSPACE_ROUTES: Routes = [
         path: '', redirectTo: 'overview', pathMatch: 'full'
       },
       { path: 'overview', component: WorkspaceOverviewComponent },
+      { path: 'reviews', component: ReviewsComponent, canDeactivate: [canLeavePage] },
       { path: 'groups', component: GroupManageComponent, canDeactivate: [canLeavePage] },
       { path: 'users', component: WorkspaceUserListComponent },
       {

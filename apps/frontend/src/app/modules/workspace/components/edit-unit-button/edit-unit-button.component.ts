@@ -18,7 +18,6 @@ import {
 } from 'rxjs';
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceService } from '../../services/workspace.service';
-import { ReviewsComponent } from '../reviews/reviews.component';
 import { ExportUnitComponent } from '../export-unit/export-unit.component';
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
 import {
@@ -68,8 +67,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     private appService: AppService,
     private editSettingsDialog: MatDialog,
     private appBackendService: AppBackendService,
-    private messageDialog: MatDialog,
-    private reviewsDialog: MatDialog
+    private messageDialog: MatDialog
   ) {
     super();
   }
@@ -365,9 +363,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
   }
 
   reviews(): void {
-    this.reviewsDialog.open(ReviewsComponent, {
-      width: '1400px'
-    });
+    this.router.navigate(['reviews'], { relativeTo: this.route });
   }
 
   manageGroups(): void {

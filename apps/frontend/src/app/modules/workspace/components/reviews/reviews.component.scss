@@ -16,18 +16,24 @@
   }
 }
 
-.select-review-area {
-  padding: 0 20px;
+// The page fills the tab: the reviews on one side, the one chosen on the other, each scrolling in its height.
+.review-page {
+  height: 100%;
+  padding: 10px 20px;
+  box-sizing: border-box;
+  background-color: white;
 }
 
 .review-changed {
-  height: 65vh;
+  height: 100%;
+  box-sizing: border-box;
   background-color: #00606430;
   padding: 2px
 }
 
 .review-not-changed {
-  height: 65vh;
+  height: 100%;
+  box-sizing: border-box;
   background-color: transparent;
   padding: 2px
 }
@@ -38,7 +44,7 @@
 }
 
 .review-list-area {
-  height: 65vh;
+  height: 100%;
 }
 
 .reviews {

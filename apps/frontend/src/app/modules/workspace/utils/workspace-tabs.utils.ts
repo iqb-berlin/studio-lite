@@ -14,6 +14,7 @@ export function workspaceTabsFor(level: AccessLevel): WorkspaceTab[] {
   const maintainer = level >= AccessLevel.Maintainer;
   return [
     { name: 'overview', shown: true },
+    { name: 'reviews', shown: maintainer },
     { name: 'groups', shown: maintainer },
     { name: 'users', shown: true },
     { name: 'reports', shown: true }

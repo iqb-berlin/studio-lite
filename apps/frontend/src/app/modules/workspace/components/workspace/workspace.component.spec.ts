@@ -225,7 +225,7 @@ describe('WorkspaceComponent', () => {
     it('should be those the user\'s rights in the workspace give', async () => {
       await configure('/a/5/overview', { workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer } });
 
-      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'groups', 'users', 'reports']);
+      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'reviews', 'groups', 'users', 'reports']);
     });
 
     describe('called by its address without the right to it', () => {

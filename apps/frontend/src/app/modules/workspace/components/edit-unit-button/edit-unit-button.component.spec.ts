@@ -558,6 +558,12 @@ describe('EditUnitButtonComponent', () => {
     expect(mockRouter.navigate.mock.calls).toEqual([[['users'], { relativeTo: mockActivatedRoute }]]);
   });
 
+  it('should lead to the reviews of the workspace', () => {
+    component.reviews();
+
+    expect(mockRouter.navigate.mock.calls).toEqual([[['reviews'], { relativeTo: mockActivatedRoute }]]);
+  });
+
   it('should lead to the unit groups of the workspace', () => {
     component.manageGroups();
 

@@ -1,11 +1,12 @@
 import { primaryWorkspace, standardUser, UnitData } from '../../../support/testData';
 import {
-  goToWsMenu, loginWithUser, openGroupManagement, selectUnit
+  goToReviewAdmin, goToWsMenu, loginWithUser, openGroupManagement, selectUnit
 } from '../../../support/helpers';
 import { createTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
 const firstUnit: UnitData = { shortname: 'TABS1', name: 'Erste', group: 'Gruppe T' };
 const secondUnit: UnitData = { shortname: 'TABS2', name: 'Zweite', group: 'Gruppe T' };
+const review = 'Folge T';
 
 /**
  * The tabs of the workspace beside its overview. The menu leads to them rather than opening dialogs, and a
@@ -19,6 +20,7 @@ describe('Workspace tabs', () => {
   before(() => {
     createTestBaseAPI({ units: [firstUnit, secondUnit] }).then(created => {
       base = created;
+      cy.addReviewAPI(base.wsId, review, base.token).its('status').should('equal', 201);
     });
   });
 
@@ -58,6 +60,20 @@ describe('Workspace tabs', () => {
       cy.get(`[data-cy="group-manage"] ${checkbox(firstUnit)}`).should('not.be.checked');
 
       cy.get('[data-cy="workspace-overview-row"]').click();
+      cy.clickDialogButton(json.workspace.reject);
+    });
+    cy.url().should('match', /\/overview$/);
+  });
+
+  it('asks before the units chosen for a review and not saved are left', () => {
+    cy.visitWs(primaryWorkspace);
+    goToReviewAdmin();
+    cy.contains('[data-cy="reviews"] mat-row', review).click();
+    cy.get(`[data-cy="reviews"] ${checkbox(firstUnit)}`).should('be.enabled').click({ force: true });
+
+    cy.get('[data-cy="workspace-overview-row"]').click();
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('mat-dialog-container').should('contain.text', json.workspace['reject-review-continue']);
       cy.clickDialogButton(json.workspace.reject);
     });
     cy.url().should('match', /\/overview$/);

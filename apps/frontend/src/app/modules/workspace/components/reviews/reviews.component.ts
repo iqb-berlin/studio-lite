@@ -5,9 +5,7 @@ import { Subject, Subscription, takeUntil } from 'rxjs';
 import {
   BookletConfigDto, ReviewConfigDto, ReviewFullDto, ReviewInListDto
 } from '@studio-lite-lib/api-dto';
-import {
-  MatDialog, MatDialogTitle, MatDialogActions, MatDialogClose
-} from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import {
@@ -16,7 +14,6 @@ import {
   MatRowDef, MatRow
 } from '@angular/material/table';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
-import { MatButton } from '@angular/material/button';
 import { DatePipe } from '@angular/common';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -30,11 +27,12 @@ import { SearchFilterComponent } from '../../../../components/search-filter/sear
 import { I18nService } from '../../../../services/i18n.service';
 import { SaveLock } from '../../../../classes/save-lock.class';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { LeavablePage } from '../../guards/leave-page.guard';
 
 /**
- * The reviews of a workspace: which units each contains, what a reviewer may do in it, and the
- * booklet configuration it is presented with. It warns before leaving with unsaved changes, which is
- * what {@link CheckForChangesDirective} underneath it provides.
+ * The reviews of a workspace, a tab of its own: which units each contains, what a reviewer may do in it, and
+ * the booklet configuration it is presented with. It warns before another review is chosen or the page is
+ * left with unsaved changes, which is what {@link CheckForChangesDirective} underneath it provides.
  */
 @Component({
   selector: 'studio-lite-reviews',
@@ -42,14 +40,13 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   styleUrls: ['./reviews.component.scss'],
 
   imports: [
-    MatDialogTitle, SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell,
-    MatSortHeader, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, ReviewMenuComponent,
-    SelectUnitListComponent, ReviewConfigComponent, SaveChangesComponent, MatDialogActions, MatButton, MatDialogClose,
-    TranslateModule, DatePipe
+    SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader,
+    MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, ReviewMenuComponent,
+    SelectUnitListComponent, ReviewConfigComponent, SaveChangesComponent, TranslateModule, DatePipe
   ]
 })
 
-export class ReviewsComponent extends CheckForChangesDirective implements OnInit, OnDestroy {
+export class ReviewsComponent extends CheckForChangesDirective implements OnInit, OnDestroy, LeavablePage {
   @ViewChild(MatSort) sort = new MatSort();
 
   private ngUnsubscribe = new Subject<void>();
@@ -91,6 +88,10 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
 
   ngOnInit(): void {
     setTimeout(() => this.loadReviewList());
+  }
+
+  canLeave(): Promise<boolean> {
+    return this.checkForChangesAndContinue(this.changed);
   }
 
   ngOnDestroy(): void {
