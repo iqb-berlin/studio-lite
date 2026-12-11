@@ -63,7 +63,12 @@ describe('Start page after a workspace', () => {
   it('leaves the list at the top when the workspace left is in view already', () => {
     comeBackFrom('Bereich 1.10');
 
-    linkTo('Bereich 1.10').should('be.visible');
+    linkTo('Bereich 1.10').should('be.visible').then(link => {
+      // below the middle of the list: centring it would move the list, so the test sees whether it stays
+      const list = link[0].closest('.area-container')!.getBoundingClientRect();
+      const box = link[0].getBoundingClientRect();
+      expect(box.top + box.height / 2, 'middle of the link').to.be.greaterThan(list.top + list.height / 2);
+    });
     cy.get('studio-lite-user-workspaces-area .area-container').its('0.scrollTop').should('equal', 0);
     cy.get('.home-body').its('0.scrollTop').should('equal', 0);
   });
