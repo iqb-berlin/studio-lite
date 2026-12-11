@@ -1,13 +1,13 @@
-import { isInView } from './in-view.utils';
+import { isInView, scrollToMiddle } from './in-view.utils';
+
+// jsdom lays nothing out: each element is given the box it would have
+const place = (element: Element, top: number, bottom: number): void => {
+  element.getBoundingClientRect = () => ({ top, bottom, height: bottom - top } as DOMRect);
+};
 
 describe('isInView', () => {
   let list: HTMLElement;
   let link: HTMLElement;
-
-  // jsdom lays nothing out: each element is given the box it would have
-  const place = (element: HTMLElement, top: number, bottom: number): void => {
-    element.getBoundingClientRect = () => ({ top, bottom } as DOMRect);
-  };
 
   beforeEach(() => {
     list = document.createElement('div');
@@ -64,5 +64,90 @@ describe('isInView', () => {
     place(link, 750, 790);
 
     expect(isInView(link)).toBe(true);
+  });
+});
+
+describe('scrollToMiddle', () => {
+  let page: HTMLElement;
+  let list: HTMLElement;
+  let link: HTMLElement;
+
+  // the heights and scroll positions jsdom does not compute, as a browser would give them
+  const measure = (element: HTMLElement, clientTop: number, clientHeight: number): void => {
+    Object.defineProperty(element, 'clientTop', { value: clientTop, configurable: true });
+    Object.defineProperty(element, 'clientHeight', { value: clientHeight, configurable: true });
+    Object.defineProperty(element, 'scrollTop', { value: 0, writable: true, configurable: true });
+  };
+
+  beforeEach(() => {
+    page = document.createElement('div');
+    page.style.overflowY = 'auto';
+    list = document.createElement('div');
+    list.style.overflowY = 'auto';
+    link = document.createElement('a');
+    list.appendChild(link);
+    page.appendChild(list);
+    document.body.appendChild(page);
+    measure(page, 0, 800);
+    measure(list, 0, 600);
+    place(page, 0, 800);
+    place(list, 100, 700);
+  });
+
+  afterEach(() => page.remove());
+
+  it('should scroll the list so that the element stands in its middle', () => {
+    place(link, 1000, 1040);
+
+    scrollToMiddle(link);
+
+    // the middle of the link, 1020, to the middle of the list, 400
+    expect(list.scrollTop).toBe(620);
+  });
+
+  // the page around the list, with what stands above it, stays where it is
+  it('should leave the containers further out as they are', () => {
+    place(link, 1000, 1040);
+
+    scrollToMiddle(link);
+
+    expect(page.scrollTop).toBe(0);
+  });
+
+  // a box that only clips, for its rounded corners, cannot be scrolled: its content would leave it
+  it('should pass over a container that only clips', () => {
+    const card = document.createElement('div');
+    card.style.overflowY = 'hidden';
+    measure(card, 0, 40);
+    list.appendChild(card);
+    card.appendChild(link);
+    place(link, 1000, 1040);
+
+    scrollToMiddle(link);
+
+    expect(card.scrollTop).toBe(0);
+    expect(list.scrollTop).toBe(620);
+  });
+
+  it('should measure the middle within the border of the list', () => {
+    measure(list, 2, 580);
+    place(link, 1000, 1040);
+
+    scrollToMiddle(link);
+
+    // inside the border from 102, 580 high: its middle at 392
+    expect(list.scrollTop).toBe(628);
+  });
+
+  it('should scroll the window when there is no container', () => {
+    const loose = document.createElement('a');
+    document.body.appendChild(loose);
+    const scrollIntoView = jest.fn();
+    loose.scrollIntoView = scrollIntoView;
+
+    scrollToMiddle(loose);
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+    loose.remove();
   });
 });

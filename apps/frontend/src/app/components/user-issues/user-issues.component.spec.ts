@@ -5,16 +5,15 @@ import {
 import { provideRouter, Router } from '@angular/router';
 
 import { UserIssuesComponent } from './user-issues.component';
-import { isInView } from '../../utils/in-view.utils';
+import { isInView, scrollToMiddle } from '../../utils/in-view.utils';
 
-jest.mock('../../utils/in-view.utils', () => ({ isInView: jest.fn() }));
+jest.mock('../../utils/in-view.utils', () => ({ isInView: jest.fn(), scrollToMiddle: jest.fn() }));
 
 @Component({ template: '' })
 class PageComponent {}
 
 describe('UserIssuesComponent', () => {
   let fixture: ComponentFixture<UserIssuesComponent>;
-  let scrollIntoView: jest.Mock;
   // what the start page waits for before it is entered
   let gate: Promise<boolean>;
   const issues = [
@@ -37,13 +36,10 @@ describe('UserIssuesComponent', () => {
   };
 
   beforeEach(async () => {
-    // jsdom lays nothing out and has no scrollIntoView
-    scrollIntoView = jest.fn();
     gate = Promise.resolve(true);
+    // jsdom lays nothing out: whether the link is in view is the test's to say
     jest.mocked(isInView).mockReset().mockReturnValue(false);
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
-      value: scrollIntoView, configurable: true, writable: true
-    });
+    jest.mocked(scrollToMiddle).mockReset();
     await TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -53,10 +49,6 @@ describe('UserIssuesComponent', () => {
         ])
       ]
     }).compileComponents();
-  });
-
-  afterEach(() => {
-    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
   });
 
   // Home answers its own auth-data request with new, equal objects; a click on a link being
@@ -75,9 +67,8 @@ describe('UserIssuesComponent', () => {
     visit('/a/2/273/properties', '/home');
     create();
 
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView.mock.contexts[0]).toBe(fixture.nativeElement.querySelectorAll('a.issue-item')[1]);
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+    expect(scrollToMiddle).toHaveBeenCalledTimes(1);
+    expect(scrollToMiddle).toHaveBeenCalledWith(fixture.nativeElement.querySelectorAll('a.issue-item')[1]);
   }));
 
   // the list may be built before the navigation to the start page has ended
@@ -89,7 +80,7 @@ describe('UserIssuesComponent', () => {
     tick();
     create();
 
-    expect(scrollIntoView.mock.contexts[0]).toBe(fixture.nativeElement.querySelectorAll('a.issue-item')[1]);
+    expect(scrollToMiddle).toHaveBeenCalledWith(fixture.nativeElement.querySelectorAll('a.issue-item')[1]);
     arrive(true);
     tick();
   }));
@@ -100,13 +91,13 @@ describe('UserIssuesComponent', () => {
     create();
 
     expect(isInView).toHaveBeenCalledWith(fixture.nativeElement.querySelectorAll('a.issue-item')[1]);
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollToMiddle).not.toHaveBeenCalled();
   }));
 
   it('should stay at the top when the page before was no workspace', fakeAsync(() => {
     visit('/a/2/273/properties', '/about', '/home');
     create();
 
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollToMiddle).not.toHaveBeenCalled();
   }));
 });

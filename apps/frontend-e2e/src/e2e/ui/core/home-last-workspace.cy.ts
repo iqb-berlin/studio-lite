@@ -19,7 +19,13 @@ describe('Start page after a workspace', () => {
     cy.get('[data-cy="workspace-unit-selection-filter-units"]').should('be.visible');
     // the end of the title, exactly: "Bereich 1.1" is the start of "Bereich 1.10" as well
     cy.title().should('match', new RegExp(`${literally(workspace)}$`));
+    // The start page asks for the settings and the login again a moment after it is shown. Only once
+    // they have come is it settled; a click into the next workspace before that went nowhere at times.
+    cy.intercept('GET', '**/api/settings/config').as('homeConfig');
+    cy.intercept('GET', '**/api/auth-data').as('homeAuthData');
     cy.get('.logo a').click();
+    cy.location('hash').should('eq', '#/home');
+    cy.wait(['@homeConfig', '@homeAuthData']);
   };
 
   // in the visible part of the list and of the window
@@ -38,7 +44,7 @@ describe('Start page after a workspace', () => {
 
   let token = '';
   // the settings outlast the reset between specs: what this one changes, it puts back
-  let config: object | null = null;
+  let config: object = {};
 
   before(() => {
     const username = Cypress.expose('username');
@@ -46,6 +52,10 @@ describe('Start page after a workspace', () => {
     cy.addFirstUserAPI(username, password).then(init => {
       expect(init.status, 'first user').to.equal(201);
       token = init.body.accessToken;
+      cy.getSettingConfigAPI(token).then(answer => {
+        expect(answer.status, 'settings').to.equal(200);
+        config = answer.body;
+      });
       cy.getUserIdAPI(token).then(authData => {
         const userId = String(authData.body.userId);
         groups.forEach(group => {
@@ -66,7 +76,6 @@ describe('Start page after a workspace', () => {
   });
 
   after(() => {
-    if (!config) return;
     cy.patchSettingConfigAPI(config, token).its('status').should('equal', 200);
   });
 
@@ -92,10 +101,6 @@ describe('Start page after a workspace', () => {
 
   // the warning stands above the list, not in it: scrolled to a workspace far down, it stays in view
   it('keeps the global warning in view when the list is scrolled to the workspace left', () => {
-    cy.getSettingConfigAPI(token).then(answer => {
-      expect(answer.status, 'settings').to.equal(200);
-      config = answer.body;
-    });
     cy.then(() => cy.patchSettingConfigAPI({
       ...config,
       globalWarningText: { de: 'Achtung' },
@@ -114,9 +119,10 @@ describe('Start page after a workspace', () => {
     expectInViewOfList('Bereich 3.10');
   });
 
-  // a warning longer than the window is high takes no more than half the box: the list keeps the rest
-  it('keeps the list usable beside a long warning in a short window', () => {
-    cy.viewport(1600, 600);
+  // a warning longer than the window is high takes no more than half the box: the list keeps the rest.
+  // Narrow, too: the boxes stand one below the other and the page scrolls, but only the list is moved.
+  it('keeps the list usable and the page still beside a long warning in a small window', () => {
+    cy.viewport(600, 600);
     cy.then(() => cy.patchSettingConfigAPI({
       ...config,
       globalWarningText: { de: `Achtung: ${'Wartungsarbeiten am Studio. '.repeat(80)}` },
@@ -129,5 +135,7 @@ describe('Start page after a workspace', () => {
     comeBackFrom('Bereich 3.10');
 
     expectInViewOfList('Bereich 3.10');
+    cy.get('.home-body').its('0.scrollTop').should('equal', 0);
+    cy.contains('studio-lite-user-workspaces-area .warning', 'Wartungsarbeiten').should('be.visible');
   });
 });
