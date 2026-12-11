@@ -22,6 +22,14 @@
     }
   </div>
 
+  <!-- the workspace's own tabs; leaving a unit for them asks about unsaved changes, as leaving it for another -->
+  <a class="overview-row fx-row-start-center"
+     routerLink="overview"
+     [class.selected]="!unitOpen"
+     data-cy="workspace-overview-row">
+    {{ 'workspace.routes.overview' | translate }}
+  </a>
+
   <studio-lite-unit-selection class="unit-list fx-flex-fill"
                               [selectedRouterLink]="selectedRouterLink"
                               [unitList]="workspaceService.unitList"

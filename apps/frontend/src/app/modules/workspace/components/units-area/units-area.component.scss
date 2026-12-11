@@ -51,6 +51,27 @@
   }
 }
 
+// as a row of the unit list, and selected as one, but fixed above it
+.overview-row {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 10px 0 20px;
+  border-bottom: 1px solid #00606420;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  &:hover:not(.selected) {
+    background-color: #00606408;
+  }
+  &.selected {
+    background-color: #006064BB;
+    color: white;
+  }
+}
+
 .unit-list {
   overflow: auto;
 }

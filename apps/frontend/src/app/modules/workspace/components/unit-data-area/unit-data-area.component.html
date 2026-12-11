@@ -7,11 +7,12 @@
         routerLinkActive="active-link"
         [class.tab-link]="link.duplicable"
         [class.secondary-tab-header]="secondaryRoutingOutlet === routingOutlet"
-        [disabled]="(workspaceService.selectedUnit$ | async) === 0 || disabledRouterLink === link.name"
+        [disabled]="(unitTabs && (workspaceService.selectedUnit$ | async) === 0) || disabledRouterLink === link.name"
         [disableRipple]="secondaryRoutingOutlet === routingOutlet"
-         [routerLink]="secondaryRoutingOutlet === routingOutlet ?
+        [routerLink]="secondaryRoutingOutlet === routingOutlet ?
                         undefined:
                         (routingOutlet | namedRouterLink: link.name)"
+        [relativeTo]="linkBase"
         #rla="routerLinkActive"
         [active]="rla.isActive"
         (isActiveChange)="onActiveRouterLinkChange($event)"
@@ -21,7 +22,7 @@
           <a
             mat-icon-button
             color="primary"
-           [disabled]="(workspaceService.selectedUnit$ | async) === 0 ||
+           [disabled]="(unitTabs && (workspaceService.selectedUnit$ | async) === 0) ||
                         disabledRouterLink === link.name ||
                         (rla.isActive && routingOutlet !== secondaryRoutingOutlet)"
             (click)="togglePinnedTab(secondaryRoutingOutlet === routingOutlet ? null : [link.name])">

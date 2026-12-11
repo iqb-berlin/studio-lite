@@ -97,9 +97,9 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     if (!result) return;
     const profileChanged = (result.unitMDProfile !== this.workspaceService.workspaceSettings.unitMDProfile) ||
       (result.itemMDProfile !== this.workspaceService.workspaceSettings.itemMDProfile);
-    // Another profile leaves the open unit first, and the workspace is built anew without it. Marked before
-    // that, it asks for its settings only once these are saved: asked for during the save, the server could
-    // answer with the ones before, and they replaced the new (#2243).
+    // Another profile leaves the open unit first, for the workspace's overview. Marked before that, a workspace
+    // entered while the settings are saved asks for them only once they are: asked for during the save, the
+    // server could answer with the ones before, and they replaced the new (#2243).
     this.workspaceService.beginSettingsSave();
     try {
       if (profileChanged && !await this.selectUnit(0)) return;

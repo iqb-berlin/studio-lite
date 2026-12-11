@@ -2,9 +2,11 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import {
   Component, computed, Input, OnDestroy, OnInit
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 import {
-  map, Subject, switchMap, takeUntil
+  ActivatedRoute, NavigationEnd, Router, RouterLink
+} from '@angular/router';
+import {
+  distinctUntilChanged, filter, map, startWith, Subject, switchMap, takeUntil
 } from 'rxjs';
 import { AsyncPipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
@@ -21,6 +23,7 @@ import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-
 import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
 import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
 import { ReadOnlyReason } from '../../../../services/unit-lock-notice.service';
+import { RoutingHelperService } from '../../services/routing-helper.service';
 
 @Component({
   selector: 'studio-lite-units-area',
@@ -28,13 +31,15 @@ import { ReadOnlyReason } from '../../../../services/unit-lock-notice.service';
   styleUrls: ['./units-area.component.scss'],
   imports: [UnitSaveButtonComponent, UnitEditModeComponent, UpdateUnitsButtonComponent, UnitSelectionComponent,
     AddUnitButtonComponent, DeleteUnitButtonComponent, EditUnitButtonComponent, AsyncPipe, TranslateModule, MatIcon,
-    MatTooltip]
+    MatTooltip, RouterLink]
 })
 export class UnitsAreaComponent implements OnInit, OnDestroy {
   /** The ladder, for the template's thresholds. */
   protected readonly AccessLevel = AccessLevel;
   @Input() selectedRouterLink!: number;
   @Input() navLinks!: string[];
+  /** Whether a unit is open; while none is, the workspace's own tabs show, and the overview row is selected. */
+  @Input() unitOpen = false;
   private ngUnsubscribe = new Subject<void>();
 
   /** Why the open unit is only read, said in the bar, and at more length in its tooltip. */
@@ -50,6 +55,7 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
     public workspaceService: WorkspaceService,
     public unitLock: UnitLockService,
     private unitLockEnd: UnitLockEndService,
+    private router: Router,
     private route: ActivatedRoute
   ) {}
 
@@ -62,14 +68,15 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
     this.unitLock.pollLocks()
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe();
-    this.route.params
+    // The unit open is a parameter of the workspace's child route, which the route of the workspace does not
+    // carry; the workspace's own tabs, as the overview, are no unit (0). Another tab of the same unit opens
+    // nothing anew.
+    this.router.events
       .pipe(
-        map(params => {
-          const unitParamKey = 'u';
-          const unitParam = params[unitParamKey];
-          const unitParamNum = unitParam ? Number(unitParam) : 0;
-          return Number.isNaN(unitParamNum) ? 0 : unitParamNum;
-        }),
+        filter(event => event instanceof NavigationEnd),
+        startWith(null),
+        map(() => RoutingHelperService.getUnitId(this.route.snapshot) ?? 0),
+        distinctUntilChanged(),
         // the unit is shown once its locks are known: it opens as the session may change it -- for
         // editing, if the session still holds its lock after a reload (#87) -- and is loaded once.
         // The locks of the unit opened last count, not those of one left before they came.

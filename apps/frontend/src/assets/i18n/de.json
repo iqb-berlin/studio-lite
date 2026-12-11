@@ -881,6 +881,13 @@
     "notes-present": "Begleitmaterial vorhanden",
     "notes-absent": "Kein Begleitmaterial"
   },
+  "workspace-overview": {
+    "title": "Arbeitsbereich",
+    "workspace-group": "Bereichsgruppe",
+    "role": "Eigene Rolle",
+    "drop-box": "Abgabebereich",
+    "no-module": "Keiner festgelegt"
+  },
   "workspace": {
     "no-responses": "Es liegen keine Kodierungen vor",
     "responses": "Antwortdaten",
@@ -891,7 +898,8 @@
       "preview": "Vorschau",
       "schemer": "Kodierung",
       "comments": "Kommentare",
-      "notes": "Begleitmaterial"
+      "notes": "Begleitmaterial",
+      "overview": "Übersicht"
     },
     "title": "Arbeitsbereich",
     "workspace-not-loaded": "Konnte Daten für Arbeitsbereich nicht laden",

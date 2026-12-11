@@ -2,22 +2,28 @@
 
   <studio-lite-splitter-pane class="units-pane" [initialSize]="320">
     <studio-lite-units-area [navLinks]="navLinks"
-      [selectedRouterLink]="selectedRouterLink">
+      [selectedRouterLink]="selectedRouterLink"
+      [unitOpen]="unitOpen()">
     </studio-lite-units-area>
   </studio-lite-splitter-pane>
 
   <studio-lite-splitter-pane>
-    <studio-lite-unit-data-area [navTabs]="navTabs | filterHiddenTabs:workspaceService.hiddenRoutes()"
+    <!-- one tab bar for the unit's tabs and the workspace's: its outlet stays, and what it shows is made once -->
+    <studio-lite-unit-data-area
+      [navTabs]="unitOpen() ? (navTabs | filterHiddenTabs:workspaceService.hiddenRoutes()) : workspaceTabs"
+      [unitTabs]="unitOpen()"
+      [linkBase]="tabLinkBase()"
       [secondaryRoutingOutlet]="secondaryRoutingOutlet"
       [pinIcon]="'push_pin'"
       [disabledRouterLink]="pinnedNavTab.length ? pinnedNavTab[0].name : ''"
-      (selectedRouterIndexChange)="selectedRouterLink = $event">
+      (selectedRouterIndexChange)="onSelectedTabChange($event)">
     </studio-lite-unit-data-area>
   </studio-lite-splitter-pane>
 
   @if (pinnedNavTab.length) {
     <studio-lite-splitter-pane>
       <studio-lite-unit-data-area [routingOutlet]="secondaryRoutingOutlet"
+        [linkBase]="tabLinkBase()"
         [secondaryRoutingOutlet]="secondaryRoutingOutlet"
         [pinIcon]="'close'"
         [navTabs]="pinnedNavTab">

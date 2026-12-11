@@ -40,6 +40,13 @@ export interface RightsHolder {
   workspaceId: number;
 }
 
+/** The modules new units of the workspace start with, by the keys its settings store; empty for none. */
+export interface DefaultModules {
+  editor: string;
+  player: string;
+  schemer: string;
+}
+
 /** No one's: the service holds no rights from a workspace's data. */
 export const NO_RIGHTS_HOLDER: RightsHolder = { userId: 0, workspaceId: 0 };
 
@@ -74,6 +81,12 @@ export class WorkspaceService {
   });
 
   readonly metadataProfileIds = this.metadataProfileIdsState.asReadonly();
+  // The modules the workspace starts new units with, for whoever shows them, as the tabs it hides
+  private readonly defaultModulesState = signal<DefaultModules>({ editor: '', player: '', schemer: '' }, {
+    equal: (a, b) => a.editor === b.editor && a.player === b.player && a.schemer === b.schemer
+  });
+
+  readonly defaultModules = this.defaultModulesState.asReadonly();
   // whether the settings are the workspace's stored ones, not the defaults it is entered with (#2135)
   private readonly settingsLoadedState = signal(false);
   readonly settingsLoaded = this.settingsLoadedState.asReadonly();
@@ -133,6 +146,15 @@ export class WorkspaceService {
   /** The workspace units from here are submitted to, if there is one the server accepts (#1805, #2232). */
   readonly dropBox = this.dropBoxState.asReadonly();
   hasDroppedUnits: boolean = false;
+  private readonly workspaceGroupNameState = signal('');
+  /** The name of the workspace group the workspace entered belongs to. */
+  readonly workspaceGroupName = this.workspaceGroupNameState.asReadonly();
+  private readonly pinnedTabState = signal<string | null>(null);
+  /**
+   * The tab pinned beside the last unit's. It is part of the unit's address, which the workspace's own tabs
+   * do not carry: kept here, it rests while they are open and comes back with the next unit.
+   */
+  readonly pinnedTab = this.pinnedTabState.asReadonly();
 
   get richNoteTags(): UnitRichNoteTagDto[] {
     return this.richNoteTagsService.tags;
@@ -199,6 +221,11 @@ export class WorkspaceService {
     this.metadataProfileIdsState.set({
       unit: settings?.unitMDProfile || undefined,
       item: settings?.itemMDProfile || undefined
+    });
+    this.defaultModulesState.set({
+      editor: settings?.defaultEditor ?? '',
+      player: settings?.defaultPlayer ?? '',
+      schemer: settings?.defaultSchemer ?? ''
     });
   }
 
@@ -335,6 +362,14 @@ export class WorkspaceService {
   /** Sets the drop box of the workspace entered, as the server names it. */
   setDropBox(id: number | null, name: string | undefined): void {
     this.dropBoxState.set(id ? { id, name: name ?? '' } : null);
+  }
+
+  setWorkspaceGroupName(name: string): void {
+    this.workspaceGroupNameState.set(name);
+  }
+
+  setPinnedTab(tab: string | null): void {
+    this.pinnedTabState.set(tab);
   }
 
   private getDisplayUserName(): string {

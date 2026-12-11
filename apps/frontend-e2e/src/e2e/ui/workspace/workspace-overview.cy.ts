@@ -1,0 +1,73 @@
+import { baseGroup, primaryWorkspace, UnitData } from '../../../support/testData';
+import { clickIndexTabWorkspace, selectUnit, startEditing } from '../../../support/helpers';
+import { createTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
+
+const firstUnit: UnitData = { shortname: 'OVERVIEW1', name: 'Erste', group: '' };
+const secondUnit: UnitData = { shortname: 'OVERVIEW2', name: 'Zweite', group: '' };
+
+/**
+ * The workspace's own tabs, reached by the row above the unit list. The workspace opens on its overview, and
+ * leaving a unit for it is leaving the unit: unsaved changes are asked about, and the tabs of the unit rest
+ * until the next one is opened.
+ */
+describe('Workspace overview', () => {
+  let base: TestBase;
+  const overviewRow = '[data-cy="workspace-overview-row"]';
+
+  before(() => {
+    createTestBaseAPI({ units: [firstUnit, secondUnit] }).then(created => {
+      base = created;
+    });
+  });
+
+  it('opens the workspace on its overview', () => {
+    cy.visitWs(primaryWorkspace);
+
+    cy.url().should('match', new RegExp(`/a/${base.wsId}/overview$`));
+    cy.get(overviewRow).should('have.class', 'selected');
+    cy.get('[data-cy="workspace-routes-overview"]').should('have.attr', 'aria-selected', 'true');
+    cy.get('[data-cy="workspace-routes-properties"]').should('not.exist');
+    cy.get('[data-cy="workspace-overview-workspace-group"]').invoke('text').invoke('trim').should('equal', baseGroup);
+    cy.get('[data-cy="workspace-overview-units"]').invoke('text').invoke('trim').should('equal', '2');
+  });
+
+  it('asks about unsaved changes when a unit is left for the overview', () => {
+    cy.visitWs(primaryWorkspace);
+    selectUnit(firstUnit.shortname);
+    clickIndexTabWorkspace('properties');
+    startEditing();
+    cy.get('input[formControlName="name"]').clear().type('Geändert');
+
+    cy.get(overviewRow).click();
+
+    cy.get('mat-dialog-container').should('be.visible');
+    cy.url().should('include', `/a/${base.wsId}/${base.unitIds[0]}/`);
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.contains('mat-dialog-container button', json.workspace['reject-changes-label']).click();
+    });
+    cy.url().should('match', new RegExp(`/a/${base.wsId}/overview$`));
+    cy.get(overviewRow).should('have.class', 'selected');
+    cy.get('[data-cy="workspace-routes-properties"]').should('not.exist');
+    // left, the unit is no longer edited by this session
+    cy.get('[data-cy="workspace-unit-end-edit-button"]').should('not.exist');
+  });
+
+  it('opens the next unit with the tab open before, and the one pinned beside it', () => {
+    // Opening the second pane resizes both at once, which Chrome reports as an error.
+    cy.on('uncaught:exception', err => !err.message.includes('ResizeObserver loop'));
+    cy.visitWs(primaryWorkspace);
+    selectUnit(firstUnit.shortname);
+    clickIndexTabWorkspace('comments');
+    cy.get('[data-cy="workspace-routes-metadata"] [mat-icon-button]').click();
+    cy.url().should('include', `/a/${base.wsId}/${base.unitIds[0]}/(comments//secondary:metadata)`);
+
+    cy.get(overviewRow).click();
+    cy.url().should('match', new RegExp(`/a/${base.wsId}/overview$`));
+    cy.get('studio-lite-unit-data-area').should('have.length', 1);
+
+    selectUnit(secondUnit.shortname);
+    cy.url().should('include', `/a/${base.wsId}/${base.unitIds[1]}/(comments//secondary:metadata)`);
+    cy.get('[data-cy="workspace-routes-comments"]').should('have.attr', 'aria-selected', 'true');
+    cy.get('studio-lite-unit-data-area').should('have.length', 2);
+  });
+});

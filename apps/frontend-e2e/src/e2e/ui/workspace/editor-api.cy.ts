@@ -18,11 +18,13 @@ describe('Editor API 5.0 in the editor tab', () => {
     editor: 'verona-test-editor@1.0',
     player: 'verona-test-player@2.0'
   };
+  // only read: no test before takes its lock, which the session would still hold, and the unit would open for editing
+  const readUnit: UnitData = { ...unit, shortname: 'READ_API', name: 'Read API' };
   const editorFrame = 'studio-lite-unit-editor iframe';
   let base: TestBase;
 
   before(() => {
-    createTestBaseAPI({ units: [unit] }).then(created => {
+    createTestBaseAPI({ units: [unit, readUnit] }).then(created => {
       base = created;
       cy.addModuleAPI('verona-test-editor-1.0.0.html', base.token).its('status').should('equal', 201);
       cy.addModuleAPI('verona-test-player-2.0.0.html', base.token).its('status').should('equal', 201);
@@ -68,7 +70,7 @@ describe('Editor API 5.0 in the editor tab', () => {
   // input, and the definition it reports the change.
   it('says in a band below the header that a change made in a unit only read is not saved', () => {
     cy.visitWs(primaryWorkspace);
-    selectUnit(unit.shortname);
+    selectUnit(readUnit.shortname);
     clickIndexTabWorkspace('editor');
     cy.getIFrameBody(editorFrame).within(() => {
       cy.get('#role', { timeout: 30000 }).should('have.text', 'COMMENTER');
@@ -80,7 +82,7 @@ describe('Editor API 5.0 in the editor tab', () => {
     });
 
     cy.get('[data-cy="unit-lock-notice"]').should('contain.text',
-      'Die Aufgabe „EDITOR_API“ ist nur zum Lesen geöffnet. Änderungen werden nicht gespeichert.');
+      'Die Aufgabe „READ_API“ ist nur zum Lesen geöffnet. Änderungen werden nicht gespeichert.');
   });
 
   // The studio dropped what the editor reports the unit needs (#1602). The test widget is installed,

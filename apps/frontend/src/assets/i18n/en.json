@@ -879,6 +879,13 @@
     "notes-present": "Supplementary material present",
     "notes-absent": "No supplementary material"
   },
+  "workspace-overview": {
+    "title": "Workspace",
+    "workspace-group": "Workspace group",
+    "role": "Your role",
+    "drop-box": "Drop box",
+    "no-module": "None set"
+  },
   "workspace": {
     "no-responses": "There are no coding results",
     "responses": "Response data",
@@ -889,7 +896,8 @@
       "preview": "Preview",
       "schemer": "Coding",
       "comments": "Comments",
-      "notes": "Supplementary material"
+      "notes": "Supplementary material",
+      "overview": "Overview"
     },
     "title": "Workspace",
     "workspace-not-loaded": "Could not load data for the workspace",
