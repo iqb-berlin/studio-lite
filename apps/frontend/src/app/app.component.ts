@@ -1,5 +1,5 @@
 import {
-  Component, inject, OnDestroy, OnInit
+  Component, computed, inject, OnDestroy, OnInit
 } from '@angular/core';
 import { DomSanitizer, Title } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
@@ -31,7 +31,7 @@ import { LanguageMenuComponent } from './components/language-menu/language-menu.
 import { LanguageService } from './services/language.service';
 import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
 import { LoginChangeService } from './services/login-change.service';
-import { ReadOnlyReason, UnitLockNoticeService } from './services/unit-lock-notice.service';
+import { OpenedReadOnly, ReadOnlyReason, UnitLockNoticeService } from './services/unit-lock-notice.service';
 import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
 
 /**
@@ -66,11 +66,34 @@ export class AppComponent implements OnInit, OnDestroy {
   private loginChange = inject(LoginChangeService);
   unitLockNotice = inject(UnitLockNoticeService);
   /** What the band says of a change made while a unit is only read, by why it is (#2443). */
-  protected readonly readOnlyChangeTexts: Record<ReadOnlyReason, string> = {
+  private readonly readOnlyChangeTexts: Record<ReadOnlyReason, string> = {
     'no-access-level': 'unit-lock.no-access-level-change',
     'other-tab': 'unit-lock.other-tab-change',
     'read-only': 'unit-lock.read-only-change'
   };
+
+  /** What the band says of a unit opened only to read by someone who may edit it, by why it is (#2467). */
+  private readonly openedTexts: Record<OpenedReadOnly, string> = {
+    'read-only': 'unit-lock.read-only-open',
+    'other-tab': 'unit-lock.other-tab-open',
+    held: 'unit-lock.held-open'
+  };
+
+  /** The text of the band, as a key of the translations. */
+  protected readonly noticeTextKey = computed(() => {
+    const notice = this.unitLockNotice.notice();
+    if (!notice) return '';
+    if (notice.readOnly) {
+      if (notice.lock) return 'unit-lock.held-change';
+      // of a unit left, the band offers no "Bearbeiten", and does not ask for it either (#2467)
+      if (notice.readOnly === 'read-only' && !this.unitLockNotice.editOffered()) {
+        return 'unit-lock.read-only-change-left';
+      }
+      return this.readOnlyChangeTexts[notice.readOnly];
+    }
+    if (notice.opened) return this.openedTexts[notice.opened];
+    return notice.lock ? 'unit-lock.lost-notice-held' : 'unit-lock.lost-notice';
+  });
 
   private ngUnsubscribe = new Subject<void>();
 

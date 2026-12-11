@@ -18,8 +18,9 @@ import { environment } from '../../../../../environments/environment';
 import { UnitsAreaComponent } from './units-area.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitLockService } from '../../services/unit-lock.service';
-import { ReadOnlyReason } from '../../../../services/unit-lock-notice.service';
+import { ReadOnlyReason, UnitLockNoticeService } from '../../../../services/unit-lock-notice.service';
 import { UnitLockEndService } from '../../services/unit-lock-end.service';
+import { UnitEditStartService } from '../../services/unit-edit-start.service';
 import { UnitSelectionComponent } from '../unit-selection/unit-selection.component';
 import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
 import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
@@ -43,6 +44,7 @@ describe('UnitsAreaComponent', () => {
   };
   let lockEnds: Subject<void>;
   let lockPolls: Subject<void>;
+  let unitEditStart: { start: jest.Mock };
 
   @Component({ selector: 'studio-lite-unit-save-button', template: '', standalone: true })
   class MockUnitSaveButtonComponent {}
@@ -80,6 +82,7 @@ describe('UnitsAreaComponent', () => {
     paramsSubject = new BehaviorSubject<Params>({});
     lockEnds = new Subject<void>();
     lockPolls = new Subject<void>();
+    unitEditStart = { start: jest.fn() };
     unitLockMock = {
       openUnit: jest.fn(() => of(undefined)),
       leaveWorkspace: jest.fn(),
@@ -126,6 +129,10 @@ describe('UnitsAreaComponent', () => {
         {
           provide: UnitLockEndService,
           useValue: { watch: () => lockEnds }
+        },
+        {
+          provide: UnitEditStartService,
+          useValue: unitEditStart
         },
         {
           provide: 'SERVER_URL',
@@ -193,6 +200,18 @@ describe('UnitsAreaComponent', () => {
     fixture.destroy();
 
     expect(lockPolls.observed).toBe(false);
+  });
+
+  // The band below the header offers "Bearbeiten" while the unit opened is only read (#2467)
+  it('should start the editing from the band for as long as the workspace is open', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+
+    notice.askToEdit();
+    expect(unitEditStart.start).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+    notice.askToEdit();
+    expect(unitEditStart.start).toHaveBeenCalledTimes(1);
   });
 
   // A unit opens for reading; whoever may write starts editing it from the bar (#87).

@@ -3,8 +3,8 @@
 :root {
   --st-body-background: #7fafb1;
   --st-box-background: #eeeeee;
-  // where the pages begin: below the header, and below the band about a unit taken from this tab while it is
-  // shown (#2417), so that the band covers nothing
+  // where the pages begin: below the header, and below the band about a unit while it is shown -- taken from this
+  // tab (#2417), changed while only read (#2443), opened only to read (#2467) --, so that the band covers nothing
   --st-page-top: 70px;
   --st-unit-lock-notice-height: 32px;
   min-height: 100%;

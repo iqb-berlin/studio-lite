@@ -1,5 +1,5 @@
 // eslint-disable-next-line max-classes-per-file
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import {
   ComponentFixture, fakeAsync, TestBed, tick
 } from '@angular/core/testing';
@@ -21,7 +21,7 @@ import { LanguageMenuComponent } from './components/language-menu/language-menu.
 import { LanguageService } from './services/language.service';
 import { LanguageUrlSerializer } from './services/language-url-serializer';
 import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
-import { UnitLockNoticeService } from './services/unit-lock-notice.service';
+import { UnitLockNotice, UnitLockNoticeService } from './services/unit-lock-notice.service';
 import { LoginChangeService } from './services/login-change.service';
 
 @Component({ template: '', standalone: true })
@@ -141,9 +141,10 @@ describe('AppComponent', () => {
     expect(band()).toBeNull();
   });
 
-  // A change made in a module while the unit is only read is not saved, and the band says why (#2443)
+  // A change made in a module while the unit is only read is not saved, and the band says why (#2443); of a unit
+  // not open, it does not ask for "Bearbeiten" (#2467)
   it.each([
-    ['read-only', 'unit-lock.read-only-change'],
+    ['read-only', 'unit-lock.read-only-change-left'],
     ['other-tab', 'unit-lock.other-tab-change'],
     ['no-access-level', 'unit-lock.no-access-level-change']
   ] as const)('should say that a change of a unit only read is not saved, as it is %s', (readOnly, text) => {
@@ -152,6 +153,85 @@ describe('AppComponent', () => {
 
     const band: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
     expect(band.textContent).toContain(text);
+  });
+
+  // A unit opened only to read by someone who may edit it: "Bearbeiten" is offered unless someone else edits it (#2467)
+  it.each([
+    ['read-only', 'unit-lock.read-only-open', true],
+    ['other-tab', 'unit-lock.other-tab-open', false],
+    ['held', 'unit-lock.held-open', false]
+  ] as const)('should say that a unit is opened only to read, as it is %s, with %s, offering editing: %s', (
+    opened,
+    text,
+    offered
+  ) => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    const lock = {
+      unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-08T09:00:00Z'), ownSession: false
+    };
+    notice.showForOpenUnit(signal<UnitLockNotice | null>({
+      unitId: 7, unitKey: 'M7', opened, ...(opened === 'held' && { lock })
+    }));
+    notice.unitOpened(7);
+    fixture.detectChanges();
+
+    const band: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    expect(band.textContent).toContain(text);
+    expect(!!band.querySelector('[data-cy="unit-lock-notice-edit"]')).toBe(offered);
+  });
+
+  // the cross closes a band about a unit left; the unit opened still is to be named (#2467)
+  it('should say what is said of the unit opened once a band about a unit left is closed', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    notice.showForOpenUnit(signal<UnitLockNotice | null>({ unitId: 7, unitKey: 'M7', opened: 'read-only' }));
+    notice.unitOpened(7);
+    notice.show({ unitId: 6, unitKey: 'M6', readOnly: 'read-only' });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-cy="unit-lock-notice-close"]') as HTMLElement).click();
+    fixture.detectChanges();
+
+    const band: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    expect(band.textContent).toContain('unit-lock.read-only-open');
+  });
+
+  // as the band before it says, and as it did (#2467)
+  it('should offer editing, or name the session that edits the unit, when a change made in it is not saved', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    const openUnit = signal<UnitLockNotice | null>({ unitId: 7, unitKey: 'M7', opened: 'read-only' });
+    notice.showForOpenUnit(openUnit);
+    notice.unitOpened(7);
+    notice.show({ unitId: 7, unitKey: 'M7', readOnly: 'read-only' });
+    fixture.detectChanges();
+    const band = (): HTMLElement => fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    const text = (): string | undefined => band().querySelector('.unit-lock-notice-text')?.textContent?.trim();
+    expect(text()).toBe('unit-lock.read-only-change');
+    expect(band().querySelector('[data-cy="unit-lock-notice-edit"]')).not.toBeNull();
+
+    openUnit.set({
+      unitId: 7,
+      unitKey: 'M7',
+      opened: 'held',
+      lock: {
+        unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-08T09:00:00Z'), ownSession: false
+      }
+    });
+    fixture.detectChanges();
+    expect(text()).toBe('unit-lock.held-change');
+    expect(band().querySelector('[data-cy="unit-lock-notice-edit"]')).toBeNull();
+  });
+
+  it('should ask the workspace to start the editing when "Bearbeiten" is clicked in the band', () => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    const asked = jest.fn();
+    notice.editAsked$.subscribe(asked);
+    notice.showForOpenUnit(signal<UnitLockNotice | null>({ unitId: 7, unitKey: 'M7', opened: 'read-only' }));
+    notice.unitOpened(7);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-cy="unit-lock-notice-edit"]') as HTMLElement).click();
+
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   // Like the links and the user menu, the band belongs to the studio, not to a review or a printout
