@@ -66,6 +66,18 @@ describe('UnitEditStartService', () => {
     expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
   });
 
+  it('should name the unit another tab edits, and leave this one as it is (#2475)', () => {
+    unitLock.acquire.mockReturnValue(of({ otherTabUnitKey: 'EDIT1' }));
+
+    service.start();
+
+    expect(dialog.open).toHaveBeenCalledWith(
+      UnitLockDialogComponent,
+      expect.objectContaining({ data: { reason: 'other-unit', unitKey: 'EDIT1' } })
+    );
+    expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
+  });
+
   // the band still names the unit before then (#2467)
   it('should ask for no lock while the locks of the next unit are asked for', () => {
     unitLock.locksLoaded.set(false);

@@ -11,19 +11,23 @@ import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
  * Why the dialog tells about the unit's edit lock (#87):
  * - `held`: asked to edit the unit, another session holds it.
  * - `other-tab`: asked to edit the unit, another tab of the browser edits it (#2408).
+ * - `other-unit`: asked to edit the unit, another tab of the browser edits another one, named by its key if known: a
+ *   browser edits one unit at a time (#2475).
  * - `expired`: the editing ended after 30 minutes without input; what was unsaved has been saved (#2386).
  * - `lost`: the server refused a change; this session holds the lock no longer, the one named holds it now (#2386).
  */
 export type UnitLockDialogData =
   { reason: 'held'; lock: UnitLockDto } |
   { reason: 'other-tab' } |
+  { reason: 'other-unit'; unitKey: string } |
   { reason: 'expired'; saved: boolean } |
   { reason: 'lost'; lock?: UnitLockDto };
 
 /**
  * Tells about the edit lock of the unit (#87): that another session is editing it -- who, and since when --,
- * that another tab is, that the editing ended after 30 minutes without input, or that a change can no longer
- * be saved. There is nothing to choose: the unit stays readable, and it can be edited again with "Bearbeiten".
+ * that another tab is, or edits another unit (#2475), that the editing ended after 30 minutes without input, or that
+ * a change can no longer be saved. There is nothing to choose: the unit stays readable, and it can be edited again
+ * with "Bearbeiten".
  */
 @Component({
   selector: 'studio-lite-unit-lock-dialog',
@@ -38,6 +42,8 @@ export class UnitLockDialogComponent {
   /** The lock of the session that holds the unit, named in the dialog. */
   readonly holder: UnitLockDto | undefined;
   readonly textKeys: string[];
+  /** What the texts name: the key of the unit another tab edits (#2475). */
+  readonly textParams: Record<string, string> = {};
 
   constructor(
     @Inject(MAT_DIALOG_DATA) private readonly data: UnitLockDialogData
@@ -52,6 +58,15 @@ export class UnitLockDialogComponent {
         this.titleKey = 'unit-lock.held-title';
         this.holder = undefined;
         this.textKeys = ['unit-lock.other-tab-hint', 'unit-lock.other-tab-end'];
+        break;
+      case 'other-unit':
+        this.titleKey = 'unit-lock.held-title';
+        this.holder = undefined;
+        this.textKeys = [
+          this.data.unitKey ? 'unit-lock.other-unit-hint' : 'unit-lock.other-unit-hint-unnamed',
+          'unit-lock.other-unit-end'
+        ];
+        this.textParams = { unitKey: this.data.unitKey };
         break;
       case 'expired':
         this.titleKey = 'unit-lock.expired-title';

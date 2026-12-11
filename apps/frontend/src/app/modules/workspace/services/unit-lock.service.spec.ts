@@ -12,14 +12,18 @@ import { WorkspaceService } from './workspace.service';
 import { TabLockService } from '../../../services/tab-lock.service';
 import { UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
 
-/** The browser lock of this tab, and the units other tabs of the browser edit (#2408). */
+/**
+ * The browser lock of this tab, and the units other tabs of the browser edit (#2408); with `editingElsewhere`, another
+ * tab edits, and this one takes no unit (#2475).
+ */
 class FakeTabLocks {
   private readonly heldState = signal<ReadonlySet<number>>(new Set());
   readonly held = this.heldState.asReadonly();
   readonly otherTabs = new Set<number>();
+  editingElsewhere = false;
 
   take(unitId: number): Promise<boolean> {
-    if (this.otherTabs.has(unitId)) return Promise.resolve(false);
+    if (this.otherTabs.has(unitId) || this.editingElsewhere) return Promise.resolve(false);
     this.heldState.update(units => new Set([...units, unitId]));
     return Promise.resolve(true);
   }
@@ -30,6 +34,10 @@ class FakeTabLocks {
 
   heldElsewhere(unitIds: number[]): Promise<ReadonlySet<number>> {
     return Promise.resolve(new Set(unitIds.filter(unitId => this.otherTabs.has(unitId))));
+  }
+
+  unitsHeldElsewhere(): Promise<number[]> {
+    return Promise.resolve([...this.otherTabs]);
   }
 }
 
@@ -545,6 +553,34 @@ describe('UnitLockService', () => {
 
       expect(answers).toEqual(['other-tab']);
       expect(backend.lockUnit).not.toHaveBeenCalled();
+    }));
+
+    // a browser edits one unit at a time
+    it('should not ask the server while another tab edits another unit, and name that one (#2475)', fakeAsync(() => {
+      units.set({ '': [{ id: 7, key: 'M7' }, { id: 9, key: 'M9' }] });
+      tabLocks.otherTabs.add(9);
+      tabLocks.editingElsewhere = true;
+      open(7, []);
+      const answers: unknown[] = [];
+
+      service.acquire(7).subscribe(answer => answers.push(answer));
+      flushMicrotasks();
+
+      expect(answers).toEqual([{ otherTabUnitKey: 'M9' }]);
+      expect(backend.lockUnit).not.toHaveBeenCalled();
+    }));
+
+    // the unit of another workspace has no key here
+    it('should name no unit when the one another tab edits is not in the workspace (#2475)', fakeAsync(() => {
+      tabLocks.otherTabs.add(9);
+      tabLocks.editingElsewhere = true;
+      open(7, []);
+      const answers: unknown[] = [];
+
+      service.acquire(7).subscribe(answer => answers.push(answer));
+      flushMicrotasks();
+
+      expect(answers).toEqual([{ otherTabUnitKey: '' }]);
     }));
 
     // until the server has answered, another tab taking the unit would lose it at once

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { UnitLockDialogComponent, UnitLockDialogData } from './unit-lock-dialog.component';
 
@@ -9,12 +9,20 @@ describe('UnitLockDialogComponent', () => {
     unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
 
-  // without a loader, the translate pipe shows the keys
-  function render(data: UnitLockDialogData): { title: string; holder: string | undefined; texts: string[] } {
+  // without a loader, the translate pipe shows the keys, but for the translations given
+  function render(
+    data: UnitLockDialogData,
+    translations?: Record<string, unknown>
+  ): { title: string; holder: string | undefined; texts: string[] } {
     TestBed.configureTestingModule({
       imports: [UnitLockDialogComponent, TranslateModule.forRoot()],
       providers: [{ provide: MAT_DIALOG_DATA, useValue: data }]
     });
+    if (translations) {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', translations);
+      translate.use('de');
+    }
     const fixture = TestBed.createComponent(UnitLockDialogComponent);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
@@ -36,6 +44,21 @@ describe('UnitLockDialogComponent', () => {
       .toEqual({
         title: 'unit-lock.held-title', holder: undefined, texts: ['unit-lock.other-tab-hint', 'unit-lock.other-tab-end']
       });
+  });
+
+  // a browser edits one unit at a time
+  it('should name the unit another tab of the browser edits (#2475)', () => {
+    const translations = { 'unit-lock': { 'other-unit-hint': 'edits {{unitKey}}' } };
+
+    expect(render({ reason: 'other-unit', unitKey: 'EDIT1' }, translations)).toEqual({
+      title: 'unit-lock.held-title', holder: undefined, texts: ['edits EDIT1', 'unit-lock.other-unit-end']
+    });
+  });
+
+  // a unit of another workspace, or one the browser does not name
+  it('should say without a key that another tab edits a unit when it is not known which (#2475)', () => {
+    expect(render({ reason: 'other-unit', unitKey: '' }).texts)
+      .toEqual(['unit-lock.other-unit-hint-unnamed', 'unit-lock.other-unit-end']);
   });
 
   it('should tell whether the editing that ran out saved the changes (#2386)', () => {
