@@ -2,9 +2,14 @@ import AdmZip from 'adm-zip';
 import { load } from 'cheerio';
 import { createMock } from '@golevelup/ts-jest';
 import {
-  UnitCommentDto, UnitExportConfigDto, UnitPropertiesDto, UnitDefinitionDto, UnitRichNoteDto, UnitSchemeDto
+  UnitCommentDto, UnitDownloadSettingsDto, UnitExportConfigDto, UnitPropertiesDto, UnitDefinitionDto,
+  UnitRichNoteDto, UnitSchemeDto
 } from '@studio-lite-lib/api-dto';
 import { UnitXmlDownloadClass } from './unit-xml-download.class';
+import { UnitImportData } from './unit-import-data.class';
+import type { FileIo } from '../interfaces/file-io.interface';
+import type { UnitService } from '../services/unit.service';
+import type { UnitDefinitionService } from '../services/unit-definition.service';
 import type { UnitRichNoteService } from '../services/unit-rich-note.service';
 
 describe('UnitXmlDownloadClass', () => {
@@ -249,6 +254,89 @@ describe('UnitXmlDownloadClass', () => {
       expect(xmlString).toContain('id="cc" type="string"');
       expect(xmlString).toContain('id="uv" type="boolean"');
       expect(xmlString).toContain('id="mv" type="string"');
+    });
+  });
+
+  describe('sources of derived variables in XML packages (#2398)', () => {
+    const definition: UnitDefinitionDto = {
+      definition: '{}',
+      variables: ['a', 'b'].map(id => ({
+        id,
+        alias: id.toUpperCase(),
+        type: 'string',
+        format: '',
+        multiple: false,
+        nullable: false,
+        values: [],
+        valuePositionLabels: []
+      }))
+    };
+    const scheme = {
+      version: '3.5',
+      variableCodings: [
+        { id: 'a', alias: 'A', sourceType: 'BASE' },
+        { id: 'b', alias: 'B', sourceType: 'BASE' },
+        {
+          id: 'd1', alias: 'Part', sourceType: 'SUM_CODE', deriveSources: ['a', 'b']
+        },
+        {
+          id: 'd2', alias: 'Total', sourceType: 'COPY_VALUE', deriveSources: ['d1']
+        }
+      ]
+    };
+
+    const exportUnit = async (data: UnitDefinitionDto, codingScheme: string, addCodingScheme = true) => {
+      const units = createMock<UnitService>();
+      units.findOnesProperties.mockResolvedValue({
+        key: 'U', name: 'Unit', player: 'player', schemer: 'schemer'
+      } as UnitPropertiesDto);
+      const definitions = createMock<UnitDefinitionService>();
+      definitions.findOnesDefinition.mockResolvedValue(data);
+      definitions.findOnesScheme.mockResolvedValue({ scheme: codingScheme, schemeType: '' });
+      const zip = new AdmZip();
+      await UnitXmlDownloadClass.getUnitData(
+        units,
+        createMock(),
+        definitions,
+        createMock(),
+        1,
+        1,
+        {
+          ...new UnitDownloadSettingsDto(), unitIdList: [1], addMetadata: false, addCodingScheme
+        },
+        new UnitExportConfigDto(),
+        createMock(),
+        [],
+        [],
+        zip
+      );
+      const buffer = zip.readFile('U.xml');
+      if (!buffer) throw new Error('Missing unit XML');
+      const unit = new UnitImportData(createMock<FileIo>({ originalname: 'U.xml', buffer }));
+      const $ = load(buffer.toString(), { xml: true });
+      const names = $('DerivedVariables > Variable').toArray().map(variable => $(variable).attr('id'));
+      return { zip, unit, names };
+    };
+
+    it('keeps technical IDs and both derivation steps when exporting the parsed files again', async () => {
+      const first = await exportUnit(definition, JSON.stringify(scheme));
+      const second = await exportUnit({
+        definition: first.zip.readAsText(first.unit.definitionFileName),
+        variables: first.unit.baseVariables
+      }, first.zip.readAsText(first.unit.codingSchemeFileName));
+
+      expect(second.zip.readAsText(second.unit.definitionFileName)).toBe(definition.definition);
+      expect(second.names).toEqual(['Part', 'Total']);
+      expect(second.unit.baseVariables.map(({ id, alias }) => [id, alias])).toEqual([['a', 'A'], ['b', 'B']]);
+      expect(JSON.parse(second.zip.readAsText(second.unit.codingSchemeFileName))).toEqual(scheme);
+    });
+
+    it('keeps the export names when the coding scheme is deliberately left out', async () => {
+      const { zip, unit, names } = await exportUnit(definition, JSON.stringify(scheme), false);
+
+      expect(names).toEqual(['Part', 'Total']);
+      expect(unit.codingSchemeFileName).toBe('');
+      expect(zip.getEntry('U.vocs')).toBeNull();
     });
   });
 
