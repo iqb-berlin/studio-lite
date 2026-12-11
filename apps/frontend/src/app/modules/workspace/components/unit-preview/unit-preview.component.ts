@@ -1,12 +1,13 @@
 import {
   Component, ElementRef, signal, ViewChild
 } from '@angular/core';
-import { skip, takeUntil } from 'rxjs';
+import { finalize, skip, takeUntil } from 'rxjs';
 import { UnitDependency } from '@studio-lite/shared-code';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ShowCodingResultsComponent } from '@iqb/ngx-coding-components';
 import { UnitSchemeDto } from '@studio-lite-lib/api-dto';
 import { CodingSchemeData } from '@iqbspecs/coding-scheme/coding-scheme.interface';
+import { CodingScheme, CodingSchemeVersionMajor, CodingSchemeVersionMinor } from '@iqbspecs/coding-scheme';
 import { CodingSchemeFactory } from '@iqb/responses';
 import { Response } from '@iqbspecs/response/response.interface';
 import { Router } from '@angular/router';
@@ -343,7 +344,7 @@ export class UnitPreviewComponent extends PreviewDirective {
         responses ?? [],
         codingScheme.variableCodings
       );
-      this.errorDialog.open(ShowCodingResultsComponent, {
+      const results = this.errorDialog.open(ShowCodingResultsComponent, {
         data: {
           responses: newResponses,
           varsWithCodes,
@@ -352,6 +353,29 @@ export class UnitPreviewComponent extends PreviewDirective {
         height: '80%',
         width: '60%'
       });
+      this.showSchemeFormatHint(codingScheme, results);
     }
+  }
+
+  /**
+   * A hint beside the coding results when the scheme is written in a newer format than the one the studio
+   * codes with: the schemer of a workspace may be newer than the studio, and the result may then differ from
+   * that of a studio that knows the format (#2461). Opened after the results, so that it stands above their
+   * backdrop, and closed with them.
+   */
+  private showSchemeFormatHint(codingScheme: CodingSchemeData, results: MatDialogRef<unknown>): void {
+    const version = CodingScheme.checkVersion(codingScheme);
+    if (version !== 'MINOR_GREATER' && version !== 'MAJOR_GREATER') return;
+    const hint = this.snackBar.open(
+      this.translateService.instant(
+        'workspace.coding-scheme-format-newer',
+        { format: codingScheme.version, supported: `${CodingSchemeVersionMajor}.${CodingSchemeVersionMinor}` }
+      ),
+      this.translateService.instant('close')
+    );
+    // also when the preview goes first: the results may outlive it, and the hint would then outlive them
+    results.afterClosed()
+      .pipe(takeUntil(this.ngUnsubscribe), finalize(() => hint.dismiss()))
+      .subscribe();
   }
 }

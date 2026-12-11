@@ -1064,6 +1064,7 @@
     "coding-check-error": "Create the coding scheme first.",
     "coding-scheme-not-loaded": "Could not load the coding scheme",
     "coding-check": "Check coding",
+    "coding-scheme-format-newer": "This unit uses coding scheme format {{format}}. This version of the studio supports format {{supported}}. The coding result may therefore differ.",
     "coding-report": "Coding report",
     "export-coding-book": "Export codebook",
     "coding-book": "Codebook",

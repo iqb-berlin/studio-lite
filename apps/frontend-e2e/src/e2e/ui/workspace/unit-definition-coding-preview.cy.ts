@@ -4,7 +4,8 @@ import {
   selectUnit,
   setModuleWithoutVerification,
   startEditing,
-  waitForSuccess
+  waitForSuccess,
+  workspaceOfPage
 } from '../../../support/helpers';
 import { definitionAllElementsUnit, primaryWorkspace } from '../../../support/testData';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
@@ -604,5 +605,42 @@ describe('Unit Preview (Vorschau)', () => {
       cy.contains('mat-dialog-container button', json.workspace.reject).click();
     });
     cy.get('[data-cy="workspace-unit-save-button"]').should('be.disabled');
+  });
+
+  // #2461: a scheme in a newer format than the studio codes with is still coded, with a hint beside the result.
+  // Last in the file: it leaves DEF_ALL1 with a scheme in a format of the future.
+  it('points out a coding scheme in a newer format than the studio knows', () => {
+    workspaceOfPage().then(({ wsId, token }) => {
+      cy.getUnitsByWsAPI(wsId, token).then(units => {
+        const unitId = (units.body as { id: number; key: string }[])
+          .find(unit => unit.key === definitionAllElementsUnit.shortname)?.id;
+        cy.getUnitSchemeAPI(String(unitId), wsId, token).then(saved => {
+          expect(saved.status, 'status of the saved scheme').to.equal(200);
+          cy.updateUnitSchemeAPI(
+            String(unitId),
+            wsId,
+            token,
+            JSON.stringify({ ...JSON.parse(saved.body.scheme), version: '99.0' })
+          ).its('status').should('equal', 200);
+        });
+      });
+    });
+    // the scheme the page holds from before is read again
+    cy.reload();
+    // the button codes the unit the page has loaded, so the player shows it first
+    cy.getIFrameBody('[data-cy="unit-preview-iframe"]').within(() => {
+      cy.get('aspect-checkbox', { timeout: 30000 }).should('exist');
+    });
+    cy.get('[data-cy="preview-bar-check-coding"]').click();
+    cy.get('mat-dialog-content', { timeout: 10000 }).should('contain.text', 'checkbox_1');
+    cy.translate(Cypress.expose('locale')).then(json => {
+      const hint = (json.workspace['coding-scheme-format-newer'] as string)
+        .replace('{{format}}', '99.0')
+        .split('{{supported}}')[0];
+      cy.contains('mat-snack-bar-container', hint).should('be.visible');
+    });
+    cy.contains('mat-dialog-actions button', 'Schließen').click();
+    cy.get('mat-dialog-container').should('not.exist');
+    cy.get('mat-snack-bar-container').should('not.exist');
   });
 });
