@@ -1,6 +1,6 @@
 <div class="reports">
   <nav mat-tab-nav-bar class="report-tabs" mat-stretch-tabs="false" [tabPanel]="reportPanel">
-    @for (report of reports; track report.path) {
+    @for (report of reports(); track report.path) {
       <!-- a unit chosen beforehand stays chosen from one report to the next -->
       <a mat-tab-link
          [routerLink]="report.path"

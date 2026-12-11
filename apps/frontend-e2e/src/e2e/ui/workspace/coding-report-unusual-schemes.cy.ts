@@ -55,4 +55,16 @@ describe('The coding report of units with unusual or broken schemes', () => {
       .should('contain.text', 'Kodierschema kann nicht ausgewertet werden');
     cy.contains('[data-cy="coding-report"] tr', 'auto_1').should('exist');
   });
+
+  it('counts the units whose scheme cannot be used in its head, and shows only them on a click', () => {
+    openCodingReport();
+    cy.get('[data-cy="coding-report-summary-unusable"]').invoke('text').invoke('trim').should('match', /: 1$/);
+    cy.get('[data-cy="coding-report-summary-unusable"]').click();
+
+    cy.contains('[data-cy="coding-report"] tr', 'BROKEN1').should('exist');
+    cy.contains('[data-cy="coding-report"] tr', 'auto_1').should('not.exist');
+
+    cy.get('[data-cy="coding-report-summary-unusable"]').click();
+    cy.contains('[data-cy="coding-report"] tr', 'auto_1').should('exist');
+  });
 });

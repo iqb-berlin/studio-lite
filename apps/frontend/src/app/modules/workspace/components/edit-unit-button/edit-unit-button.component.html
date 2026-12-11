@@ -121,14 +121,17 @@
     <mat-icon>description</mat-icon>
     {{ 'workspace.metadata' | translate }}
   </button>
-  <button mat-menu-item
-    [matTooltip]="'workspace.show-coding-report' | translate"
-    matTooltipPosition="right"
-    (click)="showCodingReport()"
-    data-cy="workspace-edit-unit-show-coding-report">
-    <mat-icon>description</mat-icon>
-    {{ 'workspace.coding' | translate }}
-  </button>
+  <!-- where units are not coded, there is no coding report -->
+  @if (workspaceService.codingShown()) {
+    <button mat-menu-item
+      [matTooltip]="'workspace.show-coding-report' | translate"
+      matTooltipPosition="right"
+      (click)="showCodingReport()"
+      data-cy="workspace-edit-unit-show-coding-report">
+      <mat-icon>description</mat-icon>
+      {{ 'workspace.coding' | translate }}
+    </button>
+  }
   <button mat-menu-item
     [matTooltip]="'workspace.export-coding-book' | translate"
     matTooltipPosition="right"

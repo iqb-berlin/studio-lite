@@ -1,6 +1,8 @@
 import {
   Component,
+  computed,
   OnInit,
+  signal,
   ViewChild
 } from '@angular/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -17,6 +19,10 @@ import { CodingReportDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import {
+  CodingReportCodes, CodingReportPart, isInPart, summarizeCodingReport
+} from '../../utils/coding-report-summary.utils';
+import { CodingReportSummaryComponent } from '../coding-report-summary/coding-report-summary.component';
 
 type CodingReportColumn = Exclude<keyof CodingReportDto, 'validationProblems' | 'unitKey'> |
 'validationDetails';
@@ -28,6 +34,8 @@ type TranslatedField = 'validation' | 'variableType' | 'codingType' | 'trainingE
  * interface, so that the filter field and the sorting see what is shown (#2180).
  */
 type CodingReportRow = Omit<CodingReportDto, TranslatedField> & Record<TranslatedField, string> & {
+  /** the codes, as the head of the report counts them and its parts choose rows */
+  codes: CodingReportCodes;
   withoutRules: boolean;
   validationDetails: string;
   validationSeverity: 'error' | 'warning' | 'ok';
@@ -54,7 +62,8 @@ type CodingReportRow = Omit<CodingReportDto, TranslatedField> & Record<Translate
     MatFormField,
     MatInput,
     MatLabel,
-    MatTooltipModule
+    MatTooltipModule,
+    CodingReportSummaryComponent
   ]
 })
 export class CodingReportComponent implements OnInit {
@@ -88,6 +97,13 @@ export class CodingReportComponent implements OnInit {
   unitDataRows: CodingReportRow[] = []; // All rows of data received from the backend
   expandedRow: CodingReportRow | null = null;
 
+  private readonly reportState = signal<CodingReportDto[]>([]);
+  /** what the head counts: always the whole report, whatever the table shows */
+  readonly summary = computed(() => summarizeCodingReport(this.reportState()));
+  private readonly selectedPartState = signal<CodingReportPart | null>(null);
+  /** the part of the report clicked in its head, whose rows alone the table shows */
+  readonly selectedPart = this.selectedPartState.asReadonly();
+
   @ViewChild(MatSort) set matSort(sort: MatSort) {
     // Attach table sorting functionality to the data source
     if (this.dataSource) {
@@ -111,9 +127,11 @@ export class CodingReportComponent implements OnInit {
   loadCodingReport(): void {
     this.isLoading = true;
     this.loadError = false;
+    this.selectedPartState.set(null);
     this.backendService.getCodingReport(this.workspaceService.selectedWorkspaceId)
       .subscribe({
         next: (codingReport: CodingReportDto[]) => {
+          this.reportState.set(codingReport);
           this.unitDataRows = codingReport.map(row => {
             const validationProblems = row.validationProblems || [];
             const validation = this.translateCode('validation-status', row.validation);
@@ -129,6 +147,12 @@ export class CodingReportComponent implements OnInit {
             }
             return {
               ...row,
+              codes: {
+                unitKey: row.unitKey,
+                validation: row.validation,
+                codingType: row.codingType,
+                trainingEffort: row.trainingEffort
+              },
               validation,
               variableType: this.translateCode('variable-type', row.variableType),
               codingType: this.translateCode('coding-type', row.codingType),
@@ -143,6 +167,7 @@ export class CodingReportComponent implements OnInit {
           this.updateDataSource();
         },
         error: () => {
+          this.reportState.set([]);
           this.unitDataRows = [];
           this.updateDataSource();
           this.loadError = true;
@@ -155,13 +180,16 @@ export class CodingReportComponent implements OnInit {
   }
 
   /**
-   * Updates the data source based on the `codedVariablesOnly` setting.
-   * This is triggered when data is loaded or the filter changes.
+   * Updates the data source based on the `codedVariablesOnly` setting and the part chosen in the head.
+   * This is triggered when data is loaded or either changes. The text typed in the filter field stays
+   * applied: the field keeps showing it.
    */
   private updateDataSource(): void {
-    const filteredRows = this.codedVariablesOnly ?
-      this.unitDataRows.filter((row: CodingReportRow) => !row.withoutRules) :
-      this.unitDataRows;
+    const part = this.selectedPart();
+    const filteredRows = this.unitDataRows
+      .filter(row => !this.codedVariablesOnly || !row.withoutRules)
+      .filter(row => !part || isInPart(row.codes, part));
+    const textFilter = this.dataSource?.filter ?? '';
 
     this.dataSource = new TextSortTableDataSource(filteredRows); // Refresh the data source
     const defaultSortingDataAccessor = this.dataSource.sortingDataAccessor;
@@ -186,6 +214,7 @@ export class CodingReportComponent implements OnInit {
         .toLowerCase()
         .includes(filter)
     );
+    this.dataSource.filter = textFilter;
   }
 
   /**
@@ -208,8 +237,29 @@ export class CodingReportComponent implements OnInit {
    */
   toggleChange(): void {
     this.codedVariablesOnly = !this.codedVariablesOnly;
+    // a part of the head with only variables without rules would leave the table empty
+    const part = this.selectedPart();
+    if (this.codedVariablesOnly && part && this.rowsOf(part).every(row => row.withoutRules)) {
+      this.selectedPartState.set(null);
+    }
     this.expandedRow = null;
     this.updateDataSource();
+  }
+
+  /**
+   * Shows only the rows of the part clicked in the head, or all of them again when it is clicked once more.
+   * The head counts the variables without rules as well, which the toggle hides: where the part has any, the
+   * toggle is switched off, so that the table shows what the head counted.
+   */
+  selectPart(part: CodingReportPart): void {
+    this.selectedPartState.set(this.selectedPart() === part ? null : part);
+    if (this.selectedPart() && this.rowsOf(part).some(row => row.withoutRules)) this.codedVariablesOnly = false;
+    this.expandedRow = null;
+    this.updateDataSource();
+  }
+
+  private rowsOf(part: CodingReportPart): CodingReportRow[] {
+    return this.unitDataRows.filter(row => isInPart(row.codes, part));
   }
 
   toggleValidationDetails(row: CodingReportRow): void {

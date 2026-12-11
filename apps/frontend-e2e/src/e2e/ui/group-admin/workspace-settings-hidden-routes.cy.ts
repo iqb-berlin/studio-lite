@@ -4,6 +4,7 @@ import { baseGroup, primaryWorkspace } from '../../../support/testData';
 import {
   clickIndexTabWsgAdmin,
   FIRST_WORKSPACE_REQUEST_TIMEOUT,
+  goToWsMenu,
   openWorkspaceSettings,
   openWorkspaceSettingsDialog,
   saveWorkspaceSettings,
@@ -165,6 +166,20 @@ describe('Workspace Settings – hiddenRoutes', () => {
     it('keeps Editor and Preview tabs visible while Schemer and Comments are hidden', () => {
       cy.get('[data-cy="workspace-routes-editor"]').should('exist');
       cy.get('[data-cy="workspace-routes-preview"]').should('exist');
+    });
+
+    // where units are not coded, a coding report asks for schemes no one makes
+    it('leaves out the coding report while the Schemer is hidden', () => {
+      cy.get('[data-cy="workspace-overview-row"]').click();
+      cy.get('[data-cy="workspace-routes-reports"]').click();
+      cy.get('[data-cy="workspace-reports-metadata"]').should('exist');
+      cy.get('[data-cy="workspace-reports-coding"]').should('not.exist');
+
+      goToWsMenu();
+      cy.get('[data-cy="workspace-edit-unit-reports"]').click();
+      cy.get('[data-cy="workspace-edit-unit-show-metadata"]').should('be.visible');
+      cy.get('[data-cy="workspace-edit-unit-show-coding-report"]').should('not.exist');
+      cy.get('body').type('{esc}{esc}');
     });
 
     it('restores Schemer and Comments tabs when routes are removed from hiddenRoutes', () => {

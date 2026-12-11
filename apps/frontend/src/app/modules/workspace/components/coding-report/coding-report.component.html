@@ -28,6 +28,13 @@
         </button>
       </div>
     } @else {
+      @if (unitDataRows.length) {
+        <studio-lite-coding-report-summary
+          [summary]="summary()"
+          [selected]="selectedPart()"
+          (partSelected)="selectPart($event)">
+        </studio-lite-coding-report-summary>
+      }
       <table mat-table [dataSource]="dataSource" matSort multiTemplateDataRows>
         @for (column of displayedColumns; track column) {
           <ng-container [matColumnDef]="column">

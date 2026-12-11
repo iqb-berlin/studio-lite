@@ -1170,6 +1170,8 @@
     "trainingEffort": "Coder training effort",
     "csv-validation-details": "Validation details",
     "coded-variables-only": "Only variables coded by rules",
+    "summary-increased-training": "Variables with increased training effort: {{increasedTraining}}",
+    "summary-unusable-schemes": "Units without a usable coding scheme: {{unusableSchemes}}",
     "code-reference": "Code: {{code}}",
     "problem-count-one": "1 problem",
     "problem-count-many": "{{count}} problems",

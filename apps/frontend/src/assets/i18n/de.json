@@ -1173,6 +1173,8 @@
     "trainingEffort": "Schulungsaufwand",
     "csv-validation-details": "Validierungsdetails",
     "coded-variables-only": "Nur mit Regeln kodierte Variablen",
+    "summary-increased-training": "Variablen mit erhöhtem Schulungsaufwand: {{increasedTraining}}",
+    "summary-unusable-schemes": "Aufgaben ohne brauchbares Kodierschema: {{unusableSchemes}}",
     "code-reference": "Code: {{code}}",
     "problem-count-one": "1 Problem",
     "problem-count-many": "{{count}} Probleme",

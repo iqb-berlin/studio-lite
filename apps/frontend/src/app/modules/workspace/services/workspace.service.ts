@@ -75,6 +75,8 @@ export class WorkspaceService {
   });
 
   readonly hiddenRoutes = this.hiddenRoutesState.asReadonly();
+  /** Whether the units here are coded: a workspace that hides their tab "Kodierung" leaves out the coding report. */
+  readonly codingShown = computed(() => !this.hiddenRoutes().includes('schemer'));
   // The metadata profiles the workspace assigns, for whoever derives from them, as the tabs it hides (#2235)
   private readonly metadataProfileIdsState = signal<MetadataProfileIds>({}, {
     equal: (a, b) => a.unit === b.unit && a.item === b.item
