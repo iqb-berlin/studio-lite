@@ -8,8 +8,9 @@ describe('Start page after a workspace', () => {
     name: `Gruppe ${g}`,
     workspaces: Array.from({ length: 10 }, (_, w) => `Bereich ${g}.${w + 1}`)
   }));
+  // the name as it is, every character that means something in a pattern escaped
   const linkTo = (workspace: string) => cy
-    .contains('a.issue-item', new RegExp(`^\\s*${workspace.replace('.', '\\.')}\\s*$`));
+    .contains('a.issue-item', new RegExp(`^\\s*${workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`));
 
   // into the workspace from the start page and back over the logo, "Gehe zur Startseite", as a user goes
   const comeBackFrom = (workspace: string): void => {
