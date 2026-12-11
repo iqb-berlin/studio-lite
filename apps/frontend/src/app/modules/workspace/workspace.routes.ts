@@ -11,10 +11,12 @@ import { UnitMetadataComponent } from './components/unit-metadata/unit-metadata.
 import { WorkspaceOverviewComponent } from './components/workspace-overview/workspace-overview.component';
 import { WorkspaceReportsComponent } from './components/workspace-reports/workspace-reports.component';
 import { WorkspaceUserListComponent } from './components/workspace-user-list/workspace-user-list.component';
+import { GroupManageComponent } from './components/group-manage/group-manage.component';
 import { ShowMetadataComponent } from './components/show-metadata/show-metadata.component';
 import { CodingReportComponent } from './components/coding-report/coding-report.component';
 import { ExportCodingBookComponent } from './components/export-coding-book/export-coding-book.component';
 import { HiddenRouteGuard } from './guards/hidden-route.guard';
+import { canLeavePage } from './guards/leave-page.guard';
 import { UNIT_ROUTE_PATH } from './services/routing-helper.service';
 
 /**
@@ -32,6 +34,7 @@ export const WORKSPACE_ROUTES: Routes = [
         path: '', redirectTo: 'overview', pathMatch: 'full'
       },
       { path: 'overview', component: WorkspaceOverviewComponent },
+      { path: 'groups', component: GroupManageComponent, canDeactivate: [canLeavePage] },
       { path: 'users', component: WorkspaceUserListComponent },
       {
         path: 'reports',

@@ -3,7 +3,7 @@ import {
 } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
-  Component, computed, OnDestroy, OnInit, signal
+  Component, computed, effect, OnDestroy, OnInit, signal, untracked
 } from '@angular/core';
 import { UserWorkspaceFullDto } from '@studio-lite-lib/api-dto';
 import {
@@ -22,6 +22,7 @@ import { SplitterPaneComponent } from '../../../splitter/components/splitter-pan
 import { SplitterComponent } from '../../../splitter/components/splitter/splitter.component';
 import { RoutingHelperService, UNIT_ROUTE_PATH } from '../../services/routing-helper.service';
 import { FilterHiddenTabsPipe } from '../../../../pipes/filter-hidden-tabs.pipe';
+import { workspaceTabsFor } from '../../utils/workspace-tabs.utils';
 
 /**
  * The workspace itself: the unit list on one side and, on the other, the views of the selected unit or,
@@ -31,7 +32,7 @@ import { FilterHiddenTabsPipe } from '../../../../pipes/filter-hidden-tabs.pipe'
  * outlets: a tab can be pinned beside another, which is what "duplicable" means, so a unit can be
  * edited and previewed at once. Which of them a workspace offers is part of its settings, and the
  * hidden ones are filtered out of the tab bar. The workspace's own views, as its overview, take the
- * first outlet while no unit is open.
+ * first outlet while no unit is open; which of them a user has follows the rights in the workspace.
  */
 @Component({
   selector: 'studio-lite-workspace',
@@ -51,12 +52,8 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     { name: 'notes', duplicable: true }
   ];
 
-  /** The workspace's own views, shown while no unit is open. */
-  readonly workspaceTabs: { name: string; duplicable: boolean }[] = [
-    { name: 'overview', duplicable: false },
-    { name: 'users', duplicable: false },
-    { name: 'reports', duplicable: false }
-  ];
+  /** The workspace's own views the user has, shown while no unit is open. */
+  readonly workspaceTabs = computed(() => workspaceTabsFor(this.workspaceService.userAccessLevel()));
 
   navLinks = this.navTabs.map(link => link.name);
   selectedRouterLink = -1;
@@ -72,6 +69,8 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   readonly unitOpen = computed(() => this.unitRoute() !== null);
   /** The route the tabs lead from: the unit's while one is open, else the workspace's. */
   readonly tabLinkBase = computed(() => this.unitRoute() ?? this.route);
+  /** The workspace's own tab open, by its path; `null` while a unit is open. */
+  private readonly workspaceTabOpen = signal<string | null>(null);
 
   constructor(
     public appService: AppService,
@@ -94,6 +93,14 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     };
     this.workspaceService.setSettingsLoaded(false);
     this.settingsSaving$ = toObservable(this.workspaceService.settingsSaving);
+    // A tab the user has no right to, called by its address, gives way to the overview once the rights are
+    // known: a guard runs before the workspace asks for them. A workspace that failed to load leaves a guest.
+    effect(() => {
+      const tab = this.workspaceTabOpen();
+      if (!tab || !this.workspaceService.settingsLoaded()) return;
+      if (this.workspaceTabs().some(allowed => allowed.name === tab)) return;
+      untracked(() => this.router.navigate(['overview'], { relativeTo: this.route, replaceUrl: true }));
+    });
   }
 
   ngOnInit(): void {
@@ -176,6 +183,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     const child = this.route.firstChild;
     const unitRoute = child?.routeConfig?.path === UNIT_ROUTE_PATH ? child : null;
     this.unitRouteState.set(unitRoute);
+    this.workspaceTabOpen.set(unitRoute ? null : child?.routeConfig?.path ?? null);
     const secondaryOutletTab = RoutingHelperService
       .getSecondaryOutlet(url, this.routingOutlet, this.secondaryRoutingOutlet);
     this.pinnedNavTab = secondaryOutletTab ? [{ name: secondaryOutletTab, duplicable: true }] : [];

@@ -1,11 +1,10 @@
 import { primaryWorkspace, groupTestNames } from '../../../support/testData';
 import {
   addUnitPred,
-  openGroupManagementDialog,
+  openGroupManagement,
   addGroupFromManagement,
   renameGroupFromManagement,
   deleteGroupFromManagement,
-  closeGroupManagementDialog,
   openWorkspaceUserList,
   workspaceOfPage
 } from '../../../support/helpers';
@@ -48,25 +47,25 @@ describe('Unit Groups and Group Management', () => {
     cy.get('studio-lite-unit-group').should('have.length.greaterThan', 0);
   });
 
-  it('opens the group management dialog from the workspace menu', () => {
+  it('opens the unit groups from the workspace menu', () => {
     cy.visitWs(primaryWorkspace);
-    openGroupManagementDialog();
+    openGroupManagement();
   });
 
-  it('group management dialog lists existing groups', () => {
+  it('lists the existing unit groups', () => {
     cy.get('studio-lite-group-manage').within(() => {
       cy.get('.group-row').should('have.length.greaterThan', 0);
     });
   });
 
-  it('adds a new unit group from the group management dialog', () => {
+  it('adds a new unit group', () => {
     addGroupFromManagement(groupTestNames.dialogGroup);
     cy.get('studio-lite-group-manage').within(() => {
       cy.get('.group-row').contains(groupTestNames.dialogGroup).should('exist');
     });
   });
 
-  it('renames a unit group from the group management dialog', () => {
+  it('renames a unit group', () => {
     renameGroupFromManagement(groupTestNames.dialogGroup, groupTestNames.dialogGroupRenamed);
     // compared whole, as the new name contains the old one
     cy.get('studio-lite-group-manage .group-row .group-name > :first-child').should($names => {
@@ -76,15 +75,11 @@ describe('Unit Groups and Group Management', () => {
     });
   });
 
-  it('deletes a unit group from the group management dialog', () => {
+  it('deletes a unit group', () => {
     deleteGroupFromManagement(groupTestNames.dialogGroupRenamed);
     cy.get('studio-lite-group-manage').within(() => {
       cy.get('.group-row').contains(groupTestNames.dialogGroupRenamed).should('not.exist');
     });
-  });
-
-  it('closes the group management dialog', () => {
-    closeGroupManagementDialog();
   });
 
   it('opens the users of the workspace from the workspace menu', () => {

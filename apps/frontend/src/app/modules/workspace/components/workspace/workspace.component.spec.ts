@@ -80,8 +80,10 @@ class MockWorkspaceService {
   resetUnitList = jest.fn();
   setWorkspaceGroupStates = jest.fn();
   loadRichNoteTags = jest.fn();
-  setSettingsLoaded = jest.fn();
-  setUserAccessLevel = jest.fn();
+  settingsLoaded = signal(false);
+  setSettingsLoaded = jest.fn((loaded: boolean) => this.settingsLoaded.set(loaded));
+  userAccessLevel = signal(AccessLevel.Guest);
+  setUserAccessLevel = jest.fn((level: AccessLevel) => this.userAccessLevel.set(level));
   // what the service still holds of the workspace open before
   isWorkspaceGroupAdmin = true;
   selectedWorkspaceId = 0;
@@ -114,18 +116,20 @@ describe('WorkspaceComponent', () => {
     url: string,
     {
       userId = 1, workspace = loadedWorkspace, answer = of(workspace), settingsSaving = false,
-      heldFor = NO_RIGHTS_HOLDER
+      heldFor = NO_RIGHTS_HOLDER, child
     }: {
       userId?: number,
       heldFor?: RightsHolder,
       workspace?: UserWorkspaceFullDto | null,
       answer?: Observable<UserWorkspaceFullDto | null>,
-      settingsSaving?: boolean
+      settingsSaving?: boolean,
+      child?: ChildRoute
     } = {}
   ): Promise<void> => {
     routerEvents = new Subject<Event>();
     route = new MockActivatedRoute();
-    route.firstChild = url.split('/').length > 3 && !url.endsWith('/overview') ? unitRoute : overviewRoute;
+    route.firstChild = child ??
+      (url.split('/').length > 3 && !url.endsWith('/overview') ? unitRoute : overviewRoute);
     appService = new MockAppService(userId);
     workspaceServiceMock = new MockWorkspaceService();
     workspaceServiceMock.settingsSaving.set(settingsSaving);
@@ -216,6 +220,38 @@ describe('WorkspaceComponent', () => {
       expect(tabBar().unitTabs).toBe(false);
       expect(tabBar().linkBase).toBe(route);
       expect(unitsArea().unitOpen).toBe(false);
+    });
+
+    it('should be those the user\'s rights in the workspace give', async () => {
+      await configure('/a/5/overview', { workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer } });
+
+      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'groups', 'users', 'reports']);
+    });
+
+    describe('called by its address without the right to it', () => {
+      const groupsRoute: ChildRoute = { routeConfig: { path: 'groups' } };
+      const navigations = () => jest.mocked(TestBed.inject(Router).navigate).mock.calls;
+
+      it('should give way to the overview once the rights are known', async () => {
+        await configure('/a/5/groups', { child: groupsRoute });
+
+        expect(navigations()).toEqual([[['overview'], { relativeTo: route, replaceUrl: true }]]);
+      });
+
+      // the guards run before the workspace asks for the rights
+      it('should stay while the rights are being asked for', async () => {
+        await configure('/a/5/groups', { child: groupsRoute, answer: new Subject<UserWorkspaceFullDto | null>() });
+
+        expect(navigations()).toEqual([]);
+      });
+
+      it('should stay with the right to it', async () => {
+        await configure('/a/5/groups', {
+          child: groupsRoute, workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer }
+        });
+
+        expect(navigations()).toEqual([]);
+      });
     });
 
     // the next unit opens with the unit's tab selected last, not with the index of the overview's

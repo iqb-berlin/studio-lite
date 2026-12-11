@@ -1,0 +1,23 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+
+/** A tab of the workspace's own, shown while no unit is open; none of them can be pinned beside another. */
+export interface WorkspaceTab {
+  name: string;
+  duplicable: boolean;
+}
+
+/**
+ * The workspace's own tabs a user has, by the rules the workspace menu shows its entries by: the unit groups
+ * from "maintain" up, the rest for everyone.
+ */
+export function workspaceTabsFor(level: AccessLevel): WorkspaceTab[] {
+  const maintainer = level >= AccessLevel.Maintainer;
+  return [
+    { name: 'overview', shown: true },
+    { name: 'groups', shown: maintainer },
+    { name: 'users', shown: true },
+    { name: 'reports', shown: true }
+  ]
+    .filter(tab => tab.shown)
+    .map(({ name }) => ({ name, duplicable: false }));
+}

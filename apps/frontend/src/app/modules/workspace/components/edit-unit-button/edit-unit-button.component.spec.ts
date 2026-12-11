@@ -30,7 +30,6 @@ import { BackendService as AppBackendService } from '../../../../services/backen
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 import { SelectUnitComponent } from '../select-unit/select-unit.component';
-import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
 
 describe('EditUnitButtonComponent', () => {
@@ -559,17 +558,9 @@ describe('EditUnitButtonComponent', () => {
     expect(mockRouter.navigate.mock.calls).toEqual([[['users'], { relativeTo: mockActivatedRoute }]]);
   });
 
-  it.each([[true, 1], [false, 0]])(
-    'should open the group management only when the open unit could be left (%s)',
-    async (routingOk, opened) => {
-      mockRouter.navigate.mockResolvedValue(routingOk);
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<GroupManageComponent>>({
-        afterClosed: () => of(undefined)
-      }));
+  it('should lead to the unit groups of the workspace', () => {
+    component.manageGroups();
 
-      await component.manageGroups();
-
-      expect(mockDialog.open).toHaveBeenCalledTimes(opened);
-      expect(mockWorkspaceBackendService.getUnitGroups).toHaveBeenCalledTimes(opened);
-    });
+    expect(mockRouter.navigate.mock.calls).toEqual([[['groups'], { relativeTo: mockActivatedRoute }]]);
+  });
 });

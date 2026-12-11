@@ -127,6 +127,7 @@ describe('SelectUnitDirective', () => {
   });
 
   it('navigates back to the workspace when the list is empty', () => {
+    workspaceServiceMock.selectedUnit$.next(10);
     const selectedUnitSpy = jest.spyOn(workspaceServiceMock.selectedUnit$, 'next');
     backendServiceMock.getUnitList.mockReturnValueOnce(of([] as UnitInListDto[]));
 
@@ -134,6 +135,15 @@ describe('SelectUnitDirective', () => {
 
     expect(selectedUnitSpy).toHaveBeenCalledWith(0);
     expect(routerMock.navigate).toHaveBeenCalledWith(['/a/5']);
+  });
+
+  // a group added in a workspace without units reloads the list, and the page of the unit groups is not left
+  it('stays on a page of the workspace when the list is empty and no unit is open', () => {
+    backendServiceMock.getUnitList.mockReturnValueOnce(of([] as UnitInListDto[]));
+
+    directive.updateUnitList();
+
+    expect(routerMock.navigate).not.toHaveBeenCalled();
   });
 
   it('navigates to the unit and secondary outlet when available', async () => {

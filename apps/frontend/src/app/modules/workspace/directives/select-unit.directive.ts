@@ -41,7 +41,8 @@ export abstract class SelectUnitDirective {
         this.workspaceService.hasDroppedUnits = units
           .some(unit => unit.targetWorkspaceId === this.workspaceService.selectedWorkspaceId);
         if (unitToSelect) this.selectUnit(unitToSelect);
-        if (units.length === 0) {
+        // the unit open is gone; a page of the workspace's own, such as the unit groups, has none and stays
+        if (units.length === 0 && this.workspaceService.selectedUnit$.value) {
           this.workspaceService.selectedUnit$.next(0);
           this.router.navigate([`/a/${this.workspaceService.selectedWorkspaceId}`]);
         }

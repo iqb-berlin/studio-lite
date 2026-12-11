@@ -18,7 +18,6 @@ import {
 } from 'rxjs';
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceService } from '../../services/workspace.service';
-import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { ReviewsComponent } from '../reviews/reviews.component';
 import { ExportUnitComponent } from '../export-unit/export-unit.component';
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
@@ -70,7 +69,6 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     private editSettingsDialog: MatDialog,
     private appBackendService: AppBackendService,
     private messageDialog: MatDialog,
-    private groupDialog: MatDialog,
     private reviewsDialog: MatDialog
   ) {
     super();
@@ -372,14 +370,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     });
   }
 
-  async manageGroups() {
-    const routingOk = await this.selectUnit(0);
-    if (routingOk) {
-      this.groupDialog.open(GroupManageComponent, {
-        width: '1400px'
-      }).afterClosed().subscribe(() => {
-        this.updateUnitList();
-      });
-    }
+  manageGroups(): void {
+    this.router.navigate(['groups'], { relativeTo: this.route });
   }
 }

@@ -1,13 +1,16 @@
-import { primaryWorkspace, UnitData } from '../../../support/testData';
-import { goToWsMenu, selectUnit } from '../../../support/helpers';
+import { primaryWorkspace, standardUser, UnitData } from '../../../support/testData';
+import {
+  goToWsMenu, loginWithUser, openGroupManagement, selectUnit
+} from '../../../support/helpers';
 import { createTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
-const firstUnit: UnitData = { shortname: 'TABS1', name: 'Erste', group: '' };
-const secondUnit: UnitData = { shortname: 'TABS2', name: 'Zweite', group: '' };
+const firstUnit: UnitData = { shortname: 'TABS1', name: 'Erste', group: 'Gruppe T' };
+const secondUnit: UnitData = { shortname: 'TABS2', name: 'Zweite', group: 'Gruppe T' };
 
 /**
  * The tabs of the workspace beside its overview. The menu leads to them rather than opening dialogs, and a
- * report asked for from a unit starts with that unit chosen, as the dialog did.
+ * report asked for from a unit starts with that unit chosen, as the dialog did. Which tabs a user has follows
+ * the rights in the workspace, and a page with unsaved changes asks before it is left.
  */
 describe('Workspace tabs', () => {
   let base: TestBase;
@@ -39,5 +42,34 @@ describe('Workspace tabs', () => {
     cy.contains('[data-cy="coding-book"] mat-row', secondUnit.shortname)
       .find('mat-checkbox input')
       .should('be.checked');
+  });
+
+  it('asks before the units chosen for a group and not saved are left', () => {
+    cy.visitWs(primaryWorkspace);
+    openGroupManagement();
+    cy.contains('[data-cy="group-manage"] .group-row', firstUnit.group).click();
+    cy.get(`[data-cy="group-manage"] ${checkbox(firstUnit)}`).click({ force: true });
+
+    cy.get('[data-cy="workspace-overview-row"]').click();
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('mat-dialog-container').should('contain.text', json.workspace['reject-page-changes']);
+      cy.clickDialogButton(json.workspace.cancel);
+      cy.url().should('match', /\/groups$/);
+      cy.get(`[data-cy="group-manage"] ${checkbox(firstUnit)}`).should('not.be.checked');
+
+      cy.get('[data-cy="workspace-overview-row"]').click();
+      cy.clickDialogButton(json.workspace.reject);
+    });
+    cy.url().should('match', /\/overview$/);
+  });
+
+  // a developer: the unit groups are kept from "maintain" up, as in the menu
+  it('leads a user without the right to a tab, who calls it by its address, to the overview', () => {
+    loginWithUser(standardUser.username, standardUser.password);
+    cy.visit(`/#/a/${base.wsId}/groups`);
+
+    cy.url().should('match', new RegExp(`/a/${base.wsId}/overview$`));
+    cy.get('[data-cy="workspace-routes-overview"]').should('exist');
+    cy.get('[data-cy="workspace-routes-groups"]').should('not.exist');
   });
 });

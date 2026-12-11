@@ -312,18 +312,19 @@ export function returnSubmittedUnits(unitNames: string[]): void {
 }
 
 /**
- * Opens the group management dialog from the workspace menu
+ * Opens the unit groups of the workspace, a tab of its own, from the workspace menu
  * @example
- * openGroupManagementDialog();
+ * openGroupManagement();
  */
-export function openGroupManagementDialog(): void {
+export function openGroupManagement(): void {
   goToWsMenu();
   cy.get('[data-cy="workspace-edit-unit-manage-unit-groups"]').click();
+  cy.get('[data-cy="workspace-routes-groups"]').should('have.attr', 'aria-selected', 'true');
   cy.get('studio-lite-group-manage').should('exist');
 }
 
 /**
- * Adds a new group from the group management dialog
+ * Adds a new group on the unit groups tab
  * @param groupName - Name of the new group
  * @example
  * addGroupFromManagement('New Group');
@@ -337,7 +338,7 @@ export function addGroupFromManagement(groupName: string): void {
 }
 
 /**
- * Renames a group from the group management dialog
+ * Renames a group on the unit groups tab
  * @param oldGroupName - The name of the group to select and rename
  * @param newGroupName - The new name of the group
  * @example
@@ -353,7 +354,7 @@ export function renameGroupFromManagement(oldGroupName: string, newGroupName: st
 }
 
 /**
- * Deletes a group from the group management dialog
+ * Deletes a group on the unit groups tab
  * @param groupName - The name of the group to select and delete
  * @example
  * deleteGroupFromManagement('Group to Delete');
@@ -364,18 +365,6 @@ export function deleteGroupFromManagement(groupName: string): void {
   cy.translate(Cypress.expose('locale')).then(json => {
     cy.clickDialogButton(json.delete);
   });
-}
-
-/**
- * Closes the group management dialog
- * @example
- * closeGroupManagementDialog();
- */
-export function closeGroupManagementDialog(): void {
-  cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickDialogButton(json.close);
-  });
-  cy.get('studio-lite-group-manage').should('not.exist');
 }
 
 /**

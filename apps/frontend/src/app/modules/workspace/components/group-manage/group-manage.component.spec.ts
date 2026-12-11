@@ -2,7 +2,7 @@
 import {
   ComponentFixture, fakeAsync, flush, TestBed
 } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -27,6 +27,7 @@ import { RequestMessageComponent } from '../../../../components/request-message/
 
 class MockWorkspaceService {
   selectedWorkspaceId = 1;
+  notifyUnitGroupsChanged = jest.fn();
 }
 
 class MockAppService {
@@ -88,10 +89,6 @@ describe('GroupManageComponent', () => {
       ],
       providers: [
         provideHttpClient(),
-        {
-          provide: MAT_DIALOG_DATA,
-          useValue: {}
-        },
         {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
@@ -232,6 +229,8 @@ describe('GroupManageComponent', () => {
     expect(component.selectedGroup).toBe('A');
     expect(unitList.selectedUnitIds).toEqual([1, 2]);
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-saved', '', { duration: 1000 });
+    // the unit list beside the page shows the groups as saved
+    expect(jest.mocked(TestBed.inject(WorkspaceService).notifyUnitGroupsChanged).mock.calls).toEqual([[]]);
   });
 
   // #2384: a unit another session is editing keeps its group, and "saved" alone hid that
@@ -258,6 +257,7 @@ describe('GroupManageComponent', () => {
 
     expect(backendService.getUnitList).not.toHaveBeenCalled();
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-not-saved', 'error', { duration: 3000 });
+    expect(TestBed.inject(WorkspaceService).notifyUnitGroupsChanged).not.toHaveBeenCalled();
   });
 
   it('should reload the groups with none selected after deleting one', () => {
@@ -273,5 +273,44 @@ describe('GroupManageComponent', () => {
     expect(component.selectedGroup).toBe('');
     expect(unitList.selectedUnitIds).toEqual([]);
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-deleted', '', { duration: 1000 });
+  });
+
+  describe('before it is left', () => {
+    const asking = () => jest.spyOn(TestBed.inject(MatDialog), 'open')
+      .mockReturnValue(createMock<MatDialogRef<unknown>>({ afterClosed: () => of(true) }));
+
+    it('should let go without asking while nothing is changed', async () => {
+      const open = asking();
+
+      await expect(component.canLeave()).resolves.toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    // in the dialog, another group or a group added or renamed dropped them without a word
+    it.each<[string, (manage: GroupManageComponent) => Promise<void>]>([
+      ['choosing another group', manage => manage.chooseGroup('B')],
+      ['adding a group', manage => manage.addGroup('Neu')],
+      ['renaming the group', manage => manage.renameGroup('Neu')]
+    ])('should keep the units chosen and not saved when %s is not let through', async (_, act) => {
+      jest.spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue(createMock<MatDialogRef<unknown>>({ afterClosed: () => of(false) }));
+      component.selectedGroup = 'A';
+      component.changed = true;
+
+      await act(component);
+
+      expect(component.selectedGroup).toBe('A');
+      expect(component.changed).toBe(true);
+      expect(backendService.addUnitGroup).not.toHaveBeenCalled();
+      expect(backendService.renameUnitGroup).not.toHaveBeenCalled();
+    });
+
+    it('should ask whether to discard the units chosen and not saved', async () => {
+      const open = asking();
+      component.changed = true;
+
+      await expect(component.canLeave()).resolves.toBe(true);
+      expect(open.mock.calls[0][1]?.data).toMatchObject({ content: 'workspace.reject-page-changes' });
+    });
   });
 });

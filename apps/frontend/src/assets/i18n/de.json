@@ -900,6 +900,7 @@
       "comments": "Kommentare",
       "notes": "Begleitmaterial",
       "overview": "Übersicht",
+      "groups": "Aufgabengruppen",
       "users": "Nutzer:innen",
       "reports": "Berichte"
     },
@@ -982,6 +983,7 @@
     "units-selected": "Aufgaben ausgewählt",
     "reject-changes": "Verwerfen der Änderungen",
     "reject-review-continue": "Die Änderungen an der Aufgabenfolge werden verworfen.",
+    "reject-page-changes": "Die ungespeicherten Änderungen auf dieser Seite werden verworfen.",
     "reject": "Verwerfen",
     "select-review": "Bitte Aufgabenfolge wählen bzw. neu anlegen",
     "review-saved": "Aufgabenfolge gespeichert",

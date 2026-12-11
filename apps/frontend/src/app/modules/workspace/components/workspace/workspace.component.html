@@ -10,7 +10,7 @@
   <studio-lite-splitter-pane>
     <!-- one tab bar for the unit's tabs and the workspace's: its outlet stays, and what it shows is made once -->
     <studio-lite-unit-data-area
-      [navTabs]="unitOpen() ? (navTabs | filterHiddenTabs:workspaceService.hiddenRoutes()) : workspaceTabs"
+      [navTabs]="unitOpen() ? (navTabs | filterHiddenTabs:workspaceService.hiddenRoutes()) : workspaceTabs()"
       [unitTabs]="unitOpen()"
       [linkBase]="tabLinkBase()"
       [secondaryRoutingOutlet]="secondaryRoutingOutlet"
