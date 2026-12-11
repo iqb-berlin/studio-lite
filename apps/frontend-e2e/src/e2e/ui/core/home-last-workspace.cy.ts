@@ -9,23 +9,43 @@ describe('Start page after a workspace', () => {
     workspaces: Array.from({ length: 10 }, (_, w) => `Bereich ${g}.${w + 1}`)
   }));
   // the name as it is, every character that means something in a pattern escaped
+  const literally = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const linkTo = (workspace: string) => cy
-    .contains('a.issue-item', new RegExp(`^\\s*${workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`));
+    .contains('a.issue-item', new RegExp(`^\\s*${literally(workspace)}\\s*$`));
 
   // into the workspace from the start page and back over the logo, "Gehe zur Startseite", as a user goes
   const comeBackFrom = (workspace: string): void => {
     linkTo(workspace).click();
     cy.get('[data-cy="workspace-unit-selection-filter-units"]').should('be.visible');
-    cy.title().should('contain', workspace);
+    // the end of the title, exactly: "Bereich 1.1" is the start of "Bereich 1.10" as well
+    cy.title().should('match', new RegExp(`${literally(workspace)}$`));
     cy.get('.logo a').click();
   };
+
+  // in the visible part of the list and of the window
+  const expectInViewOfList = (workspace: string): void => {
+    linkTo(workspace)
+      .should(link => {
+        // measured on every retry: the page may still be laying itself out
+        const list = link[0].closest('.area-container')!.getBoundingClientRect();
+        const box = link[0].getBoundingClientRect();
+        expect(box.top, 'top of the link').to.be.at.least(list.top);
+        expect(box.bottom, 'bottom of the link').to.be.at.most(
+          Math.min(list.bottom, link[0].ownerDocument.defaultView?.innerHeight ?? list.bottom)
+        );
+      });
+  };
+
+  let token = '';
+  // the settings outlast the reset between specs: what this one changes, it puts back
+  let config: object | null = null;
 
   before(() => {
     const username = Cypress.expose('username');
     const password = Cypress.expose('password');
     cy.addFirstUserAPI(username, password).then(init => {
       expect(init.status, 'first user').to.equal(201);
-      const token: string = init.body.accessToken;
+      token = init.body.accessToken;
       cy.getUserIdAPI(token).then(authData => {
         const userId = String(authData.body.userId);
         groups.forEach(group => {
@@ -45,19 +65,15 @@ describe('Start page after a workspace', () => {
     login(username, password);
   });
 
+  after(() => {
+    if (!config) return;
+    cy.patchSettingConfigAPI(config, token).its('status').should('equal', 200);
+  });
+
   it('scrolls to the workspace left', () => {
     comeBackFrom('Bereich 3.10');
 
-    linkTo('Bereich 3.10')
-      .should(link => {
-        // measured on every retry: the page may still be laying itself out
-        const list = link[0].closest('.area-container')!.getBoundingClientRect();
-        const box = link[0].getBoundingClientRect();
-        expect(box.top, 'top of the link').to.be.at.least(list.top);
-        expect(box.bottom, 'bottom of the link').to.be.at.most(
-          Math.min(list.bottom, link[0].ownerDocument.defaultView?.innerHeight ?? list.bottom)
-        );
-      });
+    expectInViewOfList('Bereich 3.10');
   });
 
   // in the first screen, though far enough down that centring it would move the list
@@ -72,5 +88,46 @@ describe('Start page after a workspace', () => {
     });
     cy.get('studio-lite-user-workspaces-area .area-container').its('0.scrollTop').should('equal', 0);
     cy.get('.home-body').its('0.scrollTop').should('equal', 0);
+  });
+
+  // the warning stands above the list, not in it: scrolled to a workspace far down, it stays in view
+  it('keeps the global warning in view when the list is scrolled to the workspace left', () => {
+    cy.getSettingConfigAPI(token).then(answer => {
+      expect(answer.status, 'settings').to.equal(200);
+      config = answer.body;
+    });
+    cy.then(() => cy.patchSettingConfigAPI({
+      ...config,
+      globalWarningText: { de: 'Achtung' },
+      // until tomorrow
+      globalWarningExpiredDay: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      globalWarningExpiredHour: '0'
+    }, token).its('status').should('equal', 200));
+    // once to the start page, which reads the settings: a warning that only arrives after the scroll
+    // pushes the list down once (#2468), and that is not what this case is about
+    comeBackFrom('Bereich 1.1');
+    cy.contains('studio-lite-user-workspaces-area .warning', 'Achtung').should('be.visible');
+
+    comeBackFrom('Bereich 3.10');
+
+    cy.contains('studio-lite-user-workspaces-area .warning', 'Achtung').should('be.visible');
+    expectInViewOfList('Bereich 3.10');
+  });
+
+  // a warning longer than the window is high takes no more than half the box: the list keeps the rest
+  it('keeps the list usable beside a long warning in a short window', () => {
+    cy.viewport(1600, 600);
+    cy.then(() => cy.patchSettingConfigAPI({
+      ...config,
+      globalWarningText: { de: `Achtung: ${'Wartungsarbeiten am Studio. '.repeat(80)}` },
+      globalWarningExpiredDay: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      globalWarningExpiredHour: '0'
+    }, token).its('status').should('equal', 200));
+    comeBackFrom('Bereich 1.1');
+    cy.contains('studio-lite-user-workspaces-area .warning', 'Wartungsarbeiten').should('exist');
+
+    comeBackFrom('Bereich 3.10');
+
+    expectInViewOfList('Bereich 3.10');
   });
 });

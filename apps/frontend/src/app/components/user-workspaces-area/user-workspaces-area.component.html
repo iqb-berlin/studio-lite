@@ -1,14 +1,16 @@
-
 <studio-lite-area-title
   [title]="'home.select-workspace' | translate">
 </studio-lite-area-title>
-<div class="area-container">
+<div class="area-body">
   @if (warning) {
     <studio-lite-warning
+      class="area-warning"
       [warnMessage]="warning">
     </studio-lite-warning>
   }
-  <studio-lite-user-workspaces-groups
-    [workspaceGroups]="workspaceGroups">
-  </studio-lite-user-workspaces-groups>
+  <div class="area-container">
+    <studio-lite-user-workspaces-groups
+      [workspaceGroups]="workspaceGroups">
+    </studio-lite-user-workspaces-groups>
+  </div>
 </div>

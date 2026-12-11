@@ -1,5 +1,23 @@
-.area-container {
+// The warning stays above the list, in view however far the list is scrolled to the workspace a user
+// comes back from. Together they take the height the list alone had.
+.area-body {
+  display: flex;
+  flex-direction: column;
   max-height: calc(100vh - 270px);
+}
+
+.area-warning {
+  display: block;
+  flex: none;
+  // a long warning on a short screen scrolls on its own and leaves the list at least half
+  max-height: calc((100vh - 270px) / 2);
+  overflow-y: auto;
+  padding: 0 5px;
+}
+
+.area-container {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   padding: 0 5px 10px 5px;
 }
