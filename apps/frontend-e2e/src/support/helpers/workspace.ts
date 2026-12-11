@@ -9,13 +9,14 @@ import { clickIndexTabWorkspace, goToWsMenu } from './navigation';
 import { waitForSuccess } from './common';
 
 /**
- * Selects a unit by name
+ * Selects a unit by name, in the unit list: the band below the header names the unit opened by its key, and may
+ * still name the one before while the next opens (#2467)
  * @param unitName - Unit name to select
  * @example
  * selectUnit('Unit 1');
  */
 export function selectUnit(unitName: string): void {
-  cy.contains(unitName).should('exist').click({ force: true });
+  cy.contains('.unit-row', unitName).should('exist').click({ force: true });
 }
 
 /**

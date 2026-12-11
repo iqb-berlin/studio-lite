@@ -47,6 +47,7 @@ describe('UnitLockService', () => {
   let selectedUnit$: BehaviorSubject<number>;
   let userAccessLevel: WritableSignal<AccessLevel>;
   let units: WritableSignal<object>;
+  let groupAdmin$: BehaviorSubject<boolean>;
   let tabLocks: FakeTabLocks;
 
   beforeEach(() => {
@@ -56,8 +57,9 @@ describe('UnitLockService', () => {
     selectedUnit$ = new BehaviorSubject(7);
     userAccessLevel = signal(AccessLevel.Maintainer);
     units = signal({});
+    groupAdmin$ = new BehaviorSubject(false);
     const workspaceService = {
-      selectedWorkspaceId: 4, selectedUnit$, userAccessLevel, units
+      selectedWorkspaceId: 4, selectedUnit$, userAccessLevel, units, isWorkspaceGroupAdmin$: groupAdmin$
     };
     TestBed.configureTestingModule({
       providers: [
@@ -620,15 +622,17 @@ describe('UnitLockService', () => {
         expect(service.readOnlyReason()).toBe(reason);
       })());
 
+    // in place of the band that says the unit is only read (#2467)
     it('should name the open unit and why it is only read in the band, when a change made in it is not saved',
       fakeAsync(() => {
+        const notice = TestBed.inject(UnitLockNoticeService);
         open(7, []);
         units.set({ '': [{ id: 6, key: 'M6' }], 'Block 1': [{ id: 7, key: 'M7' }] });
+        expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'read-only' });
 
         service.showReadOnlyChange();
 
-        expect(TestBed.inject(UnitLockNoticeService).notice())
-          .toEqual({ unitId: 7, unitKey: 'M7', readOnly: 'read-only' });
+        expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', readOnly: 'read-only' });
       }));
 
     // after a loss, the editor started anew for reading takes input still: the band of the loss stays (#2417)
@@ -648,5 +652,123 @@ describe('UnitLockService', () => {
 
         expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7' });
       }));
+  });
+
+  // On every page of a unit only read to someone who may edit it, the band below the header says so: the pages the
+  // studio builds take no input then, and neither does a module that keeps to its reading mode (#2467)
+  describe('what the band says of the unit opened', () => {
+    let notice: UnitLockNoticeService;
+
+    beforeEach(() => {
+      notice = TestBed.inject(UnitLockNoticeService);
+      units.set({ '': [{ id: 7, key: 'M7' }, { id: 8, key: 'M8' }] });
+    });
+
+    it.each<[string, AccessLevel, boolean, UnitLockDto[], object | null]>([
+      ['no one edits it', AccessLevel.Developer, false, [], { opened: 'read-only' }],
+      ['another session edits it', AccessLevel.Developer, false, [lock(7, false)],
+        { opened: 'held', lock: lock(7, false) }],
+      ['this tab edits it', AccessLevel.Developer, false, [lock(7, true)], null],
+      ['only read is allowed', AccessLevel.Commenter, false, [lock(7, false)], null],
+      // the notes are a group admin's to change, until another session holds the unit
+      ['a group admin without write access may change the notes', AccessLevel.Commenter, true, [], null],
+      ['another session keeps a group admin without write access from the notes', AccessLevel.Commenter, true,
+        [lock(7, false)], { opened: 'held', lock: lock(7, false) }]
+    ])('should say, when %s, what it says', (_, level, isGroupAdmin, locks, said) => fakeAsync(() => {
+      userAccessLevel.set(level);
+      groupAdmin$.next(isGroupAdmin);
+
+      open(7, locks);
+
+      expect(notice.notice()).toEqual(said && { unitId: 7, unitKey: 'M7', ...said });
+    })());
+
+    it('should say that another tab of the browser edits the unit', fakeAsync(() => {
+      tabLocks.otherTabs.add(7);
+
+      open(7, [lock(7, true)]);
+
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'other-tab' });
+    }));
+
+    // after a reload, this tab may edit the unit: until its locks are known, it is not known that it is only read
+    it('should say nothing of the first unit opened until its locks have come', fakeAsync(() => {
+      const locks = new Subject<UnitLockDto[]>();
+      backend.getUnitLocks.mockReturnValue(locks);
+
+      service.openUnit(7).subscribe();
+      flushMicrotasks();
+      expect(notice.notice()).toBeNull();
+
+      locks.next([]);
+      flushMicrotasks();
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'read-only' });
+    }));
+
+    // the band does not go and come back while the next unit is opened, which would move the page twice
+    it('should say what it said of the unit before while the next one is being opened', fakeAsync(() => {
+      open(7, [lock(8, false)]);
+      // as the shell reads it
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'read-only' });
+      const locks = new Subject<UnitLockDto[]>();
+      backend.getUnitLocks.mockReturnValue(locks);
+
+      service.openUnit(8).subscribe(() => selectedUnit$.next(8));
+      flushMicrotasks();
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'read-only' });
+
+      locks.next([lock(8, false)]);
+      flushMicrotasks();
+      expect(notice.notice()).toEqual({
+        unitId: 8, unitKey: 'M8', opened: 'held', lock: lock(8, false)
+      });
+    }));
+
+    // a unit another tab edits is not known as such while the next unit's locks are asked for
+    it('should say what it said of a unit another tab edits while the next one is being opened', fakeAsync(() => {
+      tabLocks.otherTabs.add(7);
+      open(7, [lock(7, true)]);
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'other-tab' });
+      const locks = new Subject<UnitLockDto[]>();
+      backend.getUnitLocks.mockReturnValue(locks);
+
+      service.openUnit(8).subscribe(() => selectedUnit$.next(8));
+      flushMicrotasks();
+
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'other-tab' });
+    }));
+
+    // the unit list may come after the locks when the workspace is entered
+    it('should say nothing of the unit opened until the unit list names it', fakeAsync(() => {
+      units.set({});
+      open(7, []);
+      expect(notice.notice()).toBeNull();
+
+      units.set({ '': [{ id: 7, key: 'M7' }] });
+
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'read-only' });
+    }));
+
+    it('should say nothing once the workspace is left', fakeAsync(() => {
+      open(7, []);
+      // as the shell reads it
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', opened: 'read-only' });
+
+      service.leaveWorkspace();
+
+      expect(notice.notice()).toBeNull();
+    }));
+
+    // the band of a change stays in all of the studio, but no unit is open to edit there
+    it('should offer no editing once the workspace is left', fakeAsync(() => {
+      open(7, []);
+      service.showReadOnlyChange();
+      expect(notice.editOffered()).toBe(true);
+
+      service.leaveWorkspace();
+
+      expect(notice.notice()).toEqual({ unitId: 7, unitKey: 'M7', readOnly: 'read-only' });
+      expect(notice.editOffered()).toBe(false);
+    }));
   });
 });

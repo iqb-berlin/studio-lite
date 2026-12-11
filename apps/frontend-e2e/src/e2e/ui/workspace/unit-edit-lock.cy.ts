@@ -12,7 +12,8 @@ import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 // refuses a change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
 // for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
 // Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408). A tab that
-// learns from asking that its unit was taken from it says so in a band below the header (#2417).
+// learns from asking that its unit was taken from it says so in a band below the header (#2417), as does every page
+// of a unit opened only to read by someone who may edit it (#2467).
 // The API itself -- who may take a lock, 423, release -- is checked in e2e/api/api-unit-lock.
 describe('Editing a unit', () => {
   // one unit each for the tests that leave it held by another session, or changed
@@ -101,6 +102,26 @@ describe('Editing a unit', () => {
     description().should('be.disabled').and('have.value', 'geändert');
     cy.get('[data-cy="workspace-unit-edit-button"]').should('exist');
     locksOfTheWorkspace().its('body').should('deep.equal', []);
+  });
+
+  // Every page of a unit opened only to read says so in the band below the header, which offers "Bearbeiten" as the
+  // bar does (#2467). Whoever has edited the unit knows: the band says no more of it, until another unit is opened.
+  it('says in a band below the header that the unit is opened only to read, and starts editing from there', () => {
+    openUnit();
+    cy.get('[data-cy="unit-lock-notice"]').should('contain.text',
+      'Die Aufgabe „EDIT1“ ist nur zum Lesen geöffnet. Zum Bearbeiten klicken Sie auf „Bearbeiten“.');
+    cy.intercept('POST', `/api/workspaces/${wsId}/units/${unitId}/lock`).as('lockUnit');
+
+    cy.get('[data-cy="unit-lock-notice-edit"]').click();
+
+    cy.wait('@lockUnit').its('response.statusCode').should('equal', 201);
+    description().should('be.enabled');
+    cy.get('[data-cy="unit-lock-notice"]').should('not.exist');
+    cy.intercept('DELETE', `/api/workspaces/${wsId}/units/${unitId}/lock`).as('unlock');
+    cy.get('[data-cy="workspace-unit-end-edit-button"]').click();
+    cy.wait('@unlock').its('response.statusCode').should('equal', 200);
+    description().should('be.disabled');
+    cy.get('[data-cy="unit-lock-notice"]').should('not.exist');
   });
 
   // No one else can edit a unit just created (#2459). Created from an open unit, the workspace is built anew on the
@@ -204,6 +225,8 @@ describe('Editing a unit', () => {
       openUnit();
 
       cy.get('[data-cy="units-area-no-access-level"]').should('contain.text', 'In anderem Tab');
+      cy.get('[data-cy="unit-lock-notice"]').should('contain.text', 'wird in einem anderen Tab bearbeitet')
+        .find('[data-cy="unit-lock-notice-edit"]').should('not.exist');
       description().should('be.disabled');
       cy.get('[data-cy="workspace-unit-edit-button"]').click();
       cy.get('[data-cy="unit-lock-dialog-text"]').first()
@@ -233,6 +256,9 @@ describe('Editing a unit', () => {
   it('names the session that edits the unit, and stays readable', () => {
     lockForAnotherSession(unitId);
     openUnit();
+    cy.get('[data-cy="unit-lock-notice"]')
+      .should('contain.text', `ist nur zum Lesen geöffnet: ${standardUser.username} bearbeitet sie seit`)
+      .find('[data-cy="unit-lock-notice-edit"]').should('not.exist');
 
     cy.get('[data-cy="workspace-unit-edit-button"]').click();
 

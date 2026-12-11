@@ -65,7 +65,8 @@ describe('Editor API 5.0 in the editor tab', () => {
 
   // An editor that lets the user work on a unit only read lost the work unseen: the studio takes no change of it,
   // and the editor is started anew once "Bearbeiten" is clicked (#2443). The click on the editor's button is the
-  // input, and the definition it reports the change.
+  // input, and the definition it reports the change. Before it, the band says only that the unit is opened for
+  // reading, as it does on every page of the unit (#2467).
   it('says in a band below the header that a change made in a unit only read is not saved', () => {
     cy.visitWs(primaryWorkspace);
     selectUnit(unit.shortname);
@@ -73,7 +74,9 @@ describe('Editor API 5.0 in the editor tab', () => {
     cy.getIFrameBody(editorFrame).within(() => {
       cy.get('#role', { timeout: 30000 }).should('have.text', 'COMMENTER');
     });
-    cy.get('[data-cy="unit-lock-notice"]').should('not.exist');
+    cy.get('[data-cy="unit-lock-notice"]')
+      .should('contain.text', 'Die Aufgabe „EDITOR_API“ ist nur zum Lesen geöffnet.')
+      .and('not.contain.text', 'Änderungen werden nicht gespeichert');
 
     cy.getIFrameBody(editorFrame).within(() => {
       cy.get('#report-dependencies').click();

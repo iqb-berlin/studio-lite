@@ -1750,8 +1750,13 @@
     "lost-notice": "Die Bearbeitung von „{{unitKey}}“ wurde entzogen. Ungespeicherte Änderungen konnten nicht mehr gespeichert werden.",
     "lost-notice-close": "Hinweis schließen",
     "read-only-change": "Die Aufgabe „{{unitKey}}“ ist nur zum Lesen geöffnet. Änderungen werden nicht gespeichert. Zum Bearbeiten klicken Sie auf „Bearbeiten“.",
+    "read-only-change-left": "Änderungen an „{{unitKey}}“ wurden nicht gespeichert: Die Aufgabe war nur zum Lesen geöffnet.",
     "other-tab-change": "Die Aufgabe „{{unitKey}}“ wird in einem anderen Tab bearbeitet. Änderungen hier werden nicht gespeichert.",
     "no-access-level-change": "Die Aufgabe „{{unitKey}}“ ist schreibgeschützt. Änderungen werden nicht gespeichert.",
+    "held-change": "Die Aufgabe „{{unitKey}}“ ist nur zum Lesen geöffnet: {{name}} bearbeitet sie seit {{since}}. Änderungen hier werden nicht gespeichert.",
+    "read-only-open": "Die Aufgabe „{{unitKey}}“ ist nur zum Lesen geöffnet. Zum Bearbeiten klicken Sie auf „Bearbeiten“.",
+    "other-tab-open": "Die Aufgabe „{{unitKey}}“ wird in einem anderen Tab bearbeitet und ist hier nur zum Lesen geöffnet.",
+    "held-open": "Die Aufgabe „{{unitKey}}“ ist nur zum Lesen geöffnet: {{name}} bearbeitet sie seit {{since}}.",
     "ok": "OK"
   }
 }
