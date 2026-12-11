@@ -149,11 +149,10 @@ describe('Workspace Group Administration', () => {
 
   it('enables workspace editing for group admins', () => {
     cy.visitWs(primaryWorkspace);
-    // a unit opens for reading, also for whoever may change it (#87): the hint says so, not that the
+    // the workspace opens on its overview, where no unit is open to be only read; nor does it say that the
     // user may not write
-    cy.translate(Cypress.expose('locale')).then(json => {
-      cy.get('[data-cy="units-area-no-access-level"]').should('have.text', json['unit-lock']['read-only']);
-    });
+    cy.get('[data-cy="workspace-overview-card"]').should('be.visible');
+    cy.get('[data-cy="units-area-no-access-level"]').should('not.exist');
     cy.get('studio-lite-add-unit-button>button')
       .should('not.have.attr', 'disabled');
   });

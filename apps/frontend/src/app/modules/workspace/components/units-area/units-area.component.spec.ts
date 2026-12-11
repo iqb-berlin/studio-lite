@@ -264,6 +264,7 @@ describe('UnitsAreaComponent', () => {
 
     beforeEach(() => {
       workspaceServiceMock.selectedUnit$.next(5);
+      fixture.componentInstance.unitOpen = true;
     });
 
     it.each([
@@ -288,11 +289,22 @@ describe('UnitsAreaComponent', () => {
       expect(fixture.componentInstance.readOnlyHint().tooltip).toBe('unit-lock.other-tab-hint');
     });
 
-    it('should offer no editing while no unit is open', () => {
+    // beside the overview, "Nur lesen" named a unit that is not open
+    it('should offer no editing and say nothing of reading while no unit is open', () => {
       userAccessLevel.set(AccessLevel.Developer);
       workspaceServiceMock.selectedUnit$.next(0);
+      fixture.componentInstance.unitOpen = false;
 
-      expect(bar().editMode).toBe(false);
+      expect(bar()).toEqual({ hint: undefined, save: false, editMode: false });
+    });
+
+    it('should say that the user may not write while no unit is open', () => {
+      userAccessLevel.set(AccessLevel.Commenter);
+      unitLockMock.readOnlyReason.set('no-access-level');
+      workspaceServiceMock.selectedUnit$.next(0);
+      fixture.componentInstance.unitOpen = false;
+
+      expect(bar().hint).toBe('access-rights.no-access-level');
     });
 
     it('should offer editing only once the locks of the unit are known', () => {

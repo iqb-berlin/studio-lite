@@ -8,12 +8,16 @@
         <studio-lite-unit-edit-mode></studio-lite-unit-edit-mode>
       }
     } @else {
-      <div class="no-access-level-hint fx-row-start-center fx-gap-10"
-           [matTooltip]="readOnlyHint().tooltip | translate">
-        <mat-icon data-cy="units-area-no-access-level-icon">lock</mat-icon>
-        <span class="no-access-level-text"
-              data-cy="units-area-no-access-level">{{ readOnlyHint().label | translate }}</span>
-      </div>
+      <!-- "Nur lesen" and "In anderem Tab" speak of the open unit, which the workspace's own tabs do not have;
+           that the user may not write holds for the whole workspace -->
+      @if (unitOpen || unitLock.readOnlyReason() === 'no-access-level') {
+        <div class="no-access-level-hint fx-row-start-center fx-gap-10"
+             [matTooltip]="readOnlyHint().tooltip | translate">
+          <mat-icon data-cy="units-area-no-access-level-icon">lock</mat-icon>
+          <span class="no-access-level-text"
+                data-cy="units-area-no-access-level">{{ readOnlyHint().label | translate }}</span>
+        </div>
+      }
       <!-- offered once the locks of the unit opened are known: until then, the bar is that of the unit left -->
       @if (workspaceService.userAccessLevel() >= AccessLevel.Developer && (workspaceService.selectedUnit$ | async) &&
         unitLock.locksLoaded()) {
