@@ -344,6 +344,8 @@ export class UnitPreviewComponent extends PreviewDirective {
         responses ?? [],
         codingScheme.variableCodings
       );
+      const version = CodingScheme.checkVersion(codingScheme);
+      const newerFormat = version === 'MINOR_GREATER' || version === 'MAJOR_GREATER';
       const results = this.errorDialog.open(ShowCodingResultsComponent, {
         data: {
           responses: newResponses,
@@ -351,21 +353,22 @@ export class UnitPreviewComponent extends PreviewDirective {
           variableCodings: codingScheme.variableCodings
         },
         height: '80%',
-        width: '60%'
+        width: '60%',
+        // Room below for the hint, two lines high: centred, the results leave it a tenth of the window, and in
+        // windows lower than about 760 px it covered their lower edge and their close button.
+        ...(newerFormat && { position: { top: '5vh' } })
       });
-      this.showSchemeFormatHint(codingScheme, results);
+      if (newerFormat) this.showSchemeFormatHint(codingScheme, results);
     }
   }
 
   /**
-   * A hint beside the coding results when the scheme is written in a newer format than the one the studio
+   * A hint below the coding results when the scheme is written in a newer format than the one the studio
    * codes with: the schemer of a workspace may be newer than the studio, and the result may then differ from
    * that of a studio that knows the format (#2461). Opened after the results, so that it stands above their
    * backdrop, and closed with them.
    */
   private showSchemeFormatHint(codingScheme: CodingSchemeData, results: MatDialogRef<unknown>): void {
-    const version = CodingScheme.checkVersion(codingScheme);
-    if (version !== 'MINOR_GREATER' && version !== 'MAJOR_GREATER') return;
     const hint = this.snackBar.open(
       this.translateService.instant(
         'workspace.coding-scheme-format-newer',

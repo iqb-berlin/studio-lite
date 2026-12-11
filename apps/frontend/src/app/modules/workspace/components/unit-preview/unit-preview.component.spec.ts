@@ -893,6 +893,7 @@ describe('UnitPreviewComponent', () => {
       ));
       await component.checkCodingChanged();
     };
+    const resultsPosition = () => (dialogStub.open as jest.Mock).mock.calls[0][1].position;
 
     beforeEach(() => {
       resultsClosed = new Subject<void>();
@@ -913,6 +914,8 @@ describe('UnitPreviewComponent', () => {
       expect(snackBarStub.open).toHaveBeenCalledWith('workspace.coding-scheme-format-newer', 'close');
       expect((snackBarStub.open as jest.Mock).mock.invocationCallOrder[0])
         .toBeGreaterThan((dialogStub.open as jest.Mock).mock.invocationCallOrder[0]);
+      // room below the results for the hint
+      expect(resultsPosition()).toEqual({ top: '5vh' });
       expect(hint.dismiss).not.toHaveBeenCalled();
 
       // as MatDialogRef.afterClosed does: once, then done
@@ -938,6 +941,7 @@ describe('UnitPreviewComponent', () => {
       await checkCodingInFormat(format);
 
       expect(dialogStub.open).toHaveBeenCalledWith(ShowCodingResultsComponent, expect.anything());
+      expect(resultsPosition()).toBeUndefined();
       expect(snackBarStub.open).not.toHaveBeenCalled();
     });
   });

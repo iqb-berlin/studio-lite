@@ -607,9 +607,11 @@ describe('Unit Preview (Vorschau)', () => {
     cy.get('[data-cy="workspace-unit-save-button"]').should('be.disabled');
   });
 
-  // #2461: a scheme in a newer format than the studio codes with is still coded, with a hint beside the result.
+  // #2461: a scheme in a newer format than the studio codes with is still coded, with a hint below the result.
   // Last in the file: it leaves DEF_ALL1 with a scheme in a format of the future.
   it('points out a coding scheme in a newer format than the studio knows', () => {
+    // a laptop's window: centred, the results left the hint too little room below them
+    cy.viewport(1366, 650);
     workspaceOfPage().then(({ wsId, token }) => {
       cy.getUnitsByWsAPI(wsId, token).then(units => {
         const unitId = (units.body as { id: number; key: string }[])
@@ -638,6 +640,21 @@ describe('Unit Preview (Vorschau)', () => {
         .replace('{{format}}', '99.0')
         .split('{{supported}}')[0];
       cy.contains('mat-snack-bar-container', hint).should('be.visible');
+    });
+    // measured once both have come in; an animation Material cancels at its end is over all the same
+    cy.get('.cdk-overlay-container')
+      .then($overlays => Promise.all($overlays[0].getAnimations({ subtree: true })
+        .map(animation => animation.finished.catch(() => undefined))));
+    cy.get('mat-dialog-container').then($results => {
+      cy.get('mat-snack-bar-container').then($hint => {
+        expect($hint[0].getBoundingClientRect().top, 'top of the hint')
+          .to.be.at.least($results[0].getBoundingClientRect().bottom);
+        // above the backdrop of the results: what lies at the centre of its button is the button
+        const button = $hint.find('button')[0];
+        const box = button.getBoundingClientRect();
+        const atCentre = button.ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        expect(button.contains(atCentre), 'hint on top').to.equal(true);
+      });
     });
     cy.contains('mat-dialog-actions button', 'Schließen').click();
     cy.get('mat-dialog-container').should('not.exist');
