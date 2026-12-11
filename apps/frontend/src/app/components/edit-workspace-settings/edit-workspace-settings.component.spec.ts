@@ -33,6 +33,7 @@ class MockSelectModuleComponent {
   @Input() modules: { [key: string]: VeronaModuleClass } = {};
   @Input() hidden: boolean = false;
   @Input() stableOnly: boolean = false;
+  @Input() shortList: boolean = false;
   @Input() value: string = '';
   @Input() moduleType: string = '';
 }
@@ -301,6 +302,33 @@ describe('EditWorkspaceSettingsComponent', () => {
 
     expect(component.dialogData.stableModulesOnly).toBe(false);
     expect(stableOnly()).toEqual([false, false, false]);
+  });
+
+  // The default modules were chosen from every installed version of every module (#2289)
+  it('offers the default modules as short lists', () => {
+    createDialog();
+
+    expect(fixture.debugElement
+      .queryAll(By.directive(MockSelectModuleComponent))
+      .map(list => (list.componentInstance as MockSelectModuleComponent).shortList)).toEqual([true, true, true]);
+  });
+
+  // A short list keeps the version it is given: given the one chosen, it dropped the saved default (#2289)
+  it('gives the lists the saved defaults, while it saves the modules chosen', () => {
+    const values = () => fixture.debugElement
+      .queryAll(By.directive(MockSelectModuleComponent))
+      .map(list => (list.componentInstance as MockSelectModuleComponent).value);
+    createDialog();
+
+    component.selectModule('editor', 'editor2');
+    component.selectModule('player', 'player2');
+    component.selectModule('schemer', 'schemer2');
+    fixture.detectChanges();
+
+    expect(values()).toEqual(['editor1', 'player1', 'schemer1']);
+    expect(component.dialogData).toEqual(expect.objectContaining({
+      defaultEditor: 'editor2', defaultPlayer: 'player2', defaultSchemer: 'schemer2'
+    }));
   });
 
   // opened from the group administration, nothing may have loaded the modules yet (#2324)

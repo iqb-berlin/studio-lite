@@ -8,6 +8,8 @@
       <div class="half-column">
         <h4>{{'workspace-settings.modules' | translate }}</h4>
         <!-- once a load has finished: before, each would say that no module is installed (#2324) -->
+        <!-- the newest versions first and all on request, as in the unit properties; the saved default stays
+             offered beside a new choice, as the version of a unit does there (#2289) -->
         @if (moduleService.listVersion() > 0) {
           <div class="fx-row-space-between-start fx-gap-10">
             <mat-label>
@@ -16,8 +18,9 @@
             <studio-lite-select-module class="fx-flex-row-60"
                                        moduleType="editor"
                                        [modules]="this.moduleService.editors"
-                                       [value]="dialogData.defaultEditor"
+                                       [value]="data.settings.defaultEditor"
                                        [stableOnly]="dialogData.stableModulesOnly || false"
+                                       [shortList]="true"
                                        (selectionChanged)="selectModule('editor', $event)"
                                        data-cy="edit-workspace-settings-editor">
             </studio-lite-select-module>
@@ -29,8 +32,9 @@
             <studio-lite-select-module class="fx-flex-row-60"
                                        moduleType="player"
                                        [modules]="this.moduleService.players"
-                                       [value]="dialogData.defaultPlayer"
+                                       [value]="data.settings.defaultPlayer"
                                        [stableOnly]="dialogData.stableModulesOnly || false"
+                                       [shortList]="true"
                                        (selectionChanged)="selectModule('player', $event)"
                                        data-cy="edit-workspace-settings-player">
             </studio-lite-select-module>
@@ -42,8 +46,9 @@
             <studio-lite-select-module class="fx-flex-row-60"
                                        moduleType="schemer"
                                        [modules]="this.moduleService.schemers"
-                                       [value]="dialogData.defaultSchemer"
+                                       [value]="data.settings.defaultSchemer"
                                        [stableOnly]="dialogData.stableModulesOnly || false"
+                                       [shortList]="true"
                                        (selectionChanged)="selectModule('schemer', $event)"
                                        data-cy="edit-workspace-settings-schemer">
             </studio-lite-select-module>
