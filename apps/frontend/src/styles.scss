@@ -371,6 +371,14 @@ iframe.unitHost {
   box-sizing: border-box;
 }
 
+// A page of the workspace, under its tab bar: it fills the tab on a white ground.
+.workspace-page {
+  height: 100%;
+  padding: 10px 20px;
+  box-sizing: border-box;
+  background-color: white;
+}
+
 .fx-flex-row-10 {
   box-sizing: border-box;
   flex: 1 1 100%;

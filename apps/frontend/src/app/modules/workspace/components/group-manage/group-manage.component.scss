@@ -39,15 +39,10 @@
   padding: 2px
 }
 
-// The page fills the tab: the groups on one side, the units of the one chosen on the other, each scrolling
-// in its own height.
+// the groups on one side, the units of the one chosen on the other, each scrolling in its own height
 .group-page {
-  height: 100%;
   display: flex;
   gap: 5px;
-  padding: 10px;
-  box-sizing: border-box;
-  background-color: white;
 }
 
 .units-wrapper {
