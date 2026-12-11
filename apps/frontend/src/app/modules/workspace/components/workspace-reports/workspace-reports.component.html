@@ -1,0 +1,19 @@
+<div class="reports">
+  <nav mat-tab-nav-bar class="report-tabs" mat-stretch-tabs="false" [tabPanel]="reportPanel">
+    @for (report of reports; track report.path) {
+      <!-- a unit chosen beforehand stays chosen from one report to the next -->
+      <a mat-tab-link
+         [routerLink]="report.path"
+         queryParamsHandling="preserve"
+         routerLinkActive
+         #rla="routerLinkActive"
+         [active]="rla.isActive"
+         [attr.data-cy]="'workspace-reports-' + report.path">
+        {{ report.label | translate }}
+      </a>
+    }
+  </nav>
+  <mat-tab-nav-panel #reportPanel class="report-panel">
+    <router-outlet></router-outlet>
+  </mat-tab-nav-panel>
+</div>

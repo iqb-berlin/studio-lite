@@ -51,8 +51,8 @@ describe('The coding report of units with unusual or broken schemes', () => {
 
   it('gives a unit whose scheme cannot be evaluated one row and reports the others', () => {
     openCodingReport();
-    cy.contains('mat-dialog-container tr', 'BROKEN1')
+    cy.contains('[data-cy="coding-report"] tr', 'BROKEN1')
       .should('contain.text', 'Kodierschema kann nicht ausgewertet werden');
-    cy.contains('mat-dialog-container tr', 'auto_1').should('exist');
+    cy.contains('[data-cy="coding-report"] tr', 'auto_1').should('exist');
   });
 });

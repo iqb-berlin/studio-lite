@@ -7,7 +7,6 @@ import {
   MatTab, MatTabChangeEvent, MatTabGroup, MatTabsModule
 } from '@angular/material/tabs';
 import { MatSort, MatSortModule } from '@angular/material/sort';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MDProfileGroup } from '@iqbspecs/metadata-profile';
@@ -56,7 +55,6 @@ describe('TableViewComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [
-        MatDialogModule,
         MatTableModule,
         MatTabsModule,
         MatSortModule,
@@ -69,21 +67,20 @@ describe('TableViewComponent', () => {
         { provide: WorkspaceService, useValue: mockWorkspaceService },
         { provide: I18nService, useValue: mockI18nService },
         { provide: LanguageService, useValue: mockLanguageService },
-        {
-          provide: MAT_DIALOG_DATA,
-          useValue: { units: [], warning: '' }
-        },
         TranslateService
       ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(TableViewComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('report', { units: [], warning: '' });
     fixture.detectChanges();
   });
 
   it('should initialize data source on ngOnInit', () => {
-    component.data = { units: [{ id: 1, key: 'K1' } as unknown as UnitMetadataReportDto], warning: '' };
+    fixture.componentRef.setInput('report', {
+      units: [{ id: 1, key: 'K1' } as unknown as UnitMetadataReportDto], warning: ''
+    });
     component.ngOnInit();
     expect(component.unitRows.data.length).toBe(1);
   });
@@ -92,7 +89,7 @@ describe('TableViewComponent', () => {
   it.each([['Metadatenprofil "p" kann aktuell nicht geladen werden', 1], ['', 0]])(
     'shows the warning "%s" above the tables',
     (warning, shown) => {
-      component.data = { units: [], warning };
+      fixture.componentRef.setInput('report', { units: [], warning });
       fixture.detectChanges();
 
       const hints: HTMLElement[] = Array.from(
@@ -115,13 +112,13 @@ describe('TableViewComponent', () => {
   // the sorter of the unit tab, and a switch of tabs built new rows without the filter in the field (#2184).
   it('should keep the sorting and the filter of the item tab when the tabs are switched (#2184)', fakeAsync(() => {
     const item = (id: string, description: string): ItemsMetadataValues => ({ id, variableId: 'v', description });
-    component.data = {
+    fixture.componentRef.setInput('report', {
       units: [
         { id: 1, key: 'K1', metadata: { items: [item('I1', 'Notiz'), item('I2', 'Notiz')] } },
         { id: 2, key: 'K2', metadata: { items: [item('I3', '')] } }
       ],
       warning: ''
-    };
+    });
     component.ngOnInit();
     const openTab = (index: number) => {
       fixture.debugElement.query(By.directive(MatTabGroup)).componentInstance.selectedIndex = index;
@@ -174,9 +171,10 @@ describe('TableViewComponent', () => {
       }
     } as unknown as UnitMetadataReportDto;
     mockLanguageService.active.code = 'en';
-    const english = TestBed.createComponent(TableViewComponent).componentInstance;
+    const englishFixture = TestBed.createComponent(TableViewComponent);
+    const english = englishFixture.componentInstance;
 
-    english.data = { units: [unit], warning: '' };
+    englishFixture.componentRef.setInput('report', { units: [unit], warning: '' });
     english.ngOnInit();
 
     expect(english.unitColumns).toEqual(['key', 'e1']);
@@ -195,9 +193,12 @@ describe('TableViewComponent', () => {
       ]
     }] as unknown as MetadataValuesEntry[];
     mockLanguageService.active.code = 'en';
-    const english = TestBed.createComponent(TableViewComponent).componentInstance;
+    const englishFixture = TestBed.createComponent(TableViewComponent);
+    const english = englishFixture.componentInstance;
 
-    english.data = { units: [{ id: 1, key: 'K1', metadata: { profiles: [{ order: 0, entries }] } }], warning: '' };
+    englishFixture.componentRef.setInput('report', {
+      units: [{ id: 1, key: 'K1', metadata: { profiles: [{ order: 0, entries }] } }], warning: ''
+    });
     english.ngOnInit();
 
     expect(english.unitRows.data[0]).toMatchObject({ data: 'Skills data<br>Survey data' });
@@ -223,13 +224,13 @@ describe('TableViewComponent', () => {
         { variableId: 'v2', description: 'ohne Profil' },
         { id: 'I3', profiles: [{ order: -1, entries: [entry('Zeit', { lang: 'de', value: '99' })] }] }
       ];
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [
           { id: 1, key: 'K1', metadata: { items } },
           { id: 2, key: 'K2', metadata: {} }
         ],
         warning: ''
-      };
+      });
 
       component.ngOnInit();
 
@@ -249,10 +250,10 @@ describe('TableViewComponent', () => {
         entry('Themen', [{ lang: 'de', value: 'Zahlen' }, { lang: 'de', value: 'Raum' }]),
         entry('Stufe', [{ lang: 'de', value: 'II' }])
       ];
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [{ id: 1, key: 'K1', metadata: { profiles: [{ order: 0, entries }] } }],
         warning: ''
-      };
+      });
 
       component.ngOnInit();
 
@@ -261,10 +262,10 @@ describe('TableViewComponent', () => {
 
     // The unit cell holds its link as HTML, and the filter searched it: every unit had "a" in "#/a/" (#2195).
     it('should filter by what the table shows, not by the address of the unit link (#2195)', () => {
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [{ id: 1, key: 'A1', metadata: {} }, { id: 2, key: 'B1', metadata: {} }],
         warning: ''
-      };
+      });
       component.ngOnInit();
 
       component.applyFilter('units', { target: { value: 'a' } } as unknown as Event);
@@ -279,12 +280,12 @@ describe('TableViewComponent', () => {
 
     it('should sort the units by their key, not by the address of their link (#1872)', () => {
       // loaded in the order of the keys; sorted by the link, unit 100 came first and 9 last
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [
           { id: 100, key: 'Aa', metadata: {} }, { id: 9, key: 'ab', metadata: {} }, { id: 12, key: 'Zz', metadata: {} }
         ],
         warning: ''
-      };
+      });
       component.ngOnInit();
       component.unitRows.data.reverse();
 
@@ -297,10 +298,10 @@ describe('TableViewComponent', () => {
       const item = (id: string, value: string): ItemsMetadataValues => ({
         id, profiles: [{ order: 0, entries: [entry(field, { lang: 'de', value })] }]
       });
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [{ id: 1, key: 'K1', metadata: { items: [item('1.10', '0.5'), item('1.9', '0.25')] } }],
         warning: ''
-      };
+      });
       component.ngOnInit();
 
       expect(sortedBy(component.itemRows, field).map(row => row[field])).toEqual(['0.25', '0.5']);
@@ -325,10 +326,10 @@ describe('TableViewComponent', () => {
       mockI18nService.fullLocale = 'en-US'; // the locale whose data Angular brings along
       mockMetadataService.unitProfileColumns = [group('Zeit')];
       mockMetadataService.itemProfileColumns = group('Schwierigkeit');
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [{ id: 1, key: 'K1', metadata: {} }, { id: 2, key: 'K2', metadata: {} }],
         warning: ''
-      };
+      });
       component.ngOnInit();
       component.tabChanged(tab(index));
 
@@ -348,14 +349,14 @@ describe('TableViewComponent', () => {
       const themes = (...values: string[]) => ({
         profiles: [{ order: 0, entries: [entry('Themen', values.map(value => ({ lang: 'de', value })))] }]
       });
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [
           { id: 1, key: 'K1', metadata: themes('Zahlen', 'Raum') },
           { id: 2, key: 'K2', metadata: themes('Raum') },
           { id: 3, key: 'K3', metadata: themes('Zahlen') }
         ],
         warning: ''
-      };
+      });
       component.ngOnInit();
       component.applyFilter('units', createMock<Event>({ target: createMock<HTMLInputElement>({ value: 'raum' }) }));
       component.unitRows.sort = TestBed.runInInjectionContext(() => new MatSort());
@@ -403,7 +404,7 @@ describe('TableViewComponent', () => {
           }
         ]
       }] as unknown as MDProfileGroup[];
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [
           unit(1, 'MATH_1', value('subject', 'Mathematik'), value('grade', '8')),
           unit(2, 'DEU_1', value('subject', 'Deutsch', 'Englisch'), value('grade', '8')),
@@ -411,7 +412,7 @@ describe('TableViewComponent', () => {
           unit(4, 'NAT_1', value('subject', 'Biologie'), value('grade', '8'))
         ],
         warning: ''
-      };
+      });
       component.ngOnInit();
     });
 
@@ -476,10 +477,10 @@ describe('TableViewComponent', () => {
 
     // The cell of an item without an id and without a profile shows a dash, which is no id.
     it('finds an item without an id by "is empty"', () => {
-      component.data = {
+      fixture.componentRef.setInput('report', {
         units: [{ id: 1, key: 'K1', metadata: { items: [{ id: 'I1', variableId: 'v1' }, { variableId: 'v2' }] } }],
         warning: ''
-      };
+      });
       component.ngOnInit();
 
       component.setColumnFilters('items', [{ column: 'id', condition: 'empty', values: [] }]);
@@ -506,7 +507,7 @@ describe('TableViewComponent', () => {
             }
           ]
         }] as unknown as MDProfileGroup[];
-        component.data = {
+        fixture.componentRef.setInput('report', {
           units: [
             unit(1, 'U_1', value('time', '01:30'), value('done', 'Ja'), value('note', '<p>Lesen</p><p>Schreiben</p>')),
             unit(
@@ -519,7 +520,7 @@ describe('TableViewComponent', () => {
             )
           ],
           warning: ''
-        };
+        });
         component.ngOnInit();
       });
 
@@ -564,7 +565,7 @@ describe('TableViewComponent', () => {
       component.setColumnFilters('units', [{ column: 'grade', condition: 'less', values: ['8'] }]);
       expect(component.countTexts().units.download).toBe('metadata.filter.download-filtered-one');
 
-      component.data = { units: [unit(1, 'MATH_1', value('grade', '8'))], warning: '' };
+      fixture.componentRef.setInput('report', { units: [unit(1, 'MATH_1', value('grade', '8'))], warning: '' });
       component.ngOnInit();
       expect(component.countTexts().units.count).toBe('metadata.filter.count-units-one');
     });

@@ -1,10 +1,6 @@
 import {
-  Component, computed,
-  Inject, OnInit, signal, ViewChild, WritableSignal
+  Component, computed, input, OnInit, signal, ViewChild, WritableSignal
 } from '@angular/core';
-import {
-  MAT_DIALOG_DATA, MatDialogContent, MatDialogActions, MatDialogClose, MatDialogTitle
-} from '@angular/material/dialog';
 import { saveAs } from 'file-saver-es';
 import { DatePipe } from '@angular/common';
 import { MatTabChangeEvent, MatTabGroup, MatTab } from '@angular/material/tabs';
@@ -52,9 +48,17 @@ interface ColumnValues {
   [key: string]: string | null | undefined
 }
 
+/** A metadata report: the units asked for, and what is to be said above it. */
+export interface MetadataReport {
+  units: UnitMetadataReportDto[];
+  /** The profiles whose columns the report lacks, as they could not be loaded (#2002); empty if none. */
+  warning: string;
+}
+
 /**
  * The metadata of a workspace's units and items as a table, one column per profile field -- the view
  * that makes gaps visible across many units at once, and the shape the xlsx report is exported in.
+ * The rows are built once, from the report it is shown with: another report is shown by another instance.
  */
 @Component({
   selector: 'studio-lite-table-view',
@@ -62,7 +66,6 @@ interface ColumnValues {
   styleUrls: ['./table-view.component.scss'],
   imports: [
     MatSortModule,
-    MatDialogContent,
     MatTabGroup,
     MatTab,
     MatTable,
@@ -75,12 +78,9 @@ interface ColumnValues {
     MatHeaderRow,
     MatRowDef,
     MatRow,
-    MatDialogActions,
     MatButton,
-    MatDialogClose,
     TranslateModule,
     IncludePipe,
-    MatDialogTitle,
     MatFormField,
     MatInput,
     MatLabel,
@@ -93,22 +93,21 @@ export class TableViewComponent implements OnInit {
     private metadataService: MetadataService,
     private workspaceService: WorkspaceService,
     private translateService: TranslateService,
-    @Inject(MAT_DIALOG_DATA)
-    public data: { units: UnitMetadataReportDto[]; warning: string },
     private i18nService: I18nService,
     private languageService: LanguageService
   ) {}
 
   private readonly language = this.languageService.active.code;
+  readonly report = input.required<MetadataReport>();
 
   @ViewChild('tabGroup') tabGroup!: MatTabGroup;
-  // Material builds the content of both tabs when the dialog opens: each table has its sorter from the start.
+  // Material builds the content of both tabs when the report is shown: each table has its sorter from the start.
   @ViewChild('unitSort', { static: true }) private unitSort!: MatSort;
   @ViewChild('itemSort', { static: true }) private itemSort!: MatSort;
   viewMode: Tab = 'units';
   workspaceId = this.workspaceService.selectedWorkspaceId;
   /**
-   * The rows of each tab, built once when the dialog opens, with the sorter and the filter field of their own
+   * The rows of each tab, built once when the report is shown, with the sorter and the filter field of their own
    * table. Built anew on every switch of tabs, they lost the filter, and the item rows answered the sorter of
    * the unit table, the first one `@ViewChild(MatSort)` found (#2184).
    */
@@ -169,8 +168,9 @@ export class TableViewComponent implements OnInit {
   ngOnInit(): void {
     this.unitColumns = this.getTableUnitsColumnsDefinitions();
     this.itemColumns = this.getTableItemsColumnsDefinitions();
-    this.unitRows = this.createDataSource(this.getUnitRows(this.data.units), this.unitColumns, this.unitSort, 'units');
-    this.itemRows = this.createDataSource(this.getItemRows(this.data.units), this.itemColumns, this.itemSort, 'items');
+    const { units } = this.report();
+    this.unitRows = this.createDataSource(this.getUnitRows(units), this.unitColumns, this.unitSort, 'units');
+    this.itemRows = this.createDataSource(this.getItemRows(units), this.itemColumns, this.itemSort, 'items');
     this.unitFilterFields.set(this.filterFields('units', this.unitColumns, this.unitRows));
     this.itemFilterFields.set(this.filterFields('items', this.itemColumns, this.itemRows));
     this.countRows();

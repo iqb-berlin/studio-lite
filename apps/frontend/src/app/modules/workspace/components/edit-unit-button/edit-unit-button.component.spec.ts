@@ -1,8 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { signal } from '@angular/core';
-import {
-  ComponentFixture, fakeAsync, flush, TestBed
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +14,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
-  RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto, UsersInWorkspaceDto, WorkspaceSettingsDto
+  RequestReportDto, UnitDownloadSettingsDto, UsersInWorkspaceDto, WorkspaceSettingsDto
 } from '@studio-lite-lib/api-dto';
 import { MessageDialogComponent } from '@studio-lite-lib/iqb-components';
 import {
@@ -29,12 +27,9 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { AppService } from '../../../../services/app.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
-import { MetadataService } from '../../../metadata/services/metadata.service';
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 import { SelectUnitComponent } from '../select-unit/select-unit.component';
-import { ShowMetadataComponent } from '../show-metadata/show-metadata.component';
-import { TableViewComponent } from '../../../metadata/components/table-view/table-view.component';
 import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-user-list.component';
 import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
@@ -46,7 +41,6 @@ describe('EditUnitButtonComponent', () => {
   let mockWorkspaceBackendService: DeepMocked<WorkspaceBackendService>;
   let mockAppService: DeepMocked<AppService>;
   let mockAppBackendService: DeepMocked<AppBackendService>;
-  let mockMetadataService: DeepMocked<MetadataService>;
   let mockDialog: DeepMocked<MatDialog>;
   let mockRouter: DeepMocked<Router>;
   let mockActivatedRoute: DeepMocked<ActivatedRoute>;
@@ -83,7 +77,6 @@ describe('EditUnitButtonComponent', () => {
     mockAppBackendService = createMock<AppBackendService>({
       setWorkspaceSettings: jest.fn().mockReturnValue(of(true))
     });
-    mockMetadataService = createMock<MetadataService>();
     mockDialog = createMock<MatDialog>();
     mockRouter = createMock<Router>();
     mockActivatedRoute = createMock<ActivatedRoute>({
@@ -112,7 +105,6 @@ describe('EditUnitButtonComponent', () => {
         { provide: WorkspaceBackendService, useValue: mockWorkspaceBackendService },
         { provide: AppService, useValue: mockAppService },
         { provide: AppBackendService, useValue: mockAppBackendService },
-        { provide: MetadataService, useValue: mockMetadataService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: Router, useValue: mockRouter },
         { provide: ActivatedRoute, useValue: mockActivatedRoute }
@@ -469,10 +461,7 @@ describe('EditUnitButtonComponent', () => {
 
   describe('dialogs that need units', () => {
     it.each<[string, (button: EditUnitButtonComponent) => void]>([
-      ['printUnits', button => button.printUnits()],
-      ['showMetadata', button => button.showMetadata()],
-      ['exportCodingBook', button => button.exportCodingBook()],
-      ['showCodingReport', button => button.showCodingReport()]
+      ['printUnits', button => button.printUnits()]
     ])('should open nothing from %s when the workspace has no units', (_, act) => {
       act(component);
 
@@ -541,71 +530,28 @@ describe('EditUnitButtonComponent', () => {
       });
     });
 
-    // The report asks for the selected units only, rather than for all and filtering them (#2288).
-    it('should report the metadata of the selected units', fakeAsync(() => {
-      const units: UnitMetadataReportDto[] = [{ id: 2, key: 'U2', metadata: {} }];
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
-        afterClosed: () => of({ selectedUnits: [2] })
-      }));
-      mockMetadataService.loadProfileColumns.mockResolvedValue([]);
-      mockMetadataService.createMetadataReport.mockReturnValue(of(units));
+    // The reports are pages of the workspace now; the open unit is left for them, as for the overview.
+    it.each([
+      ['showMetadata', 'metadata', { unit: 34 }],
+      ['exportCodingBook', 'codebook', { unit: 34 }],
+      ['showCodingReport', 'coding', {}]
+    ] as const)('should open from %s the report %s, telling it the unit open', (method, report, queryParams) => {
+      mockWorkspaceService.selectedUnit$.next(34);
 
+      component[method]();
+
+      expect(mockRouter.navigate.mock.calls).toEqual([
+        [['reports', report], { relativeTo: mockActivatedRoute, queryParams }]
+      ]);
+    });
+
+    it('should tell a report no unit while none is open', () => {
       component.showMetadata();
-      flush();
 
-      expect(mockMetadataService.createMetadataReport).toHaveBeenCalledWith([2]);
-      expect(mockDialog.open).toHaveBeenLastCalledWith(TableViewComponent, expect.objectContaining({
-        data: { units, warning: '' }
-      }));
-    }));
-
-    // The columns of a profile that could not be loaded are missing from the report (#2002).
-    it('should name each profile that could not be loaded in the report', fakeAsync(() => {
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
-        afterClosed: () => of({ selectedUnits: [] })
-      }));
-      mockMetadataService.loadProfileColumns.mockResolvedValue(['unit-url', 'item-url']);
-      mockMetadataService.createMetadataReport.mockReturnValue(of([]));
-      jest.spyOn(component.translateService, 'instant').mockImplementation(
-        (key, params) => `${key}: ${(params as { profileUrl: string }).profileUrl}`
-      );
-
-      component.showMetadata();
-      flush();
-
-      expect(mockDialog.open).toHaveBeenLastCalledWith(TableViewComponent, expect.objectContaining({
-        data: {
-          units: [],
-          warning: 'workspace.profile-not-loaded: unit-url\nworkspace.profile-not-loaded: item-url'
-        }
-      }));
-    }));
-
-    // A failed report comes as false, and filtering it threw (#1994).
-    it('should open no report when the report cannot be loaded', fakeAsync(() => {
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
-        afterClosed: () => of({ selectedUnits: [2] })
-      }));
-      mockMetadataService.loadProfileColumns.mockResolvedValue([]);
-      mockMetadataService.createMetadataReport.mockReturnValue(of(false));
-
-      component.showMetadata();
-      flush();
-
-      expect(mockDialog.open).not.toHaveBeenCalledWith(TableViewComponent, expect.anything());
-    }));
-
-    it('should load no report when the metadata dialog is cancelled', fakeAsync(() => {
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
-        afterClosed: () => of(false)
-      }));
-
-      component.showMetadata();
-      flush();
-
-      expect(mockMetadataService.loadProfileColumns).not.toHaveBeenCalled();
-      expect(mockDialog.open).toHaveBeenCalledTimes(1);
-    }));
+      expect(mockRouter.navigate.mock.calls).toEqual([
+        [['reports', 'metadata'], { relativeTo: mockActivatedRoute, queryParams: {} }]
+      ]);
+    });
   });
 
   it('should list the users the backend sends for the workspace', () => {

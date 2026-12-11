@@ -897,7 +897,8 @@
       "schemer": "Coding",
       "comments": "Comments",
       "notes": "Supplementary material",
-      "overview": "Overview"
+      "overview": "Overview",
+      "reports": "Reports"
     },
     "title": "Workspace",
     "workspace-not-loaded": "Could not load data for the workspace",

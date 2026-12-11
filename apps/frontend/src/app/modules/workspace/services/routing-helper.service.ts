@@ -5,6 +5,8 @@ import { ActivatedRouteSnapshot, DefaultUrlSerializer } from '@angular/router';
 const UNIT_PARAM = 'u';
 /** The path of the unit's route under the workspace. */
 export const UNIT_ROUTE_PATH = `:${UNIT_PARAM}`;
+/** The query parameter that tells a report the unit open when it was asked for, to choose it from the start. */
+export const REPORT_UNIT_PARAM = 'unit';
 
 /**
  * Reads where the workspace stands in its routes. It puts its views into secondary outlets, and what
@@ -24,6 +26,12 @@ export class RoutingHelperService {
     if (child?.routeConfig?.path !== UNIT_ROUTE_PATH) return null;
     const unitId = Number(child.params[UNIT_PARAM]);
     return Number.isNaN(unitId) ? 0 : unitId;
+  }
+
+  /** The unit a report's address names to be chosen from the start; `null` for none, or for no unit id. */
+  static getReportUnit(reportRoute: ActivatedRouteSnapshot): number | null {
+    const unitId = Number(reportRoute.queryParamMap.get(REPORT_UNIT_PARAM));
+    return Number.isInteger(unitId) && unitId > 0 ? unitId : null;
   }
 
   static getSecondaryOutlet(url: string,

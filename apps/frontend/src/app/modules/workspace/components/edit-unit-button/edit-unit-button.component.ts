@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { AccessLevel } from '@studio-lite/shared-code';
-import { RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
+import { RequestReportDto, UnitDownloadSettingsDto } from '@studio-lite-lib/api-dto';
 import { format } from 'date-fns';
 import { saveAs } from 'file-saver-es';
 import { MessageDialogComponent, MessageDialogData, MessageType } from '@studio-lite-lib/iqb-components';
@@ -33,15 +33,11 @@ import { BackendService as AppBackendService } from '../../../../services/backen
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { AppService } from '../../../../services/app.service';
 import { MoveUnitData } from '../../models/move-unit-data.interface';
-import { ShowMetadataComponent } from '../show-metadata/show-metadata.component';
-import { TableViewComponent } from '../../../metadata/components/table-view/table-view.component';
-import { MetadataService } from '../../../metadata/services/metadata.service';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
-import { CodingReportComponent } from '../coding-report/coding-report.component';
-import { ExportCodingBookComponent } from '../export-coding-book/export-coding-book.component';
 import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 import { RequestMessageDirective } from '../../directives/request-message.directive';
 import { SelectUnitComponent, SelectUnitData } from '../select-unit/select-unit.component';
+import { REPORT_UNIT_PARAM } from '../../services/routing-helper.service';
 
 /**
  * The menu of everything that can be done to the selected units: moving and copying them, changing
@@ -77,10 +73,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     private messageDialog: MatDialog,
     private showUsersDialog: MatDialog,
     private groupDialog: MatDialog,
-    private reviewsDialog: MatDialog,
-    private showMetadataDialog: MatDialog,
-    private metadataService: MetadataService,
-    private codingReportDialog: MatDialog
+    private reviewsDialog: MatDialog
   ) {
     super();
   }
@@ -348,55 +341,27 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
   }
 
   showMetadata(): void {
-    if (Object.keys(this.workspaceService.unitList).length > 0) {
-      this.selectUnitDialog.open(ShowMetadataComponent, {
-        width: '800px'
-      }).afterClosed()
-        .subscribe(res => {
-          if (!res) return;
-          // Load the report column definitions up front, so the report shows metadata
-          // even if no unit metadata tab was opened in this session.
-          const settings = this.workspaceService.workspaceSettings;
-          this.metadataService
-            .loadProfileColumns(settings?.unitMDProfile, settings?.itemMDProfile)
-            .then(failedProfileUrls => this.metadataService.createMetadataReport(res.selectedUnits)
-              .subscribe((units: UnitMetadataReportDto[] | boolean) => {
-                // a failed report is false; the interceptor reports the failure (#1994)
-                if (!Array.isArray(units)) return;
-                this.showMetadataDialog.open(TableViewComponent, {
-                  width: '80%',
-                  height: '80%',
-                  data: {
-                    units,
-                    // the report lacks the columns of these profiles (#2002)
-                    warning: failedProfileUrls
-                      .map(profileUrl => this.translateService.instant('workspace.profile-not-loaded', { profileUrl }))
-                      .join('\n')
-                  },
-                  autoFocus: false
-                });
-              }));
-        });
-    }
+    this.openReport('metadata', true);
   }
 
-  exportCodingBook():void {
-    if (Object.keys(this.workspaceService.unitList).length > 0) {
-      this.selectUnitDialog.open(ExportCodingBookComponent, {
-        width: '900px',
-        autoFocus: false
-      });
-    }
+  exportCodingBook(): void {
+    this.openReport('codebook', true);
   }
 
   showCodingReport(): void {
-    if (Object.keys(this.workspaceService.unitList).length > 0) {
-      this.codingReportDialog.open(CodingReportComponent, {
-        width: '80%',
-        minHeight: '80%',
-        autoFocus: false
-      });
-    }
+    this.openReport('coding', false);
+  }
+
+  /**
+   * Opens one of the workspace's reports, leaving the open unit as the overview does. A report on chosen units
+   * is told the open one, to choose it from the start, as its dialog did before.
+   */
+  private openReport(report: string, onChosenUnits: boolean): void {
+    const unitId = this.workspaceService.selectedUnit$.value;
+    this.router.navigate(['reports', report], {
+      relativeTo: this.route,
+      queryParams: onChosenUnits && unitId ? { [REPORT_UNIT_PARAM]: unitId } : {}
+    });
   }
 
   userList(): void {

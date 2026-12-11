@@ -2,7 +2,6 @@ import { CodingReportDto } from '@studio-lite-lib/api-dto';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, Observable, throwError } from 'rxjs';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSort } from '@angular/material/sort';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -92,7 +91,6 @@ describe('CodingReportComponent', () => {
         TranslateModule.forRoot()
       ],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { units: [] } },
         { provide: WorkspaceBackendService, useValue: backendService },
         { provide: WorkspaceService, useValue: workspaceService }
       ]

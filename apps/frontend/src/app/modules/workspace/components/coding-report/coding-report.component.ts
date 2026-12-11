@@ -1,10 +1,8 @@
 import {
   Component,
-  Inject,
   OnInit,
   ViewChild
 } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
@@ -37,8 +35,8 @@ type CodingReportRow = Omit<CodingReportDto, TranslatedField> & Record<Translate
 };
 
 /**
- * The coding report over a workspace: one row per coding variable, with what the validation of the
- * scheme against the unit's variables found. The severity is derived here, so a unit whose scheme
+ * The coding report over a workspace, a page of its reports: one row per coding variable, with what the
+ * validation of the scheme against the unit's variables found. The severity is derived here, so a unit whose scheme
  * cannot be read at all is told apart from one with a warning in it.
  */
 @Component({
@@ -47,7 +45,6 @@ type CodingReportRow = Omit<CodingReportDto, TranslatedField> & Record<Translate
   styleUrls: ['./coding-report.component.scss'],
   imports: [
     TranslateModule,
-    MatDialogModule,
     MatButtonModule,
     MatTableModule,
     MatTabsModule,
@@ -99,7 +96,6 @@ export class CodingReportComponent implements OnInit {
   }
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) public data: { units: number[] },
     public workspaceService: WorkspaceService,
     public backendService: WorkspaceBackendService,
     private translateService: TranslateService

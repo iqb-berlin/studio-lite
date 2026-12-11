@@ -124,8 +124,6 @@ describe('Workspace Unit Export & Reports', () => {
       'POST',
       'summaryMetadata');
     cy.get('[data-cy="metadata-table-view-download"]').should('be.visible');
-    cy.get('[data-cy="metadata-table-view-close"]').should('be.visible').click();
-    cy.get('[data-cy="metadata-table-view-close"]').should('not.exist');
   });
 
   it('displays coding report', () => {
@@ -138,10 +136,6 @@ describe('Workspace Unit Export & Reports', () => {
     cy.get('[data-cy="coding-report-error"]').should('not.exist');
     // a unit without a scheme still gets its row
     cy.contains('studio-lite-coding-report tr', exportUnits.exportUnit1.shortname).should('exist');
-    cy.translate(Cypress.expose('locale')).then(json => {
-      cy.clickDialogButton(json.close);
-    });
-    cy.get('mat-mdc-dialog-container, mat-dialog-container').should('not.exist');
   });
 
   it('exports codebook for selected units', () => {
@@ -162,7 +156,8 @@ describe('Workspace Unit Export & Reports', () => {
     });
   });
 
-  it('coding book export dialog can be cancelled without a selection', () => {
+  // the codebook is a page; the form of the coding components keeps its "cancel", which leads to the overview
+  it('coding book export can be cancelled without a selection', () => {
     cy.visitWs(primaryWorkspace);
     cy.contains('.unit-row, mat-row', exportUnits.exportUnit2.shortname, { timeout: 15000 }).should('be.visible');
     goToWsMenu();
@@ -172,6 +167,6 @@ describe('Workspace Unit Export & Reports', () => {
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.clickDialogButton(json.cancel || json.close);
     });
-    cy.get('mat-mdc-dialog-container, mat-dialog-container').should('not.exist');
+    cy.url().should('match', /\/overview$/);
   });
 });

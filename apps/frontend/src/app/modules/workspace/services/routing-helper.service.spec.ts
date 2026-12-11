@@ -1,6 +1,6 @@
-import { ActivatedRouteSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
 import { createMock } from '@golevelup/ts-jest';
-import { RoutingHelperService, UNIT_ROUTE_PATH } from './routing-helper.service';
+import { REPORT_UNIT_PARAM, RoutingHelperService, UNIT_ROUTE_PATH } from './routing-helper.service';
 
 describe('RoutingHelperService', () => {
   describe('getSecondaryOutlet', () => {
@@ -28,6 +28,21 @@ describe('RoutingHelperService', () => {
       ['nothing below the workspace', workspaceRoute(), null]
     ])('should read the unit open under %s', (_, route, unitId) => {
       expect(RoutingHelperService.getUnitId(route)).toBe(unitId);
+    });
+  });
+
+  describe('getReportUnit', () => {
+    const reportRoute = (params: Record<string, string>) => createMock<ActivatedRouteSnapshot>({
+      queryParamMap: convertToParamMap(params)
+    });
+
+    it.each([
+      ['a unit', { [REPORT_UNIT_PARAM]: '7' }, 7],
+      ['no unit', {}, null],
+      ['no number', { [REPORT_UNIT_PARAM]: 'abc' }, null],
+      ['no unit id', { [REPORT_UNIT_PARAM]: '0' }, null]
+    ])('should read %s from the address of a report', (_, params, unitId) => {
+      expect(RoutingHelperService.getReportUnit(reportRoute(params))).toBe(unitId);
     });
   });
 });

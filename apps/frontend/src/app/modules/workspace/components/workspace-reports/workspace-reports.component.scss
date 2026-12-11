@@ -1,0 +1,19 @@
+// The page fills the tab, and the report under the tab bar takes what is left: its table scrolls in it, not the page.
+.reports {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: white;
+}
+
+.report-tabs {
+  flex: 0 0 auto;
+}
+
+.report-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}

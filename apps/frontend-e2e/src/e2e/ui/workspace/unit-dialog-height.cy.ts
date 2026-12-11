@@ -14,13 +14,6 @@ describe('Unit dialogs keep their place while the unit list is filtered', () => 
     {
       name: 'print preview',
       open: () => cy.get('[data-cy="workspace-edit-unit-preview-units"]').click()
-    },
-    {
-      name: 'show metadata',
-      open: () => {
-        cy.get('[data-cy="workspace-edit-unit-reports"]').click();
-        cy.get('[data-cy="workspace-edit-unit-show-metadata"]').click();
-      }
     }
   ];
 

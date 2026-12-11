@@ -899,7 +899,8 @@
       "schemer": "Kodierung",
       "comments": "Kommentare",
       "notes": "Begleitmaterial",
-      "overview": "Übersicht"
+      "overview": "Übersicht",
+      "reports": "Berichte"
     },
     "title": "Arbeitsbereich",
     "workspace-not-loaded": "Konnte Daten für Arbeitsbereich nicht laden",
