@@ -10,7 +10,7 @@ import {
   UnitInListDto,
   UnitMetadataReportDto,
   UnitMetadataValues,
-  UnitModulesDto,
+  UnitOverviewDto,
   UnitPropertiesDto
 } from '@studio-lite-lib/api-dto';
 import { byText } from '@studio-lite/shared-code';
@@ -236,16 +236,27 @@ export class UnitService {
     }]));
   }
 
-  /** The modules each unit of the workspace names, '' where it names none: the columns may be empty. */
-  async findModules(workspaceId: number): Promise<UnitModulesDto[]> {
+  /**
+   * What the overview of the workspace draws of each unit beside the unit list: the modules it names, '' where it
+   * names none, and the size of its definition, null without one -- read as the lists of all units read it, without
+   * unpacking a definition (#2285).
+   */
+  async findOverview(workspaceId: number): Promise<UnitOverviewDto[]> {
     const units = await this.unitsRepository.find({
       where: { workspaceId },
       select: {
         id: true, editor: true, player: true, schemer: true
       }
     });
+    if (units.length === 0) return [];
+    const definitionSizes = await this.unitDefinitionService.findAllDefinitionSizes(units.map(unit => unit.id));
     return units.map(unit => ({
-      id: unit.id, editor: unit.editor ?? '', player: unit.player ?? '', schemer: unit.schemer ?? ''
+      id: unit.id,
+      editor: unit.editor ?? '',
+      player: unit.player ?? '',
+      schemer: unit.schemer ?? '',
+      // an empty definition is none, as in the lists of all units and of a workspace group (#2285, #2309)
+      definitionSize: definitionSizes.get(unit.id) || null
     }));
   }
 

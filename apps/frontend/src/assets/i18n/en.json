@@ -902,7 +902,18 @@
       "older": "older",
       "missing": "not installed"
     },
-    "modules-outdated": "{{outdated}} of {{units}} units use an older version or one that is not installed."
+    "modules-outdated": "{{outdated}} of {{units}} units use an older version or one that is not installed.",
+    "sizes": "Size",
+    "size-level": {
+      "small": "small",
+      "medium": "medium",
+      "large": "large",
+      "very-large": "very large"
+    },
+    "size-below": "below {{size}}",
+    "size-from": "from {{size}}",
+    "no-definition": "no content",
+    "sizes-large": "{{large}} of {{units}} units are large or very large."
   },
   "workspace": {
     "no-responses": "There are no coding results",

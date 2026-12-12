@@ -20,7 +20,7 @@ import {
   UnitDownloadSettingsDto,
   UnitExportContentsDto,
   UnitInListDto,
-  UnitModulesDto,
+  UnitOverviewDto,
   UnitMetadataValues,
   UnitPropertiesDto,
   UnitSchemeDto,
@@ -123,10 +123,10 @@ export class WorkspaceBackendService {
       );
   }
 
-  /** The editor, player and schemer each unit names, for the overview of the module versions in use. */
-  getUnitModules(workspaceId: number): Observable<UnitModulesDto[] | null> {
+  /** What the overview of the workspace draws of each unit: the modules it names and the size of its definition. */
+  getUnitOverview(workspaceId: number): Observable<UnitOverviewDto[] | null> {
     return this.http
-      .get<UnitModulesDto[]>(`${this.serverUrl}workspaces/${workspaceId}/units/modules`)
+      .get<UnitOverviewDto[]>(`${this.serverUrl}workspaces/${workspaceId}/units/overview`)
       .pipe(
         catchError(() => of(null))
       );

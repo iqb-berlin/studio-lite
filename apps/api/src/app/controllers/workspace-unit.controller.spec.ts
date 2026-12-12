@@ -118,7 +118,7 @@ describe('WorkspaceUnitController', () => {
 
   it.each([
     'getCodingReport', 'downloadCodingBook', 'downloadChosenCodingBook', 'findAllWithProperties', 'findMetadataReport',
-    'findExportContents', 'findModules'
+    'findExportContents', 'findOverview'
   ] as const)(
     'should let only who has access to the workspace reach %s',
     method => {

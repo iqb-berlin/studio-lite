@@ -6,7 +6,7 @@ import {
   MatCard, MatCardContent, MatCardHeader, MatCardTitle
 } from '@angular/material/card';
 import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
-import { UnitModulesDto } from '@studio-lite-lib/api-dto';
+import { UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../../services/workspace.service';
 import { ModuleService } from '../../../../services/module.service';
 import { ModuleKind, moduleUsage } from '../../utils/module-usage.utils';
@@ -31,21 +31,21 @@ const KINDS: ModuleKind[] = ['editor', 'player', 'schemer'];
 })
 export class WorkspaceModuleVersionsComponent {
   /** the modules of each unit, as the overview asks for them; null until they are known */
-  readonly modules = input<UnitModulesDto[] | null>(null);
+  readonly overview = input<UnitOverviewDto[] | null>(null);
   private readonly kindState = signal<ModuleKind>('player');
 
   readonly kinds = computed(() => KINDS.filter(kind => kind !== 'schemer' || this.workspaceService.codingShown()));
   readonly kind = computed(() => (this.kinds().includes(this.kindState()) ? this.kindState() : 'player'));
 
   readonly usage = computed(() => {
-    const modules = this.modules();
+    const overview = this.overview();
     // the lists of installed modules are plain fields; this tells when a load has replaced them
     this.moduleService.listVersion();
-    if (!modules || !this.moduleService.listLoaded()) return null;
+    if (!overview || !this.moduleService.listLoaded()) return null;
     const installed = {
       editor: this.moduleService.editors, player: this.moduleService.players, schemer: this.moduleService.schemers
     }[this.kind()];
-    return moduleUsage(this.workspaceService.units(), modules, this.kind(), installed);
+    return moduleUsage(this.workspaceService.units(), overview, this.kind(), installed);
   });
 
   constructor(

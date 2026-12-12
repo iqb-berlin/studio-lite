@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { UnitInListDto, UnitModulesDto } from '@studio-lite-lib/api-dto';
+import { UnitInListDto, UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceModuleVersionsComponent } from './workspace-module-versions.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { ModuleService } from '../../../../services/module.service';
@@ -30,12 +30,12 @@ describe('WorkspaceModuleVersionsComponent', () => {
 
   beforeEach(async () => {
     workspaceService = new MockWorkspaceService();
-    const modules: UnitModulesDto[] = [
+    const overview: UnitOverviewDto[] = [
       {
-        id: 1, editor: '', player: 'aspect@2.4', schemer: ''
+        id: 1, editor: '', player: 'aspect@2.4', schemer: '', definitionSize: null
       },
       {
-        id: 2, editor: '', player: 'aspect@2.6', schemer: ''
+        id: 2, editor: '', player: 'aspect@2.6', schemer: '', definitionSize: null
       }
     ];
     await TestBed.configureTestingModule({
@@ -56,7 +56,7 @@ describe('WorkspaceModuleVersionsComponent', () => {
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(WorkspaceModuleVersionsComponent);
-    fixture.componentRef.setInput('modules', modules);
+    fixture.componentRef.setInput('overview', overview);
     workspaceService.units.set({ '': [{ id: 1, key: 'U1' }, { id: 2, key: 'U2' }] });
   });
 

@@ -904,7 +904,18 @@
       "older": "älter",
       "missing": "nicht installiert"
     },
-    "modules-outdated": "{{outdated}} von {{units}} Aufgaben nutzen eine ältere oder nicht installierte Version."
+    "modules-outdated": "{{outdated}} von {{units}} Aufgaben nutzen eine ältere oder nicht installierte Version.",
+    "sizes": "Größe",
+    "size-level": {
+      "small": "klein",
+      "medium": "mittel",
+      "large": "groß",
+      "very-large": "sehr groß"
+    },
+    "size-below": "unter {{size}}",
+    "size-from": "ab {{size}}",
+    "no-definition": "ohne Inhalt",
+    "sizes-large": "{{large}} von {{units}} Aufgaben sind groß oder sehr groß."
   },
   "workspace": {
     "no-responses": "Es liegen keine Kodierungen vor",

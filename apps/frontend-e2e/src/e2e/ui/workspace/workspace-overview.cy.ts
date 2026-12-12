@@ -20,8 +20,13 @@ describe('Workspace overview', () => {
     });
   });
 
-  // the modules the last test installs
   after(() => {
+    // the settings outlast the reset before each spec: the next one starts with the default size levels (#2229)
+    cy.patchSettingUnitValidationAPI(
+      { sizeLevels: { mediumFromKb: 200, largeFromKb: 1024, veryLargeFromKb: 5120 } },
+      base.token
+    ).its('status').should('equal', 200);
+    // the modules a test installs
     deleteTestBaseAPI();
   });
 
@@ -125,6 +130,53 @@ describe('Workspace overview', () => {
       .click();
     cy.then(() => {
       cy.url().should('include', `/a/${base.wsId}/${missingId}/properties`);
+    });
+  });
+
+  // where the levels begin, an administrator sets in the settings (#2229)
+  it('shows how large the units are, by the levels set in the settings', () => {
+    const sized: UnitData = { shortname: 'OVERVIEW5', name: 'Mit Inhalt', group: 'Medien' };
+    let sizedId = '';
+    let size = 0;
+    cy.patchSettingUnitValidationAPI(
+      { sizeLevels: { mediumFromKb: 1, largeFromKb: 1024, veryLargeFromKb: 5120 } },
+      base.token
+    ).its('status').should('equal', 200);
+    cy.createUnitAPI(base.wsId, sized, base.token).then(resp => {
+      expect(resp.status, sized.shortname).to.equal(201);
+      sizedId = String(resp.body);
+      cy.updateUnitDefinitionAPI(sizedId, base.wsId, base.token).its('status').should('equal', 200);
+      cy.getUnitDefinitionSummaryAPI(sizedId, base.wsId, base.token).then(summary => {
+        size = summary.body.size;
+        expect(size).to.be.within(1024, 200 * 1024);
+      });
+    });
+
+    cy.visitWs(primaryWorkspace);
+
+    cy.translate(Cypress.expose('locale')).then(json => {
+      const texts = json['workspace-overview'];
+      cy.get('[data-cy="workspace-overview-sizes"] [data-cy="workspace-overview-size-level"]').should(found => {
+        expect(Cypress._.map(found, element => element.innerText.trim())).to.deep.equal([
+          texts['size-level'].small, texts['size-level'].medium, texts['size-level'].large,
+          texts['size-level']['very-large'], texts['no-definition']
+        ]);
+      });
+    });
+    // more than 1 KB: medium, the second column
+    cy.get('[data-cy="workspace-overview-sizes"]').contains('tr', 'Medien')
+      .find('td')
+      .eq(1)
+      .find('[data-cy="workspace-overview-unit-count"]')
+      .click();
+    cy.then(() => cy.get('[data-cy="workspace-overview-sizes"] [data-cy="workspace-overview-unit-list"]')
+      .invoke('text')
+      .invoke('replace', /\s+/g, ' ')
+      .invoke('trim')
+      .should('equal', `${sized.shortname} · ${(size / 1024).toFixed(1)} KB`));
+    cy.get('[data-cy="workspace-overview-sizes"] [data-cy="workspace-overview-unit-list"] a').click();
+    cy.then(() => {
+      cy.url().should('include', `/a/${base.wsId}/${sizedId}/properties`);
     });
   });
 });

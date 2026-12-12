@@ -1,0 +1,28 @@
+@if (sizes(); as sizes) {
+  @if (sizes.units) {
+    <mat-card class="size-card" data-cy="workspace-overview-sizes">
+      <mat-card-header class="size-card-header">
+        <mat-card-title>{{ 'workspace-overview.sizes' | translate }}</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <p class="size-summary" data-cy="workspace-overview-sizes-large">
+          {{ 'workspace-overview.sizes-large' | translate: sizes }}
+        </p>
+        <studio-lite-workspace-unit-table [columns]="sizes.columns" [rows]="sizes.rows">
+          <ng-template let-column>
+            @if (column.bound) {
+              <span class="size-level" data-cy="workspace-overview-size-level">
+                {{ 'workspace-overview.size-level.' + column.key | translate }}
+              </span>
+              <span class="size-bound">{{ column.bound.key | translate: column.bound.params }}</span>
+            } @else {
+              <span class="size-level" data-cy="workspace-overview-size-level">
+                {{ 'workspace-overview.no-definition' | translate }}
+              </span>
+            }
+          </ng-template>
+        </studio-lite-workspace-unit-table>
+      </mat-card-content>
+    </mat-card>
+  }
+}

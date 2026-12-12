@@ -1,4 +1,4 @@
-import { UnitInListDto, UnitModulesDto } from '@studio-lite-lib/api-dto';
+import { UnitInListDto, UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { compareText, VeronaModuleFactory } from '@studio-lite/shared-code';
 import { isLater } from '../../../utils/module-versions.utils';
 import { UnitTableColumn, UnitTableTone } from '../models/unit-table.interface';
@@ -76,11 +76,11 @@ function compareColumns(a: ModuleVersionColumn, b: ModuleVersionColumn): number 
  */
 export function moduleUsage(
   unitList: Record<string, UnitInListDto[]>,
-  modules: UnitModulesDto[],
+  overview: UnitOverviewDto[],
   kind: ModuleKind,
   installed: Record<string, ModuleVersion>
 ): ModuleUsage {
-  const keyOf = new Map(modules.map(unit => [unit.id, unit[kind]]));
+  const keyOf = new Map(overview.map(unit => [unit.id, unit[kind]]));
   const groups = Object.entries(unitList)
     .map(([group, units]) => ({ group, units: units.filter(unit => keyOf.has(unit.id)) }))
     .filter(({ units }) => units.length > 0)

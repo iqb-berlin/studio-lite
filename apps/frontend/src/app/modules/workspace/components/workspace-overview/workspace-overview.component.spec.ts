@@ -9,6 +9,7 @@ import { WorkspaceOverviewComponent } from './workspace-overview.component';
 import { DefaultModules, DropBox, WorkspaceService } from '../../services/workspace.service';
 import { ModuleService } from '../../../../services/module.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
+import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { VeronaModuleClass } from '../../../../models/verona-module.class';
 
 // A class rather than createMock: the signals change between the readings.
@@ -27,7 +28,7 @@ describe('WorkspaceOverviewComponent', () => {
   let fixture: ComponentFixture<WorkspaceOverviewComponent>;
   let workspaceService: MockWorkspaceService;
   let moduleService: Pick<ModuleService, 'editors' | 'players' | 'schemers' | 'listLoaded' | 'listVersion'>;
-  let getUnitModules: jest.Mock;
+  let getUnitOverview: jest.Mock;
 
   const fact = (name: string): string | undefined => {
     fixture.detectChanges();
@@ -40,14 +41,15 @@ describe('WorkspaceOverviewComponent', () => {
     moduleService = {
       editors: {}, players: {}, schemers: {}, listLoaded: signal(false), listVersion: signal(0)
     };
-    getUnitModules = jest.fn(() => of(null));
+    getUnitOverview = jest.fn(() => of(null));
 
     await TestBed.configureTestingModule({
       imports: [WorkspaceOverviewComponent, TranslateModule.forRoot()],
       providers: [
         { provide: WorkspaceService, useValue: workspaceService },
         { provide: ModuleService, useValue: moduleService },
-        { provide: WorkspaceBackendService, useValue: { getUnitModules } }
+        { provide: WorkspaceBackendService, useValue: { getUnitOverview } },
+        { provide: AppBackendService, useValue: { getUnitValidation: () => of(null) } }
       ]
     }).compileComponents();
 
@@ -97,7 +99,7 @@ describe('WorkspaceOverviewComponent', () => {
     workspaceService.units.set({ '': [unit(1)] });
     fact('units');
 
-    expect(getUnitModules).toHaveBeenCalledTimes(2);
-    expect(getUnitModules).toHaveBeenCalledWith(1);
+    expect(getUnitOverview).toHaveBeenCalledTimes(2);
+    expect(getUnitOverview).toHaveBeenCalledWith(1);
   });
 });

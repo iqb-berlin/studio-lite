@@ -1,4 +1,4 @@
-import { UnitInListDto, UnitModulesDto } from '@studio-lite-lib/api-dto';
+import { UnitInListDto, UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { moduleUsage } from './module-usage.utils';
 import { ModuleVersion } from './newer-module.utils';
 
@@ -12,8 +12,8 @@ const installed: Record<string, ModuleVersion> = {
   'iqb-player-speedtest@3.3': version('Speedtest 3.3.0')
 };
 const unit = (id: number): UnitInListDto => ({ id, key: `U${id}` });
-const modules = (id: number, player: string): UnitModulesDto => ({
-  id, editor: '', player, schemer: ''
+const modules = (id: number, player: string): UnitOverviewDto => ({
+  id, editor: '', player, schemer: '', definitionSize: null
 });
 
 describe('moduleUsage', () => {
