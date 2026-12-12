@@ -1,0 +1,83 @@
+.unit-table-wrapper {
+  overflow-x: auto;
+}
+
+.unit-table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.unit-table-group {
+  padding: 4px 16px 4px 0;
+  font-weight: normal;
+  text-align: left;
+  white-space: nowrap;
+}
+
+// a head wraps, so that several columns fit beside each other in the card
+.unit-table-column {
+  max-width: 120px;
+  padding: 4px 8px;
+  font-weight: 500;
+  text-align: center;
+  vertical-align: bottom;
+  border-bottom: 3px solid transparent;
+}
+
+.unit-table-cell {
+  padding: 2px 8px;
+  text-align: center;
+}
+
+.unit-table-count {
+  min-width: 36px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.unit-table-count:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+.unit-table-count.selected {
+  border-color: currentcolor;
+}
+
+// what one may want to act on stands out in blue, what fails in red; the rest stays plain
+.unit-table-column.tone-notice {
+  border-bottom-color: #1565c0;
+}
+
+.unit-table-column.tone-alert {
+  border-bottom-color: #c62828;
+}
+
+.unit-table-count.tone-notice {
+  background-color: #e3f2fd;
+  color: #0d47a1;
+}
+
+.unit-table-count.tone-alert {
+  background-color: #ffebee;
+  color: #8e1b14;
+}
+
+.unit-table-count.tone-plain {
+  background-color: #f5f5f5;
+  color: inherit;
+}
+
+.unit-table-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 12px;
+}
+
+.unit-table-detail {
+  color: #666;
+}

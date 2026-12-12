@@ -1,9 +1,17 @@
-import { Component, computed } from '@angular/core';
+import {
+  Component, computed, OnDestroy, signal
+} from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import {
+  filter, Subject, switchMap, takeUntil
+} from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   MatCard, MatCardContent, MatCardHeader, MatCardTitle
 } from '@angular/material/card';
+import { UnitModulesDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../../services/workspace.service';
+import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { ModuleService } from '../../../../services/module.service';
 import { ModuleNamePipe } from '../../pipes/module-name.pipe';
 import {
@@ -16,6 +24,8 @@ import { WorkspaceModuleVersionsComponent } from '../workspace-module-versions/w
  * units it has in how many groups, the user's role in it, where its units are submitted to, and the modules
  * new units start with. All of it is in the browser once the workspace is entered. Below, cards that draw
  * what the unit list holds: how its units are spread over the states, and which module versions they use.
+ * What the list does not hold of each unit is asked for here, once for all the cards, whenever the list
+ * changes; the overview is built anew whenever it is entered, so coming back from a unit asks again.
  */
 @Component({
   selector: 'studio-lite-workspace-overview',
@@ -26,7 +36,12 @@ import { WorkspaceModuleVersionsComponent } from '../workspace-module-versions/w
     WorkspaceStateDistributionComponent, WorkspaceModuleVersionsComponent
   ]
 })
-export class WorkspaceOverviewComponent {
+export class WorkspaceOverviewComponent implements OnDestroy {
+  private readonly ngUnsubscribe = new Subject<void>();
+  // the modules of each unit; null until they are known
+  private readonly unitModulesState = signal<UnitModulesDto[] | null>(null);
+  readonly unitModules = this.unitModulesState.asReadonly();
+
   /** Units and groups, counted as the line above the unit list counts them: the units without a group are one. */
   readonly counts = computed(() => {
     const groups = Object.values(this.workspaceService.units());
@@ -38,6 +53,20 @@ export class WorkspaceOverviewComponent {
 
   constructor(
     public workspaceService: WorkspaceService,
-    public moduleService: ModuleService
-  ) {}
+    public moduleService: ModuleService,
+    private backendService: WorkspaceBackendService
+  ) {
+    toObservable(this.workspaceService.units)
+      .pipe(
+        filter(units => Object.keys(units).length > 0),
+        switchMap(() => this.backendService.getUnitModules(this.workspaceService.selectedWorkspaceId)),
+        takeUntil(this.ngUnsubscribe)
+      )
+      .subscribe(modules => this.unitModulesState.set(modules));
+  }
+
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
+  }
 }

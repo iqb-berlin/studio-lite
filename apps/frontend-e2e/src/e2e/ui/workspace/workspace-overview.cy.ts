@@ -118,9 +118,11 @@ describe('Workspace overview', () => {
       });
     });
     cy.get('[data-cy="workspace-overview-modules"]').contains('tr', 'Block')
-      .find('[data-cy="workspace-overview-module-count"]').first()
+      .find('[data-cy="workspace-overview-unit-count"]').first()
       .click();
-    cy.get('[data-cy="workspace-overview-module-units"] a').should('have.text', missing.shortname).click();
+    cy.get('[data-cy="workspace-overview-modules"] [data-cy="workspace-overview-unit-list"] a')
+      .should('have.text', missing.shortname)
+      .click();
     cy.then(() => {
       cy.url().should('include', `/a/${base.wsId}/${missingId}/properties`);
     });

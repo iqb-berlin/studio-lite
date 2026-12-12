@@ -10,32 +10,7 @@
   margin: 12px 0 8px;
 }
 
-.module-table-wrapper {
-  overflow-x: auto;
-}
-
-.module-table {
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.module-group {
-  padding: 4px 16px 4px 0;
-  font-weight: normal;
-  text-align: left;
-  white-space: nowrap;
-}
-
 // a version's name wraps, so that several versions fit beside each other in the card
-.module-column {
-  max-width: 120px;
-  padding: 4px 8px;
-  font-weight: 500;
-  text-align: center;
-  vertical-align: bottom;
-  border-bottom: 3px solid transparent;
-}
-
 .module-name {
   display: block;
   overflow-wrap: anywhere;
@@ -43,65 +18,7 @@
 
 .module-status {
   display: block;
-  white-space: nowrap;
-}
-
-.module-status {
   color: #666;
   font-weight: normal;
-}
-
-.module-cell {
-  padding: 2px 8px;
-  text-align: center;
-}
-
-.module-count {
-  min-width: 36px;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  font: inherit;
-  cursor: pointer;
-}
-
-.module-count:focus-visible {
-  outline: 2px solid #1a73e8;
-  outline-offset: 1px;
-}
-
-.module-count.selected {
-  border-color: currentcolor;
-}
-
-// what is to be updated stands out; the newest and no module at all stay plain
-.module-column.status-older {
-  border-bottom-color: #1565c0;
-}
-
-.module-column.status-missing {
-  border-bottom-color: #c62828;
-}
-
-.module-count.status-older {
-  background-color: #e3f2fd;
-  color: #0d47a1;
-}
-
-.module-count.status-missing {
-  background-color: #ffebee;
-  color: #8e1b14;
-}
-
-.module-count.status-current,
-.module-count.status-none {
-  background-color: #f5f5f5;
-  color: inherit;
-}
-
-.module-units {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 12px;
+  white-space: nowrap;
 }

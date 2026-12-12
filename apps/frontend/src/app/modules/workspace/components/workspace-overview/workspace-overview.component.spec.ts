@@ -27,6 +27,7 @@ describe('WorkspaceOverviewComponent', () => {
   let fixture: ComponentFixture<WorkspaceOverviewComponent>;
   let workspaceService: MockWorkspaceService;
   let moduleService: Pick<ModuleService, 'editors' | 'players' | 'schemers' | 'listLoaded' | 'listVersion'>;
+  let getUnitModules: jest.Mock;
 
   const fact = (name: string): string | undefined => {
     fixture.detectChanges();
@@ -39,13 +40,14 @@ describe('WorkspaceOverviewComponent', () => {
     moduleService = {
       editors: {}, players: {}, schemers: {}, listLoaded: signal(false), listVersion: signal(0)
     };
+    getUnitModules = jest.fn(() => of(null));
 
     await TestBed.configureTestingModule({
       imports: [WorkspaceOverviewComponent, TranslateModule.forRoot()],
       providers: [
         { provide: WorkspaceService, useValue: workspaceService },
         { provide: ModuleService, useValue: moduleService },
-        { provide: WorkspaceBackendService, useValue: { getUnitModules: () => of(null) } }
+        { provide: WorkspaceBackendService, useValue: { getUnitModules } }
       ]
     }).compileComponents();
 
@@ -86,5 +88,16 @@ describe('WorkspaceOverviewComponent', () => {
 
     expect(fact('editor')).toBe('Aspect-Editor 3.1.0');
     expect(fact('player')).toBe('workspace-overview.no-module');
+  });
+
+  // once for all the cards, and again whenever the unit list changes
+  it('should ask for what the list does not hold of each unit, again when the list changes', () => {
+    workspaceService.units.set({ '': [unit(1), unit(2)] });
+    fact('units');
+    workspaceService.units.set({ '': [unit(1)] });
+    fact('units');
+
+    expect(getUnitModules).toHaveBeenCalledTimes(2);
+    expect(getUnitModules).toHaveBeenCalledWith(1);
   });
 });

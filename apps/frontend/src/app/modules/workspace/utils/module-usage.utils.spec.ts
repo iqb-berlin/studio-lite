@@ -28,14 +28,25 @@ describe('moduleUsage', () => {
   ], 'player', installed);
   const ids = (units: UnitInListDto[]) => units.map(({ id }) => id);
 
+  // what is to be updated stands out: an older version in blue, one not installed in red
   it('should name each version in use from the oldest to the newest, and how it stands, no module last', () => {
     expect(usage.columns).toEqual([
-      { key: 'iqb-player-aspect@1.0', label: 'iqb-player-aspect@1.0', status: 'missing' },
-      { key: 'iqb-player-aspect@2.4', label: 'Aspect 2.4.0', status: 'older' },
+      {
+        key: 'iqb-player-aspect@1.0', label: 'iqb-player-aspect@1.0', status: 'missing', tone: 'alert'
+      },
+      {
+        key: 'iqb-player-aspect@2.4', label: 'Aspect 2.4.0', status: 'older', tone: 'notice'
+      },
       // a later pre-release is no reason to update
-      { key: 'iqb-player-aspect@2.6', label: 'Aspect 2.6.0', status: 'current' },
-      { key: 'iqb-player-speedtest@3.3', label: 'Speedtest 3.3.0', status: 'current' },
-      { key: '', label: '', status: 'none' }
+      {
+        key: 'iqb-player-aspect@2.6', label: 'Aspect 2.6.0', status: 'current', tone: 'plain'
+      },
+      {
+        key: 'iqb-player-speedtest@3.3', label: 'Speedtest 3.3.0', status: 'current', tone: 'plain'
+      },
+      {
+        key: '', label: '', status: 'none', tone: 'plain'
+      }
     ]);
     expect(usage.units).toBe(6);
     expect(usage.outdated).toBe(3);

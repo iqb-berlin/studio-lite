@@ -1,0 +1,53 @@
+<div class="unit-table-wrapper">
+  <table class="unit-table">
+    <thead>
+      <tr>
+        <th class="unit-table-group" scope="col">{{ 'workspace.unit-group' | translate }}</th>
+        @for (column of columns(); track column.key) {
+          <th class="unit-table-column" scope="col" [class]="'tone-' + column.tone">
+            <ng-container [ngTemplateOutlet]="columnHead()" [ngTemplateOutletContext]="headContexts()[$index]">
+            </ng-container>
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.group) {
+        <tr>
+          <th class="unit-table-group" scope="row">
+            {{ row.group || ('workspace-overview.no-unit-group' | translate) }}
+          </th>
+          @for (cell of row.cells; track $index) {
+            @let column = columns()[$index];
+            @let selected = selectedCell()?.group === row.group && selectedCell()?.column === column.key;
+            <td class="unit-table-cell">
+              @if (cell.length) {
+                <button type="button"
+                        class="unit-table-count"
+                        data-cy="workspace-overview-unit-count"
+                        [class]="'tone-' + column.tone"
+                        [class.selected]="selected"
+                        [attr.aria-pressed]="selected"
+                        (click)="selectCell(row.group, column.key)">
+                  {{ cell.length }}
+                </button>
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+@if (selectedUnits().length) {
+  <div class="unit-table-units" data-cy="workspace-overview-unit-list">
+    @for (unit of selectedUnits(); track unit.id) {
+      <span class="unit-table-unit">
+        <a routerLink="../{{ unit.id }}/properties">{{ unit.key }}</a>
+        @if (unit.detail) {
+          <span class="unit-table-detail"> · {{ unit.detail }}</span>
+        }
+      </span>
+    }
+  </div>
+}

@@ -1,6 +1,7 @@
 import { UnitInListDto, UnitModulesDto } from '@studio-lite-lib/api-dto';
 import { compareText, VeronaModuleFactory } from '@studio-lite/shared-code';
 import { isLater } from '../../../utils/module-versions.utils';
+import { UnitTableColumn, UnitTableTone } from '../models/unit-table.interface';
 import { ModuleVersion, newestStableAfter } from './newer-module.utils';
 
 export type ModuleKind = 'editor' | 'player' | 'schemer';
@@ -12,7 +13,7 @@ export type ModuleKind = 'editor' | 'player' | 'schemer';
 export type ModuleVersionStatus = 'current' | 'older' | 'missing' | 'none';
 
 /** A version in use, and how it stands. */
-export interface ModuleVersionColumn {
+export interface ModuleVersionColumn extends UnitTableColumn {
   /** the installed key the units open with; where none is installed, the key they name; '' for none named */
   key: string;
   /** the version by name, as the module selection shows it; the key where it is not installed */
@@ -36,20 +37,29 @@ export interface ModuleUsage {
   outdated: number;
 }
 
+// what is to be updated stands out: an older version in blue, one not installed in red
+const TONES: Record<ModuleVersionStatus, UnitTableTone> = {
+  current: 'plain', older: 'notice', missing: 'alert', none: 'plain'
+};
+
+const versionColumn = (key: string, label: string, status: ModuleVersionStatus): ModuleVersionColumn => ({
+  key, label, status, tone: TONES[status]
+});
+
 /**
  * The version a unit's key opens with, as the unit check finds it: the key itself or a later minor version
  * (`getBestMatch`). Older where a later stable version of the module is installed, whatever it reads: what
  * the unit check names fits the unit as well, which needs its definition (#2199).
  */
 function columnOf(key: string, installed: Record<string, ModuleVersion>): ModuleVersionColumn {
-  if (!key) return { key: '', label: '', status: 'none' };
+  if (!key) return versionColumn('', '', 'none');
   const installedKey = VeronaModuleFactory.getBestMatch(key, Object.keys(installed));
-  if (!installedKey) return { key, label: key, status: 'missing' };
-  return {
-    key: installedKey,
-    label: installed[installedKey].nameAndVersion,
-    status: newestStableAfter(installedKey, installed, () => true) ? 'older' : 'current'
-  };
+  if (!installedKey) return versionColumn(key, key, 'missing');
+  return versionColumn(
+    installedKey,
+    installed[installedKey].nameAndVersion,
+    newestStableAfter(installedKey, installed, () => true) ? 'older' : 'current'
+  );
 }
 
 /** The versions in the order the studio lists modules in, no module last. */
@@ -90,10 +100,9 @@ export function moduleUsage(
     columns,
     rows: groups.map(({ group, units: groupUnits }) => ({
       group,
-      cells: columns.map(column => groupUnits.filter(unit => columnOfUnit.get(unit.id)?.key === column.key))
+      cells: columns.map(({ key }) => groupUnits.filter(unit => columnOfUnit.get(unit.id)?.key === key))
     })),
     units: units.length,
-    outdated: [...columnOfUnit.values()].filter(column => column.status === 'older' || column.status === 'missing')
-      .length
+    outdated: [...columnOfUnit.values()].filter(({ status }) => status === 'older' || status === 'missing').length
   };
 }
