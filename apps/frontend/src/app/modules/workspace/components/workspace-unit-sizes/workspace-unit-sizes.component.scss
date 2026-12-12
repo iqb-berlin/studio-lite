@@ -79,8 +79,8 @@ $row-height: 11px;
   border-left: 1px dashed #9e9e9e;
 }
 
-// one grey for all: a very large unit shows by its place, right of the bound of its level, and the link beside
-// the summary lists them
+// each point links to its unit, in the teal of the studio's links; a very large unit shows by its place, right of
+// the bound of its level, and the link beside the summary lists them
 .size-point {
   position: absolute;
   top: calc(28px + (var(--rows) - 1 - var(--row)) * #{$row-height});
@@ -88,7 +88,7 @@ $row-height: 11px;
   height: 10px;
   margin-left: -5px;
   border-radius: 50%;
-  background-color: #9e9e9e;
+  background-color: #006064;
 }
 
 .size-point:focus-visible {

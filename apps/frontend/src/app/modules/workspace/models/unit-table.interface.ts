@@ -1,10 +1,10 @@
 import { UnitLink } from './unit-link.interface';
 
 /**
- * How a column of the module card's unit table stands out, in the colours of the unit check's levels: plain,
- * a warning where the units cannot be edited, an error where they cannot be played.
+ * How a column of the module card's unit table stands out: plain, a notice where the units could be updated,
+ * a warning where they cannot be edited, an error where they cannot be played.
  */
-export type UnitTableTone = 'plain' | 'warning' | 'alert';
+export type UnitTableTone = 'plain' | 'notice' | 'warning' | 'alert';
 
 /** A column of a unit table; what its head says, the card that draws the table decides. */
 export interface UnitTableColumn {

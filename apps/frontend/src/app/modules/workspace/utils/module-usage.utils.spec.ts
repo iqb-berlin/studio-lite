@@ -34,7 +34,7 @@ describe('moduleUsage', () => {
         key: 'iqb-player-aspect@1.0', label: 'iqb-player-aspect@1.0', status: 'missing', tone: 'alert'
       },
       {
-        key: 'iqb-player-aspect@2.4', label: 'Aspect 2.4.0', status: 'older', tone: 'plain'
+        key: 'iqb-player-aspect@2.4', label: 'Aspect 2.4.0', status: 'older', tone: 'notice'
       },
       // a later pre-release is no reason to update
       {

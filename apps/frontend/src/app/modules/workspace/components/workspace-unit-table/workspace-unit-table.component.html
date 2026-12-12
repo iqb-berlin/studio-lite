@@ -24,6 +24,7 @@
                         class="unit-table-count"
                         data-cy="workspace-overview-unit-count"
                         aria-haspopup="dialog"
+                        [class]="'tone-' + columns()[$index].tone"
                         (click)="showCell(row, $index)">
                   {{ cell.length }}
                 </button>

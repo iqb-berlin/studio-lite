@@ -38,10 +38,12 @@ export interface ModuleUsage {
 }
 
 /**
- * A version not installed stands out as the unit check weighs it: without its player a unit is not shown, an
- * error; without its editor or schemer it cannot be edited, a warning (#2265). An older version only says so.
+ * What is to be updated stands out: an older version as a notice, one not installed as the unit check weighs
+ * it -- without its player a unit is not shown, an error; without its editor or schemer it cannot be edited, a
+ * warning (#2265).
  */
 const toneOf = (status: ModuleVersionStatus, kind: ModuleKind): UnitTableTone => {
+  if (status === 'older') return 'notice';
   if (status !== 'missing') return 'plain';
   return kind === 'player' ? 'alert' : 'warning';
 };
