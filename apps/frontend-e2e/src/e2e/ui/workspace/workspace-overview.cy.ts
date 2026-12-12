@@ -154,28 +154,21 @@ describe('Workspace overview', () => {
 
     cy.visitWs(primaryWorkspace);
 
+    // more than 1 KB: medium; the other units of the test base have no content and no point
     cy.translate(Cypress.expose('locale')).then(json => {
-      const texts = json['workspace-overview'];
-      cy.get('[data-cy="workspace-overview-sizes"] [data-cy="workspace-overview-size-level"]').should(found => {
+      const levels = json['workspace-overview']['size-level'];
+      cy.get('[data-cy="workspace-overview-size-band"]').should(found => {
         expect(Cypress._.map(found, element => element.innerText.trim())).to.deep.equal([
-          texts['size-level'].small, texts['size-level'].medium, texts['size-level'].large,
-          texts['size-level']['very-large'], texts['no-definition']
+          `${levels.small}: 0`, `${levels.medium}: 1`, `${levels.large}: 0`, `${levels['very-large']}: 0`
         ]);
       });
     });
-    // more than 1 KB: medium, the second column
-    cy.get('[data-cy="workspace-overview-sizes"]').contains('tr', 'Medien')
-      .find('td')
-      .eq(1)
-      .find('[data-cy="workspace-overview-unit-count"]')
-      .click();
-    cy.then(() => cy.get('[data-cy="workspace-overview-sizes"] [data-cy="workspace-overview-unit-list"]')
-      .invoke('text')
-      .invoke('replace', /\s+/g, ' ')
-      .invoke('trim')
-      .should('equal', `${sized.shortname} · ${(size / 1024).toFixed(1)} KB`));
-    cy.get('[data-cy="workspace-overview-sizes"] [data-cy="workspace-overview-unit-list"] a').click();
+    cy.get('[data-cy="workspace-overview-sizes-without-content"]').should('exist');
     cy.then(() => {
+      cy.get('[data-cy="workspace-overview-size-point"]')
+        .should('have.length', 1)
+        .and('have.attr', 'aria-label', `${sized.shortname}: ${(size / 1024).toFixed(1)} KB`)
+        .click();
       cy.url().should('include', `/a/${base.wsId}/${sizedId}/properties`);
     });
   });

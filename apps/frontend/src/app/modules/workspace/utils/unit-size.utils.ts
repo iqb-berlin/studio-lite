@@ -1,98 +1,130 @@
 import { UnitInListDto, UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { compareText, UnitSizeLevels } from '@studio-lite/shared-code';
 import { BytesPipe } from '@studio-lite-lib/iqb-components';
-import { UnitTableColumn, UnitTableEntry, UnitTableRow } from '../models/unit-table.interface';
 import { DefinitionSizeLevel, definitionSizeLevel } from './definition-size.utils';
 
-/** A level of the size, or no definition to measure. */
-export type UnitSizeColumnKey = DefinitionSizeLevel | 'none';
-
-/** A level of the size, and where it begins as the settings say. */
-export interface UnitSizeColumn extends UnitTableColumn {
-  key: UnitSizeColumnKey;
-  /** below or from which size, as its text and the size it names; null for the units without a definition */
-  bound: { key: string; params: { size: string } } | null;
+/** A stretch of the axis between two bounds, and how many units lie in it. */
+export interface UnitSizeBand {
+  /** the translation key of the level's name */
+  level: string;
+  count: number;
+  /** where it begins and where its middle is, in % of the axis */
+  from: number;
+  center: number;
+  veryLarge: boolean;
 }
 
-export interface UnitSizes {
-  columns: UnitSizeColumn[];
-  /** in each cell the largest unit first, with its size */
-  rows: UnitTableRow[];
+/** A size named under the axis, in % of it; the ends are aligned so that they stay inside. */
+export interface UnitSizeTick {
+  text: string;
+  left: number;
+  align: 'start' | 'center' | 'end';
+}
+
+/** A unit drawn as a point: where on the axis, in %, and in which of the rows of points. */
+export interface UnitSizePoint {
+  id: number;
+  key: string;
+  size: string;
+  /** key and size, for the tooltip and for whoever cannot see the point */
+  label: string;
+  left: number;
+  row: number;
+  veryLarge: boolean;
+}
+
+export interface UnitSizeCloud {
   units: number;
-  /** the units from the level `large` on */
-  large: number;
+  /** the line above the cloud, with what its text names */
+  summary: { key: string; params: { veryLarge: number; units: number; size: string } };
+  bands: UnitSizeBand[];
+  ticks: UnitSizeTick[];
+  /** smallest first */
+  points: UnitSizePoint[];
+  /** the very large units, largest first, and from which size on a unit is very large */
+  veryLarge: UnitSizePoint[];
+  veryLargeFrom: { size: string };
+  /** the units without a definition, which have no place on the axis; null where there are none */
+  withoutContent: { key: string; params: { count: number } } | null;
 }
 
 const KB = 1024;
+// the points take these rows in turn, so that units of about the same size do not cover each other
+const ROWS = 5;
 const bytesPipe = new BytesPipe();
+const LEVELS: DefinitionSizeLevel[] = ['small', 'medium', 'large', 'very-large'];
 
 /**
- * The four levels, always, so that the steps between them show; where a level begins, an administrator sets in
- * the settings (#2229). Large units stand out in blue, not in red: a large unit works (#2197).
+ * How large the units of a workspace are, as a cloud of points on a logarithmic axis: a point per unit, the
+ * bounds of the levels an administrator set (#2229) as lines, how many units lie between them. With the default
+ * levels the axis runs from 10 KB to 20 MB; it reaches further down for a lower bound of `medium`, and further up
+ * for a unit larger than that. A unit the overview does not know yet is left out; it is asked for again when the
+ * list changes.
  */
-const levelColumns = (levels: UnitSizeLevels): UnitSizeColumn[] => [
-  {
-    key: 'small',
-    tone: 'plain',
-    bound: { key: 'workspace-overview.size-below', params: { size: bytesPipe.transform(levels.mediumFromKb * KB) } }
-  },
-  {
-    key: 'medium',
-    tone: 'plain',
-    bound: { key: 'workspace-overview.size-from', params: { size: bytesPipe.transform(levels.mediumFromKb * KB) } }
-  },
-  {
-    key: 'large',
-    tone: 'notice',
-    bound: { key: 'workspace-overview.size-from', params: { size: bytesPipe.transform(levels.largeFromKb * KB) } }
-  },
-  {
-    key: 'very-large',
-    tone: 'notice',
-    bound: {
-      key: 'workspace-overview.size-from', params: { size: bytesPipe.transform(levels.veryLargeFromKb * KB) }
-    }
-  }
-];
-
-/**
- * How large the units of a workspace are, per unit group: a column per level of the size and, where there are
- * units without a definition, one for them; a row per group, in the order of the unit list. A unit the overview
- * does not know yet is left out; it is asked for again when the list changes.
- */
-export function unitSizes(
+export function unitSizeCloud(
   unitList: Record<string, UnitInListDto[]>,
   overview: UnitOverviewDto[],
   levels: UnitSizeLevels
-): UnitSizes {
+): UnitSizeCloud {
   const sizeOf = new Map(overview.map(unit => [unit.id, unit.definitionSize]));
-  const groups = Object.entries(unitList)
-    .map(([group, units]) => ({ group, units: units.filter(unit => sizeOf.has(unit.id)) }))
-    .filter(({ units }) => units.length > 0)
-    .sort((a, b) => compareText(a.group, b.group));
-  const units = groups.flatMap(group => group.units);
-  const columnOf = (unit: UnitInListDto): UnitSizeColumnKey => {
-    const size = sizeOf.get(unit.id);
-    return size ? definitionSizeLevel(size, levels) : 'none';
-  };
-  const columns = levelColumns(levels);
-  if (units.some(unit => columnOf(unit) === 'none')) columns.push({ key: 'none', tone: 'plain', bound: null });
-  const entryOf = (unit: UnitInListDto): UnitTableEntry => {
-    const size = sizeOf.get(unit.id);
-    return size ? { id: unit.id, key: unit.key, detail: bytesPipe.transform(size) } : { id: unit.id, key: unit.key };
-  };
-  const bySize = (a: UnitInListDto, b: UnitInListDto) => (sizeOf.get(b.id) ?? 0) - (sizeOf.get(a.id) ?? 0) ||
-    compareText(a.key, b.key);
+  const units = Object.values(unitList).flat().filter(unit => sizeOf.has(unit.id));
+  // an empty definition is none, as in the lists of all units (#2285)
+  const measured = units
+    .map(unit => ({ unit, size: sizeOf.get(unit.id) || 0 }))
+    .filter(({ size }) => size > 0)
+    .sort((a, b) => a.size - b.size || compareText(a.unit.key, b.unit.key));
+  const bounds = [levels.mediumFromKb * KB, levels.largeFromKb * KB, levels.veryLargeFromKb * KB];
+  const low = Math.min(10 * KB, bounds[0] / 2);
+  const high = Math.max(bounds[2] * 4, measured.length ? measured[measured.length - 1].size : 0);
+  const at = (bytes: number) => ((Math.log10(Math.max(bytes, low)) - Math.log10(low)) /
+    (Math.log10(high) - Math.log10(low))) * 100;
+  const edges = [low, ...bounds, high];
+
+  const points = measured.map(({ unit, size }, index): UnitSizePoint => {
+    const text = bytesPipe.transform(size);
+    return {
+      id: unit.id,
+      key: unit.key,
+      size: text,
+      label: `${unit.key}: ${text}`,
+      left: at(size),
+      row: index % ROWS,
+      veryLarge: definitionSizeLevel(size, levels) === 'very-large'
+    };
+  });
+  const pointOf = new Map(points.map(point => [point.id, point]));
+  const levelOf = new Map(measured.map(({ unit, size }) => [unit.id, definitionSizeLevel(size, levels)]));
+  // the largest first, units of the same size by key, as everywhere
+  const veryLarge = [...measured]
+    .sort((a, b) => b.size - a.size || compareText(a.unit.key, b.unit.key))
+    .map(({ unit }) => pointOf.get(unit.id) as UnitSizePoint)
+    .filter(point => point.veryLarge);
+  const veryLargeFrom = bytesPipe.transform(bounds[2]);
+  const withoutContent = units.length - measured.length;
   return {
-    columns,
-    rows: groups.map(({ group, units: groupUnits }) => ({
-      group,
-      cells: columns.map(({ key }) => groupUnits
-        .filter(unit => columnOf(unit) === key)
-        .sort(bySize)
-        .map(entryOf))
-    })),
     units: units.length,
-    large: units.filter(unit => ['large', 'very-large'].includes(columnOf(unit))).length
+    summary: {
+      key: `workspace-overview.sizes-very-large${veryLarge.length === 1 ? '-one' : ''}`,
+      params: { veryLarge: veryLarge.length, units: units.length, size: veryLargeFrom }
+    },
+    bands: LEVELS.map((level, index) => ({
+      level: `workspace-overview.size-level.${level}`,
+      count: points.filter(point => levelOf.get(point.id) === level).length,
+      from: at(edges[index]),
+      center: (at(edges[index]) + at(edges[index + 1])) / 2,
+      veryLarge: level === 'very-large'
+    })),
+    ticks: edges.map((bytes, index) => ({
+      text: bytesPipe.transform(bytes),
+      left: at(bytes),
+      align: ['start', 'center', 'center', 'center', 'end'][index] as UnitSizeTick['align']
+    })),
+    points,
+    veryLarge,
+    veryLargeFrom: { size: veryLargeFrom },
+    withoutContent: withoutContent ? {
+      key: `workspace-overview.sizes-without-content${withoutContent === 1 ? '-one' : ''}`,
+      params: { count: withoutContent }
+    } : null
   };
 }

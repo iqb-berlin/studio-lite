@@ -16,7 +16,7 @@ class HostComponent {
   readonly columns = signal<UnitTableColumn[]>([{ key: 'a', tone: 'notice' }, { key: 'b', tone: 'plain' }]);
   readonly rows: UnitTableRow[] = [{
     group: '',
-    cells: [[{ id: 1, key: 'U1', detail: '6.1 MB' }, { id: 2, key: 'U2' }], [{ id: 3, key: 'U3' }]]
+    cells: [[{ id: 1, key: 'U1' }, { id: 2, key: 'U2' }], [{ id: 3, key: 'U3' }]]
   }];
 }
 
@@ -44,7 +44,7 @@ describe('WorkspaceUnitTableComponent', () => {
 
     count()?.click();
 
-    expect(texts('[data-cy="workspace-overview-unit-list"] .unit-table-unit')).toEqual(['U1 · 6.1 MB', 'U2']);
+    expect(texts('[data-cy="workspace-overview-unit-list"] .unit-table-unit')).toEqual(['U1', 'U2']);
     expect(element().querySelector('[data-cy="workspace-overview-unit-list"] a')?.getAttribute('href'))
       .toBe('/1/properties');
 

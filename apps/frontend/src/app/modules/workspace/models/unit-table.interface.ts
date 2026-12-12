@@ -1,4 +1,4 @@
-/** How a column of the overview's unit tables stands out: plain, blue where one may act, red where units fail. */
+/** How a column of the module card's unit table stands out: plain, blue where one may act, red where units fail. */
 export type UnitTableTone = 'plain' | 'notice' | 'alert';
 
 /** A column of a unit table; what its head says, the card that draws the table decides. */
@@ -11,8 +11,6 @@ export interface UnitTableColumn {
 export interface UnitTableEntry {
   id: number;
   key: string;
-  /** shown beside the key, as the unit's size */
-  detail?: string;
 }
 
 /** The units of a unit group in each column of a unit table. */

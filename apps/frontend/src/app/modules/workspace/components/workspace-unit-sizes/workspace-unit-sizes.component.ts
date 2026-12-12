@@ -6,24 +6,24 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   MatCard, MatCardContent, MatCardHeader, MatCardTitle
 } from '@angular/material/card';
+import { RouterLink } from '@angular/router';
 import { UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { UnitSizeLevels } from '@studio-lite/shared-code';
 import { WorkspaceService } from '../../services/workspace.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
-import { unitSizes } from '../../utils/unit-size.utils';
-import { WorkspaceUnitTableComponent } from '../workspace-unit-table/workspace-unit-table.component';
+import { unitSizeCloud } from '../../utils/unit-size.utils';
 
 /**
- * How large the units of the workspace are, per unit group, by the levels an administrator set (#2229); what
- * makes a unit large is the media it embeds (#2197). A number clicked lists its units, the largest first, each
- * a link to its properties, where the unit check names its size. Without the levels there is no card: sizes by
- * levels nobody set would mislead, as in the unit check.
+ * How large the units of the workspace are, as a cloud of points on a logarithmic axis, with the levels an
+ * administrator set (#2229); what makes a unit large is the media it embeds (#2197). Each point, and each very
+ * large unit named below the cloud, is a link to the unit's properties, where the unit check names its size.
+ * Without the levels there is no card: sizes by levels nobody set would mislead, as in the unit check.
  */
 @Component({
   selector: 'studio-lite-workspace-unit-sizes',
   templateUrl: './workspace-unit-sizes.component.html',
   styleUrls: ['./workspace-unit-sizes.component.scss'],
-  imports: [MatCard, MatCardHeader, MatCardTitle, MatCardContent, WorkspaceUnitTableComponent, TranslateModule]
+  imports: [MatCard, MatCardHeader, MatCardTitle, MatCardContent, RouterLink, TranslateModule]
 })
 export class WorkspaceUnitSizesComponent implements OnDestroy {
   private readonly ngUnsubscribe = new Subject<void>();
@@ -32,10 +32,10 @@ export class WorkspaceUnitSizesComponent implements OnDestroy {
   // where the levels begin; null until they are read, or where they could not be
   private readonly levelsState = signal<UnitSizeLevels | null>(null);
 
-  readonly sizes = computed(() => {
+  readonly cloud = computed(() => {
     const overview = this.overview();
     const levels = this.levelsState();
-    return overview && levels ? unitSizes(this.workspaceService.units(), overview, levels) : null;
+    return overview && levels ? unitSizeCloud(this.workspaceService.units(), overview, levels) : null;
   });
 
   constructor(

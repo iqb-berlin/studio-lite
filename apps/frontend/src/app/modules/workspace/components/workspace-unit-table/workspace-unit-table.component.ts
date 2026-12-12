@@ -7,7 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { UnitTableColumn, UnitTableRow } from '../../models/unit-table.interface';
 
 /**
- * A table of the overview's cards: a row per unit group, a column per what the card counts, the number of
+ * The table of the module card: a row per unit group, a column per what the card counts, the number of
  * units in each cell. A number clicked lists its units below, each a link to its properties; clicked once
  * more, or once the columns change, the list is gone. The head of each column the card draws, as the
  * template it puts inside.

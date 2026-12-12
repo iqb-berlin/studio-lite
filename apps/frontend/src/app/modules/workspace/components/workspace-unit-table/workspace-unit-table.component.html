@@ -42,12 +42,7 @@
 @if (selectedUnits().length) {
   <div class="unit-table-units" data-cy="workspace-overview-unit-list">
     @for (unit of selectedUnits(); track unit.id) {
-      <span class="unit-table-unit">
-        <a routerLink="../{{ unit.id }}/properties">{{ unit.key }}</a>
-        @if (unit.detail) {
-          <span class="unit-table-detail"> · {{ unit.detail }}</span>
-        }
-      </span>
+      <a class="unit-table-unit" routerLink="../{{ unit.id }}/properties">{{ unit.key }}</a>
     }
   </div>
 }

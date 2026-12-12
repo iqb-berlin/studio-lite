@@ -1,65 +1,107 @@
 import { UnitInListDto, UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { DEFAULT_UNIT_SIZE_LEVELS } from '@studio-lite/shared-code';
-import { unitSizes } from './unit-size.utils';
+import { unitSizeCloud } from './unit-size.utils';
 
 const KB = 1024;
+const MB = 1024 * KB;
 const unit = (id: number): UnitInListDto => ({ id, key: `U${id}` });
 const sized = (id: number, definitionSize: number | null): UnitOverviewDto => ({
   id, editor: '', player: '', schemer: '', definitionSize
 });
 
-describe('unitSizes', () => {
-  const levels = { mediumFromKb: 200, largeFromKb: 1024, veryLargeFromKb: 5120 };
+describe('unitSizeCloud', () => {
+  const levels = DEFAULT_UNIT_SIZE_LEVELS;
+
+  it('should draw the bounds of the default levels on a logarithmic axis from 10 KB to 20 MB', () => {
+    const cloud = unitSizeCloud({ '': [unit(1), unit(2)] }, [sized(1, 3 * KB), sized(2, 5 * MB)], levels);
+
+    expect(cloud.ticks.map(({ text, align }) => [text, align])).toEqual([
+      ['10.0 KB', 'start'], ['200.0 KB', 'center'], ['1.0 MB', 'center'], ['5.0 MB', 'center'], ['20.0 MB', 'end']
+    ]);
+    // log(size / 10 KB) / log(20 MB / 10 KB)
+    const expected = [0, Math.log10(20), Math.log10(102.4), Math.log10(512)].map(lg => (lg / Math.log10(2048)) * 100);
+    cloud.bands.forEach((band, index) => expect(band.from).toBeCloseTo(expected[index]));
+    expect(cloud.ticks.at(-1)?.left).toBe(100);
+    // a unit below the end of the axis sits at its edge
+    expect(cloud.points.map(({ left }) => left)).toEqual([0, cloud.bands[3].from]);
+  });
 
   it('should count the units by the levels set, a size right at a bound in the level above', () => {
-    const sizes = unitSizes(
-      { '': [unit(1), unit(2), unit(3), unit(4)] },
-      [sized(1, 199 * KB), sized(2, 200 * KB), sized(3, 1024 * KB), sized(4, 6 * 1024 * KB)],
+    const cloud = unitSizeCloud(
+      { '': [unit(1), unit(2)], Medien: [unit(3), unit(4)] },
+      [sized(1, 199 * KB), sized(2, 200 * KB), sized(3, MB), sized(4, 5 * MB)],
       levels
     );
 
-    expect(sizes.columns.map(({ key, tone }) => [key, tone])).toEqual([
-      ['small', 'plain'], ['medium', 'plain'], ['large', 'notice'], ['very-large', 'notice']
+    expect(cloud.bands.map(({ level, count, veryLarge }) => [level, count, veryLarge])).toEqual([
+      ['workspace-overview.size-level.small', 1, false],
+      ['workspace-overview.size-level.medium', 1, false],
+      ['workspace-overview.size-level.large', 1, false],
+      ['workspace-overview.size-level.very-large', 1, true]
     ]);
-    expect(sizes.columns.map(({ bound }) => bound)).toEqual([
-      { key: 'workspace-overview.size-below', params: { size: '200.0 KB' } },
-      { key: 'workspace-overview.size-from', params: { size: '200.0 KB' } },
-      { key: 'workspace-overview.size-from', params: { size: '1.0 MB' } },
-      { key: 'workspace-overview.size-from', params: { size: '5.0 MB' } }
+    expect(cloud.points.map(({ id, veryLarge }) => [id, veryLarge])).toEqual([
+      [1, false], [2, false], [3, false], [4, true]
     ]);
-    expect(sizes.rows[0].cells.map(cell => cell.map(({ id }) => id))).toEqual([[1], [2], [3], [4]]);
-    expect(sizes.large).toBe(2);
+    expect(cloud.summary).toEqual({
+      key: 'workspace-overview.sizes-very-large-one', params: { veryLarge: 1, units: 4, size: '5.0 MB' }
+    });
+  });
+
+  it('should give the points the rows in turn, the smallest first', () => {
+    const ids = [7, 3, 5, 1, 6, 2, 4];
+    const cloud = unitSizeCloud({ '': ids.map(unit) }, ids.map(id => sized(id, id * 10 * KB)), levels);
+
+    expect(cloud.points.map(({ id, row }) => [id, row])).toEqual([
+      [1, 0], [2, 1], [3, 2], [4, 3], [5, 4], [6, 0], [7, 1]
+    ]);
+  });
+
+  it('should name the very large units below the cloud, the largest first', () => {
+    const cloud = unitSizeCloud(
+      { '': [unit(1), unit(2), unit(3), unit(4)] },
+      [sized(1, 6 * MB), sized(2, 12 * MB), sized(3, 6 * MB), sized(4, 2 * MB)],
+      levels
+    );
+
+    // of the same size by key
+    expect(cloud.veryLarge.map(({ key, size, label }) => [key, size, label])).toEqual([
+      ['U2', '12.0 MB', 'U2: 12.0 MB'], ['U1', '6.0 MB', 'U1: 6.0 MB'], ['U3', '6.0 MB', 'U3: 6.0 MB']
+    ]);
+    expect(cloud.veryLargeFrom).toEqual({ size: '5.0 MB' });
+    expect(cloud.summary.key).toBe('workspace-overview.sizes-very-large');
+  });
+
+  // a unit without a definition has no place on the axis; an empty one counts as none (#2285)
+  it('should count the units without content and draw no point for them', () => {
+    const cloud = unitSizeCloud(
+      { '': [unit(1), unit(2), unit(3)] },
+      [sized(1, 2 * KB), sized(2, null), sized(3, 0)],
+      levels
+    );
+
+    expect(cloud.points.map(({ id }) => id)).toEqual([1]);
+    expect(cloud.units).toBe(3);
+    expect(cloud.withoutContent).toEqual({ key: 'workspace-overview.sizes-without-content', params: { count: 2 } });
+    expect(unitSizeCloud({ '': [unit(1)] }, [sized(1, KB)], levels).withoutContent).toBeNull();
+  });
+
+  it('should leave out the units the overview does not know yet', () => {
+    const cloud = unitSizeCloud({ '': [unit(1), unit(2)] }, [sized(1, null)], levels);
+
+    expect(cloud.units).toBe(1);
+    expect(cloud.withoutContent?.key).toBe('workspace-overview.sizes-without-content-one');
   });
 
   // the levels an administrator sets, not the defaults (#2229)
-  it('should name the levels by the bounds set in the settings', () => {
-    const sizes = unitSizes({ '': [unit(1)] }, [sized(1, 2 * KB)], { ...DEFAULT_UNIT_SIZE_LEVELS, mediumFromKb: 1 });
-
-    expect(sizes.rows[0].cells[1].map(({ id }) => id)).toEqual([1]);
-  });
-
-  it('should list the largest unit of a cell first, with its size, and the units without a definition apart', () => {
-    const sizes = unitSizes(
-      { Block: [unit(1), unit(2), unit(3)], '': [unit(4), unit(5)] },
-      [sized(1, 10 * KB), sized(2, 150 * KB), sized(3, null), sized(4, 10 * KB), sized(5, 10 * KB)],
-      levels
+  it('should reach further for a unit larger than the axis and for a low bound of medium', () => {
+    const cloud = unitSizeCloud(
+      { '': [unit(1), unit(2)] },
+      [sized(1, 2 * KB), sized(2, 40 * MB)],
+      { ...levels, mediumFromKb: 1 }
     );
 
-    expect(sizes.columns.map(({ key }) => key)).toEqual(['small', 'medium', 'large', 'very-large', 'none']);
-    expect(sizes.columns[4].bound).toBeNull();
-    expect(sizes.rows.map(({ group, cells }) => [group, cells[0], cells[4]])).toEqual([
-      ['', [{ id: 4, key: 'U4', detail: '10.0 KB' }, { id: 5, key: 'U5', detail: '10.0 KB' }], []],
-      ['Block', [{ id: 2, key: 'U2', detail: '150.0 KB' }, { id: 1, key: 'U1', detail: '10.0 KB' }], [{
-        id: 3, key: 'U3'
-      }]]
-    ]);
-  });
-
-  it('should leave out a unit not known yet, and add no column "none" where every unit has a definition', () => {
-    const sizes = unitSizes({ '': [unit(1), unit(9)], Leer: [unit(8)] }, [sized(1, 10 * KB)], levels);
-
-    expect(sizes.units).toBe(1);
-    expect(sizes.rows.map(({ group }) => group)).toEqual(['']);
-    expect(sizes.columns.map(({ key }) => key)).toEqual(['small', 'medium', 'large', 'very-large']);
+    expect(cloud.ticks.map(({ text }) => text)).toEqual(['512.0 B', '1.0 KB', '1.0 MB', '5.0 MB', '40.0 MB']);
+    expect(cloud.points.map(({ left }) => left).at(-1)).toBe(100);
+    expect(cloud.bands[1].count).toBe(1);
   });
 });

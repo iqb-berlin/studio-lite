@@ -910,10 +910,12 @@
       "large": "large",
       "very-large": "very large"
     },
-    "size-below": "below {{size}}",
-    "size-from": "from {{size}}",
-    "no-definition": "no content",
-    "sizes-large": "{{large}} of {{units}} units are large or very large."
+    "sizes-very-large": "{{veryLarge}} of {{units}} units are very large, from {{size}}.",
+    "sizes-very-large-one": "{{veryLarge}} of {{units}} units is very large, from {{size}}.",
+    "size-axis": "Size of the definition on a logarithmic axis, levels from the settings",
+    "sizes-very-large-units": "From {{size}}:",
+    "sizes-without-content": "{{count}} units without content are not drawn.",
+    "sizes-without-content-one": "{{count}} unit without content is not drawn."
   },
   "workspace": {
     "no-responses": "There are no coding results",

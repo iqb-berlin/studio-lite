@@ -912,10 +912,12 @@
       "large": "groß",
       "very-large": "sehr groß"
     },
-    "size-below": "unter {{size}}",
-    "size-from": "ab {{size}}",
-    "no-definition": "ohne Inhalt",
-    "sizes-large": "{{large}} von {{units}} Aufgaben sind groß oder sehr groß."
+    "sizes-very-large": "{{veryLarge}} von {{units}} Aufgaben sind sehr groß, ab {{size}}.",
+    "sizes-very-large-one": "{{veryLarge}} von {{units}} Aufgaben ist sehr groß, ab {{size}}.",
+    "size-axis": "Größe der Definition auf logarithmischer Achse, Stufen aus den Einstellungen",
+    "sizes-very-large-units": "Ab {{size}}:",
+    "sizes-without-content": "{{count}} Aufgaben ohne Inhalt sind nicht eingezeichnet.",
+    "sizes-without-content-one": "{{count}} Aufgabe ohne Inhalt ist nicht eingezeichnet."
   },
   "workspace": {
     "no-responses": "Es liegen keine Kodierungen vor",
