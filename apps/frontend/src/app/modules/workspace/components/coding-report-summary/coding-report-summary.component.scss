@@ -1,8 +1,9 @@
+// Room to the switch above it and to the table below, so that the head reads as a block of its own.
 .summary {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 12px;
+  margin: 16px 0 24px;
 }
 
 .summary-bars {
