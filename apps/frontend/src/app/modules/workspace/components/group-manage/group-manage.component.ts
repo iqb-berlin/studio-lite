@@ -1,7 +1,8 @@
 import {
-  Component, OnInit, ViewChild
+  Component, OnInit, signal, ViewChild
 } from '@angular/core';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
+import { compareText } from '@studio-lite/shared-code';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { combineLatest } from 'rxjs';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
@@ -21,6 +22,8 @@ import { AppService } from '../../../../services/app.service';
 import { Group } from '../../models/group.interface';
 import { SaveChangesComponent } from '../save-changes/save-changes.component';
 import { GroupMenuComponent } from '../group-menu/group-menu.component';
+import { AddGroupButtonComponent } from '../add-group-button/add-group-button.component';
+import { UnitSetPageComponent } from '../unit-set-page/unit-set-page.component';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
@@ -41,7 +44,7 @@ import { LeavablePage } from '../../guards/leave-page.guard';
   imports: [
     SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader,
     MatCellDef, MatCell, MatBadge, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, GroupMenuComponent,
-    SelectUnitListComponent, SaveChangesComponent, TranslateModule
+    AddGroupButtonComponent, UnitSetPageComponent, SelectUnitListComponent, SaveChangesComponent, TranslateModule
   ]
 })
 
@@ -54,6 +57,8 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
   groups: Group[] = [];
   groupUnitsOriginal: number[] = [];
   groupUnitsToChange: number[] = [];
+  // Until the groups have arrived, none can be chosen yet: the hint to choose one would only flash up.
+  readonly groupsLoaded = signal(false);
 
   objectsDatasource = new TextSortTableDataSource<Group>();
   displayedColumns = ['name'];
@@ -135,7 +140,9 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
       this.groupUnitsToChange = [];
       this.appService.dataLoading = false;
       this.changed = false;
-      this.selectGroup(selectGroup);
+      this.groupsLoaded.set(true);
+      // Without one named, the first group of the list is chosen: one is open as soon as the tab is.
+      this.selectGroup(selectGroup || (this.groups.map(group => group.name).sort(compareText)[0] ?? ''));
       // be sure that mat sort is initialized
       setTimeout(() => this.setObjectsDatasource(this.groups));
     });

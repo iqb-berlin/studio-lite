@@ -358,7 +358,7 @@ export function saveWorkspaceSettingsTab(): void {
  * addGroupFromManagement('New Group');
  */
 export function addGroupFromManagement(groupName: string): void {
-  cy.get('studio-lite-group-menu').find('mat-icon').contains('add').click();
+  cy.get('[data-cy="workspace-group-add"]').click();
   cy.get('mat-dialog-container input[formControlName="text"]').type(groupName);
   cy.translate(Cypress.expose('locale')).then(json => {
     cy.clickDialogButton(json.save);
@@ -374,7 +374,7 @@ export function addGroupFromManagement(groupName: string): void {
  */
 export function renameGroupFromManagement(oldGroupName: string, newGroupName: string): void {
   cy.get('studio-lite-group-manage .group-row').contains(oldGroupName).click();
-  cy.get('studio-lite-group-menu').find('mat-icon').contains('edit').click();
+  cy.get('[data-cy="workspace-group-rename"]').click();
   cy.get('mat-dialog-container input[formControlName="text"]').clear().type(newGroupName);
   cy.translate(Cypress.expose('locale')).then(json => {
     cy.clickDialogButton(json.save);
@@ -389,7 +389,7 @@ export function renameGroupFromManagement(oldGroupName: string, newGroupName: st
  */
 export function deleteGroupFromManagement(groupName: string): void {
   cy.get('studio-lite-group-manage .group-row').contains(groupName).click();
-  cy.get('studio-lite-group-menu').find('mat-icon').contains('delete').click();
+  cy.get('[data-cy="workspace-group-delete"]').click();
   cy.translate(Cypress.expose('locale')).then(json => {
     cy.clickDialogButton(json.delete);
   });

@@ -6,13 +6,15 @@ import {
   renameGroupFromManagement,
   deleteGroupFromManagement,
   openWorkspaceUserList,
+  showAllUnits,
   workspaceOfPage
 } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
 
 describe('Unit Groups and Group Management', () => {
   before(() => {
-    createTestBaseAPI();
+    // a unit beside the group's, for the group to show its own only
+    createTestBaseAPI({ units: [{ shortname: 'NO_GRP_U1', name: 'Unit without group', group: '' }] });
   });
 
   after(() => {
@@ -56,6 +58,17 @@ describe('Unit Groups and Group Management', () => {
     cy.get('studio-lite-group-manage').within(() => {
       cy.get('.group-row').should('have.length.greaterThan', 0);
     });
+  });
+
+  // A group of a hundred units showed all of the workspace's beside its own
+  it('shows the units of the group chosen only, and all of them once switched', () => {
+    cy.contains('studio-lite-group-manage .group-row', groupTestNames.newGroup).click();
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-GRP_U1"]').should('exist');
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-NO_GRP_U1"]').should('not.exist');
+
+    showAllUnits();
+
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-NO_GRP_U1"]').should('exist');
   });
 
   it('adds a new unit group', () => {

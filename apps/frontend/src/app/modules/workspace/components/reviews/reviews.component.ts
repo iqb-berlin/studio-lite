@@ -14,7 +14,10 @@ import {
   MatRowDef, MatRow
 } from '@angular/material/table';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
+import { MatTooltip } from '@angular/material/tooltip';
 import { DatePipe } from '@angular/common';
+import { byText } from '@studio-lite/shared-code';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AppService } from '../../../../services/app.service';
@@ -23,6 +26,8 @@ import { SaveChangesComponent } from '../save-changes/save-changes.component';
 import { ReviewConfigComponent } from '../review-config/review-config.component';
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
 import { ReviewMenuComponent } from '../review-menu/review-menu.component';
+import { AddReviewButtonComponent } from '../add-review-button/add-review-button.component';
+import { UnitSetPageComponent } from '../unit-set-page/unit-set-page.component';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { I18nService } from '../../../../services/i18n.service';
 import { SaveLock } from '../../../../classes/save-lock.class';
@@ -41,8 +46,9 @@ import { LeavablePage } from '../../guards/leave-page.guard';
 
   imports: [
     SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader,
-    MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, ReviewMenuComponent,
-    SelectUnitListComponent, ReviewConfigComponent, SaveChangesComponent, TranslateModule, DatePipe
+    MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatTooltip, MatButtonToggleGroup,
+    MatButtonToggle, ReviewMenuComponent, AddReviewButtonComponent, UnitSetPageComponent, SelectUnitListComponent,
+    ReviewConfigComponent, SaveChangesComponent, TranslateModule, DatePipe
   ]
 })
 
@@ -55,6 +61,12 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
   private isLoadingReviewList = false;
   changed = false;
   selectedReviewId = 0;
+  // as saved, from the list: the name typed into the settings is not saved yet
+  selectedReviewName = '';
+  // what is shown of the review chosen, its units or its settings
+  readonly view = signal<'units' | 'settings'>('units');
+  // Until the reviews have arrived, none can be chosen yet: the hint to choose one would only flash up.
+  readonly reviewsLoaded = signal(false);
   // True while the review list or the selected review are on their way: a change to units or
   // settings made now would be reset by their arrival, so both stay disabled until then, and save too.
   isLoadingReview = false;
@@ -107,6 +119,7 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
         this.reviewLoads.update(loads => loads + 1);
         this.changed = false;
         this.selectedReviewId = id;
+        this.selectedReviewName = this.nameOf(id);
         // A late answer for the review selected before would overwrite this one.
         this.reviewRequest?.unsubscribe();
         if (this.selectedReviewId > 0) {
@@ -121,7 +134,10 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
             .subscribe(data => {
               // Without an answer nothing stays selected: an empty form saved onto this review, or
               // the data of the one before, would overwrite it.
-              if (!data) this.selectedReviewId = 0;
+              if (!data) {
+                this.selectedReviewId = 0;
+                this.selectedReviewName = '';
+              }
               this.reviewDataOriginal = data || { id: 0 };
               this.reviewDataToChange = data ? ReviewsComponent.copyFrom(data) : { id: 0 };
               this.changed = false;
@@ -154,7 +170,9 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
         this.isLoadingReviewList = false;
         // Until selectReview locks again for the review to select, nothing runs in between
         this.isLoadingReview = false;
-        this.selectReview(id);
+        this.reviewsLoaded.set(true);
+        // Without one named, the first review of the list is chosen: one is open as soon as the tab is.
+        this.selectReview(id || ([...this.reviews].sort(byText(review => review.name))[0]?.id ?? 0));
         // be sure that mat sort is initialized
         setTimeout(() => this.setObjectsDatasource(this.reviews));
       });
@@ -172,8 +190,13 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
       .subscribe(reviews => {
         if (this.listLoads() !== load) return;
         this.reviews = reviews;
+        this.selectedReviewName = this.nameOf(this.selectedReviewId);
         this.setObjectsDatasource(this.reviews);
       });
+  }
+
+  private nameOf(id: number): string {
+    return this.reviews.find(review => review.id === id)?.name ?? '';
   }
 
   private setObjectsDatasource(reviews: ReviewInListDto[]): void {

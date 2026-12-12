@@ -998,6 +998,8 @@
     "review-password-info": "External access only with a password (at least 4 characters)",
     "booklet-settings": "Booklet settings",
     "booklet-settings-studio-hint": "These settings only apply to how the review is shown in the studio and are not exported.",
+    "review-view-settings": "Settings",
+    "review-view-units": "Units ({{count}})",
     "review-settings": "Review settings",
     "test-taker-settings": "Testtaker settings",
     "new-review": "New review",

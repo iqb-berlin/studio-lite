@@ -633,6 +633,25 @@ describe('ReviewsComponent', () => {
     expect(component.reviewDataToChange.settings).toEqual(settings);
   });
 
+  // The dialog chose no review, and the tab would open on an empty page
+  it.each([
+    [undefined, 2, 'probe 9'],
+    [1, 1, 'Probe 10']
+  ])('should choose the review named (%s) or else the first of the list once loaded', fakeAsync((
+    named: number | undefined, chosen: number, name: string
+  ) => {
+    backendServiceMock.getReviewList.mockReturnValue(of([{ id: 1, name: 'Probe 10' }, { id: 2, name: 'probe 9' }]));
+    jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(true);
+
+    component.loadReviewList(named);
+    flushMicrotasks();
+    tick();
+
+    expect(component.selectedReviewId).toBe(chosen);
+    expect(component.selectedReviewName).toBe(name);
+    expect(backendServiceMock.getReview).toHaveBeenCalledWith(7, chosen);
+  }));
+
   it('should filter the reviews by any part of their name regardless of case', fakeAsync(() => {
     backendServiceMock.getReviewList.mockReturnValue(of([
       ...createReviewList(), { id: 3, name: 'Erste Probe' }

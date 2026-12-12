@@ -1,16 +1,21 @@
-<div class="workspace-page group-page" data-cy="group-manage">
-  <div class="fx-flex-row-30 fx-column-end-stretch">
+<studio-lite-unit-set-page class="workspace-page"
+                           data-cy="group-manage"
+                           [heading]="'workspace.routes.groups' | translate"
+                           [name]="selectedGroup"
+                           [chosen]="!!selectedGroup"
+                           [hint]="groupsLoaded() ? ('workspace.select-group' | translate) : ''"
+                           [changed]="changed">
+  <studio-lite-add-group-button unitSetAdd (groupAdded)="addGroup($event)"></studio-lite-add-group-button>
 
+  <div unitSetList class="group-list">
     @if (groups.length) {
       <studio-lite-search-filter
         [title]="'search-filter.filter-groups' | translate"
         (valueChange)="objectsDatasource.filter = $event.trim().toLowerCase()">
       </studio-lite-search-filter>
-    }
 
-    @if (groups.length) {
       <mat-table
-        class="groups fx-flex-fill"
+        class="groups"
         matSortDisableClear
         matSortActive="name"
         matSortDirection="asc"
@@ -45,35 +50,23 @@
         </mat-row>
       </mat-table>
     }
-
-    <studio-lite-group-menu
-      [selectedGroup]="selectedGroup"
-      (groupAdded)="addGroup($event)"
-      (groupRenamed)="renameGroup($event)"
-      (groupDeleted)="deleteGroup()">
-    </studio-lite-group-menu>
   </div>
 
-  <div class="fx-flex-row-70">
-    <div [class]="changed ? 'group-changed' : 'group-not-changed'">
-      <div class="fx-column-start-stretch units-wrapper">
-        <div class="fx-flex-fill"
-        [hidden]="selectedGroup">{{'workspace.select-group' | translate}}</div>
-        <div class="units fx-flex-fill">
-          <studio-lite-select-unit-list #unitSelectionTable
-                                        [hidden]="!selectedGroup"
-                                        [show-groups]="false"
-                                        [workspace]="workspaceService.selectedWorkspaceId"
-                                        (selectionChanged)="unitSelectionChanged()">
-          </studio-lite-select-unit-list>
-        </div>
+  <studio-lite-group-menu unitSetActions
+                          [selectedGroup]="selectedGroup"
+                          (groupRenamed)="renameGroup($event)"
+                          (groupDeleted)="deleteGroup()">
+  </studio-lite-group-menu>
 
-        <studio-lite-save-changes [changed]="changed"
-                                  (discardChanges)="discardChanges()"
-                                  (saveChanges)="saveChanged()">
-        </studio-lite-save-changes>
+  <studio-lite-select-unit-list #unitSelectionTable
+                                offer-selected-only
+                                [workspace]="workspaceService.selectedWorkspaceId"
+                                (selectionChanged)="unitSelectionChanged()">
+  </studio-lite-select-unit-list>
 
-      </div>
-    </div>
-  </div>
-</div>
+  <studio-lite-save-changes unitSetSave
+                            [changed]="changed"
+                            (discardChanges)="discardChanges()"
+                            (saveChanges)="saveChanged()">
+  </studio-lite-save-changes>
+</studio-lite-unit-set-page>

@@ -1,7 +1,8 @@
-<button mat-button
-        class="small-button"
+<button mat-icon-button
+        type="button"
+        color="primary"
         [matTooltip]="'workspace.add-review' | translate"
-        matTooltipPosition="below"
+        [attr.aria-label]="'workspace.add-review' | translate"
         (click)="addReview()">
-  <studio-lite-wrapped-icon icon="add"></studio-lite-wrapped-icon>
+  <mat-icon>add</mat-icon>
 </button>

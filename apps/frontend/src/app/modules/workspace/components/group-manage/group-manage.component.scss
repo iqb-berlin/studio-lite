@@ -12,9 +12,12 @@
   margin-left: 20px;
 }
 
-.units {
-  overflow: auto;
-  background-color: white;
+// the search and the groups below the heading, the groups scrolling in the height left
+.group-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .group-name {
@@ -25,31 +28,8 @@
   pointer-events: none;
 }
 
-.group-changed {
-  height: 100%;
-  box-sizing: border-box;
-  background-color: #00606430;
-  padding: 2px
-}
-
-.group-not-changed {
-  height: 100%;
-  box-sizing: border-box;
-  background-color: transparent;
-  padding: 2px
-}
-
-// the groups on one side, the units of the one chosen on the other, each scrolling in its own height
-.group-page {
-  display: flex;
-  gap: 5px;
-}
-
-.units-wrapper {
-  height: 100%;
-}
-
 .groups {
+  flex: 1 1 auto;
   background-color: #00606405;
   overflow-y: auto;
 }
@@ -66,6 +46,3 @@
     background-color: #00606420;
   }
 }
-
-
-

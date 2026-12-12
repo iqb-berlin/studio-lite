@@ -1,8 +1,11 @@
-<button mat-button
-        class="small-button"
-        [disabled]="!selectedReviewId"
+<!-- disabledInteractive: a greyed-out button still shows its tooltip, on hover and on focus -->
+<button mat-icon-button
+        type="button"
+        color="warn"
+        disabledInteractive
         [matTooltip]="'workspace.delete-review' | translate"
-        matTooltipPosition="below"
-        (click)="deleteReview()" >
-  <studio-lite-wrapped-icon icon="delete"></studio-lite-wrapped-icon>
+        [attr.aria-label]="'workspace.delete-review' | translate"
+        [disabled]="!selectedReviewId"
+        (click)="deleteReview()">
+  <mat-icon>delete</mat-icon>
 </button>

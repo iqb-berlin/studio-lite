@@ -1,0 +1,91 @@
+:host {
+  display: block;
+}
+
+// the list on the left, the set chosen on the right, each scrolling in its own height
+.unit-set-page {
+  display: flex;
+  gap: 20px;
+  height: 100%;
+}
+
+// 30 % also where the list's table would take more: the set chosen needs the room
+.unit-set-list {
+  flex: 0 0 30%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.unit-set-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+}
+
+.unit-set-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.unit-set-detail {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+// unsaved changes, as the settings of the workspace show them
+.unit-set-changed {
+  background-color: #00606430;
+}
+
+.unit-set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding-left: 8px;
+}
+
+.unit-set-name {
+  font-size: 18px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+// Without a background, the 4% circle of the theme hardly shows which button the pointer is on.
+.unit-set-actions {
+  --mat-icon-button-hover-state-layer-opacity: 0.1;
+
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.unit-set-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background-color: white;
+}
+
+.unit-set-hint {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  font-size: 16px;
+}
+
+.unit-set-gone {
+  display: none;
+}

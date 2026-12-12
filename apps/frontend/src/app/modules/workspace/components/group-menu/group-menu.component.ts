@@ -5,21 +5,21 @@ import { ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatButton } from '@angular/material/button';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { InputTextComponent } from '../../../../components/input-text/input-text.component';
-import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 import { WorkspaceService } from '../../services/workspace.service';
 
+/** The actions on the unit group chosen: renaming and deleting it. A new one is added beside the list. */
 @Component({
   selector: 'studio-lite-group-menu',
   templateUrl: './group-menu.component.html',
   styleUrls: ['./group-menu.component.scss'],
-  imports: [MatButton, MatTooltip, WrappedIconComponent, TranslateModule]
+  imports: [MatIconButton, MatIcon, MatTooltip, TranslateModule]
 })
 export class GroupMenuComponent {
   @Input() selectedGroup!: string;
 
-  @Output() groupAdded: EventEmitter<string> = new EventEmitter<string>();
   @Output() groupRenamed: EventEmitter<string> = new EventEmitter<string>();
   @Output() groupDeleted: EventEmitter<void> = new EventEmitter<void>();
 
@@ -28,26 +28,9 @@ export class GroupMenuComponent {
     private translateService: TranslateService
   ) {}
 
-  addGroup() {
-    const dialogRef = this.dialog.open(InputTextComponent, {
-      width: '500px',
-      data: {
-        title: this.translateService.instant('workspace.new-unit-group'),
-        default: '',
-        okButtonLabel: this.translateService.instant('save'),
-        prompt: this.translateService.instant('workspace.group-name'),
-        maxLength: WorkspaceService.unitGroupNameMaxLength
-      }
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (typeof result === 'string') {
-        this.groupAdded.emit(result || '');
-      }
-    });
-  }
-
   renameGroup() {
+    // greyed out, the button still takes clicks: disabledInteractive keeps its tooltip
+    if (!this.selectedGroup) return;
     const dialogRef = this.dialog.open(InputTextComponent, {
       width: '500px',
       data: {
@@ -67,6 +50,8 @@ export class GroupMenuComponent {
   }
 
   deleteGroup() {
+    // greyed out, the button still takes clicks: disabledInteractive keeps its tooltip
+    if (!this.selectedGroup) return;
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '400px',
       data: <ConfirmDialogData>{

@@ -31,6 +31,8 @@ import {
   loginToReviewLink,
   logoutFromReviewLink,
   enableReviewComments,
+  showReviewSettings,
+  waitForChosenReview,
   workspaceOfPage
 } from '../../../support/helpers';
 import { grantRemovePrivilegeAtWs } from '../../../support/helpers/group-admin';
@@ -60,8 +62,7 @@ describe('Unit Reviews', () => {
 
     enableReviewComments();
     cy.translate(Cypress.expose('locale')).then(json => {
-      // Set Booklet Configuration
-      cy.get('mat-expansion-panel-header').contains(json.workspace['booklet-settings']).click();
+      // Set Booklet Configuration, beside the review's own
 
       // Paging Mode
       cy.get('mat-form-field').contains(json['booklet-config'].pagingMode.label).click();
@@ -359,6 +360,7 @@ describe('Unit Reviews', () => {
 
     goToReviewAdmin();
     selectReviewInAdmin(codingReviewName);
+    showReviewSettings();
 
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.get('studio-lite-review-config').within(() => {
@@ -465,11 +467,14 @@ describe('Unit Reviews', () => {
         // The review data has to be in place first: without its units the button is locked for
         // another reason
         cy.get(`input[placeholder="${json.workspace['review-name']}"]`).should('have.value', externalReview);
-        cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button').should('be.disabled');
+        // greyed out, and not disabled for Cypress, so that its tooltip shows
+        cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button')
+          .should('have.class', 'mat-mdc-button-disabled');
 
         setReviewPassword('abc');
         cy.contains(json.workspace['review-password-info']).should('be.visible');
-        cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button').should('be.disabled');
+        cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button')
+          .should('have.class', 'mat-mdc-button-disabled');
       });
     });
 
@@ -683,7 +688,8 @@ describe('Unit Reviews', () => {
     const firstReview = 'LockedReviewOne';
     const secondReview = 'LockedReviewTwo';
     const newReview = 'LockedReviewNew';
-    const unitCheckbox = '[data-cy="workspace-select-unit-list-checkbox-M6_AK0013"] input';
+    // in both reviews, so that it is shown with either: the unit list shows a review's units only
+    const unitCheckbox = '[data-cy="workspace-select-unit-list-checkbox-M6_AK0011"] input';
     const reviewName = '[data-cy="workspace-review-config-name"]';
 
     const holdBackReview = (): void => {
@@ -724,6 +730,8 @@ describe('Unit Reviews', () => {
     it('locks the units and the settings of a new review until it has loaded', () => {
       cy.visitWs(primaryWorkspace);
       goToReviewAdmin();
+      // the review chosen when the admin opened is not the one held back
+      waitForChosenReview();
       cy.intercept('POST', '/api/workspaces/*/reviews').as('createLockedReview');
       holdBackReview();
       cy.get('[data-cy="workspace-review-menu-add-review-button"]')
@@ -782,6 +790,7 @@ describe('Unit Reviews', () => {
       });
       goToReviewAdmin();
       selectReviewInAdmin(savingReview);
+      showReviewSettings();
       // the answer to the first save is held back until the test has typed on
       let release = (): void => undefined;
       const held = new Promise<void>(resolve => { release = resolve; });

@@ -3,8 +3,8 @@ import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatButton } from '@angular/material/button';
-import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import {
   PrintOptionsDialogComponent
 } from '../../../print/components/print-options-dialog/print-options-dialog.component';
@@ -13,7 +13,7 @@ import {
   selector: 'studio-lite-print-review-button',
   templateUrl: './print-review-button.component.html',
   styleUrls: ['./print-review-button.component.scss'],
-  imports: [MatButton, MatTooltip, WrappedIconComponent, TranslateModule]
+  imports: [MatIconButton, MatIcon, MatTooltip, TranslateModule]
 })
 export class PrintReviewButtonComponent {
   @Input() workspaceId!: number;
@@ -25,6 +25,8 @@ export class PrintReviewButtonComponent {
               private router: Router) {}
 
   showPrintOptions(): void {
+    // greyed out, the button still takes clicks: disabledInteractive keeps its tooltip
+    if (!this.selectedReviewId || !this.units.length) return;
     const dialogRef = this.dialog
       .open(PrintOptionsDialogComponent);
     dialogRef.afterClosed().subscribe(result => {

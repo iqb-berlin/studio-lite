@@ -5,19 +5,19 @@ import { saveAs } from 'file-saver-es';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatButton } from '@angular/material/button';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { Subject, takeUntil } from 'rxjs';
 import { ExportUnitComponent } from '../export-unit/export-unit.component';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
-import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 
 @Component({
   selector: 'studio-lite-export-review-button',
   templateUrl: './export-review-button.component.html',
   styleUrls: ['./export-review-button.component.scss'],
-  imports: [MatButton, MatTooltip, WrappedIconComponent, TranslateModule]
+  imports: [MatIconButton, MatIcon, MatTooltip, TranslateModule]
 })
 export class ExportReviewButtonComponent implements OnDestroy {
   @Input() bookletConfigSettings!: BookletConfigDto | undefined;
@@ -41,6 +41,8 @@ export class ExportReviewButtonComponent implements OnDestroy {
   }
 
   exportReview(): void {
+    // greyed out, the button still takes clicks: disabledInteractive keeps its tooltip
+    if (!this.selectedReviewId || !this.units.length) return;
     const dialogRef = this.dialog
       .open(ExportUnitComponent, {
         width: '900px',

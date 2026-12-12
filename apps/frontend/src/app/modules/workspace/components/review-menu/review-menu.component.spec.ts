@@ -11,14 +11,6 @@ describe('ReviewMenuComponent', () => {
   let component: ReviewMenuComponent;
   let fixture: ComponentFixture<ReviewMenuComponent>;
 
-  @Component({ selector: 'studio-lite-add-review-button', template: '', standalone: false })
-  class MockAddReviewButtonComponent {
-    @Input() selectedReviewId!: number;
-    @Input() workspaceId!: number;
-    @Input() workspaceGroupId!: number;
-    @Input() changed!: boolean;
-  }
-
   @Component({ selector: 'studio-lite-delete-review-button', template: '', standalone: false })
   class MockDeleteReviewButtonComponent {
     @Input() selectedReviewId!: number;
@@ -56,7 +48,6 @@ describe('ReviewMenuComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [
-        MockAddReviewButtonComponent,
         MockDeleteReviewButtonComponent,
         MockStartReviewButtonComponent,
         MockPrintReviewButtonComponent,

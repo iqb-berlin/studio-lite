@@ -1,7 +1,3 @@
-.settings {
-  padding: 2px 2px 2px 0;
-}
-
 ::ng-deep studio-lite-select-unit-list .selected-units-hint p {
   margin-left: 20px;
 }
@@ -16,30 +12,16 @@
   }
 }
 
-.review-changed {
-  height: 100%;
-  box-sizing: border-box;
-  background-color: #00606430;
-  padding: 2px
-}
-
-.review-not-changed {
-  height: 100%;
-  box-sizing: border-box;
-  background-color: transparent;
-  padding: 2px
-}
-
-.review-changes-area {
-  overflow-y: auto;
-  background-color: white;
-}
-
-.review-list-area {
-  height: 100%;
+// the search and the reviews below the heading, the reviews scrolling in the height left
+.review-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .reviews {
+  flex: 1 1 auto;
   background-color: #00606405;
   overflow-y: auto;
 }
@@ -55,4 +37,12 @@
   &:hover:not(.selected) {
     background-color: #00606420;
   }
+}
+
+.review-view {
+  margin: 4px 0 8px 8px;
+}
+
+.review-view-gone {
+  display: none;
 }

@@ -152,6 +152,19 @@ describe('GroupManageComponent', () => {
     expect(rows.map(row => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Alpha 2', 'Beta 1', 'Gamma']);
   }));
 
+  // The dialog chose no group, and the tab would open on an empty page
+  it('should choose the first group of the list once opened, an empty one as well', fakeAsync(() => {
+    backendService.getUnitList.mockReturnValue(of([unit(1, 'Klasse 10'), unit(2, 'Klasse 9')]));
+    backendService.getUnitGroups.mockReturnValue(of(['klasse 2']));
+
+    fixture.detectChanges();
+    flush();
+    fixture.detectChanges();
+
+    expect(component.selectedGroup).toBe('klasse 2');
+    expect(fixture.nativeElement.querySelector('.group-row.selected').textContent.trim()).toBe('klasse 2');
+  }));
+
   // A group needs a name of two characters at least; a shorter one is refused before the backend (#1973).
   it.each<[string, (manage: GroupManageComponent) => void, string]>([
     ["add ''", manage => manage.addGroup(''), 'workspace.new-group-not-saved'],
@@ -260,8 +273,9 @@ describe('GroupManageComponent', () => {
     expect(TestBed.inject(WorkspaceService).notifyUnitGroupsChanged).not.toHaveBeenCalled();
   });
 
-  it('should reload the groups with none selected after deleting one', () => {
+  it('should reload the groups with the first one selected after deleting one', () => {
     backendService.deleteUnitGroup.mockReturnValue(of(true));
+    backendService.getUnitList.mockReturnValue(of([unit(1, 'C'), unit(2, 'B')]));
     const unitList = createMock<SelectUnitListComponent>({ selectedUnitIds: [1] });
     component.unitSelectionTable = unitList;
     component.selectedGroup = 'A';
@@ -270,8 +284,8 @@ describe('GroupManageComponent', () => {
 
     expect(backendService.deleteUnitGroup).toHaveBeenCalledWith(1, 'A');
     expect(backendService.getUnitGroups).toHaveBeenCalledWith(1);
-    expect(component.selectedGroup).toBe('');
-    expect(unitList.selectedUnitIds).toEqual([]);
+    expect(component.selectedGroup).toBe('B');
+    expect(unitList.selectedUnitIds).toEqual([2]);
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-deleted', '', { duration: 1000 });
   });
 

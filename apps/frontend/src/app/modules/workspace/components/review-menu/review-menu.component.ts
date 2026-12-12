@@ -7,16 +7,16 @@ import { PrintReviewButtonComponent } from '../print-review-button/print-review-
 import { ExportReviewButtonComponent } from '../export-review-button/export-review-button.component';
 import { StartReviewButtonComponent } from '../start-review-button/start-review-button.component';
 import { DeleteReviewButtonComponent } from '../delete-review-button/delete-review-button.component';
-import { AddReviewButtonComponent } from '../add-review-button/add-review-button.component';
 
+/** The actions on the review chosen. A new one is added beside the list. */
 @Component({
   selector: 'studio-lite-review-menu',
   templateUrl: './review-menu.component.html',
   styleUrls: ['./review-menu.component.scss'],
 
   imports: [
-    AddReviewButtonComponent, DeleteReviewButtonComponent, StartReviewButtonComponent, ExportReviewButtonComponent,
-    PrintReviewButtonComponent, CopyReviewLinkButtonComponent
+    DeleteReviewButtonComponent, StartReviewButtonComponent, ExportReviewButtonComponent, PrintReviewButtonComponent,
+    CopyReviewLinkButtonComponent
   ]
 })
 export class ReviewMenuComponent {

@@ -55,6 +55,17 @@ export function selectCheckBox(name: string): void {
 }
 
 /**
+ * Has the unit list of a unit group or a review show all units of the workspace: chosen with units, it shows
+ * only those, and a unit to add is not there.
+ */
+export function showAllUnits(): void {
+  cy.get('[data-cy="selection-scope-selected-only"] button').then(toggle => {
+    if (toggle.attr('aria-checked') === 'true') cy.wrap(toggle).click();
+  });
+  cy.get('[data-cy="selection-scope-selected-only"] button').should('have.attr', 'aria-checked', 'false');
+}
+
+/**
  * Edits an input field if content is provided
  * @param data - data-cy attribute value
  * @param content - Content to type into the field
