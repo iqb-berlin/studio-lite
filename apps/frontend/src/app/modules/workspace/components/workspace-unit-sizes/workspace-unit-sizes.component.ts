@@ -2,21 +2,23 @@ import {
   Component, computed, input, OnDestroy, signal
 } from '@angular/core';
 import { map, Subject, takeUntil } from 'rxjs';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
   MatCard, MatCardContent, MatCardHeader, MatCardTitle
 } from '@angular/material/card';
 import { RouterLink } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { UnitSizeLevels } from '@studio-lite/shared-code';
 import { WorkspaceService } from '../../services/workspace.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { unitSizeCloud } from '../../utils/unit-size.utils';
+import { WorkspaceUnitListComponent } from '../workspace-unit-list/workspace-unit-list.component';
 
 /**
  * How large the units of the workspace are, as a cloud of points on a logarithmic axis, with the levels an
  * administrator set (#2229); what makes a unit large is the media it embeds (#2197). Each point, and each very
- * large unit named below the cloud, is a link to the unit's properties, where the unit check names its size.
+ * large unit in the list a button opens, is a link to the unit's properties, where the unit check names its size.
  * Without the levels there is no card: sizes by levels nobody set would mislead, as in the unit check.
  */
 @Component({
@@ -40,7 +42,9 @@ export class WorkspaceUnitSizesComponent implements OnDestroy {
 
   constructor(
     private workspaceService: WorkspaceService,
-    private appBackendService: AppBackendService
+    private appBackendService: AppBackendService,
+    private dialog: MatDialog,
+    private translateService: TranslateService
   ) {
     this.appBackendService.getUnitValidation()
       .pipe(
@@ -48,6 +52,20 @@ export class WorkspaceUnitSizesComponent implements OnDestroy {
         takeUntil(this.ngUnsubscribe)
       )
       .subscribe(levels => this.levelsState.set(levels));
+  }
+
+  /** Lists the very large units, the largest first. */
+  showVeryLarge(): void {
+    const cloud = this.cloud();
+    if (!cloud) return;
+    this.dialog.open(WorkspaceUnitListComponent, {
+      data: {
+        title: this.translateService.instant('workspace-overview.sizes-very-large-title', {
+          ...cloud.veryLargeFrom, count: cloud.veryLarge.length
+        }),
+        units: cloud.veryLarge
+      }
+    });
   }
 
   ngOnDestroy(): void {

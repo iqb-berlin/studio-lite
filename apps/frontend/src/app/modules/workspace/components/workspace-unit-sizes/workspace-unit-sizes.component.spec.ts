@@ -1,13 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { MatDialog } from '@angular/material/dialog';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { UnitInListDto, UnitOverviewDto, UnitValidationDto } from '@studio-lite-lib/api-dto';
 import { DEFAULT_UNIT_SIZE_LEVELS } from '@studio-lite/shared-code';
 import { WorkspaceUnitSizesComponent } from './workspace-unit-sizes.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
+import { WorkspaceUnitListComponent } from '../workspace-unit-list/workspace-unit-list.component';
 
 const MB = 1024 * 1024;
 const sized = (id: number, definitionSize: number | null): UnitOverviewDto => ({
@@ -17,6 +19,7 @@ const sized = (id: number, definitionSize: number | null): UnitOverviewDto => ({
 describe('WorkspaceUnitSizesComponent', () => {
   let fixture: ComponentFixture<WorkspaceUnitSizesComponent>;
   let validation: Subject<UnitValidationDto | null>;
+  let dialog: { open: jest.Mock };
 
   const find = (selector: string): HTMLElement[] => {
     fixture.detectChanges();
@@ -25,6 +28,7 @@ describe('WorkspaceUnitSizesComponent', () => {
 
   beforeEach(async () => {
     validation = new Subject<UnitValidationDto | null>();
+    dialog = { open: jest.fn() };
     await TestBed.configureTestingModule({
       imports: [WorkspaceUnitSizesComponent, TranslateModule.forRoot()],
       providers: [
@@ -32,10 +36,13 @@ describe('WorkspaceUnitSizesComponent', () => {
         {
           provide: WorkspaceService,
           useValue: {
-            units: signal<Record<string, UnitInListDto[]>>({ '': [{ id: 1, key: 'U1' }, { id: 2, key: 'U2' }] })
+            units: signal<Record<string, UnitInListDto[]>>({
+              '': [{ id: 1, key: 'U1' }, { id: 2, key: 'U2', name: 'Zwei' }]
+            })
           }
         },
-        { provide: AppBackendService, useValue: { getUnitValidation: () => validation } }
+        { provide: AppBackendService, useValue: { getUnitValidation: () => validation } },
+        { provide: MatDialog, useValue: dialog }
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(WorkspaceUnitSizesComponent);
@@ -56,17 +63,21 @@ describe('WorkspaceUnitSizesComponent', () => {
       .toEqual(['U1: 2.0 KB']);
   });
 
-  it('should name the very large units below the cloud only where there are some, each a link', () => {
+  it('should offer the very large units in a dialog only where there are some, the largest first', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', { 'workspace-overview': { 'sizes-very-large-title': '{{size}}|{{count}}' } });
+    translate.use('de');
     validation.next({ sizeLevels: DEFAULT_UNIT_SIZE_LEVELS });
 
     expect(find('[data-cy="workspace-overview-sizes-very-large-units"]')).toEqual([]);
 
     fixture.componentRef.setInput('overview', [sized(1, 6 * MB), sized(2, 12 * MB)]);
-    const [line] = find('[data-cy="workspace-overview-sizes-very-large-units"]');
+    find('[data-cy="workspace-overview-sizes-very-large-units"]')[0].click();
 
-    expect(line.textContent?.replace(/\s+/g, ' ').trim())
-      .toBe('workspace-overview.sizes-very-large-units U2 (12.0 MB), U1 (6.0 MB)');
-    expect(Array.from(line.querySelectorAll('a')).map(link => link.getAttribute('href')))
-      .toEqual(['/2/properties', '/1/properties']);
+    const { data } = dialog.open.mock.calls[0][1];
+    expect(dialog.open.mock.calls[0][0]).toBe(WorkspaceUnitListComponent);
+    expect(data.title).toBe('5.0 MB|2');
+    expect(data.units.map(({ key, name, size }: { key: string; name?: string; size: string }) => [key, name, size]))
+      .toEqual([['U2', 'Zwei', '12.0 MB'], ['U1', undefined, '6.0 MB']]);
   });
 });

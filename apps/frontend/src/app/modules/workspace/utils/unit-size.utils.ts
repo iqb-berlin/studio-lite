@@ -25,6 +25,7 @@ export interface UnitSizeTick {
 export interface UnitSizePoint {
   id: number;
   key: string;
+  name?: string;
   size: string;
   /** key and size, for the tooltip and for whoever cannot see the point */
   label: string;
@@ -108,6 +109,7 @@ export function unitSizeCloud(
     return {
       id: unit.id,
       key: unit.key,
+      name: unit.name,
       size: text,
       label: `${unit.key}: ${text}`,
       left: at(size),

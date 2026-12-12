@@ -1,3 +1,5 @@
+import { UnitLink } from './unit-link.interface';
+
 /** How a column of the module card's unit table stands out: plain, blue where one may act, red where units fail. */
 export type UnitTableTone = 'plain' | 'notice' | 'alert';
 
@@ -7,15 +9,16 @@ export interface UnitTableColumn {
   tone: UnitTableTone;
 }
 
-/** A unit listed under a number, as a link to its properties. */
-export interface UnitTableEntry {
-  id: number;
-  key: string;
-}
-
 /** The units of a unit group in each column of a unit table. */
 export interface UnitTableRow {
   /** the unit group, '' for the units without one */
   group: string;
-  cells: UnitTableEntry[][];
+  cells: UnitLink[][];
+}
+
+/** A number clicked: its unit group, its column by place, and the units behind it. */
+export interface UnitTableCell {
+  group: string;
+  column: number;
+  units: UnitLink[];
 }

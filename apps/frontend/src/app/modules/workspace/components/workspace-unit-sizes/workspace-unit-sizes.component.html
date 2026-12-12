@@ -5,9 +5,20 @@
         <mat-card-title>{{ 'workspace-overview.sizes' | translate }}</mat-card-title>
       </mat-card-header>
       <mat-card-content>
-        <p class="size-summary" data-cy="workspace-overview-sizes-very-large">
-          {{ cloud.summary.key | translate: cloud.summary.params }}
-        </p>
+        <div class="size-summary-line">
+          <p class="size-summary" data-cy="workspace-overview-sizes-very-large">
+            {{ cloud.summary.key | translate: cloud.summary.params }}
+          </p>
+          @if (cloud.veryLarge.length) {
+            <button type="button"
+                    class="size-show-units"
+                    data-cy="workspace-overview-sizes-very-large-units"
+                    aria-haspopup="dialog"
+                    (click)="showVeryLarge()">
+              {{ 'workspace-overview.show-units' | translate }}
+            </button>
+          }
+        </div>
         <p class="size-axis-text">{{ 'workspace-overview.size-axis' | translate }}</p>
         <div class="size-cloud-frame">
           <div class="size-cloud" [style.--rows]="cloud.rows">
@@ -36,14 +47,6 @@
             }
           </div>
         </div>
-        @if (cloud.veryLarge.length) {
-          <p class="size-very-large" data-cy="workspace-overview-sizes-very-large-units">
-            {{ 'workspace-overview.sizes-very-large-units' | translate: cloud.veryLargeFrom }}
-            @for (point of cloud.veryLarge; track point.id) {
-              <a routerLink="../{{ point.id }}/properties">{{ point.key }}</a> ({{ point.size }}){{ $last ? '' : ',' }}
-            }
-          </p>
-        }
         @if (cloud.withoutContent; as withoutContent) {
           <p class="size-without-content" data-cy="workspace-overview-sizes-without-content">
             {{ withoutContent.key | translate: withoutContent.params }}

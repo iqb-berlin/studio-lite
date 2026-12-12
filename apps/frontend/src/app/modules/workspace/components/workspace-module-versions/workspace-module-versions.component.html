@@ -18,7 +18,9 @@
         <p class="module-summary" data-cy="workspace-overview-modules-outdated">
           {{ 'workspace-overview.modules-outdated' | translate: usage }}
         </p>
-        <studio-lite-workspace-unit-table [columns]="usage.columns" [rows]="usage.rows">
+        <studio-lite-workspace-unit-table [columns]="usage.columns"
+                                          [rows]="usage.rows"
+                                          (showUnits)="showUnits($event)">
           <ng-template let-column>
             <span class="module-name">{{ column.label || ('workspace-overview.no-module' | translate) }}</span>
             @if (column.status !== 'none') {

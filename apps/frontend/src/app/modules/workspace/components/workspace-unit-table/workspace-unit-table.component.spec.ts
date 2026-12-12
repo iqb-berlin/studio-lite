@@ -1,13 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { WorkspaceUnitTableComponent } from './workspace-unit-table.component';
-import { UnitTableColumn, UnitTableRow } from '../../models/unit-table.interface';
+import { UnitTableCell, UnitTableColumn, UnitTableRow } from '../../models/unit-table.interface';
 
 @Component({
   template: `
-    <studio-lite-workspace-unit-table [columns]="columns()" [rows]="rows">
+    <studio-lite-workspace-unit-table [columns]="columns()" [rows]="rows" (showUnits)="shown = $event">
       <ng-template let-column><span class="head">{{ column.key }}</span></ng-template>
     </studio-lite-workspace-unit-table>`,
   imports: [WorkspaceUnitTableComponent]
@@ -18,6 +17,8 @@ class HostComponent {
     group: '',
     cells: [[{ id: 1, key: 'U1' }, { id: 2, key: 'U2' }], [{ id: 3, key: 'U3' }]]
   }];
+
+  shown: UnitTableCell | null = null;
 }
 
 describe('WorkspaceUnitTableComponent', () => {
@@ -29,35 +30,19 @@ describe('WorkspaceUnitTableComponent', () => {
   };
   const texts = (selector: string) => Array.from<HTMLElement>(element().querySelectorAll(selector))
     .map(found => found.textContent?.replace(/\s+/g, ' ').trim());
-  const count = () => element().querySelector<HTMLButtonElement>('[data-cy="workspace-overview-unit-count"]');
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
-      providers: [provideRouter([])]
+      imports: [HostComponent, TranslateModule.forRoot()]
     }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
   });
 
-  it('should draw the heads the card gives, and list the units behind a number until it is clicked again', () => {
+  it('should draw the heads the card gives, and hand it the units behind a number clicked', () => {
     expect(texts('.head')).toEqual(['a', 'b']);
 
-    count()?.click();
+    element().querySelectorAll<HTMLButtonElement>('[data-cy="workspace-overview-unit-count"]')[1].click();
 
-    expect(texts('[data-cy="workspace-overview-unit-list"] .unit-table-unit')).toEqual(['U1', 'U2']);
-    expect(element().querySelector('[data-cy="workspace-overview-unit-list"] a')?.getAttribute('href'))
-      .toBe('/1/properties');
-
-    count()?.click();
-
-    expect(element().querySelector('[data-cy="workspace-overview-unit-list"]')).toBeNull();
-  });
-
-  // as when the module card switches from the players to the editors
-  it('should hide the units listed once the columns change', () => {
-    count()?.click();
-    fixture.componentInstance.columns.set([{ key: 'a', tone: 'notice' }, { key: 'b', tone: 'plain' }]);
-
-    expect(element().querySelector('[data-cy="workspace-overview-unit-list"]')).toBeNull();
+    expect(fixture.componentInstance.shown).toEqual({ group: '', column: 1, units: [{ id: 3, key: 'U3' }] });
   });
 });

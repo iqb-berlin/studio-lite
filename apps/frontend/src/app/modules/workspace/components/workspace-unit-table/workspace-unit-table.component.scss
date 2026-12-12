@@ -43,10 +43,6 @@
   outline-offset: 1px;
 }
 
-.unit-table-count.selected {
-  border-color: currentcolor;
-}
-
 // what one may want to act on stands out in blue, what fails in red; the rest stays plain
 .unit-table-column.tone-notice {
   border-bottom-color: #1565c0;
@@ -69,11 +65,4 @@
 .unit-table-count.tone-plain {
   background-color: #f5f5f5;
   color: inherit;
-}
-
-.unit-table-units {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 12px;
 }

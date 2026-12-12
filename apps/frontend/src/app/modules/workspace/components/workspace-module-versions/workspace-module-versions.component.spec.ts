@@ -1,12 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { MatDialog } from '@angular/material/dialog';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { UnitInListDto, UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceModuleVersionsComponent } from './workspace-module-versions.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { ModuleService } from '../../../../services/module.service';
 import { VeronaModuleClass } from '../../../../models/verona-module.class';
+import { WorkspaceUnitListComponent } from '../workspace-unit-list/workspace-unit-list.component';
 
 class MockWorkspaceService {
   units = signal<{ [group: string]: UnitInListDto[] }>({});
@@ -20,6 +21,7 @@ const player = (name: string, version: string) => ({
 describe('WorkspaceModuleVersionsComponent', () => {
   let fixture: ComponentFixture<WorkspaceModuleVersionsComponent>;
   let workspaceService: MockWorkspaceService;
+  let dialog: { open: jest.Mock };
 
   const element = (): HTMLElement => {
     fixture.detectChanges();
@@ -30,6 +32,7 @@ describe('WorkspaceModuleVersionsComponent', () => {
 
   beforeEach(async () => {
     workspaceService = new MockWorkspaceService();
+    dialog = { open: jest.fn() };
     const overview: UnitOverviewDto[] = [
       {
         id: 1, editor: '', player: 'aspect@2.4', schemer: '', definitionSize: null
@@ -41,7 +44,7 @@ describe('WorkspaceModuleVersionsComponent', () => {
     await TestBed.configureTestingModule({
       imports: [WorkspaceModuleVersionsComponent, TranslateModule.forRoot()],
       providers: [
-        provideRouter([]),
+        { provide: MatDialog, useValue: dialog },
         { provide: WorkspaceService, useValue: workspaceService },
         {
           provide: ModuleService,
@@ -60,15 +63,23 @@ describe('WorkspaceModuleVersionsComponent', () => {
     workspaceService.units.set({ '': [{ id: 1, key: 'U1' }, { id: 2, key: 'U2' }] });
   });
 
-  it('should say how each version stands, and hide the units listed when another kind is chosen', () => {
+  it('should say how each version stands, and list the units behind a number under its version and group', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      'workspace-overview': { 'module-units': '{{kind}}|{{module}}|{{group}}|{{count}}' }
+    });
+    translate.use('de');
+
     expect(texts('[data-cy="workspace-overview-module-status"]'))
       .toEqual(['workspace-overview.module-status.older', 'workspace-overview.module-status.current']);
     element().querySelector<HTMLButtonElement>('[data-cy="workspace-overview-unit-count"]')?.click();
-    expect(texts('[data-cy="workspace-overview-unit-list"] a')).toEqual(['U1']);
 
-    fixture.componentInstance.selectKind('editor');
-
-    expect(element().querySelector('[data-cy="workspace-overview-unit-list"]')).toBeNull();
+    expect(dialog.open).toHaveBeenCalledWith(WorkspaceUnitListComponent, {
+      data: {
+        title: 'workspace-overview.module-kind.player|Aspect 2.4.0|workspace-overview.no-unit-group|1',
+        units: [{ id: 1, key: 'U1' }]
+      }
+    });
   });
 
   it('should offer the schemer only where units are coded', () => {

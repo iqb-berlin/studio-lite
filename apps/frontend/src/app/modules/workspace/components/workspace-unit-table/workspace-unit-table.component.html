@@ -18,17 +18,14 @@
             {{ row.group || ('workspace-overview.no-unit-group' | translate) }}
           </th>
           @for (cell of row.cells; track $index) {
-            @let column = columns()[$index];
-            @let selected = selectedCell()?.group === row.group && selectedCell()?.column === column.key;
             <td class="unit-table-cell">
               @if (cell.length) {
                 <button type="button"
                         class="unit-table-count"
                         data-cy="workspace-overview-unit-count"
-                        [class]="'tone-' + column.tone"
-                        [class.selected]="selected"
-                        [attr.aria-pressed]="selected"
-                        (click)="selectCell(row.group, column.key)">
+                        aria-haspopup="dialog"
+                        [class]="'tone-' + columns()[$index].tone"
+                        (click)="showCell(row, $index)">
                   {{ cell.length }}
                 </button>
               }
@@ -39,10 +36,3 @@
     </tbody>
   </table>
 </div>
-@if (selectedUnits().length) {
-  <div class="unit-table-units" data-cy="workspace-overview-unit-list">
-    @for (unit of selectedUnits(); track unit.id) {
-      <a class="unit-table-unit" routerLink="../{{ unit.id }}/properties">{{ unit.key }}</a>
-    }
-  </div>
-}

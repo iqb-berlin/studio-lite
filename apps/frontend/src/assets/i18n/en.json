@@ -903,6 +903,7 @@
       "missing": "not installed"
     },
     "modules-outdated": "{{outdated}} of {{units}} units use an older version or one that is not installed.",
+    "module-units": "{{kind}}: {{module}} · {{group}} ({{count}})",
     "sizes": "Size",
     "size-level": {
       "small": "small",
@@ -913,7 +914,8 @@
     "sizes-very-large": "{{veryLarge}} of {{units}} units are very large, from {{size}}.",
     "sizes-very-large-one": "{{veryLarge}} of {{units}} units is very large, from {{size}}.",
     "size-axis": "Size of the definition on a logarithmic axis, levels from the settings",
-    "sizes-very-large-units": "From {{size}}:",
+    "sizes-very-large-title": "Very large units, from {{size}} ({{count}})",
+    "show-units": "Show",
     "sizes-without-content": "{{count}} units without content are not drawn.",
     "sizes-without-content-one": "{{count}} unit without content is not drawn."
   },

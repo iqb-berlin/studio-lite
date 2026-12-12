@@ -1,0 +1,25 @@
+.unit-list {
+  width: 100%;
+  min-width: 320px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.unit-list-head {
+  padding: 4px 16px 4px 0;
+  font-weight: 500;
+  text-align: left;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.unit-list-cell {
+  padding: 3px 16px 3px 0;
+  vertical-align: top;
+}
+
+// sizes line up at their unit
+.unit-list-size {
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+}

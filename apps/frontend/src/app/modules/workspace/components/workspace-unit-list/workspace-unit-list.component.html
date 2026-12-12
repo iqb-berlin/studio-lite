@@ -1,0 +1,32 @@
+<h1 mat-dialog-title>{{ data.title }}</h1>
+<mat-dialog-content>
+  <table class="unit-list" data-cy="workspace-overview-unit-list">
+    <thead>
+      <tr>
+        <th class="unit-list-head" scope="col">{{ 'workspace.unit-key' | translate }}</th>
+        <th class="unit-list-head" scope="col">{{ 'workspace.unit-name' | translate }}</th>
+        @if (withSizes) {
+          <th class="unit-list-head unit-list-size" scope="col">{{ 'workspace-overview.sizes' | translate }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (unit of data.units; track unit.id) {
+        <tr>
+          <td class="unit-list-cell">
+            <a routerLink="/a/{{ workspaceId }}/{{ unit.id }}/properties" mat-dialog-close>{{ unit.key }}</a>
+          </td>
+          <td class="unit-list-cell">{{ unit.name }}</td>
+          @if (withSizes) {
+            <td class="unit-list-cell unit-list-size">{{ unit.size }}</td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-raised-button mat-dialog-close data-cy="workspace-overview-unit-list-close">
+    {{ 'dialogs.close' | translate }}
+  </button>
+</mat-dialog-actions>

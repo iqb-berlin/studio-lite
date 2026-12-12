@@ -1,7 +1,8 @@
 import {
   Component, computed, input, signal
 } from '@angular/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { MatDialog } from '@angular/material/dialog';
 import {
   MatCard, MatCardContent, MatCardHeader, MatCardTitle
 } from '@angular/material/card';
@@ -11,14 +12,16 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { ModuleService } from '../../../../services/module.service';
 import { ModuleKind, moduleUsage } from '../../utils/module-usage.utils';
 import { WorkspaceUnitTableComponent } from '../workspace-unit-table/workspace-unit-table.component';
+import { WorkspaceUnitListComponent } from '../workspace-unit-list/workspace-unit-list.component';
+import { UnitTableCell } from '../../models/unit-table.interface';
 
 const KINDS: ModuleKind[] = ['editor', 'player', 'schemer'];
 
 /**
  * Which versions of the editor, the player or the schemer the units of the workspace use, per unit group, and
  * which of them are older than one installed or not installed at all: the units still to be updated. A number
- * clicked lists its units, each a link to its properties, where its modules are changed. The schemer is left
- * out where units are not coded.
+ * clicked lists its units in a dialog, each a link to its properties, where its modules are changed. The schemer
+ * is left out where units are not coded.
  */
 @Component({
   selector: 'studio-lite-workspace-module-versions',
@@ -50,10 +53,28 @@ export class WorkspaceModuleVersionsComponent {
 
   constructor(
     private workspaceService: WorkspaceService,
-    private moduleService: ModuleService
+    private moduleService: ModuleService,
+    private dialog: MatDialog,
+    private translateService: TranslateService
   ) {}
 
   selectKind(kind: ModuleKind): void {
     this.kindState.set(kind);
+  }
+
+  /** Lists the units behind a number, under the module version and the unit group it stands for. */
+  showUnits({ group, column, units }: UnitTableCell): void {
+    const version = this.usage()?.columns[column];
+    this.dialog.open(WorkspaceUnitListComponent, {
+      data: {
+        title: this.translateService.instant('workspace-overview.module-units', {
+          kind: this.translateService.instant(`workspace-overview.module-kind.${this.kind()}`),
+          module: version?.label || this.translateService.instant('workspace-overview.no-module'),
+          group: group || this.translateService.instant('workspace-overview.no-unit-group'),
+          count: units.length
+        }),
+        units
+      }
+    });
   }
 }
