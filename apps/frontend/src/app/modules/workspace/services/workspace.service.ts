@@ -40,6 +40,13 @@ export interface RightsHolder {
   workspaceId: number;
 }
 
+/** The modules new units of the workspace start with, by the keys its settings store; empty for none. */
+export interface DefaultModules {
+  editor: string;
+  player: string;
+  schemer: string;
+}
+
 /** No one's: the service holds no rights from a workspace's data. */
 export const NO_RIGHTS_HOLDER: RightsHolder = { userId: 0, workspaceId: 0 };
 
@@ -68,12 +75,20 @@ export class WorkspaceService {
   });
 
   readonly hiddenRoutes = this.hiddenRoutesState.asReadonly();
+  /** Whether the units here are coded: a workspace that hides their tab "Kodierung" leaves out the coding report. */
+  readonly codingShown = computed(() => !this.hiddenRoutes().includes('schemer'));
   // The metadata profiles the workspace assigns, for whoever derives from them, as the tabs it hides (#2235)
   private readonly metadataProfileIdsState = signal<MetadataProfileIds>({}, {
     equal: (a, b) => a.unit === b.unit && a.item === b.item
   });
 
   readonly metadataProfileIds = this.metadataProfileIdsState.asReadonly();
+  // The modules the workspace starts new units with, for whoever shows them, as the tabs it hides
+  private readonly defaultModulesState = signal<DefaultModules>({ editor: '', player: '', schemer: '' }, {
+    equal: (a, b) => a.editor === b.editor && a.player === b.player && a.schemer === b.schemer
+  });
+
+  readonly defaultModules = this.defaultModulesState.asReadonly();
   // whether the settings are the workspace's stored ones, not the defaults it is entered with (#2135)
   private readonly settingsLoadedState = signal(false);
   readonly settingsLoaded = this.settingsLoadedState.asReadonly();
@@ -82,6 +97,9 @@ export class WorkspaceService {
   private readonly unitListState = signal<{ [key: string]: UnitInListDto[] }>({});
   readonly units = this.unitListState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
+  private readonly workspaceGroupAdminState = signal(false);
+  /** Whether the user administers the group of the workspace open last, as `isWorkspaceGroupAdmin`. */
+  readonly workspaceGroupAdmin = this.workspaceGroupAdminState.asReadonly();
   private readonly userAccessLevelState = signal(AccessLevel.Guest);
   /**
    * The user's level in the workspace open last. Entering another one, or the same one as another user, sets it
@@ -99,6 +117,7 @@ export class WorkspaceService {
 
   set isWorkspaceGroupAdmin(value: boolean) {
     this._isWorkspaceGroupAdmin.next(value);
+    this.workspaceGroupAdminState.set(value);
   }
 
   get isWorkspaceGroupAdmin$(): Observable<boolean> {
@@ -128,11 +147,22 @@ export class WorkspaceService {
    * afterwards: asked for during the save, the server could answer with the ones before it (#2243).
    */
   readonly settingsSaving = computed(() => this.settingsSavesState() > 0);
-  states: State[] = [];
+  private readonly statesState = signal<State[]>([]);
+  /** The states of the workspace group, in the order the group defines them. */
+  readonly states = this.statesState.asReadonly();
   private readonly dropBoxState = signal<DropBox | null>(null);
   /** The workspace units from here are submitted to, if there is one the server accepts (#1805, #2232). */
   readonly dropBox = this.dropBoxState.asReadonly();
   hasDroppedUnits: boolean = false;
+  private readonly workspaceGroupNameState = signal('');
+  /** The name of the workspace group the workspace entered belongs to. */
+  readonly workspaceGroupName = this.workspaceGroupNameState.asReadonly();
+  private readonly pinnedTabState = signal<string | null>(null);
+  /**
+   * The tab pinned beside the last unit's. It is part of the unit's address, which the workspace's own tabs
+   * do not carry: kept here, it rests while they are open and comes back with the next unit.
+   */
+  readonly pinnedTab = this.pinnedTabState.asReadonly();
 
   get richNoteTags(): UnitRichNoteTagDto[] {
     return this.richNoteTagsService.tags;
@@ -146,6 +176,9 @@ export class WorkspaceService {
   // a rich note added or deleted, for whoever tells whether the unit has any (#2135)
   private readonly richNotesChangedSubject = new Subject<void>();
   readonly richNotesChanged$ = this.richNotesChangedSubject.asObservable();
+  // a unit group added, renamed or deleted, or units given another, for the unit list to show them
+  private readonly unitGroupsChangedSubject = new Subject<void>();
+  readonly unitGroupsChanged$ = this.unitGroupsChangedSubject.asObservable();
   @Output() unitMetadataReloaded = new EventEmitter<void>();
 
   get workspaceSettings(): WorkspaceSettingsDto {
@@ -160,6 +193,11 @@ export class WorkspaceService {
   /** Tells that a rich note of the unit was added or deleted. */
   notifyRichNotesChanged(): void {
     this.richNotesChangedSubject.next();
+  }
+
+  /** Tells that the unit groups changed, or which units belong to them. */
+  notifyUnitGroupsChanged(): void {
+    this.unitGroupsChangedSubject.next();
   }
 
   /** Marks the settings as the workspace's stored ones, or as the defaults it is entered with. */
@@ -199,6 +237,11 @@ export class WorkspaceService {
     this.metadataProfileIdsState.set({
       unit: settings?.unitMDProfile || undefined,
       item: settings?.itemMDProfile || undefined
+    });
+    this.defaultModulesState.set({
+      editor: settings?.defaultEditor ?? '',
+      player: settings?.defaultPlayer ?? '',
+      schemer: settings?.defaultSchemer ?? ''
     });
   }
 
@@ -302,7 +345,7 @@ export class WorkspaceService {
         .subscribe(res => {
           if (res.settings) {
             this.workspaceSettings.states = res.settings.states;
-            this.states = res.settings.states || [];
+            this.statesState.set(res.settings.states || []);
             this.workspaceSettings.richNoteTags = res.settings.richNoteTags;
           }
         });
@@ -335,6 +378,14 @@ export class WorkspaceService {
   /** Sets the drop box of the workspace entered, as the server names it. */
   setDropBox(id: number | null, name: string | undefined): void {
     this.dropBoxState.set(id ? { id, name: name ?? '' } : null);
+  }
+
+  setWorkspaceGroupName(name: string): void {
+    this.workspaceGroupNameState.set(name);
+  }
+
+  setPinnedTab(tab: string | null): void {
+    this.pinnedTabState.set(tab);
   }
 
   private getDisplayUserName(): string {

@@ -7,6 +7,7 @@ import {
   ActivatedRoute, Event, NavigationEnd, Router
 } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
@@ -35,6 +36,7 @@ class MockSplitterPaneComponent {
 class MockUnitsAreaComponent {
   @Input() selectedRouterLink!: number;
   @Input() navLinks!: string[];
+  @Input() unitOpen = false;
 }
 
 @Component({ selector: 'studio-lite-unit-data-area', template: '', standalone: true })
@@ -44,7 +46,19 @@ class MockUnitDataAreaComponent {
   @Input() secondaryRoutingOutlet!: string;
   @Input() pinIcon!: string;
   @Input() disabledRouterLink!: string;
+  @Input() linkBase: ActivatedRoute | undefined;
+  @Input() unitTabs = true;
   @Output() selectedRouterIndexChange = new EventEmitter<number>();
+}
+
+/** The route below the workspace's: a unit's, or one of the workspace's own tabs. */
+type ChildRoute = { routeConfig: { path: string } };
+
+// A class rather than createMock: the child route changes with the navigation, and a createMock keeps
+// answering with what a property held when it was first read.
+class MockActivatedRoute {
+  snapshot = { params: { ws: 5 } };
+  firstChild: ChildRoute | null = null;
 }
 
 // A class rather than createMock: the login replaces authData before announcing it, as AppService does.
@@ -66,14 +80,26 @@ class MockWorkspaceService {
   resetUnitList = jest.fn();
   setWorkspaceGroupStates = jest.fn();
   loadRichNoteTags = jest.fn();
-  setSettingsLoaded = jest.fn();
-  setUserAccessLevel = jest.fn();
+  settingsLoaded = signal(false);
+  setSettingsLoaded = jest.fn((loaded: boolean) => this.settingsLoaded.set(loaded));
+  userAccessLevel = signal(AccessLevel.Guest);
+  setUserAccessLevel = jest.fn((level: AccessLevel) => this.userAccessLevel.set(level));
   // what the service still holds of the workspace open before
-  isWorkspaceGroupAdmin = true;
+  workspaceGroupAdmin = signal(true);
+  get isWorkspaceGroupAdmin(): boolean {
+    return this.workspaceGroupAdmin();
+  }
+
+  set isWorkspaceGroupAdmin(value: boolean) {
+    this.workspaceGroupAdmin.set(value);
+  }
+
   selectedWorkspaceId = 0;
   rightsHeldFor = signal<RightsHolder>(NO_RIGHTS_HOLDER);
   setRightsHeldFor = (holder: RightsHolder) => this.rightsHeldFor.set(holder);
   setDropBox = jest.fn();
+  setWorkspaceGroupName = jest.fn();
+  setPinnedTab = jest.fn();
   hiddenRoutes = signal<string[]>([]);
   settingsSaving = signal(false);
 }
@@ -85,6 +111,9 @@ describe('WorkspaceComponent', () => {
   let appBackendService: DeepMocked<AppBackendService>;
   let snackBar: DeepMocked<MatSnackBar>;
   let workspaceServiceMock: MockWorkspaceService;
+  let route: MockActivatedRoute;
+  const unitRoute: ChildRoute = { routeConfig: { path: ':u' } };
+  const overviewRoute: ChildRoute = { routeConfig: { path: 'overview' } };
 
   // A plain object: of() would take a createMock proxy, which answers to "schedule", for a scheduler.
   const loadedWorkspace: UserWorkspaceFullDto = {
@@ -95,17 +124,24 @@ describe('WorkspaceComponent', () => {
     url: string,
     {
       userId = 1, workspace = loadedWorkspace, answer = of(workspace), settingsSaving = false,
-      heldFor = NO_RIGHTS_HOLDER
+      heldFor = NO_RIGHTS_HOLDER, child, groupAdmin = false
     }: {
       userId?: number,
       heldFor?: RightsHolder,
       workspace?: UserWorkspaceFullDto | null,
       answer?: Observable<UserWorkspaceFullDto | null>,
-      settingsSaving?: boolean
+      settingsSaving?: boolean,
+      child?: ChildRoute,
+      // whether the user administers the group of the workspace
+      groupAdmin?: boolean
     } = {}
   ): Promise<void> => {
     routerEvents = new Subject<Event>();
+    route = new MockActivatedRoute();
+    route.firstChild = child ??
+      (url.split('/').length > 3 && !url.endsWith('/overview') ? unitRoute : overviewRoute);
     appService = new MockAppService(userId);
+    appService.isWorkspaceGroupAdmin.mockReturnValue(groupAdmin);
     workspaceServiceMock = new MockWorkspaceService();
     workspaceServiceMock.settingsSaving.set(settingsSaving);
     workspaceServiceMock.rightsHeldFor.set(heldFor);
@@ -119,7 +155,7 @@ describe('WorkspaceComponent', () => {
       imports: [WorkspaceComponent, TranslateModule.forRoot()],
       providers: [
         { provide: Router, useValue: createMock<Router>({ events: routerEvents, routerState: { snapshot: { url } } }) },
-        { provide: ActivatedRoute, useValue: createMock<ActivatedRoute>({ snapshot: { params: { ws: 5 } } }) },
+        { provide: ActivatedRoute, useValue: route },
         { provide: AppService, useValue: appService },
         { provide: AppBackendService, useValue: appBackendService },
         { provide: WorkspaceService, useValue: workspaceServiceMock },
@@ -165,10 +201,111 @@ describe('WorkspaceComponent', () => {
     expect(dataAreas()).toBe(1);
   });
 
+  describe('the tabs beside the unit list', () => {
+    const tabBar = (): MockUnitDataAreaComponent => fixture.debugElement
+      .query(By.directive(MockUnitDataAreaComponent)).componentInstance;
+    const unitsArea = (): MockUnitsAreaComponent => fixture.debugElement
+      .query(By.directive(MockUnitsAreaComponent)).componentInstance;
+    const navigateTo = (url: string, child: ChildRoute): void => {
+      route.firstChild = child;
+      routerEvents.next(new NavigationEnd(1, url, url));
+      fixture.detectChanges();
+    };
+
+    it('should be the unit\'s while one is open, leading from its route', async () => {
+      await configure('/a/5/7/editor');
+
+      expect(tabBar().navTabs.map(tab => tab.name))
+        .toEqual(['properties', 'metadata', 'editor', 'preview', 'schemer', 'comments', 'notes']);
+      expect(tabBar().unitTabs).toBe(true);
+      expect(tabBar().linkBase).toBe(unitRoute);
+      expect(unitsArea().unitOpen).toBe(true);
+    });
+
+    it('should be the workspace\'s while none is, leading from the workspace\'s route', async () => {
+      await configure('/a/5/7/editor');
+
+      navigateTo('/a/5/overview', overviewRoute);
+
+      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'users', 'reports']);
+      expect(tabBar().unitTabs).toBe(false);
+      expect(tabBar().linkBase).toBe(route);
+      expect(unitsArea().unitOpen).toBe(false);
+    });
+
+    it('should be those the user\'s rights in the workspace give', async () => {
+      await configure('/a/5/overview', { workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer } });
+
+      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'reviews', 'groups', 'users', 'reports']);
+    });
+
+    it('should give an admin of the workspace group its settings', async () => {
+      await configure('/a/5/overview', {
+        workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer },
+        groupAdmin: true
+      });
+
+      expect(tabBar().navTabs.map(tab => tab.name)).toContain('settings');
+    });
+
+    describe('called by its address without the right to it', () => {
+      const groupsRoute: ChildRoute = { routeConfig: { path: 'groups' } };
+      const navigations = () => jest.mocked(TestBed.inject(Router).navigate).mock.calls;
+
+      it('should give way to the overview once the rights are known', async () => {
+        await configure('/a/5/groups', { child: groupsRoute });
+
+        expect(navigations()).toEqual([[['overview'], { relativeTo: route, replaceUrl: true }]]);
+      });
+
+      // the guards run before the workspace asks for the rights
+      it('should stay while the rights are being asked for', async () => {
+        await configure('/a/5/groups', { child: groupsRoute, answer: new Subject<UserWorkspaceFullDto | null>() });
+
+        expect(navigations()).toEqual([]);
+      });
+
+      it('should stay with the right to it', async () => {
+        await configure('/a/5/groups', {
+          child: groupsRoute, workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer }
+        });
+
+        expect(navigations()).toEqual([]);
+      });
+    });
+
+    // the next unit opens with the unit's tab selected last, not with the index of the overview's
+    it('should take the tab selected for the next unit only from the unit\'s tabs', async () => {
+      await configure('/a/5/7/editor');
+      tabBar().selectedRouterIndexChange.emit(2);
+      navigateTo('/a/5/overview', overviewRoute);
+
+      tabBar().selectedRouterIndexChange.emit(0);
+      fixture.detectChanges();
+
+      expect(unitsArea().selectedRouterLink).toBe(2);
+    });
+
+    // the workspace's tabs have no pinned tab: the unit's comes back with the next unit
+    it('should keep the tab pinned beside the unit\'s while the workspace\'s tabs show', async () => {
+      await configure('/a/5/7/(editor//secondary:preview)');
+      expect(workspaceServiceMock.setPinnedTab.mock.calls).toEqual([[null], ['preview']]);
+
+      navigateTo('/a/5/overview', overviewRoute);
+
+      expect(dataAreas()).toBe(1);
+      expect(workspaceServiceMock.setPinnedTab.mock.calls).toEqual([[null], ['preview']]);
+
+      navigateTo('/a/5/7/editor', unitRoute);
+      expect(workspaceServiceMock.setPinnedTab).toHaveBeenLastCalledWith(null);
+    });
+  });
+
   it('should name the page after the group and the workspace', async () => {
     await configure('/a/5/7/editor');
 
     expect(appService.appConfig.setPageTitle).toHaveBeenCalledWith('Gruppe: Bereich');
+    expect(workspaceServiceMock.setWorkspaceGroupName).toHaveBeenCalledWith('Gruppe');
   });
 
   it('should open the workspace with its settings', async () => {
@@ -224,10 +361,13 @@ describe('WorkspaceComponent', () => {
 
       expect(setLevel().mock.calls).toEqual([[AccessLevel.Guest]]);
       expect(TestBed.inject(WorkspaceService).isWorkspaceGroupAdmin).toBe(false);
+      // nor does the overview name the group and the drop box of the workspace before
+      expect(workspaceServiceMock.setWorkspaceGroupName.mock.calls).toEqual([['']]);
+      expect(workspaceServiceMock.setDropBox.mock.calls).toEqual([[null, undefined]]);
     });
 
-    // The overview of a workspace and its units are built anew when going from one to the other: emptied,
-    // the rights showed the guest's view until the data had arrived again.
+    // Entered again, the workspace is built anew: emptied, the rights showed the guest's view until the data
+    // had arrived again.
     it('should stay while the same workspace\'s data is on its way again for the same user', async () => {
       await configure('/a/5/7/editor', {
         heldFor: { userId: 1, workspaceId: 5 }, answer: new Subject<UserWorkspaceFullDto>()
@@ -242,6 +382,8 @@ describe('WorkspaceComponent', () => {
 
       expect(setLevel().mock.calls).toEqual([[AccessLevel.Guest]]);
       expect(TestBed.inject(WorkspaceService).isWorkspaceGroupAdmin).toBe(false);
+      expect(workspaceServiceMock.setWorkspaceGroupName.mock.calls).toEqual([['']]);
+      expect(workspaceServiceMock.setDropBox.mock.calls).toEqual([[null, undefined]]);
     });
   });
 

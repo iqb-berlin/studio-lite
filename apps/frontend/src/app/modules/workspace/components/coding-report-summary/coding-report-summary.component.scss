@@ -1,0 +1,114 @@
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.summary-bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+}
+
+.summary-block {
+  flex: 1 1 280px;
+  max-width: 480px;
+}
+
+.summary-title {
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+// the parts side by side, each as wide as its variables are many
+.summary-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.summary-segment {
+  flex-basis: 0;
+  min-width: 4px;
+  cursor: pointer;
+}
+
+// a part chosen, and the others then pale beside it
+.summary-bar:has(.selected) .summary-segment:not(.selected) {
+  opacity: 0.35;
+}
+
+.summary-legend,
+.summary-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 4px;
+}
+
+.summary-part {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.summary-part:hover {
+  background-color: rgb(0 0 0 / 5%);
+}
+
+.summary-part:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+.summary-part.selected {
+  border-color: currentcolor;
+}
+
+.summary-part-error {
+  color: #8e1b14;
+}
+
+.summary-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.summary-count {
+  font-weight: 500;
+}
+
+// from none to all coded by hand, and from fine to broken
+.tone-automatic,
+.tone-ok {
+  background-color: #388e3c;
+}
+
+.tone-semi-automatic {
+  background-color: #81c784;
+}
+
+.tone-manual,
+.tone-warning {
+  background-color: #f9a825;
+}
+
+.tone-none {
+  background-color: #bdbdbd;
+}
+
+.tone-error {
+  background-color: #c62828;
+}

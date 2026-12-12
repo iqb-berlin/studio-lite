@@ -1,15 +1,15 @@
 
 
-    <mat-dialog-content class="container">
-      @if (data.warning) {
-        <p class="info" data-cy="metadata-table-view-profile-not-loaded">{{ data.warning }}</p>
+    <div class="container">
+      @if (report().warning) {
+        <p class="info" data-cy="metadata-table-view-profile-not-loaded">{{ report().warning }}</p>
       }
       <mat-tab-group class="metadata-tabs"
                      animationDuration="0ms"
                      #tabGroup
                      (selectedTabChange)="tabChanged($event)">
         <mat-tab label="{{ 'metadata.units' | translate }}">
-          <div mat-dialog-title class="fx-column-start-start title">
+          <div class="fx-column-start-start title">
             <mat-form-field class="filter">
               <mat-label>{{'filter-by' | translate}}</mat-label>
               <input matInput (keyup)="applyFilter('units', $event)" #input>
@@ -41,7 +41,7 @@
           </div>
         </mat-tab>
         <mat-tab label="{{ 'metadata.items' | translate }}">
-          <div mat-dialog-title class="fx-column-start-start title">
+          <div class="fx-column-start-start title">
             <mat-form-field class="filter">
               <mat-label>{{'filter-by' | translate}}</mat-label>
               <input matInput (keyup)="applyFilter('items', $event)" #input>
@@ -73,8 +73,8 @@
           </div>
         </mat-tab>
       </mat-tab-group>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end" >
+    </div>
+    <div class="actions">
       <button mat-raised-button
               (click)="downloadMetadata(true)"
               data-cy="metadata-table-view-download">
@@ -85,13 +85,4 @@
               data-cy="metadata-table-view-download-filtered">
         {{ countTexts()[viewMode].download | translate: counts()[viewMode] }}
       </button>
-      <button mat-raised-button
-              color="primary"
-              type="submit"
-              [mat-dialog-close]=""
-              data-cy="metadata-table-view-close">
-        {{ 'close' | translate }}
-      </button>
-    </mat-dialog-actions>
-
-
+    </div>

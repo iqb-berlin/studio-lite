@@ -1,8 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { signal } from '@angular/core';
-import {
-  ComponentFixture, fakeAsync, flush, TestBed
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,30 +11,19 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, ActivatedRoute } from '@angular/router';
-import { BehaviorSubject, of, Subject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import {
-  RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto, UsersInWorkspaceDto, WorkspaceSettingsDto
-} from '@studio-lite-lib/api-dto';
+import { RequestReportDto, UnitDownloadSettingsDto } from '@studio-lite-lib/api-dto';
 import { MessageDialogComponent } from '@studio-lite-lib/iqb-components';
-import {
-  EditWorkspaceSettingsComponent
-} from '../../../../components/edit-workspace-settings/edit-workspace-settings.component';
 import { ExportUnitComponent } from '../export-unit/export-unit.component';
 import { environment } from '../../../../../environments/environment';
 import { EditUnitButtonComponent } from './edit-unit-button.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { AppService } from '../../../../services/app.service';
-import { BackendService as AppBackendService } from '../../../../services/backend.service';
-import { MetadataService } from '../../../metadata/services/metadata.service';
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 import { SelectUnitComponent } from '../select-unit/select-unit.component';
-import { ShowMetadataComponent } from '../show-metadata/show-metadata.component';
-import { TableViewComponent } from '../../../metadata/components/table-view/table-view.component';
-import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-user-list.component';
-import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
 
 describe('EditUnitButtonComponent', () => {
@@ -45,8 +32,6 @@ describe('EditUnitButtonComponent', () => {
   let mockWorkspaceService: DeepMocked<WorkspaceService>;
   let mockWorkspaceBackendService: DeepMocked<WorkspaceBackendService>;
   let mockAppService: DeepMocked<AppService>;
-  let mockAppBackendService: DeepMocked<AppBackendService>;
-  let mockMetadataService: DeepMocked<MetadataService>;
   let mockDialog: DeepMocked<MatDialog>;
   let mockRouter: DeepMocked<Router>;
   let mockActivatedRoute: DeepMocked<ActivatedRoute>;
@@ -61,29 +46,13 @@ describe('EditUnitButtonComponent', () => {
       userAccessLevel: signal(AccessLevel.Guest),
       selectedWorkspaceName: 'Test Workspace',
       selectedWorkspaceId: 1,
-      workspaceSettings: {
-        unitMDProfile: 'profile',
-        itemMDProfile: 'profile',
-        defaultEditor: 'editor',
-        defaultPlayer: 'player',
-        defaultSchemer: 'schemer',
-        unitGroups: []
-      } as WorkspaceSettingsDto,
       selectedUnit$: new BehaviorSubject<number>(0),
       unitList: {}
-    });
-    // the settings change in place, as the service changes them
-    mockWorkspaceService.updateWorkspaceSettings = jest.fn(changes => {
-      Object.assign(mockWorkspaceService.workspaceSettings, changes);
     });
     mockWorkspaceBackendService = createMock<WorkspaceBackendService>();
     mockAppService = createMock<AppService>({
       dataLoading: false
     });
-    mockAppBackendService = createMock<AppBackendService>({
-      setWorkspaceSettings: jest.fn().mockReturnValue(of(true))
-    });
-    mockMetadataService = createMock<MetadataService>();
     mockDialog = createMock<MatDialog>();
     mockRouter = createMock<Router>();
     mockActivatedRoute = createMock<ActivatedRoute>({
@@ -111,8 +80,6 @@ describe('EditUnitButtonComponent', () => {
         { provide: WorkspaceService, useValue: mockWorkspaceService },
         { provide: WorkspaceBackendService, useValue: mockWorkspaceBackendService },
         { provide: AppService, useValue: mockAppService },
-        { provide: AppBackendService, useValue: mockAppBackendService },
-        { provide: MetadataService, useValue: mockMetadataService },
         { provide: MatDialog, useValue: mockDialog },
         { provide: Router, useValue: mockRouter },
         { provide: ActivatedRoute, useValue: mockActivatedRoute }
@@ -169,131 +136,10 @@ describe('EditUnitButtonComponent', () => {
     });
   });
 
-  it('should update workspace settings and call backend when settings dialog is closed with result', async () => {
-    const mockSettings: WorkspaceSettingsDto = {
-      defaultEditor: 'new-editor',
-      defaultPlayer: 'new-player',
-      defaultSchemer: 'new-schemer',
-      stableModulesOnly: false,
-      unitMDProfile: 'new-profile',
-      itemMDProfile: 'new-profile',
-      states: [],
-      hiddenRoutes: ['editor'],
-      richNoteTags: [],
-      unitGroups: []
-    };
+  it('should lead to the settings of the workspace', () => {
+    component.settings();
 
-    mockDialog.open.mockReturnValue(createMock<MatDialogRef<EditWorkspaceSettingsComponent>>({
-      afterClosed: () => of(mockSettings)
-    }));
-
-    await component.settings();
-
-    expect(mockDialog.open).toHaveBeenCalled();
-    expect(mockRouter.navigate).toHaveBeenCalledWith(
-      ['a/1'],
-      { relativeTo: mockActivatedRoute.root }
-    );
-    expect(mockWorkspaceService.workspaceSettings).toEqual(expect.objectContaining(mockSettings));
-    expect(mockAppBackendService.setWorkspaceSettings).toHaveBeenCalledWith(
-      mockWorkspaceService.selectedWorkspaceId,
-      mockWorkspaceService.workspaceSettings
-    );
-  });
-
-  describe('settings', () => {
-    const closeSettingsWith = (result: WorkspaceSettingsDto | undefined): void => {
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<EditWorkspaceSettingsComponent>>({
-        afterClosed: () => of(result)
-      }));
-    };
-    const changedEditor = (): WorkspaceSettingsDto => ({
-      ...mockWorkspaceService.workspaceSettings, defaultEditor: 'new-editor'
-    });
-
-    it('should save nothing when the settings dialog is dismissed', async () => {
-      closeSettingsWith(undefined);
-
-      await component.settings();
-
-      expect(mockRouter.navigate).not.toHaveBeenCalled();
-      expect(mockAppBackendService.setWorkspaceSettings).not.toHaveBeenCalled();
-    });
-
-    it('should keep the unit open when the metadata profiles stay the same', async () => {
-      closeSettingsWith(changedEditor());
-
-      await component.settings();
-
-      expect(mockRouter.navigate).not.toHaveBeenCalled();
-      expect(mockAppBackendService.setWorkspaceSettings).toHaveBeenCalledWith(
-        1,
-        expect.objectContaining({ defaultEditor: 'new-editor' })
-      );
-    });
-
-    it('should save no new metadata profile when the open unit cannot be left', async () => {
-      mockRouter.navigate.mockResolvedValue(false);
-      closeSettingsWith({ ...mockWorkspaceService.workspaceSettings, itemMDProfile: 'other-profile' });
-
-      await component.settings();
-
-      expect(mockAppBackendService.setWorkspaceSettings).not.toHaveBeenCalled();
-      expect(mockWorkspaceService.workspaceSettings.itemMDProfile).toBe('profile');
-    });
-
-    // #2243: the unit left for another profile, the workspace is built anew and asks for its settings. Asked
-    // for while they were saved, they came back as they were before.
-    describe('counted as a save of the settings', () => {
-      let saves = 0;
-
-      beforeEach(() => {
-        saves = 0;
-        mockWorkspaceService.beginSettingsSave.mockImplementation(() => { saves += 1; });
-        mockWorkspaceService.endSettingsSave.mockImplementation(() => { saves -= 1; });
-      });
-
-      it('should count from before the unit is left until the save has ended', async () => {
-        const savesOnLeaving: number[] = [];
-        mockRouter.navigate.mockImplementation(() => {
-          savesOnLeaving.push(saves);
-          return Promise.resolve(true);
-        });
-        const answer = new Subject<boolean>();
-        mockAppBackendService.setWorkspaceSettings.mockReturnValue(answer);
-        closeSettingsWith({ ...mockWorkspaceService.workspaceSettings, unitMDProfile: 'other-profile' });
-
-        const settingsDone = component.settings();
-        await settle();
-
-        expect(savesOnLeaving).toEqual([1]);
-        expect(saves).toBe(1);
-        answer.next(true);
-        answer.complete();
-        await settingsDone;
-        expect(saves).toBe(0);
-      });
-
-      it('should end the count when the open unit cannot be left', async () => {
-        mockRouter.navigate.mockResolvedValue(false);
-        closeSettingsWith({ ...mockWorkspaceService.workspaceSettings, unitMDProfile: 'other-profile' });
-
-        await component.settings();
-
-        expect(mockWorkspaceService.beginSettingsSave).toHaveBeenCalledTimes(1);
-        expect(saves).toBe(0);
-      });
-    });
-
-    it('should say when the backend refuses the settings', async () => {
-      mockAppBackendService.setWorkspaceSettings.mockReturnValue(of(false));
-      const snackBarOpen = jest.spyOn(component.snackBar, 'open');
-      closeSettingsWith(changedEditor());
-
-      await component.settings();
-
-      expect(snackBarOpen).toHaveBeenCalledWith('workspace.settings-not-saved', 'workspace.error', { duration: 3000 });
-    });
+    expect(mockRouter.navigate.mock.calls).toEqual([[['settings'], { relativeTo: mockActivatedRoute }]]);
   });
 
   describe('moveOrCopyUnit', () => {
@@ -469,10 +315,7 @@ describe('EditUnitButtonComponent', () => {
 
   describe('dialogs that need units', () => {
     it.each<[string, (button: EditUnitButtonComponent) => void]>([
-      ['printUnits', button => button.printUnits()],
-      ['showMetadata', button => button.showMetadata()],
-      ['exportCodingBook', button => button.exportCodingBook()],
-      ['showCodingReport', button => button.showCodingReport()]
+      ['printUnits', button => button.printUnits()]
     ])('should open nothing from %s when the workspace has no units', (_, act) => {
       act(component);
 
@@ -541,104 +384,45 @@ describe('EditUnitButtonComponent', () => {
       });
     });
 
-    // The report asks for the selected units only, rather than for all and filtering them (#2288).
-    it('should report the metadata of the selected units', fakeAsync(() => {
-      const units: UnitMetadataReportDto[] = [{ id: 2, key: 'U2', metadata: {} }];
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
-        afterClosed: () => of({ selectedUnits: [2] })
-      }));
-      mockMetadataService.loadProfileColumns.mockResolvedValue([]);
-      mockMetadataService.createMetadataReport.mockReturnValue(of(units));
+    // The reports are pages of the workspace now; the open unit is left for them, as for the overview.
+    it.each([
+      ['showMetadata', 'metadata', { unit: 34 }],
+      ['exportCodingBook', 'codebook', { unit: 34 }],
+      ['showCodingReport', 'coding', {}]
+    ] as const)('should open from %s the report %s, telling it the unit open', (method, report, queryParams) => {
+      mockWorkspaceService.selectedUnit$.next(34);
 
-      component.showMetadata();
-      flush();
+      component[method]();
 
-      expect(mockMetadataService.createMetadataReport).toHaveBeenCalledWith([2]);
-      expect(mockDialog.open).toHaveBeenLastCalledWith(TableViewComponent, expect.objectContaining({
-        data: { units, warning: '' }
-      }));
-    }));
-
-    // The columns of a profile that could not be loaded are missing from the report (#2002).
-    it('should name each profile that could not be loaded in the report', fakeAsync(() => {
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
-        afterClosed: () => of({ selectedUnits: [] })
-      }));
-      mockMetadataService.loadProfileColumns.mockResolvedValue(['unit-url', 'item-url']);
-      mockMetadataService.createMetadataReport.mockReturnValue(of([]));
-      jest.spyOn(component.translateService, 'instant').mockImplementation(
-        (key, params) => `${key}: ${(params as { profileUrl: string }).profileUrl}`
-      );
-
-      component.showMetadata();
-      flush();
-
-      expect(mockDialog.open).toHaveBeenLastCalledWith(TableViewComponent, expect.objectContaining({
-        data: {
-          units: [],
-          warning: 'workspace.profile-not-loaded: unit-url\nworkspace.profile-not-loaded: item-url'
-        }
-      }));
-    }));
-
-    // A failed report comes as false, and filtering it threw (#1994).
-    it('should open no report when the report cannot be loaded', fakeAsync(() => {
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
-        afterClosed: () => of({ selectedUnits: [2] })
-      }));
-      mockMetadataService.loadProfileColumns.mockResolvedValue([]);
-      mockMetadataService.createMetadataReport.mockReturnValue(of(false));
-
-      component.showMetadata();
-      flush();
-
-      expect(mockDialog.open).not.toHaveBeenCalledWith(TableViewComponent, expect.anything());
-    }));
-
-    it('should load no report when the metadata dialog is cancelled', fakeAsync(() => {
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ShowMetadataComponent>>({
-        afterClosed: () => of(false)
-      }));
-
-      component.showMetadata();
-      flush();
-
-      expect(mockMetadataService.loadProfileColumns).not.toHaveBeenCalled();
-      expect(mockDialog.open).toHaveBeenCalledTimes(1);
-    }));
-  });
-
-  it('should list the users the backend sends for the workspace', () => {
-    const users: UsersInWorkspaceDto = { users: [], workspaceGroupAdmins: [], admins: [] };
-    mockWorkspaceBackendService.getUsersList.mockReturnValue(of(users));
-
-    component.userList();
-
-    expect(mockWorkspaceBackendService.getUsersList).toHaveBeenCalledWith(1);
-    expect(mockDialog.open).toHaveBeenCalledWith(WorkspaceUserListComponent, expect.objectContaining({
-      data: { title: 'workspace.user-list', users }
-    }));
-  });
-
-  it('should open no user list when the backend refuses it', () => {
-    mockWorkspaceBackendService.getUsersList.mockReturnValue(of(false));
-
-    component.userList();
-
-    expect(mockDialog.open).not.toHaveBeenCalled();
-  });
-
-  it.each([[true, 1], [false, 0]])(
-    'should open the group management only when the open unit could be left (%s)',
-    async (routingOk, opened) => {
-      mockRouter.navigate.mockResolvedValue(routingOk);
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<GroupManageComponent>>({
-        afterClosed: () => of(undefined)
-      }));
-
-      await component.manageGroups();
-
-      expect(mockDialog.open).toHaveBeenCalledTimes(opened);
-      expect(mockWorkspaceBackendService.getUnitGroups).toHaveBeenCalledTimes(opened);
+      expect(mockRouter.navigate.mock.calls).toEqual([
+        [['reports', report], { relativeTo: mockActivatedRoute, queryParams }]
+      ]);
     });
+
+    it('should tell a report no unit while none is open', () => {
+      component.showMetadata();
+
+      expect(mockRouter.navigate.mock.calls).toEqual([
+        [['reports', 'metadata'], { relativeTo: mockActivatedRoute, queryParams: {} }]
+      ]);
+    });
+  });
+
+  it('should lead to the users of the workspace', () => {
+    component.userList();
+
+    expect(mockRouter.navigate.mock.calls).toEqual([[['users'], { relativeTo: mockActivatedRoute }]]);
+  });
+
+  it('should lead to the reviews of the workspace', () => {
+    component.reviews();
+
+    expect(mockRouter.navigate.mock.calls).toEqual([[['reviews'], { relativeTo: mockActivatedRoute }]]);
+  });
+
+  it('should lead to the unit groups of the workspace', () => {
+    component.manageGroups();
+
+    expect(mockRouter.navigate.mock.calls).toEqual([[['groups'], { relativeTo: mockActivatedRoute }]]);
+  });
 });

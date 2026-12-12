@@ -82,6 +82,9 @@ export class UnitSelectionComponent extends SelectUnitDirective implements OnIni
     this.workspaceService.onCommentsUpdated
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(() => this.updateUnitList());
+    this.workspaceService.unitGroupsChanged$
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.updateUnitList());
   }
 
   onExpandedChange(expanded:boolean) {

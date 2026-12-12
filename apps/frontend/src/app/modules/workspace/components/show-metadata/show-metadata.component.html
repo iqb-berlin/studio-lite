@@ -1,25 +1,29 @@
-<div class="fx-column-start-stretch">
-  <h2 mat-dialog-title>{{ 'workspace.show-metadata' | translate }}</h2>
-
-  <mat-dialog-content class="fx-row-start-stretch dialog-content">
-    <studio-lite-select-unit-list class="full-width"
-                                  [workspace]="workspaceService.selectedWorkspaceId"
-                                  [selectedUnitId]="workspaceService.selectedUnit$.value"
-                                  (selectionChanged)="unitList = $event">
-    </studio-lite-select-unit-list>
-  </mat-dialog-content>
-
-  <mat-dialog-actions align="end">
-    <button mat-raised-button color="primary"
-            type="submit"
-            [disabled]="!unitList.length"
-            [mat-dialog-close]="{selectedUnits: unitList}"
-            data-cy="workspace-show-metadata-display">
-      {{ 'display' | translate }}
-    </button>
-    <button mat-raised-button [mat-dialog-close]="false">
-      {{ 'dialogs.cancel' | translate }}
-    </button>
-  </mat-dialog-actions>
+<div class="metadata-report" data-cy="metadata-report">
+  <mat-expansion-panel class="unit-choice"
+                       [expanded]="choiceOpen()"
+                       (opened)="choiceOpen.set(true)"
+                       (closed)="choiceOpen.set(false)">
+    <mat-expansion-panel-header data-cy="metadata-report-choice">
+      <mat-panel-title>{{ 'workspace.show-metadata' | translate }}</mat-panel-title>
+    </mat-expansion-panel-header>
+    <div class="unit-list">
+      <studio-lite-select-unit-list class="full-width"
+                                    [workspace]="workspaceService.selectedWorkspaceId"
+                                    [selectedUnitId]="chosenUnit"
+                                    (selectionChanged)="selectedUnits.set($event)">
+      </studio-lite-select-unit-list>
+    </div>
+    <div class="choice-actions">
+      <button mat-raised-button color="primary"
+              type="button"
+              [disabled]="!selectedUnits().length || loading()"
+              (click)="show()"
+              data-cy="workspace-show-metadata-display">
+        {{ 'display' | translate }}
+      </button>
+    </div>
+  </mat-expansion-panel>
+  @if (report(); as shown) {
+    <studio-lite-table-view class="report" [report]="shown"></studio-lite-table-view>
+  }
 </div>
-

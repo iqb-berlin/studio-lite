@@ -881,6 +881,46 @@
     "notes-present": "Begleitmaterial vorhanden",
     "notes-absent": "Kein Begleitmaterial"
   },
+  "workspace-overview": {
+    "title": "Arbeitsbereich",
+    "workspace-group": "Bereichsgruppe",
+    "role": "Eigene Rolle",
+    "drop-box": "Abgabebereich",
+    "no-module": "Keiner festgelegt",
+    "states": "Status",
+    "all-units": "Alle Aufgaben",
+    "no-unit-group": "Ohne Aufgabengruppe",
+    "no-state": "Ohne Status",
+    "share": "{{share}} %",
+    "modules": "Module",
+    "no-module": "keiner",
+    "module-kind": {
+      "editor": "Editor",
+      "player": "Player",
+      "schemer": "Kodierung"
+    },
+    "module-status": {
+      "current": "neueste",
+      "older": "älter",
+      "missing": "nicht installiert"
+    },
+    "modules-outdated": "{{outdated}} von {{units}} Aufgaben nutzen eine ältere oder nicht installierte Version.",
+    "module-units": "{{kind}}: {{module}} · {{group}} ({{count}})",
+    "sizes": "Größe",
+    "size-level": {
+      "small": "klein",
+      "medium": "mittel",
+      "large": "groß",
+      "very-large": "sehr groß"
+    },
+    "sizes-very-large": "{{veryLarge}} von {{units}} Aufgaben sind sehr groß, ab {{size}}.",
+    "sizes-very-large-one": "{{veryLarge}} von {{units}} Aufgaben ist sehr groß, ab {{size}}.",
+    "size-axis": "Größe der Definition auf logarithmischer Achse, Stufen aus den Einstellungen",
+    "sizes-very-large-title": "Sehr große Aufgaben, ab {{size}} ({{count}})",
+    "show-units": "Anzeigen",
+    "sizes-without-content": "{{count}} Aufgaben ohne Inhalt sind nicht eingezeichnet.",
+    "sizes-without-content-one": "{{count}} Aufgabe ohne Inhalt ist nicht eingezeichnet."
+  },
   "workspace": {
     "no-responses": "Es liegen keine Kodierungen vor",
     "responses": "Antwortdaten",
@@ -891,7 +931,13 @@
       "preview": "Vorschau",
       "schemer": "Kodierung",
       "comments": "Kommentare",
-      "notes": "Begleitmaterial"
+      "notes": "Begleitmaterial",
+      "overview": "Übersicht",
+      "reviews": "Aufgabenfolgen",
+      "groups": "Aufgabengruppen",
+      "users": "Nutzer:innen",
+      "reports": "Berichte",
+      "settings": "Einstellungen"
     },
     "title": "Arbeitsbereich",
     "workspace-not-loaded": "Konnte Daten für Arbeitsbereich nicht laden",
@@ -972,6 +1018,7 @@
     "units-selected": "Aufgaben ausgewählt",
     "reject-changes": "Verwerfen der Änderungen",
     "reject-review-continue": "Die Änderungen an der Aufgabenfolge werden verworfen.",
+    "reject-page-changes": "Die ungespeicherten Änderungen auf dieser Seite werden verworfen.",
     "reject": "Verwerfen",
     "select-review": "Bitte Aufgabenfolge wählen bzw. neu anlegen",
     "review-saved": "Aufgabenfolge gespeichert",
@@ -1154,6 +1201,8 @@
     "trainingEffort": "Schulungsaufwand",
     "csv-validation-details": "Validierungsdetails",
     "coded-variables-only": "Nur mit Regeln kodierte Variablen",
+    "summary-increased-training": "Variablen mit erhöhtem Schulungsaufwand: {{increasedTraining}}",
+    "summary-unusable-schemes": "Aufgaben ohne brauchbares Kodierschema: {{unusableSchemes}}",
     "code-reference": "Code: {{code}}",
     "problem-count-one": "1 Problem",
     "problem-count-many": "{{count}} Probleme",

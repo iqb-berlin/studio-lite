@@ -879,6 +879,46 @@
     "notes-present": "Supplementary material present",
     "notes-absent": "No supplementary material"
   },
+  "workspace-overview": {
+    "title": "Workspace",
+    "workspace-group": "Workspace group",
+    "role": "Your role",
+    "drop-box": "Drop box",
+    "no-module": "None set",
+    "states": "Status",
+    "all-units": "All units",
+    "no-unit-group": "Without unit group",
+    "no-state": "No status",
+    "share": "{{share}}%",
+    "modules": "Modules",
+    "no-module": "none",
+    "module-kind": {
+      "editor": "Editor",
+      "player": "Player",
+      "schemer": "Coding"
+    },
+    "module-status": {
+      "current": "newest",
+      "older": "older",
+      "missing": "not installed"
+    },
+    "modules-outdated": "{{outdated}} of {{units}} units use an older version or one that is not installed.",
+    "module-units": "{{kind}}: {{module}} · {{group}} ({{count}})",
+    "sizes": "Size",
+    "size-level": {
+      "small": "small",
+      "medium": "medium",
+      "large": "large",
+      "very-large": "very large"
+    },
+    "sizes-very-large": "{{veryLarge}} of {{units}} units are very large, from {{size}}.",
+    "sizes-very-large-one": "{{veryLarge}} of {{units}} units is very large, from {{size}}.",
+    "size-axis": "Size of the definition on a logarithmic axis, levels from the settings",
+    "sizes-very-large-title": "Very large units, from {{size}} ({{count}})",
+    "show-units": "Show",
+    "sizes-without-content": "{{count}} units without content are not drawn.",
+    "sizes-without-content-one": "{{count}} unit without content is not drawn."
+  },
   "workspace": {
     "no-responses": "There are no coding results",
     "responses": "Response data",
@@ -889,7 +929,13 @@
       "preview": "Preview",
       "schemer": "Coding",
       "comments": "Comments",
-      "notes": "Supplementary material"
+      "notes": "Supplementary material",
+      "overview": "Overview",
+      "reviews": "Reviews",
+      "groups": "Unit groups",
+      "users": "Users",
+      "reports": "Reports",
+      "settings": "Settings"
     },
     "title": "Workspace",
     "workspace-not-loaded": "Could not load data for the workspace",
@@ -970,6 +1016,7 @@
     "units-selected": "units selected",
     "reject-changes": "Discard changes",
     "reject-review-continue": "The changes to the review will be discarded.",
+    "reject-page-changes": "The unsaved changes on this page will be discarded.",
     "reject": "Discard",
     "select-review": "Please select a review or create a new one",
     "review-saved": "Review saved",
@@ -1151,6 +1198,8 @@
     "trainingEffort": "Coder training effort",
     "csv-validation-details": "Validation details",
     "coded-variables-only": "Only variables coded by rules",
+    "summary-increased-training": "Variables with increased training effort: {{increasedTraining}}",
+    "summary-unusable-schemes": "Units without a usable coding scheme: {{unusableSchemes}}",
     "code-reference": "Code: {{code}}",
     "problem-count-one": "1 problem",
     "problem-count-many": "{{count}} problems",

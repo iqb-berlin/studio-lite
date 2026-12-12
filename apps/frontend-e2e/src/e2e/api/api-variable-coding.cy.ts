@@ -148,10 +148,9 @@ describe('API variable coherence in Scheme, Aspect and Metadata', () => {
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.get(`.mdc-tab__text-label:contains("${json.metadata.items}")`).click();
     });
-    cy.get('mat-dialog-container:contains("text-field_1")').should('have.length', 0);
-    cy.translate(Cypress.expose('locale')).then(json => {
-      cy.clickDialogButton(json.close);
-    });
+    cy.get('[data-cy="metadata-report"] .mat-mdc-tab-body-active table')
+      .should('exist')
+      .and('not.contain.text', 'text-field_1');
   });
 
   it('should successfully cleanup all created test data from the system', () => {

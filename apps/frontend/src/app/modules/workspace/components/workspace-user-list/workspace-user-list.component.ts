@@ -1,35 +1,40 @@
 import {
-  MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
-} from '@angular/material/dialog';
-import { Component, Inject } from '@angular/core';
+  Component, inject, OnDestroy, OnInit, signal
+} from '@angular/core';
 import { UsersInWorkspaceDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule } from '@ngx-translate/core';
-import { MatButton } from '@angular/material/button';
-
+import { Subject, takeUntil } from 'rxjs';
 import { UserListComponent } from '../user-list/user-list.component';
+import { WorkspaceBackendService } from '../../services/workspace-backend.service';
+import { WorkspaceService } from '../../services/workspace.service';
 
-export interface WorkspaceUserListData {
-  title: string,
-  users: UsersInWorkspaceDto
-}
-
+/**
+ * The users of the workspace, a tab of its own: those with access to it, and the administrators of its group
+ * and of the studio, who reach it as well.
+ */
 @Component({
   selector: 'studio-lite-workspace-user-list',
   templateUrl: './workspace-user-list.component.html',
   styleUrls: ['./workspace-user-list.component.scss'],
-
-  imports: [
-    MatDialogTitle, MatDialogContent, UserListComponent, MatDialogActions, MatButton, MatDialogClose, TranslateModule
-  ]
+  imports: [UserListComponent, TranslateModule]
 })
-export class WorkspaceUserListComponent {
-  title: string;
-  userList: UsersInWorkspaceDto;
+export class WorkspaceUserListComponent implements OnInit, OnDestroy {
+  private readonly backendService = inject(WorkspaceBackendService);
+  private readonly workspaceService = inject(WorkspaceService);
+  /** The users once loaded; `null` before, and when the backend refuses them, which the interceptor reports. */
+  readonly userList = signal<UsersInWorkspaceDto | null>(null);
+  private readonly ngUnsubscribe = new Subject<void>();
 
-  constructor(
-    @Inject(MAT_DIALOG_DATA) public data: unknown
-  ) {
-    this.title = (data as WorkspaceUserListData).title;
-    this.userList = (data as WorkspaceUserListData).users;
+  ngOnInit(): void {
+    this.backendService.getUsersList(this.workspaceService.selectedWorkspaceId)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(users => {
+        if (typeof users !== 'boolean') this.userList.set(users);
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
   }
 }

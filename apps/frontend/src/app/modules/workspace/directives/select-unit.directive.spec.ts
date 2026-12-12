@@ -12,6 +12,7 @@ type WorkspaceServiceStub = {
   resetUnitList: jest.MockedFunction<WorkspaceService['resetUnitList']>;
   selectedUnit$: BehaviorSubject<number>;
   hasDroppedUnits: boolean;
+  pinnedTab: jest.Mock<string | null, []>;
 };
 
 type BackendServiceStub = {
@@ -27,6 +28,7 @@ type RouterStub = {
 type RouteStub = {
   parent: unknown;
   root: unknown;
+  firstChild: unknown;
 };
 
 class TestSelectUnitDirective extends SelectUnitDirective {
@@ -68,7 +70,8 @@ describe('SelectUnitDirective', () => {
         Parameters<WorkspaceService['resetUnitList']>
       >(),
       selectedUnit$: new BehaviorSubject<number>(0),
-      hasDroppedUnits: false
+      hasDroppedUnits: false,
+      pinnedTab: jest.fn<string | null, []>().mockReturnValue(null)
     };
 
     const getUnitGroupsMock = jest.fn<
@@ -98,7 +101,8 @@ describe('SelectUnitDirective', () => {
 
     routeMock = {
       parent: {},
-      root: {}
+      root: {},
+      firstChild: {}
     };
 
     directive = new TestSelectUnitDirective(
@@ -123,6 +127,7 @@ describe('SelectUnitDirective', () => {
   });
 
   it('navigates back to the workspace when the list is empty', () => {
+    workspaceServiceMock.selectedUnit$.next(10);
     const selectedUnitSpy = jest.spyOn(workspaceServiceMock.selectedUnit$, 'next');
     backendServiceMock.getUnitList.mockReturnValueOnce(of([] as UnitInListDto[]));
 
@@ -130,6 +135,15 @@ describe('SelectUnitDirective', () => {
 
     expect(selectedUnitSpy).toHaveBeenCalledWith(0);
     expect(routerMock.navigate).toHaveBeenCalledWith(['/a/5']);
+  });
+
+  // a group added in a workspace without units reloads the list, and the page of the unit groups is not left
+  it('stays on a page of the workspace when the list is empty and no unit is open', () => {
+    backendServiceMock.getUnitList.mockReturnValueOnce(of([] as UnitInListDto[]));
+
+    directive.updateUnitList();
+
+    expect(routerMock.navigate).not.toHaveBeenCalled();
   });
 
   it('navigates to the unit and secondary outlet when available', async () => {
@@ -141,10 +155,31 @@ describe('SelectUnitDirective', () => {
       ['12/second'],
       { relativeTo: routeMock.parent }
     );
+    // the pinned tab is a child of the unit's route, not of the workspace's
     expect(routerMock.navigate).toHaveBeenCalledWith(
       [{ outlets: { secondary: ['details'] } }],
-      { relativeTo: routeMock }
+      { relativeTo: routeMock.firstChild }
     );
+  });
+
+  it('pins the tab pinned last again when the address has none, as from the overview', async () => {
+    jest.spyOn(RoutingHelperService, 'getSecondaryOutlet').mockReturnValue(null);
+    workspaceServiceMock.pinnedTab.mockReturnValue('preview');
+
+    await directive.selectUnit(12);
+
+    expect(routerMock.navigate).toHaveBeenCalledWith(
+      [{ outlets: { secondary: ['preview'] } }],
+      { relativeTo: routeMock.firstChild }
+    );
+  });
+
+  it('pins nothing when leaving the unit before was refused', async () => {
+    jest.spyOn(RoutingHelperService, 'getSecondaryOutlet').mockReturnValue('details');
+    routerMock.navigate.mockResolvedValueOnce(false);
+
+    expect(await directive.selectUnit(12)).toBe(false);
+    expect(routerMock.navigate).toHaveBeenCalledTimes(1);
   });
 
   it('navigates to the unit when no secondary outlet exists', async () => {

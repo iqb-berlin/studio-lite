@@ -191,6 +191,14 @@ describe('WorkspaceService', () => {
       expect(service.metadataProfileIds()).toEqual({ unit: undefined, item: 'https://w3id.org/iqb/p11/item/' });
     });
 
+    it('tells whether the units are coded: not where their tab "Kodierung" is hidden', () => {
+      expect(service.codingShown()).toBe(true);
+
+      service.updateWorkspaceSettings({ hiddenRoutes: ['notes', 'schemer'] });
+
+      expect(service.codingShown()).toBe(false);
+    });
+
     // the settings dialog appends what it hides; the same tabs are no change to whoever follows them
     it('takes the same tabs in another order for no change', () => {
       service.workspaceSettings = { ...service.workspaceSettings, hiddenRoutes: ['comments', 'notes'] };
@@ -365,6 +373,7 @@ describe('WorkspaceService', () => {
 
       expect(backendService.getWorkspaceGroupStates).toHaveBeenCalledWith(1);
       expect(service.workspaceSettings.states).toEqual(mockStates);
+      expect(service.states()).toEqual(mockStates);
       expect(service.workspaceSettings.richNoteTags).toEqual(mockTags);
     });
 
@@ -387,7 +396,7 @@ describe('WorkspaceService', () => {
 
       service.setWorkspaceGroupStates();
 
-      expect(service.states).toEqual([]);
+      expect(service.states()).toEqual([]);
     });
   });
 

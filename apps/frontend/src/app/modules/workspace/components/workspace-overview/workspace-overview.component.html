@@ -1,0 +1,47 @@
+<div class="workspace-page overview-container">
+  <mat-card class="overview-card" data-cy="workspace-overview-card">
+    <mat-card-header class="overview-card-header">
+      <mat-card-title>{{ 'workspace-overview.title' | translate }}</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @let modules = workspaceService.defaultModules();
+      <dl class="overview-facts">
+        <dt class="fact-label">{{ 'workspace-overview.workspace-group' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-workspace-group">
+          {{ workspaceService.workspaceGroupName() }}
+        </dd>
+        <dt class="fact-label">{{ 'workspace.units' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-units">{{ counts().units }}</dd>
+        <dt class="fact-label">{{ 'workspace.groups' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-groups">{{ counts().groups }}</dd>
+        <dt class="fact-label">{{ 'workspace-overview.role' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-role">
+          {{ 'access-rights.access-level-' + workspaceService.userAccessLevel() | translate }}
+        </dd>
+        <dt class="fact-label">{{ 'workspace-overview.drop-box' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-drop-box">
+          @if (workspaceService.dropBox(); as dropBox) {
+            {{ dropBox.name }}
+          } @else {
+            {{ 'workspace.no-dropbox-defined' | translate }}
+          }
+        </dd>
+        <dt class="fact-label">{{ 'workspace-settings.default-editor' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-editor">
+          {{ (modules.editor | moduleName:moduleService.editors) || ('workspace-overview.no-module' | translate) }}
+        </dd>
+        <dt class="fact-label">{{ 'workspace-settings.default-player' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-player">
+          {{ (modules.player | moduleName:moduleService.players) || ('workspace-overview.no-module' | translate) }}
+        </dd>
+        <dt class="fact-label">{{ 'workspace-settings.default-schemer' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-schemer">
+          {{ (modules.schemer | moduleName:moduleService.schemers) || ('workspace-overview.no-module' | translate) }}
+        </dd>
+      </dl>
+    </mat-card-content>
+  </mat-card>
+  <studio-lite-workspace-state-distribution></studio-lite-workspace-state-distribution>
+  <studio-lite-workspace-module-versions [overview]="unitOverview()"></studio-lite-workspace-module-versions>
+  <studio-lite-workspace-unit-sizes [overview]="unitOverview()"></studio-lite-workspace-unit-sizes>
+</div>

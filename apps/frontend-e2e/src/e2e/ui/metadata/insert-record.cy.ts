@@ -72,9 +72,8 @@ describe('Metadata Management', () => {
     selectProfileForAreaFromGroup([IqbProfile.MAu, IqbProfile.DEi], mathArea, group);
   });
 
+  // the German area has its profiles from the group settings already: saved, only a change counts
   it('assigns profile from workspace settings', () => {
-    cy.visitWs(germanArea);
-    selectProfileForArea([IqbProfile.DEu, IqbProfile.DEi]);
     cy.visitWs(mathArea);
     selectProfileForArea([IqbProfile.MAu, IqbProfile.MAi]);
   });

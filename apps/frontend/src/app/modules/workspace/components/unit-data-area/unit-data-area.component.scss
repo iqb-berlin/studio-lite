@@ -8,6 +8,12 @@
   height: 100%;
 }
 
+// The tab's content gets the height under the tab bar and no more: a page of the workspace's own fills it and
+// scrolls in it, rather than growing past the window.
+.tab-panel {
+  min-height: 0;
+}
+
 .tab-link{
   padding-right: 0;
 }

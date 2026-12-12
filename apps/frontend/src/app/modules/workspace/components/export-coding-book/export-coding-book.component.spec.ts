@@ -3,10 +3,10 @@ import { CodebookExportComponent } from '@iqb/ngx-coding-components/codebook-exp
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { MatDialogRef } from '@angular/material/dialog';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
-  BehaviorSubject, of, Subject, throwError
+  of, Subject, throwError
 } from 'rxjs';
 import { saveAs } from 'file-saver-es';
 import { ExportCodingBookComponent } from './export-coding-book.component';
@@ -20,12 +20,11 @@ jest.mock('file-saver-es', () => ({ saveAs: jest.fn() }));
 
 describe('Studio shared codebook wrapper', () => {
   const backend = { getUnitList: jest.fn(), getMissingsProfiles: jest.fn(), getCodingBook: jest.fn() };
-  const workspace = {
-    selectedWorkspaceId: 1, selectedWorkspaceName: 'Studio', selectedUnit$: new BehaviorSubject(7)
-  };
+  const workspace = { selectedWorkspaceId: 1, selectedWorkspaceName: 'Studio' };
   const stores = { changed: signal(false) };
   const app = { dataLoading: false };
-  const dialog = { close: jest.fn() };
+  const router = { navigate: jest.fn() };
+  const route = { snapshot: { queryParamMap: convertToParamMap({ unit: '7' }) }, root: {} };
   beforeEach(async () => {
     jest.clearAllMocks(); stores.changed.set(false); app.dataLoading = false;
     backend.getUnitList.mockReturnValue(of([{ id: 7, key: 'U', name: 'Aufgabe' }]));
@@ -36,11 +35,11 @@ describe('Studio shared codebook wrapper', () => {
         { provide: WorkspaceService, useValue: workspace }, { provide: UnitStoresService, useValue: stores },
         { provide: AppService, useValue: app },
         { provide: I18nService, useValue: { fullLocale: 'en-US', fileDateFormat: 'yyyy-MM-dd' } },
-        { provide: MatDialogRef, useValue: dialog }]
+        { provide: Router, useValue: router }, { provide: ActivatedRoute, useValue: route }]
     }).compileComponents();
   });
 
-  it('renders the shared Studio form and preselects the active unit', () => {
+  it('renders the shared Studio form and preselects the unit the address names', () => {
     const fixture = TestBed.createComponent(ExportCodingBookComponent); fixture.detectChanges();
     expect(fixture.componentInstance.unitList).toEqual([7]);
     expect(fixture.nativeElement.querySelector('ngx-codebook-export')).toBeTruthy();
@@ -69,7 +68,7 @@ describe('Studio shared codebook wrapper', () => {
       [7]
     );
     expect(saveAs).toHaveBeenCalledTimes(1); expect(app.dataLoading).toBe(false);
-    expect(dialog.close).toHaveBeenCalledWith({ selectedUnits: [7] }); fixture.destroy();
+    expect(router.navigate).not.toHaveBeenCalled(); fixture.destroy();
   });
 
   it('forwards the shared training selection through the rendered Studio form', () => {
@@ -89,14 +88,14 @@ describe('Studio shared codebook wrapper', () => {
     fixture.destroy();
   });
 
-  it('retains the dialog and clears loading after failure or a null result', () => {
+  it('stays on the page and clears loading after failure or a null result', () => {
     const fixture = TestBed.createComponent(ExportCodingBookComponent); const c = fixture.componentInstance;
     [throwError(() => new Error('HTTP')), of(null)].forEach(response => {
       backend.getCodingBook.mockReturnValue(response);
       c.exportCodingBook({ selectedUnits: [7], missingsProfileId: 0, contentOptions: c.contentOptions });
       expect(c.error).toBe(true); expect(c.exporting).toBe(false); expect(app.dataLoading).toBe(false);
     });
-    expect(dialog.close).not.toHaveBeenCalled(); fixture.destroy();
+    expect(router.navigate).not.toHaveBeenCalled(); fixture.destroy();
   });
 
   it('blocks unsaved changes and repeated exports', () => {
@@ -108,7 +107,7 @@ describe('Studio shared codebook wrapper', () => {
     expect(backend.getCodingBook).toHaveBeenCalledTimes(1); fixture.destroy(); expect(app.dataLoading).toBe(false);
   });
 
-  it('updates the shared form when unsaved store changes appear and are saved while the dialog is open', () => {
+  it('updates the shared form when unsaved store changes appear and are saved while the page is open', () => {
     const fixture = TestBed.createComponent(ExportCodingBookComponent); fixture.detectChanges();
     const shared = fixture.debugElement.query(By.directive(CodebookExportComponent))
       .componentInstance as CodebookExportComponent;
@@ -122,6 +121,16 @@ describe('Studio shared codebook wrapper', () => {
     backend.getCodingBook.mockReturnValue(of(new Blob(['document'])));
     shared.exportCodingBook();
     expect(backend.getCodingBook).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+  });
+
+  // A page has nothing to close: the form's "cancel" leads to the workspace's overview.
+  it('leads to the overview of the workspace on cancel', () => {
+    const fixture = TestBed.createComponent(ExportCodingBookComponent);
+
+    fixture.componentInstance.close();
+
+    expect(router.navigate.mock.calls).toEqual([[['a/1'], { relativeTo: route.root }]]);
     fixture.destroy();
   });
 });

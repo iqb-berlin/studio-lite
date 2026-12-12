@@ -257,6 +257,39 @@ describe('UnitService', () => {
     });
   });
 
+  describe('findOverview', () => {
+    // the overview counts a unit without a module, or without content, in a column of its own
+    it('should give a unit without a module an empty key for it, and one without content no size', async () => {
+      unitsRepository.find.mockResolvedValue([
+        {
+          id: 1, editor: 'aspect-editor@2.4', player: null, schemer: undefined
+        },
+        {
+          id: 2, editor: '', player: 'aspect-player@2.4', schemer: ''
+        },
+        {
+          id: 3, editor: '', player: '', schemer: ''
+        }
+      ] as unknown as Unit[]);
+      // unit 3 has an empty definition, as one saved with variables only; unit 2 has none at all
+      unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map([[1, 2048], [3, 0]]));
+
+      expect(await service.findOverview(7)).toEqual([
+        {
+          id: 1, editor: 'aspect-editor@2.4', player: '', schemer: '', definitionSize: 2048
+        },
+        {
+          id: 2, editor: '', player: 'aspect-player@2.4', schemer: '', definitionSize: null
+        },
+        {
+          id: 3, editor: '', player: '', schemer: '', definitionSize: null
+        }
+      ]);
+      expect(unitsRepository.find).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: 7 } }));
+      expect(unitDefinitionService.findAllDefinitionSizes).toHaveBeenCalledWith([1, 2, 3]);
+    });
+  });
+
   describe('findAllForWorkspace', () => {
     // Asked for all units at once, where each unit asked twice (#2288).
     beforeEach(() => {

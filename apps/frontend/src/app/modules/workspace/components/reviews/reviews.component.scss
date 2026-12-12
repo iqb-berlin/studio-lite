@@ -16,18 +16,16 @@
   }
 }
 
-.select-review-area {
-  padding: 0 20px;
-}
-
 .review-changed {
-  height: 65vh;
+  height: 100%;
+  box-sizing: border-box;
   background-color: #00606430;
   padding: 2px
 }
 
 .review-not-changed {
-  height: 65vh;
+  height: 100%;
+  box-sizing: border-box;
   background-color: transparent;
   padding: 2px
 }
@@ -38,7 +36,7 @@
 }
 
 .review-list-area {
-  height: 65vh;
+  height: 100%;
 }
 
 .reviews {

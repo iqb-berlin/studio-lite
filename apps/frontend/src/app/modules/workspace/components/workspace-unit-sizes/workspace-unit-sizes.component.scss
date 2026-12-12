@@ -1,0 +1,126 @@
+.size-card {
+  max-width: 640px;
+}
+
+.size-card-header {
+  margin-bottom: 8px;
+}
+
+// the very large units are listed in a dialog: in a card, a hundred of them would be longer than the card
+.size-summary-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.size-summary {
+  margin: 0;
+}
+
+.size-show-units {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #1565c0;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.size-show-units:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+.size-axis-text {
+  margin: 2px 0 8px;
+  color: #666;
+  font-size: 13px;
+}
+
+// a point at either end of the axis keeps room for its half beside it; in a narrow card the cloud scrolls, as the
+// tables of the other cards do, rather than its names running into each other
+.size-cloud-frame {
+  padding: 0 8px;
+  overflow-x: auto;
+}
+
+// A row of points is 11 pixels high. The cloud has as many as its densest place needs (`--rows`); the lines, the
+// axis and the sizes below it move down with them. The first row lies on the axis, the others above it (`--row`),
+// so that the points pile up where many units are about as large.
+$row-height: 11px;
+
+// names, lines, points and sizes stand in the box at positions in % of its width, so that the cloud takes the card's
+.size-cloud {
+  position: relative;
+  min-width: 400px;
+  height: calc(56px + var(--rows) * #{$row-height});
+  font-size: 12px;
+}
+
+.size-band {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.size-band.very-large {
+  font-weight: 600;
+}
+
+.size-bound {
+  position: absolute;
+  top: 20px;
+  height: calc(12px + var(--rows) * #{$row-height});
+  border-left: 1px dashed #9e9e9e;
+}
+
+.size-point {
+  position: absolute;
+  top: calc(28px + (var(--rows) - 1 - var(--row)) * #{$row-height});
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background-color: #9e9e9e;
+}
+
+// the same blue as a module version one may want to update
+.size-point.very-large {
+  background-color: #1565c0;
+}
+
+.size-point:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+.size-axis {
+  position: absolute;
+  top: calc(32px + var(--rows) * #{$row-height});
+  right: 0;
+  left: 0;
+  border-top: 1px solid #757575;
+}
+
+.size-tick {
+  position: absolute;
+  top: calc(36px + var(--rows) * #{$row-height});
+  color: #666;
+  white-space: nowrap;
+}
+
+.size-tick.align-center {
+  transform: translateX(-50%);
+}
+
+.size-tick.align-end {
+  transform: translateX(-100%);
+}
+
+.size-without-content {
+  margin: 4px 0 0;
+  color: #666;
+}

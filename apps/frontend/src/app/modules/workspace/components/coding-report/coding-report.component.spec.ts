@@ -2,7 +2,6 @@ import { CodingReportDto } from '@studio-lite-lib/api-dto';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, Observable, throwError } from 'rxjs';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSort } from '@angular/material/sort';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -92,7 +91,6 @@ describe('CodingReportComponent', () => {
         TranslateModule.forRoot()
       ],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { units: [] } },
         { provide: WorkspaceBackendService, useValue: backendService },
         { provide: WorkspaceService, useValue: workspaceService }
       ]
@@ -364,6 +362,57 @@ describe('CodingReportComponent', () => {
 
     expect(component.codedVariablesOnly).toBe(false);
     expect(component.dataSource.data).toEqual(component.unitDataRows);
+  });
+
+  // the field kept showing the text, while the table showed every row again
+  it('keeps the text filter when the toggle is switched', () => {
+    const input = document.createElement('input');
+    input.value = 'halbautomatisch';
+    component.applyFilter({ target: input } as unknown as Event);
+
+    component.toggleChange();
+
+    expect(component.dataSource.filteredData.map(row => row.variable)).toEqual(['V2']);
+  });
+
+  it('shows only the rows of the part clicked in the head, and all again when it is clicked once more', () => {
+    component.selectPart('validation-status.WARNING');
+
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V3']);
+    expect(component.summary().validations).toEqual([
+      { part: 'validation-status.OK', count: 1 },
+      { part: 'validation-status.WARNING', count: 1 },
+      { part: 'validation-status.ERROR', count: 1 }
+    ]);
+
+    component.selectPart('validation-status.WARNING');
+
+    expect(component.selectedPart()).toBeNull();
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V2', 'V3', '']);
+  });
+
+  // the head counts them as well: a warning of variables without rules only showed an empty table
+  it('switches the toggle off for a part with variables without rules, and keeps it for one without', () => {
+    component.selectPart('validation-status.ERROR');
+
+    expect(component.codedVariablesOnly).toBe(true);
+
+    component.selectPart('validation-status.OK');
+
+    expect(component.codedVariablesOnly).toBe(false);
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V1']);
+  });
+
+  it('switches the toggle off for the variables without rules, and lets go of them when it is switched on', () => {
+    component.selectPart('coding-type.NO_RULES');
+
+    expect(component.codedVariablesOnly).toBe(false);
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V1']);
+
+    component.toggleChange();
+
+    expect(component.selectedPart()).toBeNull();
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V2', 'V3', '']);
   });
 
   it('applyFilter updates the table filter', () => {

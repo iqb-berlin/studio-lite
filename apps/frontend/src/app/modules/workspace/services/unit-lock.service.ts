@@ -203,9 +203,8 @@ export class UnitLockService {
   /**
    * Opens the unit for editing if it is the next one opened: a unit just created, which no one else can edit
    * yet (#2459). The next opening forgets it, whichever unit it opens. The opening takes the lock, not the
-   * creating: on the way to the new unit the workspace is built anew, and leaving the one before gives back
-   * every lock this tab holds, as it would one taken before. For the same reason, leaving the workspace keeps
-   * the unit noted.
+   * creating: on the way to the new unit the one before is left, and leaving it gives back every lock this tab
+   * holds, as it would one taken before. For the same reason, leaving the workspace keeps the unit noted.
    */
   editWhenOpened(unitId: number): void {
     this.editOnOpening = unitId;

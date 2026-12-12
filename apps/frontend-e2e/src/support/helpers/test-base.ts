@@ -27,6 +27,8 @@ export interface TestBase {
   token: string;
   /** of the first user */
   userId: string;
+  /** of the workspace group of both workspaces */
+  groupId: string;
   /** of the primary workspace */
   wsId: string;
   /** of the units given to createTestBaseAPI, in their order */
@@ -63,7 +65,7 @@ export function createTestBaseAPI(
 ): Cypress.Chainable<TestBase> {
   const { username, password } = admin();
   const base: TestBase = {
-    token: '', userId: '', wsId: '', unitIds: []
+    token: '', userId: '', groupId: '', wsId: '', unitIds: []
   };
   cy.addFirstUserAPI(username, password).then(init => {
     expect(init.status, 'first user').to.equal(201);
@@ -78,6 +80,7 @@ export function createTestBaseAPI(
         const standardUserId = String(user.body);
         cy.createGroupAPI({ id: '', name: baseGroup }, token).then(group => {
           expect(group.status, baseGroup).to.equal(201);
+          base.groupId = String(group.body);
           [primaryWorkspace, secondaryWorkspace].forEach(name => {
             cy.createWsAPI(String(group.body), { id: '', name }, token).then(ws => {
               expect(ws.status, name).to.equal(201);

@@ -1,0 +1,89 @@
+.state-card {
+  max-width: 640px;
+}
+
+.state-card-header {
+  margin-bottom: 8px;
+}
+
+// in a narrow card the table scrolls, as the one of the modules does
+.state-table-frame {
+  overflow-x: auto;
+}
+
+// a line per unit group, so that a workspace of many groups stays short; the bar takes what the numbers leave
+.state-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.state-group {
+  padding: 3px 16px 3px 0;
+  font-weight: normal;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.state-total {
+  color: #666;
+}
+
+// the row of all units stands apart from those of the groups below it
+.all-units .state-group,
+.all-units .state-count {
+  font-weight: 500;
+}
+
+.all-units > .state-group,
+.all-units > .state-count,
+.all-units > .state-bar-cell {
+  border-bottom: 1px solid #e0e0e0;
+}
+
+// a head wraps, so that several states fit beside each other in the card
+.state-column {
+  max-width: 96px;
+  padding: 3px 8px;
+  font-weight: 500;
+  text-align: center;
+  vertical-align: bottom;
+}
+
+.state-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+
+.state-count {
+  padding: 3px 8px;
+  text-align: center;
+}
+
+.state-bar-cell {
+  width: 100%;
+  min-width: 80px;
+  padding: 3px 0 3px 8px;
+}
+
+// the parts side by side, each as wide as its units are many
+.state-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.state-segment {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+// the units without a state the group knows, in no colour a state could have been given
+.no-state {
+  background-color: #bdbdbd;
+}

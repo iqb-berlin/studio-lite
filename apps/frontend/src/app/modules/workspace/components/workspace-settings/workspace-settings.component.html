@@ -1,0 +1,15 @@
+<div class="workspace-page settings-page" data-cy="workspace-settings">
+  <div class="settings-form">
+    @if (stored(); as settings) {
+      <studio-lite-workspace-settings-form [settings]="settings"
+                                           [groupId]="workspaceService.groupId"
+                                           (settingsChange)="edited.set($event)">
+      </studio-lite-workspace-settings-form>
+    }
+  </div>
+  <studio-lite-save-changes [changed]="changed()"
+                            [disabled]="workspaceService.settingsSaving()"
+                            (discardChanges)="discard()"
+                            (saveChanges)="save()">
+  </studio-lite-save-changes>
+</div>

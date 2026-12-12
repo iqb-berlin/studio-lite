@@ -27,11 +27,12 @@
   padding-right: 10px;
 }
 
-// The tab bar of the unit data area beside the list is 48 pixels high; the floating bar starts below it.
+// The tab bar of the unit data area beside the list is 48 pixels high, "Übersicht" and the button beside it,
+// one below the other above the list, 74 pixels; the floating bar starts below both.
 @container units-area (width < 64px) {
   .save-area {
     position: absolute;
-    top: 48px;
+    top: 74px;
     left: 0;
     width: max-content;
   }
@@ -51,6 +52,33 @@
   }
 }
 
+// as a row of the unit list, and selected as one, but fixed above it; beside it, the list is loaded anew
+.overview-bar {
+  display: flex;
+  flex-shrink: 0;
+  border-bottom: 1px solid #00606420;
+}
+
+.overview-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 10px 0 20px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  &:hover:not(.selected) {
+    background-color: #00606408;
+  }
+  &.selected {
+    background-color: #006064BB;
+    color: white;
+  }
+}
+
 .unit-list {
   overflow: auto;
 }
@@ -59,8 +87,27 @@
   overflow: hidden;
 }
 
+// the selection belongs to the row; the button beside it stays a button of its own
+.overview-update {
+  flex: 0 0 48px;
+  border-left: 1px solid #00606420;
+}
+
+// as the bar above, the two stand one below the other where they do not fit side by side
+@container units-area (width < 104px) {
+  .overview-bar {
+    flex-direction: column;
+  }
+
+  .overview-update {
+    flex-basis: auto;
+    border-top: 1px solid #00606420;
+    border-left: none;
+  }
+}
+
 .unit-crud-button {
-  flex-basis: 25%;
+  flex-basis: 33%;
   max-width: 200px;
   box-sizing: border-box;
 }

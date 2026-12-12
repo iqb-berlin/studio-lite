@@ -115,8 +115,7 @@ describe('Metadata outside the form in the English interface', () => {
     selectListUnits([unit.shortname]);
     cy.get('[data-cy="workspace-show-metadata-display"]').click();
     cy.wait('@loadReport');
-    shownInEnglish('mat-dialog-container .mat-mdc-tab-body-active table');
-    cy.get('[data-cy="metadata-table-view-close"]').click();
+    shownInEnglish('[data-cy="metadata-report"] .mat-mdc-tab-body-active table');
   });
 
   it('shows the terms in English in a review', () => {

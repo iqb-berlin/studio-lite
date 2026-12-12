@@ -12,14 +12,15 @@ export abstract class CheckForChangesDirective {
   protected abstract confirmDiscardChangesDialog: MatDialog;
   protected abstract translateService: TranslateService;
 
-  async checkForChangesAndContinue(changed: boolean): Promise<boolean> {
+  /** Asks whether to discard the changes, if there are any, in the words of `content`, a key of the texts. */
+  async checkForChangesAndContinue(changed: boolean, content = 'workspace.reject-review-continue'): Promise<boolean> {
     if (!changed) return true;
     const dialogResult = await lastValueFrom(this.confirmDiscardChangesDialog
       .open(ConfirmDialogComponent, {
         width: '400px',
         data: <ConfirmDialogData>{
           title: this.translateService.instant('workspace.reject-changes'),
-          content: this.translateService.instant('workspace.reject-review-continue'),
+          content: this.translateService.instant(content),
           confirmButtonLabel: this.translateService.instant('workspace.reject'),
           showCancel: true
         }

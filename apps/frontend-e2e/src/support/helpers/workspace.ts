@@ -313,18 +313,46 @@ export function returnSubmittedUnits(unitNames: string[]): void {
 }
 
 /**
- * Opens the group management dialog from the workspace menu
+ * Opens the unit groups of the workspace, a tab of its own, from the workspace menu
  * @example
- * openGroupManagementDialog();
+ * openGroupManagement();
  */
-export function openGroupManagementDialog(): void {
+export function openGroupManagement(): void {
   goToWsMenu();
   cy.get('[data-cy="workspace-edit-unit-manage-unit-groups"]').click();
+  cy.get('[data-cy="workspace-routes-groups"]').should('have.attr', 'aria-selected', 'true');
   cy.get('studio-lite-group-manage').should('exist');
 }
 
 /**
- * Adds a new group from the group management dialog
+ * Opens the settings of the workspace, a tab of its own for an admin of its group, from the workspace menu.
+ * An open unit is left for it.
+ * @example
+ * openWorkspaceSettings();
+ */
+export function openWorkspaceSettings(): void {
+  goToWsMenu();
+  cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+  cy.get('[data-cy="workspace-routes-settings"]').should('have.attr', 'aria-selected', 'true');
+  cy.get('[data-cy="workspace-settings"] studio-lite-workspace-settings-form').should('exist');
+}
+
+/**
+ * Saves the settings tab of the workspace and waits for the API: a reload right after the click would cancel
+ * the request (#1743)
+ * @example
+ * saveWorkspaceSettingsTab();
+ */
+export function saveWorkspaceSettingsTab(): void {
+  cy.intercept('PATCH', '/api/workspaces/*/settings').as('saveWsSettingsTab');
+  cy.translate(Cypress.expose('locale')).then(json => {
+    cy.contains('[data-cy="workspace-settings"] studio-lite-save-changes button', json.workspace.save).click();
+  });
+  waitForSuccess('@saveWsSettingsTab');
+}
+
+/**
+ * Adds a new group on the unit groups tab
  * @param groupName - Name of the new group
  * @example
  * addGroupFromManagement('New Group');
@@ -338,7 +366,7 @@ export function addGroupFromManagement(groupName: string): void {
 }
 
 /**
- * Renames a group from the group management dialog
+ * Renames a group on the unit groups tab
  * @param oldGroupName - The name of the group to select and rename
  * @param newGroupName - The new name of the group
  * @example
@@ -354,7 +382,7 @@ export function renameGroupFromManagement(oldGroupName: string, newGroupName: st
 }
 
 /**
- * Deletes a group from the group management dialog
+ * Deletes a group on the unit groups tab
  * @param groupName - The name of the group to select and delete
  * @example
  * deleteGroupFromManagement('Group to Delete');
@@ -368,38 +396,15 @@ export function deleteGroupFromManagement(groupName: string): void {
 }
 
 /**
- * Closes the group management dialog
+ * Opens the users of the workspace, a tab of its own, from the workspace menu
  * @example
- * closeGroupManagementDialog();
+ * openWorkspaceUserList();
  */
-export function closeGroupManagementDialog(): void {
-  cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickDialogButton(json.close);
-  });
-  cy.get('studio-lite-group-manage').should('not.exist');
-}
-
-/**
- * Opens the user list dialog from the workspace menu
- * @example
- * openWorkspaceUserListDialog();
- */
-export function openWorkspaceUserListDialog(): void {
+export function openWorkspaceUserList(): void {
   goToWsMenu();
   cy.get('[data-cy="workspace-edit-unit-user-list"]').click();
+  cy.get('[data-cy="workspace-routes-users"]').should('have.attr', 'aria-selected', 'true');
   cy.get('studio-lite-workspace-user-list').should('exist');
-}
-
-/**
- * Closes the user list dialog
- * @example
- * closeWorkspaceUserListDialog();
- */
-export function closeWorkspaceUserListDialog(): void {
-  cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickDialogButton(json.close);
-  });
-  cy.get('studio-lite-workspace-user-list').should('not.exist');
 }
 
 /**

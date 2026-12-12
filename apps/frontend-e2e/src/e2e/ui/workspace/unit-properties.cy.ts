@@ -10,6 +10,7 @@ import {
   editUnitPropertiesAndVerify,
   goToWsMenu,
   openUnitProperties,
+  saveWorkspaceSettingsTab,
   selectUnit,
   startEditing,
   waitForSuccess
@@ -335,9 +336,9 @@ describe('Unit Properties Panel', () => {
       cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.0.0');
     });
 
-    // The settings saved while a version is chosen and not yet saved: the field went back to the unit's version,
-    // and the one chosen was saved all the same (#2328)
-    it('keeps the version chosen when the workspace settings are saved meanwhile', () => {
+    // The settings saved while a version was chosen and not yet saved: the field went back to the unit's version
+    // (#2328). The settings are a tab of the workspace now: the way there leaves the unit, which asks first.
+    it('keeps the version chosen when the workspace settings are opened from the unit', () => {
       openUnitProperties(unitForSettings.shortname);
       // The form of the unit before stays until this one has loaded, and its modules panel may still be open:
       // reloaded once this unit is shown, the panel is closed. The list is opened once the unit's player is set.
@@ -352,19 +353,20 @@ describe('Unit Properties Panel', () => {
       cy.contains(options, 'Verona-Testplayer 2.0.0').click();
       cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.0.0');
 
-      // a new workspace offers stable modules only; both test players are stable: switched off, what is offered
-      // stays the same, but the field was set anew
+      cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
       goToWsMenu();
       cy.get('[data-cy="workspace-edit-unit-settings"]').click();
+      cy.translate(Cypress.expose('locale')).then(json => {
+        cy.contains('mat-dialog-container button', json.workspace.save).click();
+      });
+      waitForSuccess('@saveProps');
+      // a new workspace offers stable modules only; both test players are stable: switched off, what is offered
+      // stays the same
+      cy.get('[data-cy="workspace-routes-settings"]').should('have.attr', 'aria-selected', 'true');
       cy.get('[data-cy="edit-workspace-settings-stable-only"] input').should('be.checked').uncheck({ force: true });
-      cy.intercept('PATCH', '/api/workspaces/*/settings').as('saveSettings');
-      cy.get('[data-cy="edit-workspace-settings-submit-button"]').click();
-      waitForSuccess('@saveSettings');
-      cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.0.0');
+      saveWorkspaceSettingsTab();
 
-      cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
-      clickUnitPropertiesSaveButton();
-      cy.reload();
+      openUnitProperties(unitForSettings.shortname);
       expandModules();
       cy.get(player).find('.mat-mdc-select-value').should('contain.text', 'Verona-Testplayer 2.0.0');
     });

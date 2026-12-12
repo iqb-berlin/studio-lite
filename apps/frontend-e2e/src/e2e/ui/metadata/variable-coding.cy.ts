@@ -125,16 +125,19 @@ describe('Variable and Item Metadata Coherence', () => {
       cy.get(`.mdc-tab__text-label:contains("${json.metadata.items}")`).click();
     });
     // waits for the assigned variable first: against the table still loading, the absence would prove nothing
-    cy.get('mat-dialog-container .mat-mdc-tab-body-active table')
+    cy.get('[data-cy="metadata-report"] .mat-mdc-tab-body-active table')
       .should('contain.text', 'text-field_1')
       .and('not.contain.text', 'drop-list_1');
     // every unit cell holds its link as HTML, "href" included, which no cell shows (#2195)
-    cy.get('mat-dialog-container .mat-mdc-tab-body-active input').type('href');
-    cy.get('mat-dialog-container .mat-mdc-tab-body-active tr.mat-mdc-row').should('not.exist');
-    cy.get('[data-cy="metadata-table-view-close"]').click();
+    cy.get('[data-cy="metadata-report"] .mat-mdc-tab-body-active input').type('href');
+    cy.get('[data-cy="metadata-report"] .mat-mdc-tab-body-active tr.mat-mdc-row').should('not.exist');
   });
 
   it('sorts items by variable ID', () => {
+    // the report is a page of the workspace, and asked for, it left the unit
+    selectUnit('MA_01');
+    startEditing();
+    clickIndexTabWorkspace('metadata');
     cy.get('studio-lite-item').eq(1).find('span:contains("02")').should('exist');
     cy.get('studio-lite-item').eq(0).find('span:contains("01")').should('exist');
     cy.translate(Cypress.expose('locale')).then(json => {

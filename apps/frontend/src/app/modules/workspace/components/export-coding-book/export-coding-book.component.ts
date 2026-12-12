@@ -1,8 +1,6 @@
-import {
-  Component, OnDestroy, OnInit, Optional
-} from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { MatDialogRef } from '@angular/material/dialog';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { forkJoin, Subject } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
@@ -16,7 +14,13 @@ import { WorkspaceBackendService } from '../../services/workspace-backend.servic
 import { UnitStoresService } from '../../services/unit-stores.service';
 import { AppService } from '../../../../services/app.service';
 import { I18nService } from '../../../../services/i18n.service';
+import { RoutingHelperService } from '../../services/routing-helper.service';
 
+/**
+ * The codebook, a page of the workspace's reports. The form is the one of the coding components, which brings
+ * a title and buttons of its own: its "cancel" leads to the workspace's overview. The unit open when the
+ * codebook was asked for from the workspace menu comes chosen, as the address names it.
+ */
 @Component({
   templateUrl: './export-coding-book.component.html',
   imports: [CodebookExportComponent, TranslateModule],
@@ -38,10 +42,12 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
               private backendService: WorkspaceBackendService,
               private appService: AppService,
               private i18nService: I18nService,
-              @Optional() private dialogRef: MatDialogRef<ExportCodingBookComponent>) {}
+              private route: ActivatedRoute,
+              private router: Router) {}
 
   ngOnInit(): void {
     this.loading = true;
+    const chosenUnit = RoutingHelperService.getReportUnit(this.route.snapshot);
     forkJoin({
       units: this.backendService.getUnitList(this.workspaceService.selectedWorkspaceId),
       profiles: this.backendService.getMissingsProfiles()
@@ -53,7 +59,7 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
             unitId: unit.id, key: unit.key, unitName: unit.name || '', groupName: unit.groupName || ''
           }));
           this.unitList = units
-            .filter(unit => unit.id === this.workspaceService.selectedUnit$.value)
+            .filter(unit => unit.id === chosenUnit)
             .map(unit => unit.id);
           this.missingsProfiles = profiles.map((profile, index) => ({
             id: profile.id || index + 1, label: profile.label
@@ -84,13 +90,14 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
           const date = new DatePipe(this.i18nService.fullLocale).transform(new Date(), this.i18nService.fileDateFormat);
           const workspaceName = this.workspaceService.selectedWorkspaceName;
           saveAs(data, `${date} Codebook ${workspaceName}.${config.contentOptions.exportFormat}`);
-          this.dialogRef?.close({ selectedUnits: config.selectedUnits });
         },
         error: () => { this.error = true; }
       });
   }
 
-  close(): void { this.dialogRef?.close(false); }
+  close(): void {
+    this.router.navigate([`a/${this.workspaceService.selectedWorkspaceId}`], { relativeTo: this.route.root });
+  }
 
   ngOnDestroy(): void { this.destroyed.next(); this.destroyed.complete(); }
 }

@@ -313,7 +313,7 @@ describe('UnitLockService', () => {
       flushMicrotasks();
     };
 
-    // Created from an open unit, the workspace is built anew on the way to the new one, and is left in between.
+    // The unit open before is left on the way to the new one; leaving the workspace in between keeps it noted.
     it('should take its lock when it opens, and edit it, though the workspace was left in between', fakeAsync(() => {
       service.editWhenOpened(9);
       service.leaveWorkspace();

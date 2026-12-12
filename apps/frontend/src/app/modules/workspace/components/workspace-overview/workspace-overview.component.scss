@@ -1,0 +1,32 @@
+.overview-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+}
+
+.overview-card {
+  max-width: 640px;
+}
+
+.overview-card-header {
+  margin-bottom: 8px;
+}
+
+// a label and its value per line; a long value wraps beside its label
+.overview-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 24px;
+  row-gap: 8px;
+  margin: 0;
+}
+
+.fact-label {
+  color: #666;
+}
+
+.fact-value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { AccessLevel } from '@studio-lite/shared-code';
-import { RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
+import { RequestReportDto, UnitDownloadSettingsDto } from '@studio-lite-lib/api-dto';
 import { format } from 'date-fns';
 import { saveAs } from 'file-saver-es';
 import { MessageDialogComponent, MessageDialogData, MessageType } from '@studio-lite-lib/iqb-components';
@@ -18,30 +18,19 @@ import {
 } from 'rxjs';
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceService } from '../../services/workspace.service';
-import { GroupManageComponent } from '../group-manage/group-manage.component';
-import { ReviewsComponent } from '../reviews/reviews.component';
-import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-user-list.component';
 import { ExportUnitComponent } from '../export-unit/export-unit.component';
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
 import {
   RequestMessageComponent
 } from '../../../../components/request-message/request-message.component';
-import {
-  EditWorkspaceSettingsComponent
-} from '../../../../components/edit-workspace-settings/edit-workspace-settings.component';
-import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { AppService } from '../../../../services/app.service';
 import { MoveUnitData } from '../../models/move-unit-data.interface';
-import { ShowMetadataComponent } from '../show-metadata/show-metadata.component';
-import { TableViewComponent } from '../../../metadata/components/table-view/table-view.component';
-import { MetadataService } from '../../../metadata/services/metadata.service';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
-import { CodingReportComponent } from '../coding-report/coding-report.component';
-import { ExportCodingBookComponent } from '../export-coding-book/export-coding-book.component';
 import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 import { RequestMessageDirective } from '../../directives/request-message.directive';
 import { SelectUnitComponent, SelectUnitData } from '../select-unit/select-unit.component';
+import { REPORT_UNIT_PARAM } from '../../services/routing-helper.service';
 
 /**
  * The menu of everything that can be done to the selected units: moving and copying them, changing
@@ -72,57 +61,13 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     public uploadReportDialog: MatDialog,
     public translateService: TranslateService,
     private appService: AppService,
-    private editSettingsDialog: MatDialog,
-    private appBackendService: AppBackendService,
-    private messageDialog: MatDialog,
-    private showUsersDialog: MatDialog,
-    private groupDialog: MatDialog,
-    private reviewsDialog: MatDialog,
-    private showMetadataDialog: MatDialog,
-    private metadataService: MetadataService,
-    private codingReportDialog: MatDialog
+    private messageDialog: MatDialog
   ) {
     super();
   }
 
-  async settings(): Promise<void> {
-    const dialogRef = this.editSettingsDialog.open(EditWorkspaceSettingsComponent, {
-      width: '900px',
-      data: {
-        settings: this.workspaceService.workspaceSettings,
-        selectedRow: { id: this.workspaceService.selectedWorkspaceId }
-      }
-    });
-    const result = await lastValueFrom(dialogRef.afterClosed());
-    if (!result) return;
-    const profileChanged = (result.unitMDProfile !== this.workspaceService.workspaceSettings.unitMDProfile) ||
-      (result.itemMDProfile !== this.workspaceService.workspaceSettings.itemMDProfile);
-    // Another profile leaves the open unit first, and the workspace is built anew without it. Marked before
-    // that, it asks for its settings only once these are saved: asked for during the save, the server could
-    // answer with the ones before, and they replaced the new (#2243).
-    this.workspaceService.beginSettingsSave();
-    try {
-      if (profileChanged && !await this.selectUnit(0)) return;
-      this.workspaceService.updateWorkspaceSettings(result);
-      const isOK = await lastValueFrom(this.appBackendService.setWorkspaceSettings(
-        this.workspaceService.selectedWorkspaceId, this.workspaceService.workspaceSettings
-      ));
-      if (isOK) {
-        this.snackBar.open(
-          this.translateService.instant('workspace.settings-saved'),
-          '',
-          { duration: 1000 }
-        );
-      } else {
-        this.snackBar.open(
-          this.translateService.instant('workspace.settings-not-saved'),
-          this.translateService.instant('workspace.error'),
-          { duration: 3000 }
-        );
-      }
-    } finally {
-      this.workspaceService.endSettingsSave();
-    }
+  settings(): void {
+    this.router.navigate(['settings'], { relativeTo: this.route });
   }
 
   async moveOrCopyUnit(moveOnly: boolean): Promise<void> {
@@ -348,86 +293,38 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
   }
 
   showMetadata(): void {
-    if (Object.keys(this.workspaceService.unitList).length > 0) {
-      this.selectUnitDialog.open(ShowMetadataComponent, {
-        width: '800px'
-      }).afterClosed()
-        .subscribe(res => {
-          if (!res) return;
-          // Load the report column definitions up front, so the report shows metadata
-          // even if no unit metadata tab was opened in this session.
-          const settings = this.workspaceService.workspaceSettings;
-          this.metadataService
-            .loadProfileColumns(settings?.unitMDProfile, settings?.itemMDProfile)
-            .then(failedProfileUrls => this.metadataService.createMetadataReport(res.selectedUnits)
-              .subscribe((units: UnitMetadataReportDto[] | boolean) => {
-                // a failed report is false; the interceptor reports the failure (#1994)
-                if (!Array.isArray(units)) return;
-                this.showMetadataDialog.open(TableViewComponent, {
-                  width: '80%',
-                  height: '80%',
-                  data: {
-                    units,
-                    // the report lacks the columns of these profiles (#2002)
-                    warning: failedProfileUrls
-                      .map(profileUrl => this.translateService.instant('workspace.profile-not-loaded', { profileUrl }))
-                      .join('\n')
-                  },
-                  autoFocus: false
-                });
-              }));
-        });
-    }
+    this.openReport('metadata', true);
   }
 
-  exportCodingBook():void {
-    if (Object.keys(this.workspaceService.unitList).length > 0) {
-      this.selectUnitDialog.open(ExportCodingBookComponent, {
-        width: '900px',
-        autoFocus: false
-      });
-    }
+  exportCodingBook(): void {
+    this.openReport('codebook', true);
   }
 
   showCodingReport(): void {
-    if (Object.keys(this.workspaceService.unitList).length > 0) {
-      this.codingReportDialog.open(CodingReportComponent, {
-        width: '80%',
-        minHeight: '80%',
-        autoFocus: false
-      });
-    }
+    this.openReport('coding', false);
+  }
+
+  /**
+   * Opens one of the workspace's reports, leaving the open unit as the overview does. A report on chosen units
+   * is told the open one, to choose it from the start, as its dialog did before.
+   */
+  private openReport(report: string, onChosenUnits: boolean): void {
+    const unitId = this.workspaceService.selectedUnit$.value;
+    this.router.navigate(['reports', report], {
+      relativeTo: this.route,
+      queryParams: onChosenUnits && unitId ? { [REPORT_UNIT_PARAM]: unitId } : {}
+    });
   }
 
   userList(): void {
-    this.backendService.getUsersList(this.workspaceService.selectedWorkspaceId).subscribe(dataResponse => {
-      if (dataResponse !== false) {
-        this.showUsersDialog.open(WorkspaceUserListComponent, {
-          width: '800px',
-          data: {
-            title: this.translateService
-              .instant('workspace.user-list', { workspace: this.workspaceService.selectedWorkspaceName }),
-            users: dataResponse
-          }
-        });
-      }
-    });
+    this.router.navigate(['users'], { relativeTo: this.route });
   }
 
   reviews(): void {
-    this.reviewsDialog.open(ReviewsComponent, {
-      width: '1400px'
-    });
+    this.router.navigate(['reviews'], { relativeTo: this.route });
   }
 
-  async manageGroups() {
-    const routingOk = await this.selectUnit(0);
-    if (routingOk) {
-      this.groupDialog.open(GroupManageComponent, {
-        width: '1400px'
-      }).afterClosed().subscribe(() => {
-        this.updateUnitList();
-      });
-    }
+  manageGroups(): void {
+    this.router.navigate(['groups'], { relativeTo: this.route });
   }
 }

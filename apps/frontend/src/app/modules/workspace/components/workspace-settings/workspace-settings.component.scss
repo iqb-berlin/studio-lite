@@ -1,0 +1,11 @@
+// the form scrolls in the height of the page, saving and discarding stay at its foot
+.settings-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-form {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}

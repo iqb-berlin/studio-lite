@@ -17,8 +17,36 @@ td , th {
   display: inline !important
 }
 
-mat-dialog-actions {
+// The page takes the height of the reports' tab: the filters above and the button below stay, and the table
+// scrolls between them.
+:host {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.coding-report {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px;
+  box-sizing: border-box;
+}
+
+.report-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
   gap: 10px;
+  padding: 10px 0;
 }
 
 .report-state {

@@ -34,7 +34,7 @@ describe('Column filters of the metadata report', () => {
     }]
   });
 
-  const table = 'mat-dialog-container .mat-mdc-tab-body-active';
+  const table = '[data-cy="metadata-report"] .mat-mdc-tab-body-active';
   const shown = (count: string, keys: string[]) => {
     cy.get('[data-cy="metadata-table-view-count-units"]').should('contain.text', count);
     cy.get(`${table} tr.mat-mdc-row`).should('have.length', keys.length);
@@ -105,6 +105,5 @@ describe('Column filters of the metadata report', () => {
     cy.get(`${table} [data-cy="metadata-filters-reset"]`).click();
     cy.get(`${table} [data-cy="metadata-filters-chip"]`).should('not.exist');
     shown('3 von 3', ['MDF1', 'MDF2', 'MDF3']);
-    cy.get('[data-cy="metadata-table-view-close"]').click();
   });
 });

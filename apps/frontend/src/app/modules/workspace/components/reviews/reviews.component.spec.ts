@@ -357,6 +357,13 @@ describe('ReviewsComponent', () => {
     }));
   });
 
+  it.each([[false, 0], [true, 1]])('should ask before it is left only with changes (%s)', async (changed, asked) => {
+    component.changed = changed;
+
+    await expect(component.canLeave()).resolves.toBe(true);
+    expect(jest.mocked(dialogMock.open).mock.calls).toHaveLength(asked);
+  });
+
   it('should discard changes and restore from original', () => {
     component.changed = true;
     component.reviewDataOriginal = createReviewFull();
@@ -427,7 +434,7 @@ describe('ReviewsComponent', () => {
   }));
 
   // Closing the dialog cancelled the list, whose answer alone took the spinner down (#2105)
-  it('should take the spinner down when the dialog is closed while the list loads', () => {
+  it('should take the spinner down when the page is left while the list loads', () => {
     backendServiceMock.getReviewList.mockReturnValue(new Subject<ReviewInListDto[]>());
     component.loadReviewList();
     expect(appServiceMock.dataLoading).toBe(true);

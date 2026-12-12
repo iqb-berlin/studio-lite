@@ -7,8 +7,9 @@ import { createGroupAdminBaseAPI, deleteTestBaseAPI } from '../../../support/hel
 
 // The bar above the unit list stays usable however narrow the list is dragged: its buttons lose
 // their labels, then stand one below the other, and at last float below the tabs beside the list.
-// It used to be clipped with the list (#2382). Clicks go without `force`, so a clipped or covered
-// button fails the test.
+// It used to be clipped with the list (#2382). The button that loads the list anew, beside "Übersicht"
+// above the list, stays usable as well, and the floating bar leaves it free. Clicks go without `force`,
+// so a clipped or covered button fails the test.
 describe('The bar above a narrowed unit list', () => {
   const unit = { shortname: 'BAR1', name: 'Leiste', group: '' };
   let wsId = '';
@@ -54,14 +55,18 @@ describe('The bar above a narrowed unit list', () => {
     deleteTestBaseAPI();
   });
 
-  it('shows a reader the read-only lock at every width', () => {
+  it('shows a reader the read-only lock, and lets them load the list anew, at every width', () => {
     logout();
     login(standardUser.username, standardUser.password);
     openUnit();
     cy.get('[data-cy="units-area-no-access-level"]').should('be.visible');
-    [90, 30].forEach(width => {
+    [180, 90, 30].forEach(width => {
       dragUnitListTo(width);
       cy.get('[data-cy="units-area-no-access-level-icon"]').should('be.visible');
+      cy.intercept({ method: 'GET', pathname: `/api/workspaces/${wsId}/units` }).as(`loadUnits${width}`);
+      // the list asked for anew; unchanged, the server may answer 304
+      cy.get('[data-cy="workspace-update-units"]').click();
+      cy.wait(`@loadUnits${width}`);
     });
   });
 

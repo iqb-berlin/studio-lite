@@ -26,23 +26,27 @@
 }
 
 .group-changed {
+  height: 100%;
+  box-sizing: border-box;
   background-color: #00606430;
   padding: 2px
 }
 
 .group-not-changed {
+  height: 100%;
+  box-sizing: border-box;
   background-color: transparent;
   padding: 2px
 }
 
-.dialog-content {
-  gap: 5px;
+// the groups on one side, the units of the one chosen on the other, each scrolling in its own height
+.group-page {
   display: flex;
-  height: 65vh
+  gap: 5px;
 }
 
 .units-wrapper {
-  height: 64vh;
+  height: 100%;
 }
 
 .groups {

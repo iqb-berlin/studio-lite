@@ -74,13 +74,15 @@ function expectSavedReviewUnits(alias: string, unitCount: number): void {
 }
 
 /**
- * Navigates to the review administration view within a workspace
+ * Opens the reviews of the workspace, a tab of its own, from the workspace menu
  */
 export function goToReviewAdmin(): void {
   goToWsMenu();
   cy.get('[data-cy="workspace-edit-unit-review-admin"]')
     .should('be.visible')
     .click();
+  cy.get('[data-cy="workspace-routes-reviews"]').should('have.attr', 'aria-selected', 'true');
+  cy.get('[data-cy="reviews"]').should('exist');
 }
 
 /**
@@ -147,7 +149,6 @@ export function createReview(name: string, unitNames: string[]): void {
     });
     waitForSuccess('@saveNewReviewUnits');
     expectSavedReviewUnits('@saveNewReviewUnits', unitNames.length);
-    cy.get('[data-cy="workspace-review-close"]').click();
   });
 }
 
@@ -185,12 +186,11 @@ export function modifyReviewUnits(name: string, unitNames: string[]): void {
     waitForSuccess('@updateReview');
     expectSavedReviewUnits('@updateReview', unitsBefore + unitNames.length);
   });
-  cy.get('[data-cy="workspace-review-close"]').click();
 }
 
 /**
  * Saves the configuration of the review opened in the review admin and waits for the API response,
- * so that closing the admin or logging out right after cannot cancel the request (#1743)
+ * so that leaving the admin or logging out right after cannot cancel the request (#1743)
  */
 export function saveReviewConfig(): void {
   cy.intercept('PATCH', '/api/workspaces/*/reviews/*').as('saveReviewConfig');

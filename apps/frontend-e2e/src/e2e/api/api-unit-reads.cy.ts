@@ -1,5 +1,5 @@
 import type {
-  UnitExportContentsDto, UnitInListDto, UnitMetadataReportDto, UnitPropertiesDto
+  UnitExportContentsDto, UnitInListDto, UnitMetadataReportDto, UnitOverviewDto, UnitPropertiesDto
 } from '@studio-lite-lib/api-dto';
 import { AccessLevel } from '@studio-lite/shared-code';
 import {
@@ -122,6 +122,37 @@ describe('What the reports and the unit list read of the units of a workspace', 
             .to.equal(unitA.player);
         });
       });
+    });
+  });
+
+  // what the overview of the workspace draws of each unit: the modules it names and how large it is
+  describe('GET /api/workspaces/{workspace_id}/units/overview', () => {
+    before(() => {
+      cy.updateUnitDefinitionAPI(unitIds[unitB.shortname], ids.wsId, tokens.admin).its('status').should('equal', 200);
+    });
+
+    it('200 positive test: should name the modules and the size of each unit, empty or null where it has none', () => {
+      cy.getUnitDefinitionSummaryAPI(unitIds[unitB.shortname], ids.wsId, tokens.developer).then(summary => {
+        // the size as the unit check reads it
+        expect(summary.body.size, 'size of the definition').to.be.greaterThan(0);
+        cy.requestWorkspaceAPI('GET', `${ids.wsId}/units/overview`, tokens.developer).then(resp => {
+          expect(resp.status).to.equal(200);
+          const overview = (resp.body as UnitOverviewDto[])
+            .map(unit => ({ ...unit, id: String(unit.id) }))
+            .sort((a, b) => Number(a.id) - Number(b.id));
+          expect(overview).to.deep.equal([unitA, unitB, unitC].map(unit => ({
+            id: unitIds[unit.shortname],
+            editor: '',
+            player: unit.player ?? '',
+            schemer: '',
+            definitionSize: unit === unitB ? summary.body.size : null
+          })));
+        });
+      });
+    });
+
+    it('403 negative test: should keep them from a user who is not in the workspace', () => {
+      cy.requestWorkspaceAPI('GET', `${ids.wsId}/units/overview`, tokens.outsider).its('status').should('equal', 403);
     });
   });
 

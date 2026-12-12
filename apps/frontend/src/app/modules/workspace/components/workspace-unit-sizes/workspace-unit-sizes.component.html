@@ -1,0 +1,58 @@
+@if (cloud(); as cloud) {
+  @if (cloud.units) {
+    <mat-card class="size-card" data-cy="workspace-overview-sizes">
+      <mat-card-header class="size-card-header">
+        <mat-card-title>{{ 'workspace-overview.sizes' | translate }}</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="size-summary-line">
+          <p class="size-summary" data-cy="workspace-overview-sizes-very-large">
+            {{ cloud.summary.key | translate: cloud.summary.params }}
+          </p>
+          @if (cloud.veryLarge.length) {
+            <button type="button"
+                    class="size-show-units"
+                    data-cy="workspace-overview-sizes-very-large-units"
+                    aria-haspopup="dialog"
+                    (click)="showVeryLarge()">
+              {{ 'workspace-overview.show-units' | translate }}
+            </button>
+          }
+        </div>
+        <p class="size-axis-text">{{ 'workspace-overview.size-axis' | translate }}</p>
+        <div class="size-cloud-frame">
+          <div class="size-cloud" [style.--rows]="cloud.rows">
+            @for (band of cloud.bands; track band.level) {
+              @if (!$first) {
+                <span class="size-bound" [style.left.%]="band.from"></span>
+              }
+              <span class="size-band"
+                    data-cy="workspace-overview-size-band"
+                    [class.very-large]="band.veryLarge"
+                    [style.left.%]="band.center">{{ band.level | translate }}: {{ band.count }}</span>
+            }
+            @for (point of cloud.points; track point.id) {
+              <a class="size-point"
+                 data-cy="workspace-overview-size-point"
+                 routerLink="../{{ point.id }}/properties"
+                 [class.very-large]="point.veryLarge"
+                 [style.left.%]="point.left"
+                 [style.--row]="point.row"
+                 [title]="point.label"
+                 [attr.aria-label]="point.label"></a>
+            }
+            <span class="size-axis"></span>
+            @for (tick of cloud.ticks; track $index) {
+              <span class="size-tick" [class]="'align-' + tick.align" [style.left.%]="tick.left">{{ tick.text }}</span>
+            }
+          </div>
+        </div>
+        @if (cloud.withoutContent; as withoutContent) {
+          <p class="size-without-content" data-cy="workspace-overview-sizes-without-content">
+            {{ withoutContent.key | translate: withoutContent.params }}
+          </p>
+        }
+      </mat-card-content>
+    </mat-card>
+  }
+}
