@@ -49,7 +49,7 @@ describe('Workspace tabs', () => {
   it('asks before the units chosen for a group and not saved are left', () => {
     cy.visitWs(primaryWorkspace);
     openGroupManagement();
-    cy.contains('[data-cy="group-manage"] .group-row', firstUnit.group).click();
+    cy.contains('[data-cy="group-manage"] [data-cy="unit-set-item"]', firstUnit.group).click();
     cy.get(`[data-cy="group-manage"] ${checkbox(firstUnit)}`).click({ force: true });
 
     cy.get('[data-cy="workspace-overview-row"]').click();
@@ -68,7 +68,7 @@ describe('Workspace tabs', () => {
   it('asks before the units chosen for a review and not saved are left', () => {
     cy.visitWs(primaryWorkspace);
     goToReviewAdmin();
-    cy.contains('[data-cy="reviews"] mat-row', review).click();
+    cy.contains('[data-cy="reviews"] [data-cy="unit-set-item"]', review).click();
     cy.get(`[data-cy="reviews"] ${checkbox(firstUnit)}`).should('be.enabled').click({ force: true });
 
     cy.get('[data-cy="workspace-overview-row"]').click();

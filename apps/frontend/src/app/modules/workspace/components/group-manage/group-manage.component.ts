@@ -5,14 +5,7 @@ import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { compareText } from '@studio-lite/shared-code';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { combineLatest } from 'rxjs';
-import { MatSort, MatSortHeader } from '@angular/material/sort';
-import {
-
-  MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow,
-  MatRowDef, MatRow
-} from '@angular/material/table';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { MatBadge } from '@angular/material/badge';
 
 import { MatDialog } from '@angular/material/dialog';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
@@ -24,8 +17,7 @@ import { SaveChangesComponent } from '../save-changes/save-changes.component';
 import { GroupMenuComponent } from '../group-menu/group-menu.component';
 import { AddGroupButtonComponent } from '../add-group-button/add-group-button.component';
 import { UnitSetPageComponent } from '../unit-set-page/unit-set-page.component';
-import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
-import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { UnitSetListComponent, UnitSetListItem } from '../unit-set-list/unit-set-list.component';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 import { CheckForChangesDirective } from '../../directives/check-for-changes.directive';
 import { LeavablePage } from '../../guards/leave-page.guard';
@@ -42,26 +34,23 @@ import { LeavablePage } from '../../guards/leave-page.guard';
   styleUrls: ['./group-manage.component.scss'],
 
   imports: [
-    SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader,
-    MatCellDef, MatCell, MatBadge, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, GroupMenuComponent,
-    AddGroupButtonComponent, UnitSetPageComponent, SelectUnitListComponent, SaveChangesComponent, TranslateModule
+    GroupMenuComponent, AddGroupButtonComponent, UnitSetPageComponent, UnitSetListComponent, SelectUnitListComponent,
+    SaveChangesComponent, TranslateModule
   ]
 })
 
 export class GroupManageComponent extends CheckForChangesDirective implements OnInit, LeavablePage {
   @ViewChild('unitSelectionTable') unitSelectionTable: SelectUnitListComponent | undefined;
-  @ViewChild(MatSort) sort = new MatSort();
   changed = false;
   selectedGroup = '';
   units: UnitInListDto[] = [];
   groups: Group[] = [];
+  // the groups as the list shows them, a group named by its name
+  groupItems: UnitSetListItem<string>[] = [];
   groupUnitsOriginal: number[] = [];
   groupUnitsToChange: number[] = [];
   // Until the groups have arrived, none can be chosen yet: the hint to choose one would only flash up.
   readonly groupsLoaded = signal(false);
-
-  objectsDatasource = new TextSortTableDataSource<Group>();
-  displayedColumns = ['name'];
 
   constructor(
     public workspaceService: WorkspaceService,
@@ -139,6 +128,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
         if (!groups[g]) groups[g] = 0;
       });
       this.groups = Object.keys(groups).map(key => ({ name: key, count: groups[key] }));
+      this.groupItems = this.groups.map(group => ({ id: group.name, ...group }));
       this.groupUnitsOriginal = [];
       this.groupUnitsToChange = [];
       this.appService.dataLoading = false;
@@ -146,19 +136,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
       this.groupsLoaded.set(true);
       // Without one named, the first group of the list is chosen: one is open as soon as the tab is.
       this.selectGroup(selectGroup || (this.groups.map(group => group.name).sort(compareText)[0] ?? ''));
-      // be sure that mat sort is initialized
-      setTimeout(() => this.setObjectsDatasource(this.groups));
     });
-  }
-
-  private setObjectsDatasource(groups: Group[]): void {
-    this.objectsDatasource = new TextSortTableDataSource(groups);
-    this.objectsDatasource
-      .filterPredicate = (group: Group, filter) => ['name']
-        .some(column => (group[column as keyof Group] as string || '')
-          .toLowerCase()
-          .includes(filter));
-    this.objectsDatasource.sort = this.sort;
   }
 
   unitSelectionChanged(): void {

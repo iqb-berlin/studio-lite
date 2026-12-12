@@ -1,5 +1,5 @@
 import {
-  Component, OnDestroy, OnInit, signal, ViewChild
+  Component, OnDestroy, OnInit, signal
 } from '@angular/core';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import {
@@ -8,15 +8,7 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
-import {
-
-  MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow,
-  MatRowDef, MatRow
-} from '@angular/material/table';
-import { MatSort, MatSortHeader } from '@angular/material/sort';
 import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
-import { MatTooltip } from '@angular/material/tooltip';
-import { DatePipe } from '@angular/common';
 import { byText } from '@studio-lite/shared-code';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -28,10 +20,10 @@ import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.co
 import { ReviewMenuComponent } from '../review-menu/review-menu.component';
 import { AddReviewButtonComponent } from '../add-review-button/add-review-button.component';
 import { UnitSetPageComponent } from '../unit-set-page/unit-set-page.component';
-import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
-import { I18nService } from '../../../../services/i18n.service';
+import {
+  UnitSetListComponent, UnitSetListItem, UnitSetSortField
+} from '../unit-set-list/unit-set-list.component';
 import { SaveLock } from '../../../../classes/save-lock.class';
-import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { LeavablePage } from '../../guards/leave-page.guard';
 
 /**
@@ -45,16 +37,12 @@ import { LeavablePage } from '../../guards/leave-page.guard';
   styleUrls: ['./reviews.component.scss'],
 
   imports: [
-    SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader,
-    MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, MatTooltip, MatButtonToggleGroup,
-    MatButtonToggle, ReviewMenuComponent, AddReviewButtonComponent, UnitSetPageComponent, SelectUnitListComponent,
-    ReviewConfigComponent, SaveChangesComponent, TranslateModule, DatePipe
+    MatButtonToggleGroup, MatButtonToggle, ReviewMenuComponent, AddReviewButtonComponent, UnitSetPageComponent,
+    UnitSetListComponent, SelectUnitListComponent, ReviewConfigComponent, SaveChangesComponent, TranslateModule
   ]
 })
 
 export class ReviewsComponent extends CheckForChangesDirective implements OnInit, OnDestroy, LeavablePage {
-  @ViewChild(MatSort) sort = new MatSort();
-
   private ngUnsubscribe = new Subject<void>();
   private reviewRequest?: Subscription;
   // The list resets the review data on arrival: a review clicked meanwhile does not unlock
@@ -80,15 +68,14 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
   // either order, and only the one begun last has every review created or deleted meanwhile.
   private readonly listLoads = signal(0);
   reviews: ReviewInListDto[] = [];
+  // the reviews as the list shows them
+  reviewItems: UnitSetListItem<number>[] = [];
+  readonly sortFields: UnitSetSortField[] = ['name', 'changedAt', 'createdAt'];
   reviewDataOriginal: ReviewFullDto = { id: 0 };
   reviewDataToChange: ReviewFullDto = { id: 0 };
 
-  objectsDatasource = new TextSortTableDataSource<ReviewInListDto>();
-  displayedColumns = ['name', 'createdAt', 'changedAt'];
-
   constructor(
     public workspaceService: WorkspaceService,
-    public i18nService: I18nService,
     public appService: AppService,
     private backendService: WorkspaceBackendService,
     private snackBar: MatSnackBar,
@@ -166,7 +153,7 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
     this.backendService.getReviewList(this.workspaceService.selectedWorkspaceId)
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(reviews => {
-        if (this.listLoads() === load) this.reviews = reviews;
+        if (this.listLoads() === load) this.setReviews(reviews);
         this.reviewDataOriginal = { id: 0 };
         this.reviewDataToChange = { id: 0 };
         this.appService.dataLoading = false;
@@ -176,8 +163,6 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
         this.reviewsLoaded.set(true);
         // Without one named, the first review of the list is chosen: one is open as soon as the tab is.
         this.selectReview(id || ([...this.reviews].sort(byText(review => review.name))[0]?.id ?? 0));
-        // be sure that mat sort is initialized
-        setTimeout(() => this.setObjectsDatasource(this.reviews));
       });
   }
 
@@ -192,9 +177,8 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(reviews => {
         if (this.listLoads() !== load) return;
-        this.reviews = reviews;
+        this.setReviews(reviews);
         this.selectedReviewName = this.nameOf(this.selectedReviewId);
-        this.setObjectsDatasource(this.reviews);
       });
   }
 
@@ -202,14 +186,15 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
     return this.reviews.find(review => review.id === id)?.name ?? '';
   }
 
-  private setObjectsDatasource(reviews: ReviewInListDto[]): void {
-    this.objectsDatasource = new TextSortTableDataSource(reviews);
-    this.objectsDatasource
-      .filterPredicate = (reviewList: ReviewInListDto, filter) => ['name']
-        .some(column => (reviewList[column as keyof ReviewInListDto] as string || '')
-          .toLowerCase()
-          .includes(filter));
-    this.objectsDatasource.sort = this.sort;
+  private setReviews(reviews: ReviewInListDto[]): void {
+    this.reviews = reviews;
+    this.reviewItems = reviews.map(review => ({
+      id: review.id,
+      name: review.name ?? '',
+      count: review.unitCount ?? 0,
+      createdAt: review.createdAt,
+      changedAt: review.changedAt
+    }));
   }
 
   unitSelectionChanged(selectedUnitIds: number[]): void {

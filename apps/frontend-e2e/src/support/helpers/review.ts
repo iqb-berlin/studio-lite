@@ -22,7 +22,7 @@ function waitForReviewShown(name: string, unitCount: number): void {
  * selected.
  */
 export function waitForChosenReview(): void {
-  cy.get('[data-cy="reviews"] mat-row.selected').should('exist');
+  cy.get('[data-cy="reviews"] [data-cy="unit-set-item"][aria-current="true"]').should('exist');
   cy.get('[data-cy="workspace-review-config-name"]').should('be.enabled');
 }
 
@@ -127,7 +127,7 @@ function interactWithReview(name: string, actionButtonDataCy: string, confirmKey
   // the click lands on a still-disabled button and the dialog never opens.
   waitForChosenReview();
   cy.intercept('GET', '/api/workspaces/*/reviews/*').as('getReviewInteraction');
-  cy.contains('mat-row', name)
+  cy.contains('[data-cy="unit-set-item"]', name)
     .should('exist')
     .click();
   cy.wait('@getReviewInteraction');
@@ -191,7 +191,7 @@ export function createReview(name: string, unitNames: string[]): void {
 export function selectReviewInAdmin(name: string): Cypress.Chainable<{ units: number[], link: string }> {
   waitForChosenReview();
   cy.intercept('GET', '/api/workspaces/*/reviews/*').as('getReviewInAdmin');
-  cy.contains('mat-row', name).click();
+  cy.contains('[data-cy="unit-set-item"]', name).click();
   cy.wait('@getReviewInAdmin');
   return requestReview('@getReviewInAdmin').then(review => {
     waitForReviewShown(name, review.units.length);

@@ -394,7 +394,7 @@ describe('Unit Reviews', () => {
     cy.visitWs(primaryWorkspace);
     goToReviewAdmin();
     deleteReview(review);
-    cy.contains('mat-row', review).should('not.exist');
+    cy.contains('[data-cy="unit-set-item"]', review).should('not.exist');
   });
 
   // Externals reach a review through the link the copy button hands out, with the review's password
@@ -719,7 +719,7 @@ describe('Unit Reviews', () => {
       selectReviewInAdmin(firstReview);
       expectLocked(false);
       holdBackReview();
-      cy.contains('mat-row', secondReview).click();
+      cy.contains('[data-cy="unit-set-item"]', secondReview).click();
       expectLocked(true);
       cy.wait('@heldBackReview');
       expectLocked(false);
@@ -766,7 +766,7 @@ describe('Unit Reviews', () => {
       selectReviewInAdmin(firstReview);
       expectMenuLocked(false);
       holdBackReview();
-      cy.contains('mat-row', secondReview).click();
+      cy.contains('[data-cy="unit-set-item"]', secondReview).click();
       expectMenuLocked(true);
       cy.wait('@heldBackReview');
       expectMenuLocked(false);
@@ -812,7 +812,7 @@ describe('Unit Reviews', () => {
       saveButton().should('be.enabled').click();
       cy.wait('@saveReviewSlowly').its('request.body.name').should('equal', 'Vorher danach');
       saveButton().should('be.disabled');
-      cy.contains('mat-row', 'Vorher danach').should('exist');
+      cy.contains('[data-cy="unit-set-item"]', 'Vorher danach').should('exist');
     });
   });
 });

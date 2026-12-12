@@ -56,13 +56,13 @@ describe('Unit Groups and Group Management', () => {
 
   it('lists the existing unit groups', () => {
     cy.get('studio-lite-group-manage').within(() => {
-      cy.get('.group-row').should('have.length.greaterThan', 0);
+      cy.get('[data-cy="unit-set-item"]').should('have.length.greaterThan', 0);
     });
   });
 
   // A group of a hundred units showed all of the workspace's beside its own
   it('shows the units of the group chosen only, and all of them once switched', () => {
-    cy.contains('studio-lite-group-manage .group-row', groupTestNames.newGroup).click();
+    cy.contains('studio-lite-group-manage [data-cy="unit-set-item"]', groupTestNames.newGroup).click();
     cy.get('[data-cy="workspace-select-unit-list-checkbox-GRP_U1"]').should('exist');
     cy.get('[data-cy="workspace-select-unit-list-checkbox-NO_GRP_U1"]').should('not.exist');
 
@@ -74,14 +74,14 @@ describe('Unit Groups and Group Management', () => {
   it('adds a new unit group', () => {
     addGroupFromManagement(groupTestNames.dialogGroup);
     cy.get('studio-lite-group-manage').within(() => {
-      cy.get('.group-row').contains(groupTestNames.dialogGroup).should('exist');
+      cy.get('[data-cy="unit-set-item"]').contains(groupTestNames.dialogGroup).should('exist');
     });
   });
 
   it('renames a unit group', () => {
     renameGroupFromManagement(groupTestNames.dialogGroup, groupTestNames.dialogGroupRenamed);
     // compared whole, as the new name contains the old one
-    cy.get('studio-lite-group-manage .group-row .group-name > :first-child').should($names => {
+    cy.get('studio-lite-group-manage [data-cy="unit-set-item-name"]').should($names => {
       const names = [...$names].map(name => name.innerText.trim());
       expect(names).to.include(groupTestNames.dialogGroupRenamed);
       expect(names).not.to.include(groupTestNames.dialogGroup);
@@ -91,7 +91,7 @@ describe('Unit Groups and Group Management', () => {
   it('deletes a unit group', () => {
     deleteGroupFromManagement(groupTestNames.dialogGroupRenamed);
     cy.get('studio-lite-group-manage').within(() => {
-      cy.get('.group-row').contains(groupTestNames.dialogGroupRenamed).should('not.exist');
+      cy.get('[data-cy="unit-set-item"]').contains(groupTestNames.dialogGroupRenamed).should('not.exist');
     });
   });
 

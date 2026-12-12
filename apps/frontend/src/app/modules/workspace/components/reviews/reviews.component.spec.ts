@@ -9,8 +9,6 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
   BookletConfigDto, ReviewConfigDto, ReviewFullDto, ReviewInListDto
 } from '@studio-lite-lib/api-dto';
-import { MatTableModule } from '@angular/material/table';
-import { MatSortModule } from '@angular/material/sort';
 import { provideHttpClient } from '@angular/common/http';
 import { of, Subject } from 'rxjs';
 import { ReviewsComponent } from './reviews.component';
@@ -54,11 +52,6 @@ describe('ReviewsComponent', () => {
     @Input() password!: string | undefined;
     @Input() bookletConfigSettings!: BookletConfigDto | undefined;
     @Input() reviewConfigSettings!: ReviewConfigDto | undefined;
-  }
-
-  @Component({ selector: 'studio-lite-search-filter', template: '', standalone: false })
-  class MockSearchFilterComponent {
-    @Input() title!: string;
   }
 
   @Component({ selector: 'studio-lite-save-changes', template: '', standalone: false })
@@ -137,12 +130,9 @@ describe('ReviewsComponent', () => {
         MockReviewMenuComponent,
         MockSelectUnitListComponent,
         MockReviewConfigComponent,
-        MockSaveChangesComponent,
-        MockSearchFilterComponent
+        MockSaveChangesComponent
       ],
       imports: [
-        MatTableModule,
-        MatSortModule,
         MatDialogModule,
         MatSnackBarModule,
         TranslateModule.forRoot()
@@ -433,7 +423,7 @@ describe('ReviewsComponent', () => {
     tick();
 
     expect(component.reviews).toEqual([{ id: 1, name: 'New' }, { id: 2, name: 'Created' }]);
-    expect(component.objectsDatasource.data).toEqual([{ id: 1, name: 'New' }, { id: 2, name: 'Created' }]);
+    expect(component.reviewItems.map(item => item.name)).toEqual(['New', 'Created']);
   }));
 
   // Closing the dialog cancelled the list, whose answer alone took the spinner down (#2105)
@@ -653,18 +643,5 @@ describe('ReviewsComponent', () => {
     expect(component.selectedReviewId).toBe(chosen);
     expect(component.selectedReviewName).toBe(name);
     expect(backendServiceMock.getReview).toHaveBeenCalledWith(7, chosen);
-  }));
-
-  it('should filter the reviews by any part of their name regardless of case', fakeAsync(() => {
-    backendServiceMock.getReviewList.mockReturnValue(of([
-      ...createReviewList(), { id: 3, name: 'Erste Probe' }
-    ]));
-    component.loadReviewList();
-    flushMicrotasks();
-    tick();
-
-    component.objectsDatasource.filter = 'pro';
-
-    expect(component.objectsDatasource.filteredData.map(review => review.name)).toEqual(['Erste Probe']);
   }));
 });

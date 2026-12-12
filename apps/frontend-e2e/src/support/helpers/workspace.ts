@@ -373,7 +373,7 @@ export function addGroupFromManagement(groupName: string): void {
  * renameGroupFromManagement('Old Name', 'New Name');
  */
 export function renameGroupFromManagement(oldGroupName: string, newGroupName: string): void {
-  cy.get('studio-lite-group-manage .group-row').contains(oldGroupName).click();
+  cy.get('studio-lite-group-manage [data-cy="unit-set-item"]').contains(oldGroupName).click();
   cy.get('[data-cy="workspace-group-rename"]').click();
   cy.get('mat-dialog-container input[formControlName="text"]').clear().type(newGroupName);
   cy.translate(Cypress.expose('locale')).then(json => {
@@ -388,7 +388,7 @@ export function renameGroupFromManagement(oldGroupName: string, newGroupName: st
  * deleteGroupFromManagement('Group to Delete');
  */
 export function deleteGroupFromManagement(groupName: string): void {
-  cy.get('studio-lite-group-manage .group-row').contains(groupName).click();
+  cy.get('studio-lite-group-manage [data-cy="unit-set-item"]').contains(groupName).click();
   cy.get('[data-cy="workspace-group-delete"]').click();
   cy.translate(Cypress.expose('locale')).then(json => {
     cy.clickDialogButton(json.delete);

@@ -8,8 +8,6 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Component, Input } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatTableModule } from '@angular/material/table';
-import { MatSortModule } from '@angular/material/sort';
 import { provideHttpClient } from '@angular/common/http';
 import { of } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
@@ -22,7 +20,6 @@ import { WorkspaceBackendService } from '../../services/workspace-backend.servic
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
 import { GroupMenuComponent } from '../group-menu/group-menu.component';
 import { SaveChangesComponent } from '../save-changes/save-changes.component';
-import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 
 class MockWorkspaceService {
@@ -61,11 +58,6 @@ describe('GroupManageComponent', () => {
     @Input() selectedGroup!: string;
   }
 
-  @Component({ selector: 'studio-lite-search-filter', template: '', standalone: true })
-  class MockSearchFilterComponent {
-    @Input() title!: string;
-  }
-
   beforeEach(async () => {
     snackBar = createMock<MatSnackBar>();
     backendService = createMock<WorkspaceBackendService>({
@@ -77,14 +69,11 @@ describe('GroupManageComponent', () => {
       imports: [
         MatSnackBarModule,
         MatDialogModule,
-        MatTableModule,
-        MatSortModule,
         MatIconModule,
         MatTooltipModule,
         TranslateModule.forRoot(),
         MockGroupMenuComponent,
         MockSelectUnitListComponent,
-        MockSearchFilterComponent,
         MockSaveChangesComponent
       ],
       providers: [
@@ -104,7 +93,6 @@ describe('GroupManageComponent', () => {
           imports: [
             GroupMenuComponent,
             SelectUnitListComponent,
-            SearchFilterComponent,
             SaveChangesComponent
           ]
         },
@@ -112,7 +100,6 @@ describe('GroupManageComponent', () => {
           imports: [
             MockGroupMenuComponent,
             MockSelectUnitListComponent,
-            MockSearchFilterComponent,
             MockSaveChangesComponent
           ]
         }
@@ -148,8 +135,10 @@ describe('GroupManageComponent', () => {
     flush();
     fixture.detectChanges();
 
-    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.group-row'));
-    expect(rows.map(row => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Alpha 2', 'Beta 1', 'Gamma']);
+    const items: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('[data-cy="unit-set-item"]'));
+    expect(items.map(item => ['name', 'count']
+      .map(part => item.querySelector(`[data-cy="unit-set-item-${part}"]`)?.textContent?.trim())))
+      .toEqual([['Alpha', '2'], ['Beta', '1'], ['Gamma', '0']]);
   }));
 
   // The dialog chose no group, and the tab would open on an empty page
@@ -162,7 +151,8 @@ describe('GroupManageComponent', () => {
     fixture.detectChanges();
 
     expect(component.selectedGroup).toBe('klasse 2');
-    expect(fixture.nativeElement.querySelector('.group-row.selected').textContent.trim()).toBe('klasse 2');
+    expect(fixture.nativeElement.querySelector('.unit-set-item-selected [data-cy="unit-set-item-name"]')
+      .textContent.trim()).toBe('klasse 2');
   }));
 
   // A group needs a name of two characters at least; a shorter one is refused before the backend (#1973).
@@ -214,18 +204,6 @@ describe('GroupManageComponent', () => {
     expect(backendService[method]).toHaveBeenCalled();
     expect(snackBar.open).toHaveBeenCalledWith(message, 'error', { duration: 3000 });
   });
-
-  it('should filter the groups by any part of their name regardless of case', fakeAsync(() => {
-    backendService.getUnitGroups.mockReturnValue(of(['Neue Gruppe', 'Beta']));
-    fixture.detectChanges();
-    flush();
-
-    component.objectsDatasource.filter = 'gru';
-    fixture.detectChanges();
-
-    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.group-row'));
-    expect(rows.map(row => row.textContent?.trim())).toEqual(['Neue Gruppe']);
-  }));
 
   it('should keep the group selected with its units after saving them', () => {
     backendService.getUnitList.mockReturnValue(of([unit(1, 'A'), unit(2, 'A'), unit(3, 'B')]));
