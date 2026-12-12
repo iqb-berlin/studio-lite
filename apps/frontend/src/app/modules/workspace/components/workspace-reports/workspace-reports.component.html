@@ -1,19 +1,17 @@
 <div class="reports">
-  <nav mat-tab-nav-bar class="report-tabs" mat-stretch-tabs="false" [tabPanel]="reportPanel">
+  <!-- a switch, not a second tab bar: the metadata report has tabs of its own, and three rows of tabs read as one -->
+  <mat-button-toggle-group class="report-choice"
+                           hideSingleSelectionIndicator
+                           [value]="shownReport()"
+                           (change)="showReport($event.value)"
+                           [attr.aria-label]="'workspace.reports' | translate">
     @for (report of reports(); track report.path) {
-      <!-- a unit chosen beforehand stays chosen from one report to the next -->
-      <a mat-tab-link
-         [routerLink]="report.path"
-         queryParamsHandling="preserve"
-         routerLinkActive
-         #rla="routerLinkActive"
-         [active]="rla.isActive"
-         [attr.data-cy]="'workspace-reports-' + report.path">
+      <mat-button-toggle [value]="report.path" [attr.data-cy]="'workspace-reports-' + report.path">
         {{ report.label | translate }}
-      </a>
+      </mat-button-toggle>
     }
-  </nav>
-  <mat-tab-nav-panel #reportPanel class="report-panel">
+  </mat-button-toggle-group>
+  <div class="report-panel">
     <router-outlet></router-outlet>
-  </mat-tab-nav-panel>
+  </div>
 </div>

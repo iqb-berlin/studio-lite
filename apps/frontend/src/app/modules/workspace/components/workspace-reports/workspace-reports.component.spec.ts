@@ -1,34 +1,66 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { Component, signal } from '@angular/core';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { WorkspaceReportsComponent } from './workspace-reports.component';
 import { WorkspaceService } from '../../services/workspace.service';
 
+@Component({ template: '' })
+class ReportStubComponent {}
+
 describe('WorkspaceReportsComponent', () => {
-  let fixture: ComponentFixture<WorkspaceReportsComponent>;
   const codingShown = signal(true);
 
-  const tabs = (): string[] => {
-    fixture.detectChanges();
-    return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[mat-tab-link]'))
-      .map(tab => tab.getAttribute('data-cy') ?? '');
-  };
+  const toggles = (root: HTMLElement): HTMLElement[] => Array.from(root.querySelectorAll('mat-button-toggle'));
+  const names = (root: HTMLElement): string[] => toggles(root).map(toggle => toggle.getAttribute('data-cy') ?? '');
+  const chosen = (root: HTMLElement): string[] => toggles(root)
+    .filter(toggle => toggle.classList.contains('mat-button-toggle-checked'))
+    .map(toggle => toggle.getAttribute('data-cy') ?? '');
 
   beforeEach(async () => {
     codingShown.set(true);
     await TestBed.configureTestingModule({
       imports: [WorkspaceReportsComponent, TranslateModule.forRoot()],
-      providers: [provideRouter([]), { provide: WorkspaceService, useValue: { codingShown } }]
+      providers: [
+        provideRouter([{
+          path: 'reports',
+          component: WorkspaceReportsComponent,
+          children: ['metadata', 'coding', 'codebook'].map(path => ({ path, component: ReportStubComponent }))
+        }]),
+        { provide: WorkspaceService, useValue: { codingShown } }
+      ]
     }).compileComponents();
-    fixture = TestBed.createComponent(WorkspaceReportsComponent);
   });
 
   it('should leave out the coding report where the units are not coded', () => {
-    expect(tabs()).toEqual(['workspace-reports-metadata', 'workspace-reports-coding', 'workspace-reports-codebook']);
+    const fixture: ComponentFixture<WorkspaceReportsComponent> = TestBed.createComponent(WorkspaceReportsComponent);
+    fixture.detectChanges();
+    expect(names(fixture.nativeElement))
+      .toEqual(['workspace-reports-metadata', 'workspace-reports-coding', 'workspace-reports-codebook']);
 
     codingShown.set(false);
+    fixture.detectChanges();
 
-    expect(tabs()).toEqual(['workspace-reports-metadata', 'workspace-reports-codebook']);
+    expect(names(fixture.nativeElement)).toEqual(['workspace-reports-metadata', 'workspace-reports-codebook']);
+  });
+
+  it('should show the report of the address as chosen, and open another with the unit chosen before', async () => {
+    const harness = await RouterTestingHarness.create('/reports/codebook?unit=3');
+    const root = harness.routeNativeElement as HTMLElement;
+    expect(chosen(root)).toEqual(['workspace-reports-codebook']);
+
+    root.querySelector<HTMLElement>('[data-cy="workspace-reports-metadata"] button')?.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(TestBed.inject(Router).url).toBe('/reports/metadata?unit=3');
+    expect(chosen(root)).toEqual(['workspace-reports-metadata']);
+
+    // as the browser's back does
+    await harness.navigateByUrl('/reports/coding?unit=3');
+    harness.detectChanges();
+
+    expect(chosen(root)).toEqual(['workspace-reports-coding']);
   });
 });

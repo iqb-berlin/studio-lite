@@ -1,4 +1,4 @@
-// The page fills the tab, and the report under the tab bar takes what is left: its table scrolls in it, not the page.
+// The page fills the tab, and the report under the switch takes what is left: its table scrolls in it, not the page.
 .reports {
   height: 100%;
   display: flex;
@@ -6,8 +6,10 @@
   background-color: white;
 }
 
-.report-tabs {
+.report-choice {
   flex: 0 0 auto;
+  align-self: flex-start;
+  margin: 12px 16px 4px;
 }
 
 .report-panel {
