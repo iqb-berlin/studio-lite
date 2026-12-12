@@ -38,15 +38,17 @@ export interface ModuleUsage {
 }
 
 /**
- * What is to be updated stands out: an older version as a notice, one not installed as the unit check weighs
- * it -- without its player a unit is not shown, an error; without its editor or schemer it cannot be edited, a
- * warning (#2265).
+ * The newest version is good, an older one plain, no module a warning. A version not installed weighs as the
+ * unit check weighs it: without its player a unit is not shown, an error; without its editor or schemer it
+ * cannot be edited, a warning (#2265).
  */
-const toneOf = (status: ModuleVersionStatus, kind: ModuleKind): UnitTableTone => {
-  if (status === 'older') return 'notice';
-  if (status !== 'missing') return 'plain';
-  return kind === 'player' ? 'alert' : 'warning';
+const TONES: Record<ModuleVersionStatus, UnitTableTone> = {
+  current: 'good', older: 'plain', none: 'warning', missing: 'alert'
 };
+
+const toneOf = (status: ModuleVersionStatus, kind: ModuleKind): UnitTableTone => (
+  status === 'missing' && kind !== 'player' ? 'warning' : TONES[status]
+);
 
 /**
  * The version a unit's key opens with, as the unit check finds it: the key itself or a later minor version

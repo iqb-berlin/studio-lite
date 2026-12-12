@@ -34,17 +34,17 @@ describe('moduleUsage', () => {
         key: 'iqb-player-aspect@1.0', label: 'iqb-player-aspect@1.0', status: 'missing', tone: 'alert'
       },
       {
-        key: 'iqb-player-aspect@2.4', label: 'Aspect 2.4.0', status: 'older', tone: 'notice'
+        key: 'iqb-player-aspect@2.4', label: 'Aspect 2.4.0', status: 'older', tone: 'plain'
       },
       // a later pre-release is no reason to update
       {
-        key: 'iqb-player-aspect@2.6', label: 'Aspect 2.6.0', status: 'current', tone: 'plain'
+        key: 'iqb-player-aspect@2.6', label: 'Aspect 2.6.0', status: 'current', tone: 'good'
       },
       {
-        key: 'iqb-player-speedtest@3.3', label: 'Speedtest 3.3.0', status: 'current', tone: 'plain'
+        key: 'iqb-player-speedtest@3.3', label: 'Speedtest 3.3.0', status: 'current', tone: 'good'
       },
       {
-        key: '', label: '', status: 'none', tone: 'plain'
+        key: '', label: '', status: 'none', tone: 'warning'
       }
     ]);
     expect(usage.units).toBe(6);

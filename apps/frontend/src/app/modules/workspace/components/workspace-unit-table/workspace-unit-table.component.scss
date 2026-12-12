@@ -21,7 +21,6 @@
   font-weight: 500;
   text-align: center;
   vertical-align: bottom;
-  border-bottom: 3px solid transparent;
 }
 
 .unit-table-cell {
@@ -45,31 +44,19 @@
   outline-offset: 1px;
 }
 
-// What is to be updated stands out, pale, in colours the studio already has: an older version in the teal of its
-// links, a version not installed in the boxes the coding report's table marks an error or a warning with.
-.unit-table-column.tone-notice {
-  border-bottom-color: #006064;
-}
-
-.unit-table-column.tone-alert {
-  border-bottom-color: #b3261e;
-}
-
-.unit-table-column.tone-warning {
-  border-bottom-color: #b26a00;
-}
-
-.unit-table-count.tone-notice {
+// The numbers stand out pale, in colours the studio already has: up to date in the teal of its links, what is
+// missing or fails in the boxes the coding report's table marks a warning or an error with.
+.unit-table-count.tone-good {
   background-color: #00606415;
   color: #006064;
-}
-
-.unit-table-count.tone-alert {
-  background-color: #fde7e5;
-  color: #8e1b14;
 }
 
 .unit-table-count.tone-warning {
   background-color: #fff0c2;
   color: #704d00;
+}
+
+.unit-table-count.tone-alert {
+  background-color: #fde7e5;
+  color: #8e1b14;
 }

@@ -4,7 +4,7 @@
       <tr>
         <th class="unit-table-group" scope="col">{{ 'workspace.unit-group' | translate }}</th>
         @for (column of columns(); track column.key) {
-          <th class="unit-table-column" scope="col" [class]="'tone-' + column.tone">
+          <th class="unit-table-column" scope="col">
             <ng-container [ngTemplateOutlet]="columnHead()" [ngTemplateOutletContext]="headContexts()[$index]">
             </ng-container>
           </th>

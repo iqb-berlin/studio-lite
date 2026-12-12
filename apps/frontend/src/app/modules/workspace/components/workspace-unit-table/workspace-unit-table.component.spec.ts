@@ -12,7 +12,7 @@ import { UnitTableCell, UnitTableColumn, UnitTableRow } from '../../models/unit-
   imports: [WorkspaceUnitTableComponent]
 })
 class HostComponent {
-  readonly columns = signal<UnitTableColumn[]>([{ key: 'a', tone: 'notice' }, { key: 'b', tone: 'plain' }]);
+  readonly columns = signal<UnitTableColumn[]>([{ key: 'a', tone: 'good' }, { key: 'b', tone: 'plain' }]);
   readonly rows: UnitTableRow[] = [{
     group: '',
     cells: [[{ id: 1, key: 'U1' }, { id: 2, key: 'U2' }], [{ id: 3, key: 'U3' }]]
