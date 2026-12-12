@@ -1,25 +1,24 @@
 @if (distribution(); as distribution) {
+  @let all = distribution.rows[0];
   <mat-card class="state-card" data-cy="workspace-overview-states">
     <mat-card-header class="state-card-header">
       <mat-card-title>{{ 'workspace-overview.states' | translate }}</mat-card-title>
     </mat-card-header>
-    <mat-card-content class="state-table-frame">
+    <mat-card-content class="state-frame">
+      <!-- each state named once, with its units in the workspace; the legend wraps, however many states there are -->
+      <ul class="state-legend">
+        @for (state of distribution.columns; track state?.id) {
+          <li class="state-legend-item" data-cy="workspace-overview-state">
+            <span class="state-swatch"
+                  [class.no-state]="!state"
+                  [style.background-color]="state?.color">
+            </span>
+            <span class="state-label">{{ state ? state.label : ('workspace-overview.no-state' | translate) }}</span>
+            <span class="state-legend-count" data-cy="workspace-overview-state-count">{{ all.counts[$index] }}</span>
+          </li>
+        }
+      </ul>
       <table class="state-table">
-        <thead>
-          <tr>
-            <th class="state-group" scope="col">{{ 'workspace.unit-group' | translate }}</th>
-            @for (state of distribution.columns; track state?.id) {
-              <th class="state-column" scope="col" data-cy="workspace-overview-state">
-                <span class="state-swatch"
-                      [class.no-state]="!state"
-                      [style.background-color]="state?.color">
-                </span>
-                <span class="state-label">{{ state ? state.label : ('workspace-overview.no-state' | translate) }}</span>
-              </th>
-            }
-            <th class="state-bar-cell" scope="col"></th>
-          </tr>
-        </thead>
         <tbody>
           @for (row of distribution.rows; track row.group) {
             <tr class="state-row" data-cy="workspace-overview-state-row" [class.all-units]="row.group === null">
@@ -31,12 +30,8 @@
                 }
                 <span class="state-total">({{ row.total }})</span>
               </th>
-              @for (count of row.counts; track $index) {
-                <td class="state-count">{{ count || '' }}</td>
-              }
-              <!-- the numbers stand in the cells beside it; the bar shows them at a glance -->
-              <td class="state-bar-cell" aria-hidden="true">
-                <div class="state-bar">
+              <td class="state-bar-cell">
+                <div class="state-bar" aria-hidden="true">
                   @for (segment of row.segments; track segment.state?.id) {
                     @let label = segment.state ? segment.state.label : ('workspace-overview.no-state' | translate);
                     <div class="state-segment"
@@ -47,6 +42,13 @@
                     </div>
                   }
                 </div>
+                <!-- the numbers, which the bar shows at a glance and its tooltips one by one, for screen readers -->
+                <span class="state-counts" data-cy="workspace-overview-state-counts">
+                  @for (segment of row.segments; track segment.state?.id) {
+                    {{ segment.state ? segment.state.label : ('workspace-overview.no-state' | translate) }}:
+                    {{ 'workspace-overview.share' | translate: segment }}{{ $last ? '' : ';' }}
+                  }
+                </span>
               </td>
             </tr>
           }

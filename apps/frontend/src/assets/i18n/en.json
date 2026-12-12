@@ -889,7 +889,7 @@
     "all-units": "All units",
     "no-unit-group": "Without unit group",
     "no-state": "No status",
-    "share": "{{share}}%",
+    "share": "{{count}} of {{total}} ({{share}}%)",
     "modules": "Modules",
     "no-module": "none",
     "module-kind": {

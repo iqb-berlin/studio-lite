@@ -891,7 +891,7 @@
     "all-units": "Alle Aufgaben",
     "no-unit-group": "Ohne Aufgabengruppe",
     "no-state": "Ohne Status",
-    "share": "{{share}} %",
+    "share": "{{count}} von {{total}} ({{share}} %)",
     "modules": "Module",
     "no-module": "keiner",
     "module-kind": {

@@ -90,11 +90,11 @@ describe('Workspace overview', () => {
     cy.visitWs(primaryWorkspace);
 
     cy.translate(Cypress.expose('locale')).then(json => {
-      cy.get('[data-cy="workspace-overview-state"]').should(heads => {
-        expect(Cypress._.map(heads, 'innerText').map(text => text.trim()))
+      cy.get('[data-cy="workspace-overview-state"] .state-label').should(labels => {
+        expect(Cypress._.map(labels, 'innerText').map(text => text.trim()))
           .to.deep.equal(['Initial', json['workspace-overview']['no-state']]);
       });
-      cy.get('[data-cy="workspace-overview-state-row"]').first().find('.state-count').should(counts => {
+      cy.get('[data-cy="workspace-overview-state-count"]').should(counts => {
         expect(Cypress._.map(counts, 'innerText')).to.deep.equal(['1', '1']);
       });
     });

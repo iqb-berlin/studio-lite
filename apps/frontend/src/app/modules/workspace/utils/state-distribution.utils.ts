@@ -5,22 +5,24 @@ import { State, UnitInListDto } from '@studio-lite-lib/api-dto';
 export interface StateSegment {
   state: State | null;
   count: number;
+  /** the units of the bar */
+  total: number;
   /** the part of the bar's units, in whole percent */
   share: number;
 }
 
-/** A row of the table: the units of the workspace, or of one of its unit groups, by state. */
+/** A row of the card: the units of the workspace, or of one of its unit groups, by state. */
 export interface StateRow {
   /** the unit group counted, '' for the units without one; null for all units of the workspace */
   group: string | null;
   total: number;
-  /** how many of its units are in the state of each column, in their order */
+  /** how many of its units are in each state of the distribution, in their order */
   counts: number[];
   /** the parts of its bar: the states some of its units are in */
   segments: StateSegment[];
 }
 
-/** The states of the workspace's units as a table: a column per state, a row for all units and per unit group. */
+/** The states of the workspace's units: the states named once, a row for all units and per unit group. */
 export interface StateDistribution {
   /** the states some unit is in, in the order the group defines them; null, for the units without one, last */
   columns: (State | null)[];
@@ -38,7 +40,7 @@ const rowOf = (
   const segments = columns
     .map((state, index) => ({ state, count: counts[index] }))
     .filter(segment => segment.count > 0)
-    .map(segment => ({ ...segment, share: Math.round((segment.count / units.length) * 100) }));
+    .map(segment => ({ ...segment, total: units.length, share: Math.round((segment.count / units.length) * 100) }));
   return {
     group, total: units.length, counts, segments
   };
@@ -47,9 +49,9 @@ const rowOf = (
 /**
  * How the units of a workspace are spread over the states of its workspace group: a row for all of them, then,
  * once they are in more than one unit group, a row per group, in the order of the unit list. A workspace of a
- * hundred units has many groups, so each group takes a line, and the states are named once, as the heads of
- * the columns. The states keep the order the group defines them in, only those some unit is in; a unit without
- * a state, or in one the group has deleted since (#2009), counts as without, and that column comes last.
+ * hundred units has many groups, so each group takes a line, and the states are named once -- a group may define
+ * more than ten. The states keep the order the group defines them in, only those some unit is in; a unit without
+ * a state, or in one the group has deleted since (#2009), counts as without, and comes last.
  * Nothing to show without states or units.
  */
 export function distributeStates(
