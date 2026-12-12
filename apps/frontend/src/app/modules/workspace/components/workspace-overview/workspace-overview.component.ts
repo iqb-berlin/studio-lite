@@ -6,9 +6,6 @@ import {
   filter, Subject, switchMap, takeUntil
 } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  MatCard, MatCardContent, MatCardHeader, MatCardTitle
-} from '@angular/material/card';
 import { UnitOverviewDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
@@ -34,7 +31,7 @@ import { WorkspaceUnitSizesComponent } from '../workspace-unit-sizes/workspace-u
   templateUrl: './workspace-overview.component.html',
   styleUrls: ['./workspace-overview.component.scss'],
   imports: [
-    MatCard, MatCardHeader, MatCardTitle, MatCardContent, TranslateModule, ModuleNamePipe,
+    TranslateModule, ModuleNamePipe,
     WorkspaceStateDistributionComponent, WorkspaceModuleVersionsComponent, WorkspaceUnitSizesComponent
   ]
 })

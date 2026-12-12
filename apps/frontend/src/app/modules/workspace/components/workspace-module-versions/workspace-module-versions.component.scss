@@ -1,5 +1,7 @@
+// the overview gives the width; a card takes the height of its row, as the card beside it does
 .module-card {
-  max-width: 640px;
+  height: 100%;
+  box-sizing: border-box;
 }
 
 .module-card-header {

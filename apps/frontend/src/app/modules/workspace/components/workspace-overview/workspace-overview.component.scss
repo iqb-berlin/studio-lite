@@ -5,21 +5,29 @@
   overflow: auto;
 }
 
-.overview-card {
-  max-width: 640px;
+// the facts of the workspace in a line, a label and its value side by side; they wrap where the line is too short
+.overview-info {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background-color: #f5f5f5;
+  font-size: 13px;
 }
 
-.overview-card-header {
-  margin-bottom: 8px;
-}
-
-// a label and its value per line; a long value wraps beside its label
 .overview-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  column-gap: 24px;
-  row-gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
   margin: 0;
+}
+
+.overview-fact {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
 }
 
 .fact-label {
@@ -28,5 +36,29 @@
 
 .fact-value {
   margin: 0;
+  font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+// The graphics side by side where two of 520px fit, one below the other where not; a graphic alone in its row takes
+// the whole width, and the cards of a row share its height. The sizes take a row of their own: the cloud spreads its
+// points over the width.
+.overview-graphics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.overview-graphic {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+// a graphic with nothing to show leaves no gap
+.overview-graphic:empty {
+  display: none;
+}
+
+.overview-graphic-wide {
+  flex-basis: 100%;
 }
