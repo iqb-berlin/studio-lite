@@ -236,7 +236,7 @@ describe('WorkspaceComponent', () => {
     it('should be those the user\'s rights in the workspace give', async () => {
       await configure('/a/5/overview', { workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer } });
 
-      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'reviews', 'groups', 'users', 'reports']);
+      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'users', 'reports', 'reviews', 'groups']);
     });
 
     it('should give an admin of the workspace group its settings', async () => {

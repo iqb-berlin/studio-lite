@@ -9,16 +9,16 @@ export interface WorkspaceTab {
 /**
  * The workspace's own tabs a user has, by the rules the workspace menu shows its entries by: the reviews and the
  * unit groups from "maintain" up, the settings from there for an admin of the workspace group, the rest for
- * everyone.
+ * everyone. The tabs everyone has come first, so that they stand in the same place whatever a user's role.
  */
 export function workspaceTabsFor(level: AccessLevel, groupAdmin: boolean): WorkspaceTab[] {
   const maintainer = level >= AccessLevel.Maintainer;
   return [
     { name: 'overview', shown: true },
-    { name: 'reviews', shown: maintainer },
-    { name: 'groups', shown: maintainer },
     { name: 'users', shown: true },
     { name: 'reports', shown: true },
+    { name: 'reviews', shown: maintainer },
+    { name: 'groups', shown: maintainer },
     { name: 'settings', shown: maintainer && groupAdmin }
   ]
     .filter(tab => tab.shown)
