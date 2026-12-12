@@ -35,19 +35,18 @@ describe('WorkspaceStateDistributionComponent', () => {
     expect(texts('[data-cy="workspace-overview-states"]')).toEqual([]);
   });
 
-  it('should name each bar and each state with its count, and the units without a state', () => {
+  it('should name each state once, as the head of a column, and each row with its count per state', () => {
     workspaceService.states.set([{ id: 1, label: 'Entwurf', color: '#ff0000' }]);
     workspaceService.units.set({
       '': [{ id: 1, key: 'U1', state: '1' }],
       A: [{ id: 2, key: 'U2' }]
     });
 
-    expect(texts('.state-bar-title')).toEqual([
+    expect(texts('[data-cy="workspace-overview-state"]')).toEqual(['Entwurf', 'workspace-overview.no-state']);
+    expect(texts('[data-cy="workspace-overview-state-row"] .state-group')).toEqual([
       'workspace-overview.all-units (2)', 'workspace-overview.no-unit-group (1)', 'A (1)'
     ]);
-    expect(texts('[data-cy="workspace-overview-state"] .state-label')).toEqual([
-      'Entwurf', 'workspace-overview.no-state', 'Entwurf', 'workspace-overview.no-state'
-    ]);
-    expect(texts('[data-cy="workspace-overview-state"] .state-count')).toEqual(['1', '1', '1', '1']);
+    // a state no unit of the group is in leaves its cell empty
+    expect(texts('[data-cy="workspace-overview-state-row"] .state-count')).toEqual(['1', '1', '1', '', '', '1']);
   });
 });

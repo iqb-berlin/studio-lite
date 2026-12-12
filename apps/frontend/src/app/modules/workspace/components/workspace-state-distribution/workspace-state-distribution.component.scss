@@ -6,25 +6,74 @@
   margin-bottom: 8px;
 }
 
-.state-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+// in a narrow card the table scrolls, as the one of the modules does
+.state-table-frame {
+  overflow-x: auto;
 }
 
-.state-bar-title {
-  margin-bottom: 4px;
+// a line per unit group, so that a workspace of many groups stays short; the bar takes what the numbers leave
+.state-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
 }
 
-.state-bar-total {
+.state-group {
+  padding: 3px 16px 3px 0;
+  font-weight: normal;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.state-total {
   color: #666;
+}
+
+// the row of all units stands apart from those of the groups below it
+.all-units .state-group,
+.all-units .state-count {
+  font-weight: 500;
+}
+
+.all-units > .state-group,
+.all-units > .state-count,
+.all-units > .state-bar-cell {
+  border-bottom: 1px solid #e0e0e0;
+}
+
+// a head wraps, so that several states fit beside each other in the card
+.state-column {
+  max-width: 96px;
+  padding: 3px 8px;
+  font-weight: 500;
+  text-align: center;
+  vertical-align: bottom;
+}
+
+.state-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+
+.state-count {
+  padding: 3px 8px;
+  text-align: center;
+}
+
+.state-bar-cell {
+  width: 100%;
+  min-width: 80px;
+  padding: 3px 0 3px 8px;
 }
 
 // the parts side by side, each as wide as its units are many
 .state-bar {
   display: flex;
   gap: 2px;
-  height: 16px;
+  height: 14px;
   border-radius: 4px;
   overflow: hidden;
 }
@@ -37,30 +86,4 @@
 // the units without a state the group knows, in no colour a state could have been given
 .no-state {
   background-color: #bdbdbd;
-}
-
-.state-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-}
-
-.state-legend-entry {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.state-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-}
-
-.state-count {
-  font-weight: 500;
 }
