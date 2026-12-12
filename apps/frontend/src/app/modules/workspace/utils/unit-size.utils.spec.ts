@@ -47,13 +47,24 @@ describe('unitSizeCloud', () => {
     });
   });
 
-  it('should give the points the rows in turn, the smallest first', () => {
-    const ids = [7, 3, 5, 1, 6, 2, 4];
-    const cloud = unitSizeCloud({ '': ids.map(unit) }, ids.map(id => sized(id, id * 10 * KB)), levels);
+  it('should put each point into the first row where it touches no other, the smallest first', () => {
+    // 20, 21 and 22 KB lie close together on the axis, 1 MB and 2 MB far apart
+    const sizes: Record<number, number> = {
+      1: 20 * KB, 2: 21 * KB, 3: 22 * KB, 4: MB, 5: 2 * MB
+    };
+    const ids = [5, 3, 1, 4, 2];
+    const cloud = unitSizeCloud({ '': ids.map(unit) }, ids.map(id => sized(id, sizes[id])), levels);
 
-    expect(cloud.points.map(({ id, row }) => [id, row])).toEqual([
-      [1, 0], [2, 1], [3, 2], [4, 3], [5, 4], [6, 0], [7, 1]
-    ]);
+    expect(cloud.points.map(({ id, row }) => [id, row])).toEqual([[1, 0], [2, 1], [3, 2], [4, 0], [5, 0]]);
+    expect(cloud.rows).toBe(3);
+  });
+
+  it('should take no more than twelve rows, and give them in turn to the points beyond', () => {
+    const ids = Array.from({ length: 14 }, (_, index) => index + 1);
+    const cloud = unitSizeCloud({ '': ids.map(unit) }, ids.map(id => sized(id, 50 * KB)), levels);
+
+    expect(cloud.points.map(({ row }) => row)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 1]);
+    expect(cloud.rows).toBe(12);
   });
 
   it('should name the very large units below the cloud, the largest first', () => {

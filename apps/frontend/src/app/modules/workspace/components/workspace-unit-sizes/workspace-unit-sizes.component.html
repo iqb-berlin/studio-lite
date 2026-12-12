@@ -10,7 +10,7 @@
         </p>
         <p class="size-axis-text">{{ 'workspace-overview.size-axis' | translate }}</p>
         <div class="size-cloud-frame">
-          <div class="size-cloud">
+          <div class="size-cloud" [style.--rows]="cloud.rows">
             @for (band of cloud.bands; track band.level) {
               @if (!$first) {
                 <span class="size-bound" [style.left.%]="band.from"></span>
@@ -26,7 +26,7 @@
                  routerLink="../{{ point.id }}/properties"
                  [class.very-large]="point.veryLarge"
                  [style.left.%]="point.left"
-                 [style.top.px]="28 + point.row * 9"
+                 [style.--row]="point.row"
                  [title]="point.label"
                  [attr.aria-label]="point.label"></a>
             }

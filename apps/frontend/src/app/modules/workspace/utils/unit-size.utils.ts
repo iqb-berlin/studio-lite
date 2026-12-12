@@ -21,7 +21,7 @@ export interface UnitSizeTick {
   align: 'start' | 'center' | 'end';
 }
 
-/** A unit drawn as a point: where on the axis, in %, and in which of the rows of points. */
+/** A unit drawn as a point: where on the axis, in %, and in which of the rows of points, 0 on the axis. */
 export interface UnitSizePoint {
   id: number;
   key: string;
@@ -41,6 +41,8 @@ export interface UnitSizeCloud {
   ticks: UnitSizeTick[];
   /** smallest first */
   points: UnitSizePoint[];
+  /** how many rows the points take, at least one */
+  rows: number;
   /** the very large units, largest first, and from which size on a unit is very large */
   veryLarge: UnitSizePoint[];
   veryLargeFrom: { size: string };
@@ -49,10 +51,30 @@ export interface UnitSizeCloud {
 }
 
 const KB = 1024;
-// the points take these rows in turn, so that units of about the same size do not cover each other
-const ROWS = 5;
+// A point is 10 pixels wide, with a pixel to the next one in its row: in the narrowest cloud, 400 pixels, this part
+// of the axis in %. A wider cloud only leaves more room between them.
+const POINT_GAP = (11 / 400) * 100;
+// In a workspace of a hundred units and more, many are about as large as others. The cloud grows as high as its
+// densest place needs, up to these rows; where all of them are taken, the points take them in turn.
+const MAX_ROWS = 12;
 const bytesPipe = new BytesPipe();
 const LEVELS: DefinitionSizeLevel[] = ['small', 'medium', 'large', 'very-large'];
+
+/** the row of each point, smallest first: the first one in which it touches no other */
+const rowsOf = (lefts: number[]): number[] => {
+  const ends: number[] = [];
+  let overflow = 0;
+  return lefts.map(left => {
+    let row = ends.findIndex(end => left - end >= POINT_GAP);
+    if (row < 0 && ends.length < MAX_ROWS) row = ends.length;
+    if (row < 0) {
+      row = overflow % MAX_ROWS;
+      overflow += 1;
+    }
+    ends[row] = left;
+    return row;
+  });
+};
 
 /**
  * How large the units of a workspace are, as a cloud of points on a logarithmic axis: a point per unit, the
@@ -80,6 +102,7 @@ export function unitSizeCloud(
     (Math.log10(high) - Math.log10(low))) * 100;
   const edges = [low, ...bounds, high];
 
+  const rows = rowsOf(measured.map(({ size }) => at(size)));
   const points = measured.map(({ unit, size }, index): UnitSizePoint => {
     const text = bytesPipe.transform(size);
     return {
@@ -88,7 +111,7 @@ export function unitSizeCloud(
       size: text,
       label: `${unit.key}: ${text}`,
       left: at(size),
-      row: index % ROWS,
+      row: rows[index],
       veryLarge: definitionSizeLevel(size, levels) === 'very-large'
     };
   });
@@ -120,6 +143,7 @@ export function unitSizeCloud(
       align: ['start', 'center', 'center', 'center', 'end'][index] as UnitSizeTick['align']
     })),
     points,
+    rows: Math.max(1, ...rows.map(row => row + 1)),
     veryLarge,
     veryLargeFrom: { size: veryLargeFrom },
     withoutContent: withoutContent ? {
