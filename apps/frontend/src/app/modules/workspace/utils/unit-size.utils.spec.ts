@@ -6,7 +6,7 @@ const KB = 1024;
 const MB = 1024 * KB;
 const unit = (id: number): UnitInListDto => ({ id, key: `U${id}` });
 const sized = (id: number, definitionSize: number | null): UnitOverviewDto => ({
-  id, editor: '', player: '', schemer: '', definitionSize
+  id, editor: '', player: '', schemer: '', codingNeeded: true, definitionSize
 });
 
 describe('unitSizeCloud', () => {

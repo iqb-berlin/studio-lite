@@ -79,7 +79,8 @@ function compareColumns(a: ModuleVersionColumn, b: ModuleVersionColumn): number 
 /**
  * Which versions of one kind of module the units of a workspace use, per unit group: a column per version in
  * use, from the oldest to the newest, a row per group with units in the order of the unit list. A unit the
- * modules are not yet known of is left out; they are asked for again when the list changes.
+ * modules are not yet known of is left out; they are asked for again when the list changes. So is a unit
+ * without a schemer that surely needs none, as the unit check asks none of it (#2135).
  */
 export function moduleUsage(
   unitList: Record<string, UnitInListDto[]>,
@@ -87,7 +88,9 @@ export function moduleUsage(
   kind: ModuleKind,
   installed: Record<string, ModuleVersion>
 ): ModuleUsage {
-  const keyOf = new Map(overview.map(unit => [unit.id, unit[kind]]));
+  const keyOf = new Map(overview
+    .filter(unit => kind !== 'schemer' || unit.schemer || unit.codingNeeded)
+    .map(unit => [unit.id, unit[kind]]));
   const groups = Object.entries(unitList)
     .map(([group, units]) => ({ group, units: units.filter(unit => keyOf.has(unit.id)) }))
     .filter(({ units }) => units.length > 0)

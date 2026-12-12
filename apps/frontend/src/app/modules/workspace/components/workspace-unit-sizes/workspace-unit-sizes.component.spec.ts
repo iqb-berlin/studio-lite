@@ -13,7 +13,7 @@ import { WorkspaceUnitListComponent } from '../workspace-unit-list/workspace-uni
 
 const MB = 1024 * 1024;
 const sized = (id: number, definitionSize: number | null): UnitOverviewDto => ({
-  id, editor: '', player: '', schemer: '', definitionSize
+  id, editor: '', player: '', schemer: '', codingNeeded: true, definitionSize
 });
 
 describe('WorkspaceUnitSizesComponent', () => {

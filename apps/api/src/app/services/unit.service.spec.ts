@@ -3,7 +3,7 @@ import { BadRequestException, Logger } from '@nestjs/common';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
-  EntityManager, In, Not, QueryFailedError, Repository
+  EntityManager, In, Not, QueryFailedError, Repository, SelectQueryBuilder
 } from 'typeorm';
 import {
   CreateUnitDto,
@@ -258,35 +258,64 @@ describe('UnitService', () => {
   });
 
   describe('findOverview', () => {
+    let query: DeepMocked<SelectQueryBuilder<Unit>>;
+
+    beforeEach(() => {
+      query = createMock<SelectQueryBuilder<Unit>>();
+      ['select', 'addSelect', 'where'].forEach(step => {
+        (query[step as 'select'] as jest.Mock).mockReturnValue(query);
+      });
+      Object.assign(unitsRepository, { createQueryBuilder: jest.fn().mockReturnValue(query) });
+    });
+
     // the overview counts a unit without a module, or without content, in a column of its own
     it('should give a unit without a module an empty key for it, and one without content no size', async () => {
-      unitsRepository.find.mockResolvedValue([
+      query.getRawMany.mockResolvedValue([
         {
-          id: 1, editor: 'aspect-editor@2.4', player: null, schemer: undefined
+          id: 1, editor: 'aspect-editor@2.4', player: null, schemer: undefined, variables: [], hasScheme: false
         },
         {
-          id: 2, editor: '', player: 'aspect-player@2.4', schemer: ''
+          id: 2, editor: '', player: 'aspect-player@2.4', schemer: '', variables: [], hasScheme: false
         },
         {
-          id: 3, editor: '', player: '', schemer: ''
+          id: 3, editor: '', player: '', schemer: '', variables: [], hasScheme: false
         }
-      ] as unknown as Unit[]);
+      ]);
       // unit 3 has an empty definition, as one saved with variables only; unit 2 has none at all
       unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map([[1, 2048], [3, 0]]));
 
       expect(await service.findOverview(7)).toEqual([
         {
-          id: 1, editor: 'aspect-editor@2.4', player: '', schemer: '', definitionSize: 2048
+          id: 1, editor: 'aspect-editor@2.4', player: '', schemer: '', codingNeeded: true, definitionSize: 2048
         },
         {
-          id: 2, editor: '', player: 'aspect-player@2.4', schemer: '', definitionSize: null
+          id: 2, editor: '', player: 'aspect-player@2.4', schemer: '', codingNeeded: true, definitionSize: null
         },
         {
-          id: 3, editor: '', player: '', schemer: '', definitionSize: null
+          id: 3, editor: '', player: '', schemer: '', codingNeeded: true, definitionSize: null
         }
       ]);
-      expect(unitsRepository.find).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: 7 } }));
+      expect(query.where).toHaveBeenCalledWith(expect.any(String), { workspaceId: 7 });
       expect(unitDefinitionService.findAllDefinitionSizes).toHaveBeenCalledWith([1, 2, 3]);
+    });
+
+    // the overview leaves out a unit without a schemer only where it surely needs none, as the unit check
+    // asks no schemer of it (#2135)
+    it('should say a unit needs no coding only where it has no scheme and reports nothing to code', async () => {
+      const noValue = [{ id: 'text_1', type: 'no-value' }, { id: 'image_1', type: 'NO_VALUE' }];
+      const units = [
+        { variables: noValue, hasScheme: false },
+        { variables: noValue, hasScheme: true },
+        { variables: [...noValue, { id: 'text-field_1', type: 'string' }], hasScheme: false },
+        // not known: no variables saved
+        { variables: null, hasScheme: false }
+      ];
+      query.getRawMany.mockResolvedValue(units.map((unit, index) => ({
+        id: index + 1, editor: '', player: '', schemer: '', ...unit
+      })));
+      unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map());
+
+      expect((await service.findOverview(7)).map(unit => unit.codingNeeded)).toEqual([false, true, true, true]);
     });
   });
 

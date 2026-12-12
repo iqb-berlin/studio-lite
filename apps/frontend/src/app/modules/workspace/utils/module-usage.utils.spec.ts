@@ -13,7 +13,7 @@ const installed: Record<string, ModuleVersion> = {
 };
 const unit = (id: number): UnitInListDto => ({ id, key: `U${id}` });
 const modules = (id: number, player: string): UnitOverviewDto => ({
-  id, editor: '', player, schemer: '', definitionSize: null
+  id, editor: '', player, schemer: '', codingNeeded: true, definitionSize: null
 });
 
 describe('moduleUsage', () => {
@@ -69,7 +69,7 @@ describe('moduleUsage', () => {
   // only cannot be edited
   it('should mark an editor or a schemer not installed as a warning, not as an error like a player', () => {
     const unitModules: UnitOverviewDto = {
-      id: 1, editor: 'iqb-editor-aspect@1.0', player: '', schemer: 'iqb-schemer@1.0', definitionSize: null
+      ...modules(1, ''), editor: 'iqb-editor-aspect@1.0', schemer: 'iqb-schemer@1.0'
     };
     const toneFor = (kind: 'editor' | 'schemer') => moduleUsage({ '': [unit(1)] }, [unitModules], kind, installed)
       .columns.map(({ status, tone }) => ({ status, tone }));
@@ -83,5 +83,22 @@ describe('moduleUsage', () => {
 
     expect(known.rows[0].cells.map(ids)).toEqual([[1]]);
     expect(known.units).toBe(1);
+  });
+
+  // as the unit check asks no schemer of a unit that surely has nothing to code (#2135); one it is not known of
+  // stays a unit without a schemer
+  it('should leave out of the schemers a unit without one that needs no coding, and only there', () => {
+    const units = [
+      { ...modules(1, ''), codingNeeded: false },
+      { ...modules(2, ''), schemer: 'iqb-schemer@1.0', codingNeeded: false },
+      modules(3, '')
+    ];
+    const usageOf = (kind: 'player' | 'schemer') => moduleUsage({ '': [unit(1), unit(2), unit(3)] }, units, kind, {});
+
+    expect(usageOf('schemer').rows[0].cells.map(ids)).toEqual([[2], [3]]);
+    expect(usageOf('schemer').columns.map(({ status, tone }) => ({ status, tone })))
+      .toEqual([{ status: 'missing', tone: 'warning' }, { status: 'none', tone: 'warning' }]);
+    expect(usageOf('schemer').units).toBe(2);
+    expect(usageOf('player').units).toBe(3);
   });
 });
