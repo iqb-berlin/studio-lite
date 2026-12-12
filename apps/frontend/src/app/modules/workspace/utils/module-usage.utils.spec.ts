@@ -28,14 +28,13 @@ describe('moduleUsage', () => {
   ], 'player', installed);
   const ids = (units: UnitInListDto[]) => units.map(({ id }) => id);
 
-  // what is to be updated stands out: an older version in blue, one not installed in red
   it('should name each version in use from the oldest to the newest, and how it stands, no module last', () => {
     expect(usage.columns).toEqual([
       {
         key: 'iqb-player-aspect@1.0', label: 'iqb-player-aspect@1.0', status: 'missing', tone: 'alert'
       },
       {
-        key: 'iqb-player-aspect@2.4', label: 'Aspect 2.4.0', status: 'older', tone: 'notice'
+        key: 'iqb-player-aspect@2.4', label: 'Aspect 2.4.0', status: 'older', tone: 'plain'
       },
       // a later pre-release is no reason to update
       {
@@ -64,6 +63,19 @@ describe('moduleUsage', () => {
     const later = moduleUsage({ '': [unit(1)] }, [modules(1, 'iqb-player-speedtest@3.1')], 'player', installed);
 
     expect(later.columns.map(column => column.key)).toEqual(['iqb-player-speedtest@3.3']);
+  });
+
+  // as the unit check weighs it (#2265): without its player a unit is not shown, without its editor or schemer it
+  // only cannot be edited
+  it('should mark an editor or a schemer not installed as a warning, not as an error like a player', () => {
+    const unitModules: UnitOverviewDto = {
+      id: 1, editor: 'iqb-editor-aspect@1.0', player: '', schemer: 'iqb-schemer@1.0', definitionSize: null
+    };
+    const toneFor = (kind: 'editor' | 'schemer') => moduleUsage({ '': [unit(1)] }, [unitModules], kind, installed)
+      .columns.map(({ status, tone }) => ({ status, tone }));
+
+    expect(toneFor('editor')).toEqual([{ status: 'missing', tone: 'warning' }]);
+    expect(toneFor('schemer')).toEqual([{ status: 'missing', tone: 'warning' }]);
   });
 
   it('should leave out a unit the modules are not yet known of', () => {

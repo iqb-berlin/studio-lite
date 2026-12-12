@@ -69,7 +69,7 @@
 }
 
 .summary-part:focus-visible {
-  outline: 2px solid #1a73e8;
+  outline: 2px solid #005fcc;
   outline-offset: 1px;
 }
 
@@ -91,25 +91,33 @@
   font-weight: 500;
 }
 
-// from none to all coded by hand, and from fine to broken
-.tone-automatic,
-.tone-ok {
-  background-color: #388e3c;
+// How the variables are coded, from automatic to by hand, in the studio's teal; none in its grey. Coding by hand is
+// no warning, so it takes no warning's colour.
+.tone-automatic {
+  background-color: #006064;
 }
 
 .tone-semi-automatic {
-  background-color: #81c784;
+  background-color: #7fafb1;
 }
 
-.tone-manual,
-.tone-warning {
-  background-color: #f9a825;
+.tone-manual {
+  background-color: #00606433;
 }
 
 .tone-none {
-  background-color: #bdbdbd;
+  background-color: #bbbbbb;
+}
+
+// what the validation found, in the colours of the table below and of the unit check
+.tone-ok {
+  background-color: #2e5d34;
+}
+
+.tone-warning {
+  background-color: #b26a00;
 }
 
 .tone-error {
-  background-color: #c62828;
+  background-color: #b3261e;
 }

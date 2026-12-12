@@ -40,7 +40,7 @@
 .all-units > .state-group,
 .all-units > .state-count,
 .all-units > .state-bar-cell {
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid #eee;
 }
 
 // a head wraps, so that several states fit beside each other in the card
@@ -87,5 +87,5 @@
 
 // the units without a state the group knows, in no colour a state could have been given
 .no-state {
-  background-color: #bdbdbd;
+  background-color: #bbbbbb;
 }

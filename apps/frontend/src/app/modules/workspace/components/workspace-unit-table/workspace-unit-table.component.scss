@@ -34,35 +34,23 @@
   padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: 4px;
+  background-color: #f5f5f5;
+  color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
 .unit-table-count:focus-visible {
-  outline: 2px solid #1a73e8;
+  outline: 2px solid #005fcc;
   outline-offset: 1px;
 }
 
-// what one may want to act on stands out in blue, what fails in red; the rest stays plain
-.unit-table-column.tone-notice {
-  border-bottom-color: #1565c0;
-}
-
+// The numbers are all the same kind of button. Only a version the units fail with stands out, under its head, in the
+// colours of the unit check: an error where they cannot be played, a warning where they cannot be edited.
 .unit-table-column.tone-alert {
-  border-bottom-color: #c62828;
+  border-bottom-color: #b3261e;
 }
 
-.unit-table-count.tone-notice {
-  background-color: #e3f2fd;
-  color: #0d47a1;
-}
-
-.unit-table-count.tone-alert {
-  background-color: #ffebee;
-  color: #8e1b14;
-}
-
-.unit-table-count.tone-plain {
-  background-color: #f5f5f5;
-  color: inherit;
+.unit-table-column.tone-warning {
+  border-bottom-color: #b26a00;
 }

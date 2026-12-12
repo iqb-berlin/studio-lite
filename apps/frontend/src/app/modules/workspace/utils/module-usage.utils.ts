@@ -37,21 +37,24 @@ export interface ModuleUsage {
   outdated: number;
 }
 
-// what is to be updated stands out: an older version in blue, one not installed in red
-const TONES: Record<ModuleVersionStatus, UnitTableTone> = {
-  current: 'plain', older: 'notice', missing: 'alert', none: 'plain'
+/**
+ * A version not installed stands out as the unit check weighs it: without its player a unit is not shown, an
+ * error; without its editor or schemer it cannot be edited, a warning (#2265). An older version only says so.
+ */
+const toneOf = (status: ModuleVersionStatus, kind: ModuleKind): UnitTableTone => {
+  if (status !== 'missing') return 'plain';
+  return kind === 'player' ? 'alert' : 'warning';
 };
-
-const versionColumn = (key: string, label: string, status: ModuleVersionStatus): ModuleVersionColumn => ({
-  key, label, status, tone: TONES[status]
-});
 
 /**
  * The version a unit's key opens with, as the unit check finds it: the key itself or a later minor version
  * (`getBestMatch`). Older where a later stable version of the module is installed, whatever it reads: what
  * the unit check names fits the unit as well, which needs its definition (#2199).
  */
-function columnOf(key: string, installed: Record<string, ModuleVersion>): ModuleVersionColumn {
+function columnOf(key: string, installed: Record<string, ModuleVersion>, kind: ModuleKind): ModuleVersionColumn {
+  const versionColumn = (columnKey: string, label: string, status: ModuleVersionStatus): ModuleVersionColumn => ({
+    key: columnKey, label, status, tone: toneOf(status, kind)
+  });
   if (!key) return versionColumn('', '', 'none');
   const installedKey = VeronaModuleFactory.getBestMatch(key, Object.keys(installed));
   if (!installedKey) return versionColumn(key, key, 'missing');
@@ -90,7 +93,7 @@ export function moduleUsage(
   const columnOfKey = new Map<string, ModuleVersionColumn>();
   const columnOfUnit = new Map(units.map(unit => {
     const key = keyOf.get(unit.id) ?? '';
-    if (!columnOfKey.has(key)) columnOfKey.set(key, columnOf(key, installed));
+    if (!columnOfKey.has(key)) columnOfKey.set(key, columnOf(key, installed, kind));
     return [unit.id, columnOfKey.get(key) as ModuleVersionColumn];
   }));
   // two keys a unit names may open with the same installed version: one column
