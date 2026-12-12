@@ -376,16 +376,19 @@ describe('ReviewsComponent', () => {
     expect(component.reviewDataToChange.units).not.toBe(component.reviewDataOriginal.units);
   });
 
-  it('should save changes and keep list when name unchanged', () => {
+  // The list shows the number of units and the time of the change, also of a save without a new name
+  it('should save changes and reload only the list when the name is unchanged', () => {
     component.reviewDataOriginal = createReviewFull({ name: 'Same' });
     component.reviewDataToChange = createReviewFull({ name: 'Same' });
     component.selectedReviewId = 1;
     backendServiceMock.setReview.mockReturnValue(of(true));
+    backendServiceMock.getReviewList.mockReturnValue(of([{ id: 1, name: 'Same', unitCount: 3 }]));
     const loadSpy = jest.spyOn(component, 'loadReviewList');
 
     component.saveChanges();
 
     expect(backendServiceMock.setReview).toHaveBeenCalledWith(7, 1, component.reviewDataToChange);
+    expect(component.reviews).toEqual([{ id: 1, name: 'Same', unitCount: 3 }]);
     expect(loadSpy).not.toHaveBeenCalled();
     expect(component.changed).toBe(false);
     expect(snackBarMock.open).toHaveBeenCalled();

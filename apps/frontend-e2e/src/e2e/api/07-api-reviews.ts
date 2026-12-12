@@ -138,6 +138,9 @@ describe('Review API tests', () => {
         .then(resp => {
           expect(resp.status).to.equal(200);
           expect(resp.body.length).to.equal(2);
+          // Teil1 was given one unit in 64, Teil2 none
+          expect(resp.body.map((review: { name: string; unitCount: number }) => [review.name, review.unitCount]))
+            .to.deep.equal([['Teil1', 1], ['Teil2', 0]]);
         });
     });
 

@@ -69,7 +69,23 @@ export class ReviewService {
         createdAt: true
       }
     });
-    return reviews.sort(byText(review => review.name));
+    const unitCounts = await this.countUnits(reviews.map(review => review.id));
+    return reviews
+      .map(review => ({ ...review, unitCount: unitCounts.get(review.id) ?? 0 }))
+      .sort(byText(review => review.name));
+  }
+
+  /** How many units each of the reviews holds, counted by the database. A review without units is absent. */
+  private async countUnits(reviewIds: number[]): Promise<Map<number, number>> {
+    if (!reviewIds.length) return new Map();
+    const rows = await this.reviewUnitRepository
+      .createQueryBuilder('reviewUnit')
+      .select('reviewUnit.reviewId', 'reviewId')
+      .addSelect('COUNT(*)', 'count')
+      .where('reviewUnit.reviewId = ANY(:reviewIds)', { reviewIds })
+      .groupBy('reviewUnit.reviewId')
+      .getRawMany<{ reviewId: number; count: string }>();
+    return new Map(rows.map(row => [row.reviewId, Number(row.count)]));
   }
 
   /** Creates the review in the workspace of the path; a `workspaceId` in the body is ignored. */

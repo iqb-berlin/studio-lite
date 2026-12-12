@@ -182,10 +182,10 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
   }
 
   /**
-   * The list alone, for the new name and the time of the change: reloading the whole review would
-   * replace what was entered while the save was under way (#2094).
+   * The list alone, for the name, the time of the change and the number of units saved: reloading the
+   * whole review would replace what was entered while the save was under way (#2094).
    */
-  private reloadReviewNames(): void {
+  private reloadReviewList(): void {
     this.listLoads.update(loads => loads + 1);
     const load = this.listLoads();
     this.backendService.getReviewList(this.workspaceService.selectedWorkspaceId)
@@ -235,7 +235,6 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
       const load = this.reviewLoads();
       // a copy: what is sent must not change with the edits made while it is under way
       const sent = structuredClone(this.reviewDataToChange);
-      const renamed = this.reviewDataOriginal.name !== sent.name;
       if (!this.save.start(sent)) return;
       this.backendService.setReview(
         this.workspaceService.selectedWorkspaceId,
@@ -253,7 +252,7 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
             // loaded anew meanwhile, perhaps before the save had arrived: once more, to show what is stored
             this.selectReview(reviewId);
           }
-          if (renamed) this.reloadReviewNames();
+          this.reloadReviewList();
           this.snackBar.open(
             this.translateService.instant('workspace.review-saved'),
             '',
