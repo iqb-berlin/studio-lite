@@ -26,13 +26,17 @@
     }
   </div>
 
-  <!-- the workspace's own tabs; leaving a unit for them asks about unsaved changes, as leaving it for another -->
-  <a class="overview-row fx-row-start-center"
-     routerLink="overview"
-     [class.selected]="!unitOpen"
-     data-cy="workspace-overview-row">
-    {{ 'workspace.routes.overview' | translate }}
-  </a>
+  <!-- the workspace's own tabs, and beside them the list loaded anew; leaving a unit for the tabs asks about
+       unsaved changes, as leaving it for another -->
+  <div class="overview-bar">
+    <a class="overview-row fx-row-start-center"
+       routerLink="overview"
+       [class.selected]="!unitOpen"
+       data-cy="workspace-overview-row">
+      {{ 'workspace.routes.overview' | translate }}
+    </a>
+    <studio-lite-update-units-button class="overview-update"></studio-lite-update-units-button>
+  </div>
 
   <studio-lite-unit-selection class="unit-list fx-flex-fill"
                               [selectedRouterLink]="selectedRouterLink"
@@ -61,7 +65,5 @@
                                   [navLinks]="navLinks"
                                   [selectedRouterLink]="selectedRouterLink">
     </studio-lite-edit-unit-button>
-
-    <studio-lite-update-units-button class="unit-crud-button"></studio-lite-update-units-button>
   </div>
 </div>
