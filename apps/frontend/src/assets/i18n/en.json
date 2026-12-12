@@ -1326,6 +1326,7 @@
     "enter-filter": "Search term"
   },
   "selection-scope": {
+    "selected-only": "Show selected only",
     "shown-only": "The tick in the header only affects the entries shown",
     "toggle-shown": "Select or deselect all entries shown",
     "toggle-all": "Select or deselect all entries, hidden ones included",

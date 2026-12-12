@@ -8,7 +8,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Component } from '@angular/core';
 import { provideHttpClient, HttpParams } from '@angular/common/http';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { UnitInListDto, UnitLockDto } from '@studio-lite-lib/api-dto';
 import { environment } from '../../../../../environments/environment';
 import { SelectUnitListComponent } from './select-unit-list.component';
@@ -83,6 +83,18 @@ describe('SelectUnitListComponent', () => {
     expect(component.objectsDatasource.data.length).toBe(3);
     expect(component.selectedUnitIds).toEqual([2]);
     expect(emitSpy).toHaveBeenCalledWith([2]);
+  });
+
+  // The group or review chosen as its tab opens can be there before the units
+  it('ticks a selection set before the units have arrived once they are there', () => {
+    const units = new Subject<UnitInListDto[]>();
+    backendServiceMock.getUnitList.mockReturnValue(units);
+    component.updateUnitList(10);
+
+    component.selectedUnitIds = [1, 3];
+    units.next(createUnits());
+
+    expect(component.selectedUnitIds).toEqual([1, 3]);
   });
 
   it('should apply filter to datasource', () => {
@@ -186,6 +198,67 @@ describe('SelectUnitListComponent', () => {
 
       expect(element('mat-slide-toggle')).toBeNull();
       expect(element('mat-header-cell mat-checkbox')).toBeNull();
+    });
+  });
+
+  // A review or a group of a hundred units shows the units it contains, not all of the workspace's
+  describe('only the units chosen', () => {
+    const shownKeys = (): string[] => component.objectsDatasource.filteredData.map(unit => unit.key);
+    const click = (selector: string): void => {
+      (fixture.nativeElement.querySelector(selector) as HTMLElement).click();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('offer-selected-only', true);
+      fixture.componentRef.setInput('workspace', 10);
+      fixture.detectChanges();
+    });
+
+    it('shows only the units of a selection set from outside, and all of them for an empty one', () => {
+      component.selectedUnitIds = [1, 3];
+      expect(shownKeys()).toEqual(['U1', 'U3']);
+
+      component.selectedUnitIds = [2];
+      expect(shownKeys()).toEqual(['U2']);
+
+      component.selectedUnitIds = [];
+      expect(shownKeys()).toEqual(['U1', 'U2', 'U3']);
+    });
+
+    it('keeps a unit unticked in view, though the selection comes back without it', () => {
+      component.selectedUnitIds = [1, 3];
+      fixture.detectChanges();
+
+      click('[data-cy="workspace-select-unit-list-checkbox-U1"] input');
+      // the review hands every tick back as its selection
+      component.selectedUnitIds = [3];
+
+      expect(component.selectedUnitIds).toEqual([3]);
+      expect(shownKeys()).toEqual(['U1', 'U3']);
+    });
+
+    it('shows all units once switched off, and the units then ticked once switched on', () => {
+      component.selectedUnitIds = [1, 3];
+      fixture.detectChanges();
+      click('[data-cy="workspace-select-unit-list-checkbox-U1"] input');
+
+      click('[data-cy="selection-scope-selected-only"] button');
+      expect(shownKeys()).toEqual(['U1', 'U2', 'U3']);
+
+      click('[data-cy="selection-scope-selected-only"] button');
+      expect(shownKeys()).toEqual(['U3']);
+    });
+
+    it('offers no such switch where it is not asked for', () => {
+      fixture.componentRef.setInput('offer-selected-only', false);
+      fixture.detectChanges();
+
+      component.selectedUnitIds = [1, 3];
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-cy="selection-scope-selected-only"]')).toBeNull();
+      expect(shownKeys()).toEqual(['U1', 'U2', 'U3']);
     });
   });
 

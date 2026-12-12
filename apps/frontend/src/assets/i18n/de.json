@@ -1329,6 +1329,7 @@
     "enter-filter": "Suchbegriff"
   },
   "selection-scope": {
+    "selected-only": "Nur ausgewählte zeigen",
     "shown-only": "Häkchen in der Kopfzeile wirkt nur auf angezeigte Einträge",
     "toggle-shown": "Alle angezeigten Einträge aus- oder abwählen",
     "toggle-all": "Alle Einträge aus- oder abwählen, auch ausgeblendete",

@@ -41,12 +41,22 @@
   </studio-lite-search-filter>
 
   @if (multipleSelection) {
-    <mat-slide-toggle class="selection-scope"
-                      data-cy="selection-scope-shown-only"
-                      [checked]="selectionScope() === 'shown'"
-                      (change)="selectionScope.set($event.checked ? 'shown' : 'all')">
-      {{'selection-scope.shown-only' | translate}}
-    </mat-slide-toggle>
+    <div class="selection-switches">
+      @if (offerSelectedOnly) {
+        <mat-slide-toggle class="selection-scope"
+                          data-cy="selection-scope-selected-only"
+                          [checked]="selectedOnly()"
+                          (change)="showSelectedOnly($event.checked)">
+          {{'selection-scope.selected-only' | translate}}
+        </mat-slide-toggle>
+      }
+      <mat-slide-toggle class="selection-scope"
+                        data-cy="selection-scope-shown-only"
+                        [checked]="selectionScope() === 'shown'"
+                        (change)="selectionScope.set($event.checked ? 'shown' : 'all')">
+        {{'selection-scope.shown-only' | translate}}
+      </mat-slide-toggle>
+    </div>
   }
 
   <mat-table class="unit-list"
