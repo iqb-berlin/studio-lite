@@ -4,7 +4,8 @@
                            [name]="selectedGroup"
                            [chosen]="!!selectedGroup"
                            [hint]="groupsLoaded() ? ('workspace.select-group' | translate) : ''"
-                           [changed]="changed">
+                           [changed]="changed"
+                           [leave]="leave">
   <studio-lite-add-group-button unitSetAdd (groupAdded)="addGroup($event)"></studio-lite-add-group-button>
 
   <div unitSetList class="group-list">

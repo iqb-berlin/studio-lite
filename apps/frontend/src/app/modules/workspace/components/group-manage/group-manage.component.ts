@@ -85,6 +85,9 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     return this.checkForChangesAndContinue(this.changed, 'workspace.reject-page-changes');
   }
 
+  /** The same question for the frame, asked in a dialog before it closes. */
+  readonly leave = () => this.canLeave();
+
   /** Loads the groups anew after a change saved, and has the unit list show it. */
   private reloadAfterChange(selectGroup = ''): void {
     this.loadGroups(selectGroup);

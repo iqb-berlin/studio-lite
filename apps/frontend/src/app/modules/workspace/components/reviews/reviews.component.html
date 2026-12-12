@@ -4,7 +4,8 @@
                            [name]="selectedReviewName"
                            [chosen]="selectedReviewId > 0"
                            [hint]="reviewsLoaded() ? ('workspace.select-review' | translate) : ''"
-                           [changed]="changed">
+                           [changed]="changed"
+                           [leave]="leave">
   <studio-lite-add-review-button unitSetAdd
                                  [selectedReviewId]="selectedReviewId"
                                  [workspaceId]="workspaceService.selectedWorkspaceId"

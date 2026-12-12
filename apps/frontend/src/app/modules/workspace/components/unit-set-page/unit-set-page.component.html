@@ -1,23 +1,58 @@
-<div class="unit-set-page">
-  <div class="unit-set-list">
-    <div class="unit-set-list-head">
-      <h2 class="unit-set-heading">{{ heading() }}</h2>
-      <ng-content select="[unitSetAdd]"></ng-content>
-    </div>
-    <ng-content select="[unitSetList]"></ng-content>
-  </div>
+<!-- In a dialog the frame takes the three parts of every dialog of the studio: its heading becomes the title, and
+     saving and discarding stand beside "Schließen" in the row of buttons at the bottom. -->
+@if (inDialog) {
+  <h1 mat-dialog-title>{{ heading() }}</h1>
+  <mat-dialog-content class="unit-set-dialog-content">
+    <ng-container [ngTemplateOutlet]="page"></ng-container>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <ng-container [ngTemplateOutlet]="save"></ng-container>
+    <button mat-raised-button
+            class="unit-set-close"
+            type="button"
+            data-cy="unit-set-close"
+            (click)="close()">
+      {{ 'close' | translate }}
+    </button>
+  </mat-dialog-actions>
+} @else {
+  <ng-container [ngTemplateOutlet]="page"></ng-container>
+}
 
-  <div class="unit-set-detail" [class.unit-set-changed]="changed()">
-    <div class="unit-set-hint" [class.unit-set-gone]="chosen()" data-cy="unit-set-hint">{{ hint() }}</div>
-    <div class="unit-set-head" [class.unit-set-gone]="!chosen()">
-      <span class="unit-set-name" data-cy="unit-set-name">{{ name() }}</span>
-      <div class="unit-set-actions">
-        <ng-content select="[unitSetActions]"></ng-content>
+<ng-template #page>
+  <div class="unit-set-page">
+    <div class="unit-set-list">
+      <div class="unit-set-list-head">
+        <!-- in a dialog its title names the list -->
+        @if (!inDialog) {
+          <h2 class="unit-set-heading">{{ heading() }}</h2>
+        }
+        <span class="unit-set-add">
+          <ng-content select="[unitSetAdd]"></ng-content>
+        </span>
       </div>
+      <ng-content select="[unitSetList]"></ng-content>
     </div>
-    <div class="unit-set-body" [class.unit-set-gone]="!chosen()">
-      <ng-content></ng-content>
+
+    <div class="unit-set-detail" [class.unit-set-changed]="changed()">
+      <div class="unit-set-hint" [class.unit-set-gone]="chosen()" data-cy="unit-set-hint">{{ hint() }}</div>
+      <div class="unit-set-head" [class.unit-set-gone]="!chosen()">
+        <span class="unit-set-name" data-cy="unit-set-name">{{ name() }}</span>
+        <div class="unit-set-actions">
+          <ng-content select="[unitSetActions]"></ng-content>
+        </div>
+      </div>
+      <div class="unit-set-body" [class.unit-set-gone]="!chosen()">
+        <ng-content></ng-content>
+      </div>
+      @if (!inDialog) {
+        <ng-container [ngTemplateOutlet]="save"></ng-container>
+      }
     </div>
-    <ng-content select="[unitSetSave]"></ng-content>
   </div>
-</div>
+</ng-template>
+
+<!-- Each slot can be filled once only: the template places it where the frame needs it -->
+<ng-template #save>
+  <ng-content select="[unitSetSave]"></ng-content>
+</ng-template>

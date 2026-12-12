@@ -106,6 +106,9 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
     return this.checkForChangesAndContinue(this.changed);
   }
 
+  /** The same question for the frame, asked in a dialog before it closes. */
+  readonly leave = () => this.canLeave();
+
   ngOnDestroy(): void {
     // The requests cancelled below cannot take the spinner down any more (#2105)
     this.appService.dataLoading = false;

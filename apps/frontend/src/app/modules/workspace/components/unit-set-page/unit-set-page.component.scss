@@ -2,6 +2,20 @@
   display: block;
 }
 
+// In a dialog title, content and buttons are the parts of the dialog's surface, as in every dialog
+:host(.unit-set-in-dialog) {
+  display: contents;
+}
+
+// as high as the dialogs of the unit groups and the reviews used to be: list and units scroll each on their own
+.unit-set-dialog-content {
+  height: 65vh;
+}
+
+.unit-set-close {
+  margin-left: 8px;
+}
+
 // the list on the left, the set chosen on the right, each scrolling in its own height
 .unit-set-page {
   display: flex;
@@ -23,6 +37,11 @@
   align-items: center;
   justify-content: space-between;
   min-height: 48px;
+}
+
+// on the right also where the heading is left out
+.unit-set-add {
+  margin-left: auto;
 }
 
 .unit-set-heading {
