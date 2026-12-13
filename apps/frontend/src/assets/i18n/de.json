@@ -1804,6 +1804,8 @@
     "held-title": "Aufgabe wird bearbeitet",
     "held-by": "{{name}} bearbeitet diese Aufgabe seit {{since}}.",
     "held-hint": "Sie können die Aufgabe lesen und kommentieren. Bearbeiten können Sie sie, sobald die Bearbeitung dort beendet ist.",
+    "held-here": "{{unitKey}} in Bearbeitung",
+    "held-here-tooltip": "Sie bearbeiten die Aufgabe „{{unitKey}}“ noch. Ein Klick öffnet sie.",
     "expired-title": "Bearbeitung beendet",
     "expired": "In diesem Tab gab es 30 Minuten lang keine Eingabe. Die Bearbeitung ist beendet, und die Aufgabe wird wieder nur lesend angezeigt. Zum Weiterarbeiten klicken Sie wieder auf „Bearbeiten“.",
     "expired-saved": "In diesem Tab gab es 30 Minuten lang keine Eingabe. Ihre Änderungen sind gespeichert, die Bearbeitung ist beendet, und die Aufgabe wird wieder nur lesend angezeigt. Zum Weiterarbeiten klicken Sie wieder auf „Bearbeiten“.",

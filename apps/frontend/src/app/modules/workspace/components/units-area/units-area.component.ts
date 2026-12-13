@@ -25,6 +25,7 @@ import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.componen
 import { ReadOnlyReason, UnitLockNoticeService } from '../../../../services/unit-lock-notice.service';
 import { RoutingHelperService } from '../../services/routing-helper.service';
 import { UnitEditStartService } from '../../services/unit-edit-start.service';
+import { OpenUnitDirective } from '../../directives/open-unit.directive';
 
 @Component({
   selector: 'studio-lite-units-area',
@@ -32,7 +33,7 @@ import { UnitEditStartService } from '../../services/unit-edit-start.service';
   styleUrls: ['./units-area.component.scss'],
   imports: [UnitSaveButtonComponent, UnitEditModeComponent, UpdateUnitsButtonComponent, UnitSelectionComponent,
     AddUnitButtonComponent, DeleteUnitButtonComponent, EditUnitButtonComponent, AsyncPipe, TranslateModule, MatIcon,
-    MatTooltip, RouterLink]
+    MatTooltip, RouterLink, OpenUnitDirective]
 })
 export class UnitsAreaComponent implements OnInit, OnDestroy {
   /** The ladder, for the template's thresholds. */

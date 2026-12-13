@@ -32,6 +32,24 @@
   color: #666;
 }
 
+// a link to the unit the session still edits: in the studio's colour, and a button for keyboard and screen reader
+.held-unit {
+  border: none;
+  border-radius: 18px;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+  }
+}
+
 // The tab bar of the unit data area beside the list is 48 pixels high, "Übersicht" and the button beside it,
 // one below the other above the list, 74 pixels; the floating bar starts below both.
 @container units-area (width < 64px) {

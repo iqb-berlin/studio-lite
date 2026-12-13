@@ -1800,6 +1800,8 @@
     "held-title": "Unit being edited",
     "held-by": "{{name}} has been editing this unit since {{since}}.",
     "held-hint": "You can read and comment on the unit. You can edit it as soon as the editing there has ended.",
+    "held-here": "{{unitKey}} being edited",
+    "held-here-tooltip": "You are still editing the unit \"{{unitKey}}\". Click to open it.",
     "expired-title": "Editing ended",
     "expired": "There was no input in this tab for 30 minutes. The editing has ended and the unit is shown read-only again. To go on, click \"Edit\" again.",
     "expired-saved": "There was no input in this tab for 30 minutes. Your changes have been saved, the editing has ended and the unit is shown read-only again. To go on, click \"Edit\" again.",

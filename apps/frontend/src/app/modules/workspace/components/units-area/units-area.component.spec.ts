@@ -48,6 +48,7 @@ describe('UnitsAreaComponent', () => {
     editing: WritableSignal<boolean>;
     readOnlyReason: WritableSignal<ReadOnlyReason>;
     locksLoaded: WritableSignal<boolean>;
+    heldWhileNoneOpen: WritableSignal<{ unitId: number; unitKey: string } | null>;
   };
   let lockEnds: Subject<void>;
   let lockPolls: Subject<void>;
@@ -69,12 +70,14 @@ describe('UnitsAreaComponent', () => {
   }
   @Component({ selector: 'studio-lite-add-unit-button', template: '', standalone: true })
   class MockAddUnitButtonComponent {
+    @Input() disabled = false;
     @Input() navLinks!: string[];
     @Input() selectedRouterLink!: number;
     @Input() selectedUnitId!: number;
   }
   @Component({ selector: 'studio-lite-delete-unit-button', template: '', standalone: true })
   class MockDeleteUnitButtonComponent {
+    @Input() disabled = false;
     @Input() navLinks!: string[];
     @Input() selectedRouterLink!: number;
     @Input() selectedUnitId!: number;
@@ -97,7 +100,8 @@ describe('UnitsAreaComponent', () => {
       pollLocks: () => lockPolls,
       editing: signal(false),
       readOnlyReason: signal<ReadOnlyReason>('read-only'),
-      locksLoaded: signal(true)
+      locksLoaded: signal(true),
+      heldWhileNoneOpen: signal<{ unitId: number; unitKey: string } | null>(null)
     };
     userAccessLevel = signal(AccessLevel.Guest);
     workspaceServiceMock = {
@@ -257,6 +261,7 @@ describe('UnitsAreaComponent', () => {
       const element: HTMLElement = fixture.nativeElement;
       return {
         hint: element.querySelector('[data-cy="units-area-no-access-level"]')?.textContent?.trim(),
+        held: element.querySelector('[data-cy="units-area-held-unit"] .bar-hint-text')?.textContent?.trim(),
         noUnit: !!element.querySelector('[data-cy="units-area-no-unit"]'),
         save: !!element.querySelector('studio-lite-unit-save-button'),
         editMode: !!element.querySelector('studio-lite-unit-edit-mode')
@@ -309,6 +314,18 @@ describe('UnitsAreaComponent', () => {
 
       expect(bar()).toEqual({
         hint: undefined, noUnit: true, save: false, editMode: false
+      });
+    });
+
+    // the lock outlived the unit's page, and others cannot edit the unit meanwhile
+    it('should name the unit the session still edits while no unit is open, rather than that none is', () => {
+      userAccessLevel.set(AccessLevel.Developer);
+      workspaceServiceMock.selectedUnit$.next(0);
+      fixture.componentInstance.unitOpen = false;
+      unitLockMock.heldWhileNoneOpen.set({ unitId: 7, unitKey: 'EDIT1' });
+
+      expect(bar()).toEqual({
+        hint: undefined, held: 'unit-lock.held-here', noUnit: false, save: false, editMode: false
       });
     });
 

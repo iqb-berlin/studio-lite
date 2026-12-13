@@ -97,6 +97,21 @@ export class UnitLockService {
     .find(lock => lock.unitId === this.unitId() && !lock.ownSession));
 
   /**
+   * The unit this session edits while no unit is open, named by its key: its lock outlived the unit's page -- the
+   * page was loaded anew on the workspace's own tabs, the tab that edited it was closed, or another tab edits it.
+   * Leaving a unit for those tabs gives its lock back; a page loaded anew there gives back none, and the lock ends
+   * with the session's inactivity, or is given back as forgotten (#2414). Nothing while the locks are asked for:
+   * until they come, they may still name the unit just left.
+   */
+  readonly heldWhileNoneOpen = computed<{ unitId: number; unitKey: string } | null>(() => {
+    if (this.unitId() > 0 || !this.locksLoaded()) return null;
+    return this.locks()
+      .filter(lock => lock.ownSession)
+      .map(lock => ({ unitId: lock.unitId, unitKey: this.unitKey(lock.unitId) }))
+      .find(held => held.unitKey) ?? null;
+  });
+
+  /**
    * The access level the open unit is shown with: the user's own while editing, otherwise at most
    * that of a commenter -- as the editor and the schemer are told, which have no reading mode of their own.
    */
