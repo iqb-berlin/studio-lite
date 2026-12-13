@@ -17,7 +17,6 @@ import { EditUnitButtonComponent } from '../edit-unit-button/edit-unit-button.co
 import { DeleteUnitButtonComponent } from '../delete-unit-button/delete-unit-button.component';
 import { AddUnitButtonComponent } from '../add-unit-button/add-unit-button.component';
 import { UnitSelectionComponent } from '../unit-selection/unit-selection.component';
-import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
 import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.component';
 import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
 import { ReadOnlyReason, UnitLockNoticeService } from '../../../../services/unit-lock-notice.service';
@@ -27,7 +26,7 @@ import { UnitEditStartService } from '../../services/unit-edit-start.service';
   selector: 'studio-lite-units-area',
   templateUrl: './units-area.component.html',
   styleUrls: ['./units-area.component.scss'],
-  imports: [UnitSaveButtonComponent, UnitEditModeComponent, UpdateUnitsButtonComponent, UnitSelectionComponent,
+  imports: [UnitSaveButtonComponent, UnitEditModeComponent, UnitSelectionComponent,
     AddUnitButtonComponent, DeleteUnitButtonComponent, EditUnitButtonComponent, AsyncPipe, TranslateModule, MatIcon,
     MatTooltip]
 })
