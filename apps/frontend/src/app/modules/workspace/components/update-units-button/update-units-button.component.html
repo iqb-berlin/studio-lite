@@ -1,8 +1,9 @@
-<button mat-button
-        [style.width.%]="100"
+<button mat-icon-button
+        color="primary"
+        data-cy="workspace-update-units"
         [matTooltip]="'workspace.update-units' | translate"
         matTooltipPosition="above"
-        color="primary"
+        [attr.aria-label]="'workspace.update-units' | translate"
         (click)="updateUnitList()">
-  <studio-lite-wrapped-icon icon="sync"></studio-lite-wrapped-icon>
+  <mat-icon>sync</mat-icon>
 </button>

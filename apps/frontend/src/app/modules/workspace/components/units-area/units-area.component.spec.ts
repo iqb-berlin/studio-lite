@@ -27,7 +27,6 @@ import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.componen
 import { AddUnitButtonComponent } from '../add-unit-button/add-unit-button.component';
 import { DeleteUnitButtonComponent } from '../delete-unit-button/delete-unit-button.component';
 import { EditUnitButtonComponent } from '../edit-unit-button/edit-unit-button.component';
-import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
 
 describe('UnitsAreaComponent', () => {
   let fixture: ComponentFixture<UnitsAreaComponent>;
@@ -50,8 +49,6 @@ describe('UnitsAreaComponent', () => {
   class MockUnitSaveButtonComponent {}
   @Component({ selector: 'studio-lite-unit-edit-mode', template: '', standalone: true })
   class MockUnitEditModeComponent {}
-  @Component({ selector: 'studio-lite-update-units-button', template: '', standalone: true })
-  class MockUpdateUnitsButtonComponent {}
   @Component({ selector: 'studio-lite-unit-selection', template: '', standalone: true })
   class MockUnitSelectionComponent {
     @Input() selectedUnitId!: number;
@@ -108,8 +105,7 @@ describe('UnitsAreaComponent', () => {
         MockUnitSelectionComponent,
         MockAddUnitButtonComponent,
         MockDeleteUnitButtonComponent,
-        MockEditUnitButtonComponent,
-        MockUpdateUnitsButtonComponent
+        MockEditUnitButtonComponent
       ],
       providers: [
         provideHttpClient(),
@@ -142,12 +138,11 @@ describe('UnitsAreaComponent', () => {
       .overrideComponent(UnitsAreaComponent, {
         remove: {
           imports: [UnitSelectionComponent, UnitSaveButtonComponent, UnitEditModeComponent, AddUnitButtonComponent,
-            DeleteUnitButtonComponent, EditUnitButtonComponent, UpdateUnitsButtonComponent]
+            DeleteUnitButtonComponent, EditUnitButtonComponent]
         },
         add: {
           imports: [MockUnitSelectionComponent, MockUnitSaveButtonComponent, MockUnitEditModeComponent,
-            MockAddUnitButtonComponent, MockDeleteUnitButtonComponent, MockEditUnitButtonComponent,
-            MockUpdateUnitsButtonComponent]
+            MockAddUnitButtonComponent, MockDeleteUnitButtonComponent, MockEditUnitButtonComponent]
         }
       })
       .compileComponents();
