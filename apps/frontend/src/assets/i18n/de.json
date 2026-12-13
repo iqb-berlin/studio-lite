@@ -1096,6 +1096,7 @@
     "no-dropbox-defined": "Kein Abgabebereich definiert",
     "unit-dropbox-history-deleted": "Beim Verschieben von abgegebene Aufgaben wird die Information zum Zurückgeben gelöscht.",
     "no-units": "Dieser Arbeitsbereich enthält keine Aufgaben!",
+    "no-unit-open": "Keine Aufgabe geöffnet",
     "user-list": "Liste der Nutzer:innen",
     "unit-saved": "Änderungen an Aufgabedaten gespeichert",
     "unit-not-saved": "Konnte Aufgabendaten nicht speichern",

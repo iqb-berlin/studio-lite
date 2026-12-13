@@ -1094,6 +1094,7 @@
     "no-dropbox-defined": "No drop box defined",
     "unit-dropbox-history-deleted": "When submitted units are moved, the information for returning them is deleted.",
     "no-units": "This workspace contains no units.",
+    "no-unit-open": "No unit open",
     "user-list": "List of users",
     "unit-saved": "Changes to the unit data saved",
     "unit-not-saved": "Could not save the unit data",

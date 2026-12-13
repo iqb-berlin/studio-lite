@@ -19,12 +19,17 @@
   z-index: 4;
 }
 
-.no-access-level-hint {
+.bar-hint {
   color: #333;
   min-height: 36px;
   box-sizing: border-box;
   padding-left: 11px;
   padding-right: 10px;
+}
+
+// says only why nothing else stands in the bar, quieter than what the user may or may not do
+.no-unit-hint {
+  color: #666;
 }
 
 // The tab bar of the unit data area beside the list is 48 pixels high, "Übersicht" and the button beside it,
@@ -38,9 +43,15 @@
   }
 }
 
+// hidden from sight only: a screen reader still says what the icon stands for
 @container units-area (width < 208px) {
-  .no-access-level-text {
-    display: none;
+  .bar-hint-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

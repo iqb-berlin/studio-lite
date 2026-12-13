@@ -257,6 +257,7 @@ describe('UnitsAreaComponent', () => {
       const element: HTMLElement = fixture.nativeElement;
       return {
         hint: element.querySelector('[data-cy="units-area-no-access-level"]')?.textContent?.trim(),
+        noUnit: !!element.querySelector('[data-cy="units-area-no-unit"]'),
         save: !!element.querySelector('studio-lite-unit-save-button'),
         editMode: !!element.querySelector('studio-lite-unit-edit-mode')
       };
@@ -269,9 +270,17 @@ describe('UnitsAreaComponent', () => {
 
     it.each([
       [AccessLevel.Commenter, false, 'no-access-level',
-        { hint: 'access-rights.no-access-level', save: false, editMode: false }],
-      [AccessLevel.Developer, false, 'read-only', { hint: 'unit-lock.read-only', save: false, editMode: true }],
-      [AccessLevel.Developer, true, 'read-only', { hint: undefined, save: true, editMode: true }]
+        {
+          hint: 'access-rights.no-access-level', noUnit: false, save: false, editMode: false
+        }],
+      [AccessLevel.Developer, false, 'read-only',
+        {
+          hint: 'unit-lock.read-only', noUnit: false, save: false, editMode: true
+        }],
+      [AccessLevel.Developer, true, 'read-only',
+        {
+          hint: undefined, noUnit: false, save: true, editMode: true
+        }]
     ] as const)('should show a user of access level %s, editing %s, %s: %j', (level, editing, reason, expected) => {
       userAccessLevel.set(level);
       unitLockMock.editing.set(editing);
@@ -285,17 +294,22 @@ describe('UnitsAreaComponent', () => {
       userAccessLevel.set(AccessLevel.Developer);
       unitLockMock.readOnlyReason.set('other-tab');
 
-      expect(bar()).toEqual({ hint: 'unit-lock.other-tab', save: false, editMode: true });
+      expect(bar()).toEqual({
+        hint: 'unit-lock.other-tab', noUnit: false, save: false, editMode: true
+      });
       expect(fixture.componentInstance.readOnlyHint().tooltip).toBe('unit-lock.other-tab-hint');
     });
 
-    // beside the overview, "Nur lesen" named a unit that is not open
-    it('should offer no editing and say nothing of reading while no unit is open', () => {
+    // beside the overview, "Nur lesen" named a unit that is not open; the bar says that none is, and so keeps
+    // its height
+    it('should offer no editing, say nothing of reading and say that no unit is open', () => {
       userAccessLevel.set(AccessLevel.Developer);
       workspaceServiceMock.selectedUnit$.next(0);
       fixture.componentInstance.unitOpen = false;
 
-      expect(bar()).toEqual({ hint: undefined, save: false, editMode: false });
+      expect(bar()).toEqual({
+        hint: undefined, noUnit: true, save: false, editMode: false
+      });
     });
 
     it('should say that the user may not write while no unit is open', () => {
@@ -304,7 +318,9 @@ describe('UnitsAreaComponent', () => {
       workspaceServiceMock.selectedUnit$.next(0);
       fixture.componentInstance.unitOpen = false;
 
-      expect(bar().hint).toBe('access-rights.no-access-level');
+      expect(bar()).toEqual({
+        hint: 'access-rights.no-access-level', noUnit: false, save: false, editMode: false
+      });
     });
 
     it('should offer editing only once the locks of the unit are known', () => {
