@@ -176,7 +176,9 @@ export class UnitDefinitionService {
       unitDefinitionToUpdate.data = unitDefinitionDto.definition;
       Object.assign(unitDefinitionToUpdate, columns);
       await this.unitDefinitionsRepository.save(unitDefinitionToUpdate);
-    } else {
+    } else if (unitDefinitionDto.definition !== undefined && unitDefinitionDto.definition !== null) {
+      // A unit without one gets a row only with a definition: its data cannot be empty. Variables sent alone are
+      // stored on the unit below, as they are for a unit that has a definition (#2479).
       const newUnitDefinition = this.unitDefinitionsRepository
         .create({
           data: unitDefinitionDto.definition, unitId, ...columns

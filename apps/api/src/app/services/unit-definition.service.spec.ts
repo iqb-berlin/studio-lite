@@ -194,6 +194,18 @@ describe('UnitDefinitionService', () => {
       expect(stored.metadata).toEqual(metadata);
     });
 
+    // Without a definition stored or sent, a row with empty data failed with 500 and the variables were lost (#2479).
+    it.each([undefined, null])('should store the variables of a unit without a definition, sent as %p, create none',
+      async definition => {
+        unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
+        unitDefinitionsRepository.findOne.mockResolvedValue(null);
+
+        await service.patchDefinition(1, { definition, variables: [{ id: 'v1' } as VariableInfo] }, 'user', null);
+
+        expect(unitDefinitionsRepository.save).not.toHaveBeenCalled();
+        expect((unitsRepository.save.mock.calls[0][0] as Unit).variables).toEqual([{ id: 'v1' }]);
+      });
+
     // The coding scheme follows the variables a saved definition brings along.
     describe('with a coding scheme', () => {
       const patchVariables = async (scheme: string | undefined, variables: Partial<VariableInfo>[]) => {
