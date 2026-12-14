@@ -1062,7 +1062,7 @@ describe('WorkspaceImportService', () => {
           entries: [{
             id: 'a1',
             label: [{ lang: 'de', value: 'Für SPF geeignet' }],
-            value: { raw: 'false', asText: [{ lang: 'de', value: 'nein' }] }
+            value: { raw: 'true', asText: [{ lang: 'de', value: 'ja' }] }
           }]
         }]
       });
@@ -1091,8 +1091,8 @@ describe('WorkspaceImportService', () => {
           entries: [{
             id: 'a1',
             label: [{ lang: 'de', value: 'Für SPF geeignet' }],
-            value: 'false',
-            valueAsText: [{ lang: 'de', value: 'nein' }]
+            value: 'true',
+            valueAsText: [{ lang: 'de', value: 'ja' }]
           }]
         }],
         items: [{

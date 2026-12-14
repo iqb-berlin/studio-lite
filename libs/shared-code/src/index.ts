@@ -19,7 +19,7 @@ export {
   ReconcilableProfile, ProfileReconcileOps, mergeProfile, reconcileProfilesByProfileId
 } from './lib/metadata-reconcile';
 export {
-  ProfileWithEntries, MetadataWithProfiles, withoutUnchosenVocabularies
+  EntryWithValue, ProfileWithEntries, MetadataWithProfiles, withoutEmptyEntries
 } from './lib/metadata-entries';
 export {
   ACTIVE_THRESHOLD_MS,

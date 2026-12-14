@@ -6,14 +6,17 @@ import {
 } from '../../../support/helpers';
 import { createTestBaseAPI } from '../../../support/helpers/test-base';
 
-// A vocabulary field nothing was chosen in is not stored: it starts as an empty list and was saved as an
-// entry with the value [] (#2483). A switch left at "no" is an answer and stays.
-describe('Metadata vocabulary fields left empty', () => {
+// A field that holds nothing is not stored: a vocabulary field starts as an empty list and was saved as an entry
+// with the value [] (#2483), a text emptied again as an empty text (#2495), a time set back to 0:00 as 0 (#2496).
+// Every switch starts at "no": once a field of the profile holds a value they are stored, until then not.
+describe('Metadata fields left empty', () => {
   const unit: UnitData = { shortname: 'LEER1', name: 'Leere Felder', group: '' };
+  const emptiedUnit: UnitData = { shortname: 'LEER2', name: 'Geleerte Felder', group: '' };
   const developer = 'Ana';
   let token = '';
   let wsId = '';
   let unitId = '';
+  let emptiedUnitId = '';
 
   const openMetadata = (shortname: string): void => {
     cy.intercept({ method: 'GET', pathname: '/api/metadata/vocabularies' }).as('vocabs');
@@ -40,9 +43,9 @@ describe('Metadata vocabulary fields left empty', () => {
     });
 
   before(() => {
-    createTestBaseAPI({ units: [unit] }).then(base => {
+    createTestBaseAPI({ units: [unit, emptiedUnit] }).then(base => {
       ({ token, wsId } = base);
-      [unitId] = base.unitIds;
+      [unitId, emptiedUnitId] = base.unitIds;
     });
     cy.then(() => {
       cy.updateWsSettingsAPI(wsId, {
@@ -74,5 +77,27 @@ describe('Metadata vocabulary fields left empty', () => {
         .filter(entry => (entry.value as unknown as { raw?: string })?.raw === 'false');
       expect(answeredNo, 'switches left at "no"').to.not.have.length(0);
     });
+  });
+
+  it('stores no text emptied again, no time set back to 0:00, and then no switch at "no"', () => {
+    const named = ['Entwickler:in', 'Aufgabenzeit'];
+    // the fields of the two named, by the name the entry is stored with
+    const storedNames = () => storedEntries(emptiedUnitId).then(entries => entries
+      .flatMap(entry => entry.label.map(label => label.value))
+      .filter(name => named.includes(name)));
+    const seconds = () => cy.get('mat-form-field:contains("Aufgabenzeit")').last().find('input').eq(1);
+
+    openMetadata(emptiedUnit.shortname);
+    cy.get('mat-label:contains("Entwickler:in")').type(developer);
+    seconds().type('30');
+    save();
+    storedNames().should('have.members', named);
+
+    cy.get('mat-label:contains("Entwickler:in")').closest('mat-form-field').find('input')
+      .clear();
+    seconds().clear().type('0');
+    save();
+    // nothing else holds a value: the switches, at "no" as they started, go too
+    storedEntries(emptiedUnitId).should('deep.equal', []);
   });
 });
