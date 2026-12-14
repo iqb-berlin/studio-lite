@@ -19,6 +19,9 @@ export {
   ReconcilableProfile, ProfileReconcileOps, mergeProfile, reconcileProfilesByProfileId
 } from './lib/metadata-reconcile';
 export {
+  ProfileWithEntries, MetadataWithProfiles, withoutUnchosenVocabularies
+} from './lib/metadata-entries';
+export {
   ACTIVE_THRESHOLD_MS,
   PASSIVE_THRESHOLD_MS,
   REFRESH_TOKEN_REUSE_GRACE_MS,

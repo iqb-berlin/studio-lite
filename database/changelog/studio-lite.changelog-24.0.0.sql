@@ -73,3 +73,66 @@ CREATE TABLE "public"."unit_lock"
 -- Without it, every deleted session would read the whole table to find its rows.
 CREATE INDEX "idx_unit_lock_user_session" ON "public"."unit_lock" ("user_id", "session_id");
 -- rollback DROP TABLE "public"."unit_lock";
+
+-- changeset nanoyan:1
+-- A vocabulary field nobody chose anything in was stored as an entry with the value [] (#2483): the form
+-- gives the field an empty list to start with and reported every field that was not null. The form and
+-- the import of units leave such fields out now; this takes out those stored before, from the profiles
+-- of units and items and from the older JSON on the unit. An entry goes only when its own value is
+-- exactly []: a concept with an empty annotation is a choice. The order of the other entries stays, and
+-- so do the times of the last change: nobody changed what the metadata say. JSON of another shape stays
+-- as it is.
+-- The rollback leaves the metadata as they are: the entries taken out held nothing.
+UPDATE "public"."unit_metadata"
+  SET "entries" = (
+    SELECT COALESCE(jsonb_agg("entry" ORDER BY "position"), '[]'::jsonb)
+    FROM jsonb_array_elements("entries") WITH ORDINALITY AS "list"("entry", "position")
+    WHERE "entry"->'value' IS DISTINCT FROM '[]'::jsonb)
+  WHERE jsonb_typeof("entries") = 'array'
+    AND jsonb_path_exists("entries", '$[*] ? (@.value.type() == "array" && @.value.size() == 0)');
+UPDATE "public"."unit_item_metadata"
+  SET "entries" = (
+    SELECT COALESCE(jsonb_agg("entry" ORDER BY "position"), '[]'::jsonb)
+    FROM jsonb_array_elements("entries") WITH ORDINALITY AS "list"("entry", "position")
+    WHERE "entry"->'value' IS DISTINCT FROM '[]'::jsonb)
+  WHERE jsonb_typeof("entries") = 'array'
+    AND jsonb_path_exists("entries", '$[*] ? (@.value.type() == "array" && @.value.size() == 0)');
+-- The older JSON: { profiles: [{ entries }], items: [{ profiles: [{ entries }] }] }. jsonb_path_exists
+-- runs in lax mode and passes over what is not a list or an object, so only objects that hold such an
+-- entry are rebuilt, and in them only lists of objects.
+UPDATE "public"."unit" AS "u"
+  SET "metadata" = "u"."metadata"
+    || CASE WHEN jsonb_typeof("u"."metadata"->'profiles') = 'array' THEN jsonb_build_object('profiles', (
+      SELECT COALESCE(jsonb_agg(
+        CASE WHEN jsonb_typeof("profile") = 'object' AND jsonb_typeof("profile"->'entries') = 'array'
+          THEN "profile" || jsonb_build_object('entries', (
+            SELECT COALESCE(jsonb_agg("entry" ORDER BY "position"), '[]'::jsonb)
+            FROM jsonb_array_elements("profile"->'entries') WITH ORDINALITY AS "list"("entry", "position")
+            WHERE "entry"->'value' IS DISTINCT FROM '[]'::jsonb))
+          ELSE "profile" END
+        ORDER BY "profile_position"), '[]'::jsonb)
+      FROM jsonb_array_elements("u"."metadata"->'profiles')
+        WITH ORDINALITY AS "profiles"("profile", "profile_position")))
+      ELSE '{}'::jsonb END
+    || CASE WHEN jsonb_typeof("u"."metadata"->'items') = 'array' THEN jsonb_build_object('items', (
+      SELECT COALESCE(jsonb_agg(
+        CASE WHEN jsonb_typeof("item") = 'object' AND jsonb_typeof("item"->'profiles') = 'array'
+          THEN "item" || jsonb_build_object('profiles', (
+            SELECT COALESCE(jsonb_agg(
+              CASE WHEN jsonb_typeof("profile") = 'object' AND jsonb_typeof("profile"->'entries') = 'array'
+                THEN "profile" || jsonb_build_object('entries', (
+                  SELECT COALESCE(jsonb_agg("entry" ORDER BY "position"), '[]'::jsonb)
+                  FROM jsonb_array_elements("profile"->'entries') WITH ORDINALITY AS "list"("entry", "position")
+                  WHERE "entry"->'value' IS DISTINCT FROM '[]'::jsonb))
+                ELSE "profile" END
+              ORDER BY "profile_position"), '[]'::jsonb)
+            FROM jsonb_array_elements("item"->'profiles') WITH ORDINALITY AS "profiles"("profile", "profile_position")))
+          ELSE "item" END
+        ORDER BY "item_position"), '[]'::jsonb)
+      FROM jsonb_array_elements("u"."metadata"->'items') WITH ORDINALITY AS "items"("item", "item_position")))
+      ELSE '{}'::jsonb END
+  WHERE jsonb_typeof("u"."metadata") = 'object' AND (
+    jsonb_path_exists("u"."metadata", '$.profiles[*].entries[*] ? (@.value.type() == "array" && @.value.size() == 0)')
+    OR jsonb_path_exists("u"."metadata",
+      '$.items[*].profiles[*].entries[*] ? (@.value.type() == "array" && @.value.size() == 0)'));
+-- rollback SELECT 1;

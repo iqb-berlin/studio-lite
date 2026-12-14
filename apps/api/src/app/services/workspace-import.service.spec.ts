@@ -1134,6 +1134,35 @@ describe('WorkspaceImportService', () => {
       });
     });
 
+    // #2483: units downloaded before it hold the vocabulary fields nothing was chosen in as entries with []
+    it('should leave out the vocabulary fields nothing was chosen in, of the unit and of its items', async () => {
+      (unitService.createForImport as jest.Mock).mockResolvedValue(10);
+      (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);
+      (unitMetadataService.copyItemsWithMetadata as jest.Mock).mockResolvedValue([]);
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ settings: {} } as Workspace);
+      const phones = {
+        id: 'iqb_phones',
+        value: [{ id: 'https://w3id.org/iqb/v24/kh/b6h', label: [{ lang: 'de', value: 'optional' }], annotation: [] }]
+      };
+      const legacyVomd = JSON.stringify({
+        profiles: [{ profileId: 'p1', isCurrent: true, entries: [{ id: 'iqb_school_type', value: [] }, phones] }],
+        items: [{ id: 'ITEM1', profiles: [{ profileId: 'p2', entries: [{ id: 'topic', value: [] }] }] }]
+      });
+
+      const result = await service.uploadFiles(1, [
+        buildFile('unit01.json', 'application/json', jsonIndex('UNIT01', {
+          metadata: { id: 'unit01.vomd.json', type: 'metadata-values' }
+        })),
+        buildFile('unit01.vomd.json', 'application/json', legacyVomd)
+      ]);
+
+      expect(result.messages).toHaveLength(0);
+      expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(10, {
+        profiles: [{ profileId: 'p1', order: -1, entries: [phones] }],
+        items: [{ id: 'ITEM1', profiles: [{ profileId: 'p2', order: -1, entries: [] }] }]
+      });
+    });
+
     it('should adopt the unit uuid from the index when present', async () => {
       (unitService.createForImport as jest.Mock).mockResolvedValue(10);
       (unitService.storeImportedProperties as jest.Mock).mockResolvedValue([]);

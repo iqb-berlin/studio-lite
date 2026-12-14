@@ -13,6 +13,7 @@ import {
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MDProfile } from '@iqbspecs/metadata-profile';
 import { ProfileFormComponent, UnitMetadataValues as IqbUnitMetadataValues } from '@iqb/metadata-components';
+import { withoutUnchosenVocabularies } from '@studio-lite/shared-code';
 import { ItemsComponent } from '../../../metadata/components/items/items.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitStoresService } from '../../services/unit-stores.service';
@@ -24,7 +25,6 @@ import { LanguageService } from '../../../../services/language.service';
 import { MetadataProfiles, metadataProfiles } from '../../utils/metadata-profiles.utils';
 import { MetadataProfilesComponent } from '../metadata-profiles/metadata-profiles.component';
 import { UnitLockService } from '../../services/unit-lock.service';
-import { withoutUnchosenVocabularies } from '../../../../utils/metadata-entries.utils';
 
 /**
  * The unit's metadata, in a tab of their own beside the properties (#2200): the profile form for the
