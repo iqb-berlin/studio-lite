@@ -9,7 +9,9 @@ describe('definitionColumns', () => {
       { type: 'aspect-unit-definition@4.12.0' }
     ],
     ['an empty type for a definition sent without one', { definition: 'xml' }, { type: null }],
-    ['no type without a definition', { variables: [], definitionType: 'aspect-unit-definition@4.12.0' }, {}]
+    ['no type without a definition', { variables: [], definitionType: 'aspect-unit-definition@4.12.0' }, {}],
+    // null is sent for no definition as well (#2479)
+    ['no type for a definition sent as null', { definition: null, definitionType: 'aspect-unit-definition@4.12.0' }, {}]
   ])('should give %s', (_, unitDefinitionDto, columns) => {
     expect(definitionColumns(unitDefinitionDto)).toStrictEqual(columns);
   });

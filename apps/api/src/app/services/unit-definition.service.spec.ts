@@ -195,16 +195,50 @@ describe('UnitDefinitionService', () => {
     });
 
     // Without a definition stored or sent, a row with empty data failed with 500 and the variables were lost (#2479).
+    // Nor is there a change of a definition to date: changeset jojohoch:5 emptied such dates (#2261).
     it.each([undefined, null])('should store the variables of a unit without a definition, sent as %p, create none',
       async definition => {
         unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
         unitDefinitionsRepository.findOne.mockResolvedValue(null);
 
-        await service.patchDefinition(1, { definition, variables: [{ id: 'v1' } as VariableInfo] }, 'user', null);
+        await service.patchDefinition(1, { definition, variables: [{ id: 'v1' } as VariableInfo] }, 'user', new Date());
 
         expect(unitDefinitionsRepository.save).not.toHaveBeenCalled();
-        expect((unitsRepository.save.mock.calls[0][0] as Unit).variables).toEqual([{ id: 'v1' }]);
+        const stored = unitsRepository.save.mock.calls[0][0] as Unit;
+        expect(stored.variables).toEqual([{ id: 'v1' }]);
+        expect(stored.lastChangedDefinition).toBeNull();
+        expect(stored.lastChangedDefinitionUser).toBeNull();
       });
+
+    // A definition sent as null emptied the stored one and failed with 500 (#2479). Sent as null or left out, the
+    // variables of a unit with a definition change it, as they always did.
+    it.each([undefined, null])('should leave a stored definition alone when it is sent as %p, and date the change',
+      async definition => {
+        const date = new Date();
+        unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
+        unitDefinitionsRepository.findOne.mockResolvedValue({ id: 1, data: 'xml' } as UnitDefinition);
+
+        await service.patchDefinition(1, { definition, variables: [{ id: 'v1' } as VariableInfo] }, 'user', date);
+
+        expect((unitDefinitionsRepository.save.mock.calls[0][0] as UnitDefinition).data).toBe('xml');
+        const stored = unitsRepository.save.mock.calls[0][0] as Unit;
+        expect(stored.lastChangedDefinition).toBe(date);
+        expect(stored.lastChangedDefinitionUser).toBe('user');
+      });
+
+    // An empty definition is none, for its date as for the import (#2261).
+    it('should store an empty definition without a date', async () => {
+      unitsRepository.findOne.mockResolvedValue({ id: 1 } as Unit);
+      unitDefinitionsRepository.findOne.mockResolvedValue(null);
+      unitDefinitionsRepository.create.mockImplementation(entity => entity as UnitDefinition);
+
+      await service.patchDefinition(1, { definition: '' }, 'user', new Date());
+
+      expect((unitDefinitionsRepository.save.mock.calls[0][0] as UnitDefinition).data).toBe('');
+      const stored = unitsRepository.save.mock.calls[0][0] as Unit;
+      expect(stored.lastChangedDefinition).toBeNull();
+      expect(stored.lastChangedDefinitionUser).toBeNull();
+    });
 
     // The coding scheme follows the variables a saved definition brings along.
     describe('with a coding scheme', () => {

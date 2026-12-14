@@ -163,28 +163,28 @@ export class UnitDefinitionService {
     const unitToUpdate = await this.unitsRepository.findOne({
       where: { id: unitId }
     });
-
-    unitToUpdate.lastChangedDefinition = definitionDate;
-    unitToUpdate.lastChangedDefinitionUser = userName;
-
     const unitDefinitionToUpdate = await this.findUnitDefinitionByUnitId(unitId);
-    // Without a definition (only the variables changed) the definition is not touched -- undefined is
-    // skipped on save.
+    // Without a definition, sent as undefined or as null, only the variables changed: the data of the stored
+    // definition is not touched, and a unit without one gets none. Its data cannot be empty (#2479).
+    const definitionSent = unitDefinitionDto.definition !== undefined && unitDefinitionDto.definition !== null;
     const columns = definitionColumns(unitDefinitionDto);
 
     if (unitDefinitionToUpdate) {
-      unitDefinitionToUpdate.data = unitDefinitionDto.definition;
+      if (definitionSent) unitDefinitionToUpdate.data = unitDefinitionDto.definition;
       Object.assign(unitDefinitionToUpdate, columns);
       await this.unitDefinitionsRepository.save(unitDefinitionToUpdate);
-    } else if (unitDefinitionDto.definition !== undefined && unitDefinitionDto.definition !== null) {
-      // A unit without one gets a row only with a definition: its data cannot be empty. Variables sent alone are
-      // stored on the unit below, as they are for a unit that has a definition (#2479).
+    } else if (definitionSent) {
       const newUnitDefinition = this.unitDefinitionsRepository
         .create({
           data: unitDefinitionDto.definition, unitId, ...columns
         });
       await this.unitDefinitionsRepository.save(newUnitDefinition);
     }
+    // When the definition was last changed, and by whom, is kept only for a unit that has one with content, as
+    // the import keeps it and changeset jojohoch:5 left it (#2261). Variables sent alone do not date one (#2479).
+    const hasDefinition = definitionSent ? unitDefinitionDto.definition !== '' : !!unitDefinitionToUpdate?.data;
+    unitToUpdate.lastChangedDefinition = hasDefinition ? definitionDate : null;
+    unitToUpdate.lastChangedDefinitionUser = hasDefinition ? userName : null;
     if (unitDefinitionDto.variables) {
       // Stored in the spelling the editor or the imported file used, VariableInfo 1.x or 2.x (#1708).
       // Readers that still need 1.x get it where the list leaves the studio (findOnesScheme, the
