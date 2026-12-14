@@ -10,9 +10,10 @@ import {
   UnitInListDto,
   UnitMetadataReportDto,
   UnitMetadataValues,
+  UnitOverviewDto,
   UnitPropertiesDto
 } from '@studio-lite-lib/api-dto';
-import { byText } from '@studio-lite/shared-code';
+import { byText, needsCoding } from '@studio-lite/shared-code';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import Workspace from '../entities/workspace.entity';
 import Unit, {
@@ -107,6 +108,16 @@ export interface UnitForCoding {
   scheme: string;
   variables: VariableInfo[];
   items: { id?: string; variableId?: string | null }[];
+}
+
+/** A unit as the overview of its workspace reads it, see `findOverview`. */
+interface OverviewRow {
+  id: number;
+  editor: string | null;
+  player: string | null;
+  schemer: string | null;
+  variables: VariableInfo[] | null;
+  hasScheme: boolean;
 }
 
 /**
@@ -233,6 +244,36 @@ export class UnitService {
       players: players.get(row.workspaceId) ?? {},
       schemers: schemers.get(row.workspaceId) ?? {}
     }]));
+  }
+
+  /**
+   * What the overview of the workspace draws of each unit beside the unit list: the modules it names, '' where it
+   * names none, whether it needs a coding, and the size of its definition, null without one -- read as the lists of
+   * all units read it, without unpacking a definition (#2285) or reading a scheme.
+   */
+  async findOverview(workspaceId: number): Promise<UnitOverviewDto[]> {
+    const units = await this.unitsRepository
+      .createQueryBuilder('unit')
+      .select('unit.id', 'id')
+      .addSelect('unit.editor', 'editor')
+      .addSelect('unit.player', 'player')
+      .addSelect('unit.schemer', 'schemer')
+      .addSelect('unit.variables', 'variables')
+      // whether a scheme is stored, as `hasCodingScheme` asks it of the scheme, which can be large
+      .addSelect("COALESCE(unit.scheme, '') <> ''", 'hasScheme')
+      .where('unit.workspaceId = :workspaceId', { workspaceId })
+      .getRawMany<OverviewRow>();
+    if (units.length === 0) return [];
+    const definitionSizes = await this.unitDefinitionService.findAllDefinitionSizes(units.map(unit => unit.id));
+    return units.map(unit => ({
+      id: unit.id,
+      editor: unit.editor ?? '',
+      player: unit.player ?? '',
+      schemer: unit.schemer ?? '',
+      codingNeeded: needsCoding(unit.hasScheme, unit.variables),
+      // an empty definition is none, as in the lists of all units and of a workspace group (#2285, #2309)
+      definitionSize: definitionSizes.get(unit.id) || null
+    }));
   }
 
   private async countModules(

@@ -44,6 +44,7 @@ import {
   UnitFullMetadataDto,
   UnitInListDto,
   UnitExportContentsDto,
+  UnitOverviewDto,
   UnitMetadataReportDto,
   UnitMetadataValues,
   UnitPropertiesDto,
@@ -331,6 +332,22 @@ export class WorkspaceUnitController {
       this.unitRichNoteService,
       this.unitDefinitionService
     );
+  }
+
+  /**
+   * What the overview of the workspace draws of each unit: the editor, player and schemer it names and the size of
+   * its definition. The list of units leaves them out, `properties` carries the metadata as well, and the definition
+   * itself embeds the unit's media.
+   */
+  @Get('overview')
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, WorkspaceAccessGuard)
+  @ApiBearerAuth()
+  @ApiParam({ name: 'workspace_id', type: Number })
+  @ApiOkResponse({ type: [UnitOverviewDto] })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
+  @ApiTags('workspace unit')
+  async findOverview(@WorkspaceId() workspaceId: number): Promise<UnitOverviewDto[]> {
+    return this.unitService.findOverview(workspaceId);
   }
 
   @Get(':unit_id/properties')

@@ -195,8 +195,8 @@ export class UnitPropertiesComponent implements OnDestroy {
 
       this.selectedStateColor = unitProperties.state || '';
       this.unitFormDataChangedSubscription = this.unitForm.valueChanges.subscribe(() => {
-        const filteredState = this.workspaceService.states
-          ?.filter((state:State) => state.id.toString() === this.unitForm.get('state')?.value) || 0;
+        const filteredState = this.workspaceService.states()
+          .filter((state:State) => state.id.toString() === this.unitForm.get('state')?.value);
         filteredState.length ? this.selectedStateColor = filteredState[0].color : this.selectedStateColor = '';
         const isValidFormKey = this.unitForm.get('key')?.status === 'VALID';
         this.workspaceService.isValidFormKey.next(isValidFormKey);
@@ -222,7 +222,7 @@ export class UnitPropertiesComponent implements OnDestroy {
       // timeout because we access ViewChildren
       setTimeout(() => this.initVeronaModules(unitProperties));
       setTimeout(() => {
-        const filteredStates = this.workspaceService.states?.filter(
+        const filteredStates = this.workspaceService.states().filter(
           (state: State) => state.id.toString() === unitProperties.state
         );
         filteredStates?.length ?

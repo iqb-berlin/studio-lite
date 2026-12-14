@@ -12,7 +12,7 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { BehaviorSubject, of } from 'rxjs';
 import { createMock } from '@golevelup/ts-jest';
-import { UnitPropertiesDto, WorkspaceSettingsDto } from '@studio-lite-lib/api-dto';
+import { State, UnitPropertiesDto, WorkspaceSettingsDto } from '@studio-lite-lib/api-dto';
 import { UnitPropertiesStore } from '../../classes/unit-properties-store';
 import { ModuleService } from '../../../../services/module.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
@@ -54,10 +54,13 @@ describe('UnitPropertiesComponent', () => {
   class MockUnitActionsComponent {}
 
   const unitLock = { editing: signal(true) };
+  const states = signal<State[]>([]);
 
   beforeEach(async () => {
     unitLock.editing.set(true);
+    states.set([]);
     const workspaceServiceStub = {
+      states,
       // what the template compares the user's level against: none of these specs is about a level (#2379)
       userAccessLevel: signal(AccessLevel.Guest),
       selectedUnit$: new BehaviorSubject<number>(0),
@@ -194,7 +197,7 @@ describe('UnitPropertiesComponent', () => {
       // with the module list there, the properties are read without waiting for it
       component.moduleService.editors = { 'editor@1.0': createMock<VeronaModuleClass>() };
       component.workspaceService.unitList = {};
-      component.workspaceService.states = [{ id: 2, label: 'Done', color: 'red' }];
+      states.set([{ id: 2, label: 'Done', color: 'red' }]);
     });
 
     it('lets the properties be edited and hands each changed field to the unit\'s store', fakeAsync(() => {

@@ -1,5 +1,5 @@
 <div class="workspace-page overview-container">
-  <!-- the facts are no graphic: a line at the top of the overview, there whatever the width -->
+  <!-- the facts are no graphic: a line above the graphics, there whatever the width -->
   <section class="overview-info"
            data-cy="workspace-overview-card"
            [attr.aria-label]="'workspace-overview.title' | translate">
@@ -58,4 +58,13 @@
       </div>
     </dl>
   </section>
+  <div class="overview-graphics">
+    <studio-lite-workspace-state-distribution class="overview-graphic"></studio-lite-workspace-state-distribution>
+    <studio-lite-workspace-module-versions class="overview-graphic"
+                                           [overview]="unitOverview()">
+    </studio-lite-workspace-module-versions>
+    <studio-lite-workspace-unit-sizes class="overview-graphic overview-graphic-wide"
+                                      [overview]="unitOverview()">
+    </studio-lite-workspace-unit-sizes>
+  </div>
 </div>
