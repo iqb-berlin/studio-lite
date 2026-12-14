@@ -202,6 +202,36 @@ describe('CodingReportClass', () => {
       });
     });
 
+    // An information unit has nothing to code, and the unit check asks it for no schemer (#2486).
+    describe('with a unit without a scheme', () => {
+      const unitWithVariables = (key: string, variables: unknown) => ({
+        id: 12, key, name: '', schemer: '', scheme: undefined, variables
+      }) as unknown as UnitForCoding;
+
+      it('gives no row to one whose elements all have no value, in either spelling', () => {
+        const rows = CodingReportClass.build(3, [
+          unitWithVariables('INFO1', [{ id: 'text_1', type: 'no-value' }]),
+          unitWithVariables('INFO2', [{ id: 'text_1', type: 'NO_VALUE' }, { id: 'image_1', type: 'no-value' }])
+        ]);
+
+        expect(rows).toEqual([]);
+      });
+
+      it('asks for a scheme where something is to code, or not known to be nothing', () => {
+        const rows = CodingReportClass.build(3, [
+          unitWithVariables('MIXED', [{ id: 'text_1', type: 'no-value' }, { id: 'text_2', type: 'string' }]),
+          unitWithVariables('UNKNOWN', undefined),
+          unitWithVariables('NONE', [])
+        ]);
+
+        expect(rows.map(row => [row.unitKey, row.validation])).toEqual([
+          ['MIXED', 'SCHEME_MISSING_OR_TOO_OLD'],
+          ['UNKNOWN', 'SCHEME_MISSING_OR_TOO_OLD'],
+          ['NONE', 'SCHEME_MISSING_OR_TOO_OLD']
+        ]);
+      });
+    });
+
     // The JSON format of the scheme names no schemer.
     it('reads a scheme without a schemer, finding the item of a coding without alias by its id', () => {
       const units = [{
