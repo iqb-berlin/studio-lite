@@ -14,6 +14,7 @@ import {
 } from '@iqbspecs/coding-scheme/coding-scheme.interface';
 import { Logger } from '@nestjs/common';
 import { CodingSchemeFactory, CodingSchemeProblem } from '@iqb/responses';
+import { hasCodingScheme, needsCoding } from '@studio-lite/shared-code';
 import type { UnitForCoding } from '../services/unit.service';
 
 /**
@@ -31,14 +32,18 @@ export class CodingReportClass {
    * still gets a row, so the report shows the gap instead of leaving the unit out. A scheme that
    * codes no variables gives no rows: there is nothing in it to report.
    *
-   * A workspace that hides the coding tab (`schemer` among its `hiddenRoutes`) codes nowhere in the studio: a
-   * unit there without any scheme gets no row, while a scheme that is there and cannot be used is still
-   * reported (#2478).
+   * A unit without any scheme gets no row where nothing asks for one: in a workspace that hides the coding tab
+   * (`schemer` among its `hiddenRoutes`), which codes nowhere in the studio (#2478), and when the unit has
+   * nothing to code, as an information unit, which the unit check asks no schemer for either (#2486). A
+   * scheme that is there and cannot be used is still reported.
    */
   static build(workspaceId: number, units: UnitForCoding[], hiddenRoutes: string[] = []): CodingReportDto[] {
     const codingShown = !hiddenRoutes.includes('schemer');
     return units
-      .filter(unit => codingShown || unit.scheme)
+      .filter(unit => {
+        const hasScheme = hasCodingScheme(unit.scheme);
+        return hasScheme || (codingShown && needsCoding(hasScheme, unit.variables));
+      })
       .flatMap(unit => CodingReportClass.buildUnitRows(workspaceId, unit));
   }
 

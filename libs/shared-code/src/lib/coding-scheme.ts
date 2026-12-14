@@ -2,6 +2,7 @@ import {
   CodingSchemeData,
   VariableCodingData
 } from '@iqbspecs/coding-scheme/coding-scheme.interface';
+import { toVariableInfoV1, VariableInfoInEitherSpelling } from './variable-info-spelling';
 
 /*
  * What both export formats read from a unit's coding scheme, and the unit check with them (#2135).
@@ -10,6 +11,25 @@ import {
 /** Whether the unit has a coding scheme -- what decides whether the export writes one. */
 export function hasCodingScheme(scheme?: string | null): boolean {
   return !!scheme;
+}
+
+/**
+ * Whether the unit reports nothing to code: every element is one without a value, as texts and
+ * images are in an information unit (#2135). Neither not known (undefined) nor no elements at all --
+ * a unit without content, or from an editor that reports none -- is such a unit. Audio and video
+ * report how often they were played, a number, which the check cannot tell from an answer.
+ */
+export function hasNothingToCode(variables: VariableInfoInEitherSpelling[] | null | undefined): boolean {
+  return !!variables?.length && variables.every(variable => toVariableInfoV1(variable).type === 'no-value');
+}
+
+/**
+ * Whether the unit needs a coding, and so its schemer: it has a coding scheme already, or something
+ * to code -- what the unit check asks a schemer and a scheme for, and the overview of the workspace
+ * a schemer (#2135).
+ */
+export function needsCoding(hasScheme: boolean, variables: VariableInfoInEitherSpelling[] | null | undefined): boolean {
+  return hasScheme || !hasNothingToCode(variables);
 }
 
 /**
