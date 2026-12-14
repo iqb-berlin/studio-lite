@@ -105,6 +105,37 @@ describe('Verona Module Management', () => {
     cy.get('mat-row').filter(':contains("Player")').should('have.length.at.least', 3);
   });
 
+  // The info box counts each kind, a single module in the singular, and the switch shows one kind at a
+  // time. What was marked is let go on switching: "delete marked" never takes a module out of sight (#2497)
+  it('counts the modules of each kind and shows one kind at a time', () => {
+    cy.visit('/');
+    cy.findAdminSettings().click();
+    clickIndexTabAdmin('v-modules');
+
+    cy.translate(Cypress.expose('locale')).then(json => {
+      const count = (key: string, n: number): string => json.modules[key].replace('{{count}}', String(n));
+      cy.get('[data-cy="modules-count-info"]').should(
+        'contain.text',
+        json.modules['count-info']
+          .replace('{{players}}', count('count-players', 3))
+          .replace('{{editors}}', count('count-editors', 2))
+          .replace('{{schemers}}', json.modules['count-schemers-one'])
+      );
+    });
+
+    cy.get('mat-row').should('have.length', 6);
+    cy.selectModule('IQB-Schemer');
+    cy.get('[data-cy="delete-modules-button"]').should('be.enabled');
+
+    cy.get('[data-cy="modules-type-SCHEMER"] button').click();
+    cy.get('mat-row').should('have.length', 1).and('contain', 'Schemer');
+    cy.contains('mat-row', 'Schemer').find('mat-checkbox').should('not.have.class', 'mat-mdc-checkbox-checked');
+    cy.get('[data-cy="delete-modules-button"]').should('be.disabled');
+
+    cy.get('[data-cy="modules-type-PLAYER"] button').click();
+    cy.get('mat-row').should('have.length', 3);
+  });
+
   it('deletes modules successfully', () => {
     deleteAllModules();
 
