@@ -148,6 +148,14 @@ describe('UnitSelectionComponent', () => {
     expect(component.groupsInfo).toBe('1 workspace.group | 1 workspace.unit');
   });
 
+  it('should count no units in the plural, beside an empty group and in an empty workspace (#2481)', () => {
+    component.setU = { 'Group 1': [] };
+    expect(component.groupsInfo).toBe('1 workspace.group | 0 workspace.units');
+
+    component.setU = {};
+    expect(component.groupsInfo).toBe('0 workspace.groups | 0 workspace.units');
+  });
+
   it('should update expandedGroups count on change', () => {
     component.expandedGroups = 5;
     component.onExpandedChange(true);
