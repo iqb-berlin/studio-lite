@@ -690,6 +690,43 @@ describe('UnitLockService', () => {
       }));
   });
 
+  // In the workspace without a unit open, the bar above the unit list names the unit whose lock outlived its page
+  // (#2485)
+  describe('the unit the session edits while no unit is open', () => {
+    beforeEach(() => {
+      units.set({ '': [{ id: 7, key: 'M7' }, { id: 8, key: 'M8' }] });
+    });
+
+    it('should name the unit the session holds, by its key', fakeAsync(() => {
+      open(0, [lock(8, false), lock(7, true)]);
+
+      expect(service.heldWhileNoneOpen()).toEqual({ unitId: 7, unitKey: 'M7' });
+    }));
+
+    it('should name no unit another session holds', fakeAsync(() => {
+      open(0, [lock(8, false)]);
+
+      expect(service.heldWhileNoneOpen()).toBeNull();
+    }));
+
+    it('should name no unit while one is open', fakeAsync(() => {
+      open(8, [lock(7, true)]);
+
+      expect(service.heldWhileNoneOpen()).toBeNull();
+    }));
+
+    it('should name no unit while the locks are asked for, which may still name the unit just left', fakeAsync(() => {
+      open(7, [lock(7, true)]);
+      backend.unlockUnit.mockReturnValue(new Subject<boolean>());
+
+      selectedUnit$.next(0);
+      service.openUnit(0).subscribe();
+      flushMicrotasks();
+
+      expect(service.heldWhileNoneOpen()).toBeNull();
+    }));
+  });
+
   // On every page of a unit only read to someone who may edit it, the band below the header says so: the pages the
   // studio builds take no input then, and neither does a module that keeps to its reading mode (#2467)
   describe('what the band says of the unit opened', () => {
