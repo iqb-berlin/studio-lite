@@ -807,7 +807,8 @@ Cypress.Commands.add('getUnitSchemeAPI', (unitId: string, wsId: string, token:st
 // Saves a variable list the way the editor does, with an empty definition beside it
 Cypress.Commands.add(
   'updateUnitVariablesAPI',
-  (unitId: string, wsId: string, variables: Record<string, unknown>[], token: string) => {
+  // withDefinition false sends the variables alone, as a script may (#2479)
+  (unitId: string, wsId: string, variables: Record<string, unknown>[], token: string, withDefinition = true) => {
     const authorization = `bearer ${token}`;
     requestUnderUnitLock({
       method: 'PATCH',
@@ -816,7 +817,7 @@ Cypress.Commands.add(
         'app-version': Cypress.expose('version'),
         authorization
       },
-      body: { definition: '', variables },
+      body: withDefinition ? { definition: '', variables } : { variables },
       failOnStatusCode: false
     });
   }
