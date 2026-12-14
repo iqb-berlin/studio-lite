@@ -140,6 +140,11 @@ export class UnitDefinitionStore {
     this.notifyChange();
   }
 
+  /** Whether the definition saved has content -- not one the editor reported since, which nobody sent yet. */
+  hasSavedDefinition(): boolean {
+    return !!this.originalData.definition;
+  }
+
   restore() {
     this.reported = undefined;
     this.notifyChange();

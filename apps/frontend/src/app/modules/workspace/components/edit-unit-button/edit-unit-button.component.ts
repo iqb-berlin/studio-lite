@@ -1,8 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { AccessLevel } from '@studio-lite/shared-code';
 import { RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
-import { format } from 'date-fns';
-import { saveAs } from 'file-saver-es';
 import { MessageDialogComponent, MessageDialogData, MessageType } from '@studio-lite-lib/iqb-components';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -14,7 +12,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatButton } from '@angular/material/button';
 import {
-  lastValueFrom, map, Subject, takeUntil
+  lastValueFrom, map, Subject
 } from 'rxjs';
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -31,7 +29,7 @@ import {
 } from '../../../../components/edit-workspace-settings/edit-workspace-settings.component';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
-import { AppService } from '../../../../services/app.service';
+import { UnitDownloadService } from '../../services/unit-download.service';
 import { MoveUnitData } from '../../models/move-unit-data.interface';
 import { ShowMetadataComponent } from '../show-metadata/show-metadata.component';
 import { TableViewComponent } from '../../../metadata/components/table-view/table-view.component';
@@ -58,7 +56,7 @@ import { SelectUnitComponent, SelectUnitData } from '../select-unit/select-unit.
   imports: [MatButton, MatMenuTrigger, MatTooltip, WrappedIconComponent, MatMenu, MatMenuItem, MatIcon, MatDivider,
     TranslateModule]
 })
-export class EditUnitButtonComponent extends RequestMessageDirective {
+export class EditUnitButtonComponent extends RequestMessageDirective implements OnDestroy {
   /** The ladder, for the template's thresholds. */
   protected readonly AccessLevel = AccessLevel;
   ngUnsubscribe: Subject<void> = new Subject<void>();
@@ -71,7 +69,6 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     public backendService: WorkspaceBackendService,
     public uploadReportDialog: MatDialog,
     public translateService: TranslateService,
-    private appService: AppService,
     private editSettingsDialog: MatDialog,
     private appBackendService: AppBackendService,
     private messageDialog: MatDialog,
@@ -80,7 +77,8 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
     private reviewsDialog: MatDialog,
     private showMetadataDialog: MatDialog,
     private metadataService: MetadataService,
-    private codingReportDialog: MatDialog
+    private codingReportDialog: MatDialog,
+    private unitDownload: UnitDownloadService
   ) {
     super();
   }
@@ -209,21 +207,8 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
       });
       dialogRef.afterClosed().subscribe((result: UnitDownloadSettingsDto | boolean) => {
         if (result) {
-          this.appService.dataLoading = true;
-          const settings = result as UnitDownloadSettingsDto;
-          const download$ = this.backendService.downloadUnits(this.workspaceService.selectedWorkspaceId, settings);
-          download$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(b => {
-            if (b) {
-              if (typeof b === 'number') {
-                // -1: the download failed, and the spinner turned on for good (#1994)
-                this.appService.dataLoading = b < 0 ? false : b;
-              } else {
-                const thisMoment = format(new Date(), 'yyyy-MM-dd');
-                saveAs(b, `${thisMoment} studio unit download.zip`);
-                this.appService.dataLoading = false;
-              }
-            }
-          });
+          // the download outlasts the menu, which opening a unit from the workspace builds anew (#2480)
+          this.unitDownload.download(this.workspaceService.selectedWorkspaceId, result as UnitDownloadSettingsDto);
         }
       });
     } else {
@@ -429,5 +414,12 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
         this.updateUnitList();
       });
     }
+  }
+
+  // a list asked for after an act is of the workspace left, or of the one built anew around the unit opened:
+  // arriving later, it would show in the workspace left, or lead back into it (#2480)
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
   }
 }

@@ -366,10 +366,15 @@ export class WorkspaceService {
 
   /**
    * One row per coding variable of every unit in the workspace -- see {@link CodingReportClass}
-   * for what the rows say.
+   * for what the rows say. Which tabs the workspace hides decides which missing schemes count (#2478).
    */
   async getCodingReport(id: number): Promise<CodingReportDto[]> {
-    return CodingReportClass.build(id, await this.unitService.findAllForCoding(id));
+    const workspace = await this.workspacesRepository.findOne({ where: { id }, select: { id: true, settings: true } });
+    return CodingReportClass.build(
+      id,
+      await this.unitService.findAllForCoding(id),
+      workspace?.settings?.hiddenRoutes ?? []
+    );
   }
 
   /**

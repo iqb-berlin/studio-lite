@@ -55,4 +55,37 @@ describe('The coding report of units with unusual or broken schemes', () => {
       .should('contain.text', 'Kodierschema kann nicht ausgewertet werden');
     cy.contains('mat-dialog-container tr', 'auto_1').should('exist');
   });
+
+  // An information unit has nothing to code, and the unit check asks it for no schemer; the report asked it
+  // for a scheme all the same (#2486).
+  it('leaves a unit without a scheme out when it has nothing to code, and asks one with an answer for a scheme', () => {
+    const addUnitWithVariable = (shortname: string, type: string) => {
+      cy.createUnitAPI(wsId, { shortname, name: shortname, group: '' }, token).then(created => {
+        expect(created.status).to.equal(201);
+        cy.updateUnitVariablesAPI(String(created.body), wsId, [{
+          id: 'element_1', alias: 'element_1', type, format: '', multiple: false, nullable: false
+        }], token).its('status').should('equal', 200);
+      });
+    };
+    addUnitWithVariable('INFO1', 'no-value');
+    addUnitWithVariable('ANSWER1', 'string');
+
+    openCodingReport();
+
+    cy.contains('mat-dialog-container tr', 'ANSWER1').should('exist');
+    cy.contains('mat-dialog-container tr', 'INFO1').should('not.exist');
+  });
+
+  // A workspace that hides the coding tab codes nowhere in the studio: a unit without a scheme was told to
+  // create one there (#2478).
+  it('leaves a unit without a scheme out where the coding tab is hidden, and still reports a broken scheme', () => {
+    cy.createUnitAPI(wsId, { shortname: 'NOSCHEME1', name: 'Ohne Schema', group: '' }, token)
+      .its('status').should('equal', 201);
+    cy.updateWsSettingsAPI(wsId, { hiddenRoutes: ['schemer'] }, token).its('status').should('equal', 200);
+
+    openCodingReport();
+
+    cy.contains('mat-dialog-container tr', 'BROKEN1').should('exist');
+    cy.contains('mat-dialog-container tr', 'NOSCHEME1').should('not.exist');
+  });
 });

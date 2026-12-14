@@ -57,17 +57,10 @@ export class UnitSelectionComponent extends SelectUnitDirective implements OnIni
     Object.values(unitList).forEach(units => {
       this.numberOfUnits += units.length;
     });
-    this.groupsInfo = '';
-    if (this.numberOfGroups > 1) {
-      this.groupsInfo += `${this.numberOfGroups} ${this.translateService.instant('workspace.groups')} |`;
-    } else {
-      this.groupsInfo += `${this.numberOfGroups} ${this.translateService.instant('workspace.group')} |`;
-    }
-    if (this.numberOfUnits > 1) {
-      this.groupsInfo += ` ${this.numberOfUnits} ${this.translateService.instant('workspace.units')}`;
-    } else {
-      this.groupsInfo += ` ${this.numberOfUnits} ${this.translateService.instant('workspace.unit')}`;
-    }
+    // the singular for exactly one; none takes the plural, as more do (#2481)
+    const groups = this.translateService.instant(this.numberOfGroups === 1 ? 'workspace.group' : 'workspace.groups');
+    const units = this.translateService.instant(this.numberOfUnits === 1 ? 'workspace.unit' : 'workspace.units');
+    this.groupsInfo = `${this.numberOfGroups} ${groups} | ${this.numberOfUnits} ${units}`;
   }
 
   constructor(

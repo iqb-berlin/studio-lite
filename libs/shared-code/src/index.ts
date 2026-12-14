@@ -69,7 +69,7 @@ export {
 export { UiLanguage, UI_LANGUAGES, DEFAULT_UI_LANGUAGE } from './lib/ui-languages';
 export { AccessLevel } from './lib/access-level';
 export {
-  hasCodingScheme, parseDerivedCodings, derivedVariableId, schemeWithVariables
+  hasCodingScheme, hasNothingToCode, needsCoding, parseDerivedCodings, derivedVariableId, schemeWithVariables
 } from './lib/coding-scheme';
 export {
   LocalizedText, LOCALIZED_CONFIG_TEXTS, LOCALIZED_EMAIL_TEMPLATE_TEXTS, toLocalizedText, textIn

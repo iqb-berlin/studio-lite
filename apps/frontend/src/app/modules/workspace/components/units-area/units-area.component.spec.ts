@@ -12,7 +12,9 @@ import {
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
-import { ActivatedRoute, Params, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute, convertToParamMap, Navigation, Params, provideRouter, Router
+} from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { UnitsAreaComponent } from './units-area.component';
@@ -40,6 +42,7 @@ describe('UnitsAreaComponent', () => {
     editing: WritableSignal<boolean>;
     readOnlyReason: WritableSignal<ReadOnlyReason>;
     locksLoaded: WritableSignal<boolean>;
+    heldWhileNoneOpen: WritableSignal<{ unitId: number; unitKey: string } | null>;
   };
   let lockEnds: Subject<void>;
   let lockPolls: Subject<void>;
@@ -59,12 +62,14 @@ describe('UnitsAreaComponent', () => {
   }
   @Component({ selector: 'studio-lite-add-unit-button', template: '', standalone: true })
   class MockAddUnitButtonComponent {
+    @Input() disabled = false;
     @Input() navLinks!: string[];
     @Input() selectedRouterLink!: number;
     @Input() selectedUnitId!: number;
   }
   @Component({ selector: 'studio-lite-delete-unit-button', template: '', standalone: true })
   class MockDeleteUnitButtonComponent {
+    @Input() disabled = false;
     @Input() navLinks!: string[];
     @Input() selectedRouterLink!: number;
     @Input() selectedUnitId!: number;
@@ -86,7 +91,8 @@ describe('UnitsAreaComponent', () => {
       pollLocks: () => lockPolls,
       editing: signal(false),
       readOnlyReason: signal<ReadOnlyReason>('read-only'),
-      locksLoaded: signal(true)
+      locksLoaded: signal(true),
+      heldWhileNoneOpen: signal<{ unitId: number; unitKey: string } | null>(null)
     };
     userAccessLevel = signal(AccessLevel.Guest);
     workspaceServiceMock = {
@@ -116,7 +122,13 @@ describe('UnitsAreaComponent', () => {
         },
         {
           provide: ActivatedRoute,
-          useValue: { params: paramsSubject }
+          // the area of workspace 5, as the route of the workspace without a unit gives it
+          useValue: {
+            params: paramsSubject,
+            snapshot: {
+              pathFromRoot: [{ paramMap: convertToParamMap({}) }, { paramMap: convertToParamMap({ ws: '5' }) }]
+            }
+          }
         },
         {
           provide: UnitLockService,
@@ -197,6 +209,34 @@ describe('UnitsAreaComponent', () => {
     expect(lockPolls.observed).toBe(false);
   });
 
+  // The workspace without a unit and the one with are two routes: the way into a unit builds the area anew, and
+  // giving the locks back on it opened a unit the session still held for reading (#2485)
+  describe('when it goes', () => {
+    const goTowards = (url: string | null) => {
+      const router = TestBed.inject(Router);
+      const navigation = url === null ? null : { finalUrl: router.parseUrl(url) } as Navigation;
+      jest.spyOn(router, 'currentNavigation').mockReturnValue(navigation);
+      fixture.destroy();
+    };
+
+    it('should give back no lock on the way into a unit of this workspace, whose opening gives them back', () => {
+      goTowards('/a/5/12/(properties//secondary:editor)');
+
+      expect(unitLockMock.leaveWorkspace).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the workspace without a unit', '/a/5'],
+      ['a unit of another workspace', '/a/6/12/properties'],
+      ['the start page', '/home'],
+      ['nowhere it is told of', null]
+    ])('should give back the locks of the workspace on the way to %s', (_, url) => {
+      goTowards(url);
+
+      expect(unitLockMock.leaveWorkspace).toHaveBeenCalled();
+    });
+  });
+
   // The band below the header offers "Bearbeiten" while the unit opened is only read (#2467)
   it('should start the editing from the band for as long as the workspace is open', () => {
     const notice = TestBed.inject(UnitLockNoticeService);
@@ -216,6 +256,8 @@ describe('UnitsAreaComponent', () => {
       const element: HTMLElement = fixture.nativeElement;
       return {
         hint: element.querySelector('[data-cy="units-area-no-access-level"]')?.textContent?.trim(),
+        held: element.querySelector('[data-cy="units-area-held-unit"] .bar-hint-text')?.textContent?.trim(),
+        noUnit: !!element.querySelector('[data-cy="units-area-no-unit"]'),
         save: !!element.querySelector('studio-lite-unit-save-button'),
         editMode: !!element.querySelector('studio-lite-unit-edit-mode')
       };
@@ -226,10 +268,15 @@ describe('UnitsAreaComponent', () => {
     });
 
     it.each([
-      [AccessLevel.Commenter, false, 'no-access-level',
-        { hint: 'access-rights.no-access-level', save: false, editMode: false }],
-      [AccessLevel.Developer, false, 'read-only', { hint: 'unit-lock.read-only', save: false, editMode: true }],
-      [AccessLevel.Developer, true, 'read-only', { hint: undefined, save: true, editMode: true }]
+      [AccessLevel.Commenter, false, 'no-access-level', {
+        hint: 'access-rights.no-access-level', noUnit: false, save: false, editMode: false
+      }],
+      [AccessLevel.Developer, false, 'read-only', {
+        hint: 'unit-lock.read-only', noUnit: false, save: false, editMode: true
+      }],
+      [AccessLevel.Developer, true, 'read-only', {
+        hint: undefined, noUnit: false, save: true, editMode: true
+      }]
     ] as const)('should show a user of access level %s, editing %s, %s: %j', (level, editing, reason, expected) => {
       userAccessLevel.set(level);
       unitLockMock.editing.set(editing);
@@ -243,15 +290,42 @@ describe('UnitsAreaComponent', () => {
       userAccessLevel.set(AccessLevel.Developer);
       unitLockMock.readOnlyReason.set('other-tab');
 
-      expect(bar()).toEqual({ hint: 'unit-lock.other-tab', save: false, editMode: true });
+      expect(bar()).toEqual({
+        hint: 'unit-lock.other-tab', noUnit: false, save: false, editMode: true
+      });
       expect(fixture.componentInstance.readOnlyHint().tooltip).toBe('unit-lock.other-tab-hint');
     });
 
-    it('should offer no editing while no unit is open', () => {
+    // without a unit open, "Nur lesen" named a unit that is not open; the bar says that none is, and so keeps its
+    // height (#2485)
+    it('should offer no editing, say nothing of reading and say that no unit is open', () => {
       userAccessLevel.set(AccessLevel.Developer);
       workspaceServiceMock.selectedUnit$.next(0);
 
-      expect(bar().editMode).toBe(false);
+      expect(bar()).toEqual({
+        hint: undefined, noUnit: true, save: false, editMode: false
+      });
+    });
+
+    it('should still say that the user may not write while no unit is open', () => {
+      userAccessLevel.set(AccessLevel.Commenter);
+      unitLockMock.readOnlyReason.set('no-access-level');
+      workspaceServiceMock.selectedUnit$.next(0);
+
+      expect(bar()).toEqual({
+        hint: 'access-rights.no-access-level', noUnit: false, save: false, editMode: false
+      });
+    });
+
+    // the lock outlived the unit's page, and others cannot edit the unit meanwhile (#2485)
+    it('should name the unit the session still edits while no unit is open, rather than that none is', () => {
+      userAccessLevel.set(AccessLevel.Developer);
+      workspaceServiceMock.selectedUnit$.next(0);
+      unitLockMock.heldWhileNoneOpen.set({ unitId: 7, unitKey: 'EDIT1' });
+
+      expect(bar()).toEqual({
+        hint: undefined, held: 'unit-lock.held-here', noUnit: false, save: false, editMode: false
+      });
     });
 
     it('should offer editing only once the locks of the unit are known', () => {

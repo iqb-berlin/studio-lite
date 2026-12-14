@@ -8,12 +8,37 @@
         <studio-lite-unit-edit-mode></studio-lite-unit-edit-mode>
       }
     } @else {
-      <div class="no-access-level-hint fx-row-start-center fx-gap-10"
-           [matTooltip]="readOnlyHint().tooltip | translate">
-        <mat-icon data-cy="units-area-no-access-level-icon">lock</mat-icon>
-        <span class="no-access-level-text"
-              data-cy="units-area-no-access-level">{{ readOnlyHint().label | translate }}</span>
-      </div>
+      <!-- "Nur lesen" and "In anderem Tab" speak of the open unit, which the workspace without a unit does not have;
+           that the user may not write holds for the whole workspace -->
+      @if ((workspaceService.selectedUnit$ | async) || unitLock.readOnlyReason() === 'no-access-level') {
+        <div class="bar-hint fx-row-start-center fx-gap-10"
+             [matTooltip]="readOnlyHint().tooltip | translate">
+          <mat-icon data-cy="units-area-no-access-level-icon">lock</mat-icon>
+          <span class="bar-hint-text"
+                data-cy="units-area-no-access-level">{{ readOnlyHint().label | translate }}</span>
+        </div>
+      } @else if (unitLock.heldWhileNoneOpen(); as held) {
+        <!-- the session still edits a unit, which no one else can edit meanwhile: a click opens it, as from
+             the list -->
+        <button type="button"
+                class="bar-hint held-unit fx-row-start-center fx-gap-10"
+                data-cy="units-area-held-unit"
+                [studioLiteOpenUnit]="held.unitId"
+                [navLinks]="navLinks"
+                [selectedRouterLink]="selectedRouterLink"
+                [matTooltip]="'unit-lock.held-here-tooltip' | translate: held">
+          <mat-icon>lock_open</mat-icon>
+          <span class="bar-hint-text">{{ 'unit-lock.held-here' | translate: held }}</span>
+        </button>
+      } @else {
+        <!-- without a unit open the bar keeps its height, so that the list below does not move with it -->
+        <div class="bar-hint no-unit-hint fx-row-start-center fx-gap-10"
+             [matTooltip]="'workspace.no-unit-open' | translate">
+          <mat-icon>description</mat-icon>
+          <span class="bar-hint-text"
+                data-cy="units-area-no-unit">{{ 'workspace.no-unit-open' | translate }}</span>
+        </div>
+      }
       <!-- offered once the locks of the unit opened are known: until then, the bar is that of the unit left -->
       @if (workspaceService.userAccessLevel() >= AccessLevel.Developer && (workspaceService.selectedUnit$ | async) &&
         unitLock.locksLoaded()) {

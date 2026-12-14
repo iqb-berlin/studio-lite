@@ -175,6 +175,52 @@ describe('CodingReportClass', () => {
       expect(rows.map(row => row.validation)).toEqual(['SCHEME_MISSING_OR_TOO_OLD']);
     });
 
+    // Where the coding tab is hidden, nothing is coded in the studio (#2478).
+    describe('in a workspace that hides the coding tab', () => {
+      const unitWith = (key: string, scheme: string | undefined, schemer = '') => ({
+        id: 12, key, name: '', schemer, scheme
+      }) as UnitForCoding;
+
+      it('gives a unit without a scheme no row, and one with a scheme too old or unreadable its row', () => {
+        const rows = CodingReportClass.build(3, [
+          unitWith('NONE', undefined),
+          unitWith('EMPTY', ''),
+          unitWith('OLD', '{}', 'schemer@1.4.0'),
+          unitWith('NOVERSION', '{}')
+        ], ['schemer']);
+
+        expect(rows.map(row => [row.unitKey, row.validation])).toEqual([
+          ['OLD', 'SCHEME_MISSING_OR_TOO_OLD'],
+          ['NOVERSION', 'SCHEME_UNREADABLE']
+        ]);
+      });
+
+      it('still asks for a scheme where only other tabs are hidden', () => {
+        const rows = CodingReportClass.build(3, [unitWith('NONE', undefined)], ['editor']);
+
+        expect(rows.map(row => row.validation)).toEqual(['SCHEME_MISSING_OR_TOO_OLD']);
+      });
+    });
+
+    // An information unit has nothing to code, and the unit check asks it for no schemer (#2486).
+    describe('with a unit without a scheme', () => {
+      const unitWithVariables = (key: string, variables: unknown) => ({
+        id: 12, key, name: '', schemer: '', scheme: undefined, variables
+      }) as unknown as UnitForCoding;
+
+      // which unit needs a coding, needsCoding in shared-code decides
+      it('gives no row to one with nothing to code, and asks one with something to code for a scheme', () => {
+        const rows = CodingReportClass.build(3, [
+          unitWithVariables('INFO1', [{ id: 'text_1', type: 'no-value' }]),
+          unitWithVariables('ANSWER1', [{ id: 'text_1', type: 'no-value' }, { id: 'text_2', type: 'string' }])
+        ]);
+
+        expect(rows.map(row => [row.unitKey, row.validation])).toEqual([
+          ['ANSWER1', 'SCHEME_MISSING_OR_TOO_OLD']
+        ]);
+      });
+    });
+
     // The JSON format of the scheme names no schemer.
     it('reads a scheme without a schemer, finding the item of a coding without alias by its id', () => {
       const units = [{

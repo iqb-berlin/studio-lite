@@ -1188,6 +1188,35 @@ describe('Unit API tests part II', () => {
     });
   });
 
+  // A unit without a definition answered 500 when its variables came alone, and kept none of them (#2479). Nor do
+  // they date a definition it does not have (#2261).
+  describe('a variable list sent without a definition', () => {
+    it('200 positive test: is stored for a unit that has no definition, which keeps no date of one', () => {
+      const adminToken = Cypress.expose(`token_${Cypress.expose('username')}`);
+      const unit = { shortname: 'VARS_ONLY', name: 'Variables only', group: '' };
+      cy.createUnitAPI(Cypress.expose(ws1.id), unit, adminToken).then(created => {
+        const unitId = String(created.body);
+        const variables = [{
+          id: 'text_1', alias: 'text_1', type: 'no-value', format: '', multiple: false, nullable: false
+        }];
+        cy.updateUnitVariablesAPI(unitId, Cypress.expose(ws1.id), variables, adminToken, false).then(saved => {
+          cy.getUnitSchemeAPI(unitId, Cypress.expose(ws1.id), adminToken).then(read => {
+            cy.getUnitPropertiesAPI(Cypress.expose(ws1.id), unitId, adminToken).then(properties => {
+              // cleaned up before anything else is asserted, so that a failure leaves ws1 as it was
+              cy.deleteUnitsAPI([unitId], Cypress.expose(ws1.id), adminToken);
+              cy.then(() => {
+                expect(saved.status).to.equal(200);
+                expect(read.body.variables.map((v: { id: string }) => v.id)).to.deep.equal(['text_1']);
+                expect(properties.body.lastChangedDefinition).to.equal(null);
+                expect(properties.body.lastChangedDefinitionUser).to.equal(null);
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+
   // A definition written into the unit XML itself, `<Definition>` instead of `<DefinitionRef>`, was
   // dropped on import together with the variables (#1839).
   describe('an inline definition of an XML unit', () => {

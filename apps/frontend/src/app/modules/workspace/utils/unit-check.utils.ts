@@ -1,7 +1,7 @@
 import { UnitDefinitionDto, UnitDefinitionSummaryDto, UnitSchemeDto } from '@studio-lite-lib/api-dto';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import {
-  findVariableIdConflicts, hasCodingScheme, schemeWithVariables, toVariableInfoV1, UnitSizeLevels,
+  findVariableIdConflicts, hasCodingScheme, needsCoding, schemeWithVariables, UnitSizeLevels,
   VariableIdConflict, VeronaModuleFactory
 } from '@studio-lite/shared-code';
 import { BytesPipe } from '@studio-lite-lib/iqb-components';
@@ -138,21 +138,11 @@ export function isTabShown(hiddenRoutes: string[], tab: string): boolean {
 }
 
 /**
- * Whether the unit reports nothing to code: every element is one without a value, as texts and
- * images are in an information unit (#2135). Neither not known (undefined) nor no elements at all --
- * a unit without content, or from an editor that reports none -- is such a unit. Audio and video
- * report how often they were played, a number, which the check cannot tell from an answer.
+ * Whether the unit needs a coding, see `needsCoding`. Without the scheme loaded, whether it has one
+ * is not known, and the coding counts as needed.
  */
-export function hasNothingToCode(variables: VariableInfo[] | undefined): boolean {
-  return !!variables?.length && variables.every(variable => toVariableInfoV1(variable).type === 'no-value');
-}
-
-/**
- * Whether the unit needs a coding: it has a scheme already, or something to code. Without the
- * scheme loaded, whether it has one is not known, and the coding counts as needed.
- */
-function needsCoding(input: UnitCheckInput): boolean {
-  return !input.scheme || hasCodingScheme(input.scheme.scheme) || !hasNothingToCode(input.variables);
+function codingNeeded(input: UnitCheckInput): boolean {
+  return !input.scheme || needsCoding(hasCodingScheme(input.scheme.scheme), input.variables);
 }
 
 /** The key of the installed module a unit's module key opens with: the key itself, or a later minor version. */
@@ -208,13 +198,13 @@ function checkProperties(input: UnitCheckInput): UnitCheckFinding[] {
   const modules = input.modules;
   if (!modules) return [{ key: 'unit-check.not-loaded', level: 'hint' }];
   const installed = input.installed;
-  const codingNeeded = needsCoding(input);
+  const needed = codingNeeded(input);
   const findings = MODULE_TYPES
     // the editor and the schemer are opened in their tabs; one the workspace hides is not needed, and
     // neither is the schemer of a unit with nothing to code. The player stays: the export names it,
     // whether the preview is shown or not.
     .filter(moduleType => moduleType === 'player' ||
-      (isTabShown(input.hiddenRoutes, moduleType) && (moduleType !== 'schemer' || codingNeeded)))
+      (isTabShown(input.hiddenRoutes, moduleType) && (moduleType !== 'schemer' || needed)))
     .flatMap((moduleType): UnitCheckFinding[] => {
       // Without its editor or its schemer the unit or its coding cannot be edited -- a warning (#2265) --, but
       // it is previewed, exported, tested and coded all the same: the coding does without the schemer, and
@@ -309,7 +299,7 @@ function checkScheme(input: UnitCheckInput, editorShown: boolean): CheckedScheme
   if (!hasCodingScheme(input.scheme.scheme)) {
     const variableIdConflicts = idConflicts.variableIdConflicts;
     return {
-      schemer: needsCoding(input) ?
+      schemer: codingNeeded(input) ?
         { findings: [{ key: 'unit-check.no-scheme', level: 'warning' }], variableIdConflicts } :
         { findings: [], variableIdConflicts, info: { key: 'unit-check.nothing-to-code' } },
       editor: []

@@ -2,7 +2,7 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import {
   Component, computed, Input, OnDestroy, OnInit
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, PRIMARY_OUTLET, Router } from '@angular/router';
 import {
   map, Subject, switchMap, takeUntil
 } from 'rxjs';
@@ -21,6 +21,7 @@ import { UnitSaveButtonComponent } from '../unit-save-button/unit-save-button.co
 import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.component';
 import { ReadOnlyReason, UnitLockNoticeService } from '../../../../services/unit-lock-notice.service';
 import { UnitEditStartService } from '../../services/unit-edit-start.service';
+import { OpenUnitDirective } from '../../directives/open-unit.directive';
 
 @Component({
   selector: 'studio-lite-units-area',
@@ -28,7 +29,7 @@ import { UnitEditStartService } from '../../services/unit-edit-start.service';
   styleUrls: ['./units-area.component.scss'],
   imports: [UnitSaveButtonComponent, UnitEditModeComponent, UnitSelectionComponent,
     AddUnitButtonComponent, DeleteUnitButtonComponent, EditUnitButtonComponent, AsyncPipe, TranslateModule, MatIcon,
-    MatTooltip]
+    MatTooltip, OpenUnitDirective]
 })
 export class UnitsAreaComponent implements OnInit, OnDestroy {
   /** The ladder, for the template's thresholds. */
@@ -52,7 +53,8 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
     private unitLockEnd: UnitLockEndService,
     private unitLockNotice: UnitLockNoticeService,
     private unitEditStart: UnitEditStartService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
@@ -89,8 +91,23 @@ export class UnitsAreaComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.unitLock.leaveWorkspace();
+    if (!this.opensUnitOfThisWorkspace()) this.unitLock.leaveWorkspace();
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
+  }
+
+  /**
+   * Whether the area goes because a unit of this workspace opens: the workspace without a unit and the one with
+   * are two routes, and the way from one to the other builds the workspace anew. Opening the unit gives back the
+   * locks of the others and keeps its own, which the session may still hold (#2485); given back on the way, the
+   * unit opened for reading. The workspace is the one of the route the area was built for.
+   */
+  private opensUnitOfThisWorkspace(): boolean {
+    const target = this.router.currentNavigation()?.finalUrl?.root.children[PRIMARY_OUTLET]?.segments ?? [];
+    const [area, workspace, unit] = target.map(segment => segment.path);
+    const thisWorkspace = this.route.snapshot.pathFromRoot
+      .map(snapshot => snapshot.paramMap.get('ws'))
+      .find(id => id);
+    return area === 'a' && !!thisWorkspace && workspace === thisWorkspace && Number(unit) > 0;
   }
 }

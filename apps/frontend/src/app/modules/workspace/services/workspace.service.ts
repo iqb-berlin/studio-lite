@@ -324,11 +324,11 @@ export class WorkspaceService {
     });
   }
 
-  /** The part was saved just now, by the user logged in. */
-  private setChangedNow(part: keyof UnitLastChanges): void {
+  /** The part was saved just now, by the user logged in -- or, not `dated`, it keeps no date, as on the server. */
+  private setChangedNow(part: keyof UnitLastChanges, dated = true): void {
     this.lastChangesState.update(changes => ({
       ...changes,
-      [part]: { at: new Date(), user: this.getDisplayUserName() }
+      [part]: dated ? { at: new Date(), user: this.getDisplayUserName() } : undefined
     }));
   }
 
@@ -433,7 +433,8 @@ export class WorkspaceService {
         // and has to get it renamed -- else it reports the old names, and the next save writes them back.
         if (sentDefinition.variables) unitSchemeStore?.applyVariables(sentDefinition.variables);
         unitDefinitionStore.applyChanges(sentDefinition);
-        this.setChangedNow('definition');
+        // the server keeps the date only for a definition with content (#2261), not for variables saved alone (#2479)
+        this.setChangedNow('definition', unitDefinitionStore.hasSavedDefinition());
       }
     }
     if (saveOk && unitSchemeStore && unitSchemeStore.isChanged()) {
