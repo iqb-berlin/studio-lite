@@ -1,3 +1,9 @@
+// On the page the form gets the margin of the other pages; in the dialog the dialog's frame gives it.
+:host(.workspace-page) {
+  display: block;
+  overflow: auto;
+}
+
 mat-select {
   width: 100%;
 }

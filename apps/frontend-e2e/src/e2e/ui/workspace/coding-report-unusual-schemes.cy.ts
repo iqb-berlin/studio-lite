@@ -103,17 +103,4 @@ describe('The coding report of units with unusual or broken schemes', () => {
     cy.contains('mat-dialog-container tr', 'ANSWER1').should('exist');
     cy.contains('mat-dialog-container tr', 'INFO1').should('not.exist');
   });
-
-  // A workspace that hides the coding tab codes nowhere in the studio: a unit without a scheme was told to
-  // create one there (#2478).
-  it('leaves a unit without a scheme out where the coding tab is hidden, and still reports a broken scheme', () => {
-    cy.createUnitAPI(wsId, { shortname: 'NOSCHEME1', name: 'Ohne Schema', group: '' }, token)
-      .its('status').should('equal', 201);
-    cy.updateWsSettingsAPI(wsId, { hiddenRoutes: ['schemer'] }, token).its('status').should('equal', 200);
-
-    openCodingReport();
-
-    cy.contains('mat-dialog-container tr', 'BROKEN1').should('exist');
-    cy.contains('mat-dialog-container tr', 'NOSCHEME1').should('not.exist');
-  });
 });

@@ -1,6 +1,6 @@
 import { Component, OnDestroy } from '@angular/core';
 import { AccessLevel } from '@studio-lite/shared-code';
-import { RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
+import { RequestReportDto, UnitDownloadSettingsDto } from '@studio-lite-lib/api-dto';
 import { MessageDialogComponent, MessageDialogData, MessageType } from '@studio-lite-lib/iqb-components';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -32,8 +32,6 @@ import { WorkspaceBackendService } from '../../services/workspace-backend.servic
 import { UnitDownloadService } from '../../services/unit-download.service';
 import { MoveUnitData } from '../../models/move-unit-data.interface';
 import { ShowMetadataComponent } from '../show-metadata/show-metadata.component';
-import { TableViewComponent } from '../../../metadata/components/table-view/table-view.component';
-import { MetadataService } from '../../../metadata/services/metadata.service';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
 import { CodingReportComponent } from '../coding-report/coding-report.component';
 import { ExportCodingBookComponent } from '../export-coding-book/export-coding-book.component';
@@ -76,8 +74,6 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
     private showUsersDialog: MatDialog,
     private groupDialog: MatDialog,
     private reviewsDialog: MatDialog,
-    private showMetadataDialog: MatDialog,
-    private metadataService: MetadataService,
     private codingReportDialog: MatDialog,
     private unitDownload: UnitDownloadService
   ) {
@@ -334,36 +330,15 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
     });
   }
 
+  // the choice of units and the report on them in one dialog, as on the page of the reports
   showMetadata(): void {
     if (Object.keys(this.workspaceService.unitList).length > 0) {
       this.selectUnitDialog.open(ShowMetadataComponent, {
-        width: '800px'
-      }).afterClosed()
-        .subscribe(res => {
-          if (!res) return;
-          // Load the report column definitions up front, so the report shows metadata
-          // even if no unit metadata tab was opened in this session.
-          const settings = this.workspaceService.workspaceSettings;
-          this.metadataService
-            .loadProfileColumns(settings?.unitMDProfile, settings?.itemMDProfile)
-            .then(failedProfileUrls => this.metadataService.createMetadataReport(res.selectedUnits)
-              .subscribe((units: UnitMetadataReportDto[] | boolean) => {
-                // a failed report is false; the interceptor reports the failure (#1994)
-                if (!Array.isArray(units)) return;
-                this.showMetadataDialog.open(TableViewComponent, {
-                  width: '80%',
-                  height: '80%',
-                  data: {
-                    units,
-                    // the report lacks the columns of these profiles (#2002)
-                    warning: failedProfileUrls
-                      .map(profileUrl => this.translateService.instant('workspace.profile-not-loaded', { profileUrl }))
-                      .join('\n')
-                  },
-                  autoFocus: false
-                });
-              }));
-        });
+        width: '80%',
+        height: '80%',
+        // the search for units, as before the report shared the dialog
+        autoFocus: 'input'
+      });
     }
   }
 

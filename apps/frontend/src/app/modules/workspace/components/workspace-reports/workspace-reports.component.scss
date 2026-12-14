@@ -1,0 +1,21 @@
+// The page fills the tab, and the report under the switch takes what is left: the report decides what scrolls
+// in it, its table rather than the page.
+.reports {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: white;
+}
+
+.report-choice {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin: 12px 16px 0;
+}
+
+// a block, not a flex box: the height a report asks for with 100% is the one of this panel
+.report-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}

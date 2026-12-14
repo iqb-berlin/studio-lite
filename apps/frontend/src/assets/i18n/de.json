@@ -962,7 +962,8 @@
       "comments": "Kommentare",
       "notes": "Begleitmaterial",
       "overview": "Übersicht",
-      "users": "Nutzer:innen"
+      "users": "Nutzer:innen",
+      "reports": "Berichte"
     },
     "title": "Arbeitsbereich",
     "workspace-not-loaded": "Konnte Daten für Arbeitsbereich nicht laden",
@@ -1012,6 +1013,7 @@
     "print-review": "Aufgabenfolge drucken",
     "metadata": "Metadaten",
     "show-metadata": "Metadaten von Aufgaben anzeigen",
+    "choose-units": "Aufgaben auswählen",
     "delete-review": "Aufgabenfolge löschen",
     "add-review": "Aufgabenfolge hinzufügen",
     "start-review": "Aufgabenfolge starten",

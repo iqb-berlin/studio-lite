@@ -124,8 +124,8 @@ describe('Workspace Unit Export & Reports', () => {
       'POST',
       'summaryMetadata');
     cy.get('[data-cy="metadata-table-view-download"]').should('be.visible');
-    cy.get('[data-cy="metadata-table-view-close"]').should('be.visible').click();
-    cy.get('[data-cy="metadata-table-view-close"]').should('not.exist');
+    cy.get('[data-cy="workspace-page-close"]').should('be.visible').click();
+    cy.get('mat-dialog-container').should('not.exist');
   });
 
   it('displays coding report', () => {

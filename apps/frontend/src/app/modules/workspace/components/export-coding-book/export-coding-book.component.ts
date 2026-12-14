@@ -3,6 +3,7 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatDialogRef } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { forkJoin, Subject } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
@@ -17,10 +18,17 @@ import { UnitStoresService } from '../../services/unit-stores.service';
 import { AppService } from '../../../../services/app.service';
 import { I18nService } from '../../../../services/i18n.service';
 
+/**
+ * The codebook: a dialog of the workspace menu, and a page of the workspace's reports. The form is the one of the
+ * coding components, which brings a title and buttons of its own; on the page, its "cancel" leads to the
+ * workspace's overview.
+ */
 @Component({
+  selector: 'studio-lite-export-coding-book',
   templateUrl: './export-coding-book.component.html',
   imports: [CodebookExportComponent, TranslateModule],
-  styleUrls: ['./export-coding-book.component.scss']
+  styleUrls: ['./export-coding-book.component.scss'],
+  host: { '[class.workspace-page]': '!dialogRef', 'data-cy': 'coding-book' }
 })
 export class ExportCodingBookComponent implements OnInit, OnDestroy {
   readonly workspaceChanges = this.unitStores.changed;
@@ -38,7 +46,8 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
               private backendService: WorkspaceBackendService,
               private appService: AppService,
               private i18nService: I18nService,
-              @Optional() private dialogRef: MatDialogRef<ExportCodingBookComponent>) {}
+              private router: Router,
+              @Optional() protected dialogRef: MatDialogRef<ExportCodingBookComponent>) {}
 
   ngOnInit(): void {
     this.loading = true;
@@ -90,7 +99,13 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
       });
   }
 
-  close(): void { this.dialogRef?.close(false); }
+  close(): void {
+    if (this.dialogRef) {
+      this.dialogRef.close(false);
+    } else {
+      this.router.navigate([`/a/${this.workspaceService.selectedWorkspaceId}/overview`]);
+    }
+  }
 
   ngOnDestroy(): void { this.destroyed.next(); this.destroyed.complete(); }
 }

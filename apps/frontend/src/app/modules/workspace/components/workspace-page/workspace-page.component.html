@@ -1,11 +1,13 @@
 <!-- In a dialog the frame takes the three parts of every dialog of the studio: the heading becomes the title, and
      the page's buttons stand beside "Schließen" in the row of buttons at the bottom. -->
 @if (inDialog) {
-  <div class="workspace-page-head">
+  <div class="workspace-page-head workspace-page-dialog-head">
     <h1 mat-dialog-title>{{ heading() }}</h1>
-    <ng-container [ngTemplateOutlet]="title"></ng-container>
+    <div class="workspace-page-title">
+      <ng-container [ngTemplateOutlet]="title"></ng-container>
+    </div>
   </div>
-  <mat-dialog-content>
+  <mat-dialog-content [class.workspace-page-full-height]="fullHeight()">
     <ng-container [ngTemplateOutlet]="content"></ng-container>
   </mat-dialog-content>
   <mat-dialog-actions align="end">
@@ -23,9 +25,11 @@
   <div class="workspace-page workspace-page-frame">
     <div class="workspace-page-head">
       <h2 class="workspace-page-heading">{{ heading() }}</h2>
-      <ng-container [ngTemplateOutlet]="title"></ng-container>
+      <div class="workspace-page-title">
+        <ng-container [ngTemplateOutlet]="title"></ng-container>
+      </div>
     </div>
-    <div class="workspace-page-body">
+    <div class="workspace-page-body" [class.workspace-page-full-height]="fullHeight()">
       <ng-container [ngTemplateOutlet]="content"></ng-container>
     </div>
     <div class="workspace-page-actions">

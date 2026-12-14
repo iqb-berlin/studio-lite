@@ -1,0 +1,17 @@
+<div class="reports">
+  <!-- a switch, not a second tab bar: the metadata report has tabs of its own, and three rows of tabs read as one -->
+  <mat-button-toggle-group class="report-choice"
+                           hideSingleSelectionIndicator
+                           [value]="shownReport()"
+                           (change)="showReport($event.value)"
+                           [attr.aria-label]="'workspace.reports' | translate">
+    @for (report of reports(); track report.path) {
+      <mat-button-toggle [value]="report.path" [attr.data-cy]="'workspace-reports-' + report.path">
+        {{ report.label | translate }}
+      </mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+  <div class="report-panel">
+    <router-outlet></router-outlet>
+  </div>
+</div>

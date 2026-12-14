@@ -30,4 +30,20 @@ describe('Workspace tabs', () => {
       .and('contain.text', standardUser.username);
     cy.get('mat-dialog-container').should('not.exist');
   });
+
+  it('shows the reports as a tab, one under the switch at a time', () => {
+    cy.visitWs(primaryWorkspace);
+
+    cy.get('[data-cy="workspace-routes-reports"]').click();
+
+    cy.url().should('match', new RegExp(`/a/${base.wsId}/reports/metadata$`));
+    cy.get('[data-cy="metadata-report"] [data-cy="workspace-show-metadata-display"]').should('be.visible');
+    cy.get('[data-cy="workspace-reports-coding"]').click();
+    cy.url().should('match', /\/reports\/coding$/);
+    cy.get('[data-cy="coding-report"] [data-cy="coding-report-download"]').should('be.visible');
+    cy.get('[data-cy="metadata-report"]').should('not.exist');
+    cy.get('[data-cy="workspace-reports-codebook"]').click();
+    cy.get('[data-cy="coding-book"] ngx-codebook-export').should('be.visible');
+    cy.get('mat-dialog-container').should('not.exist');
+  });
 });

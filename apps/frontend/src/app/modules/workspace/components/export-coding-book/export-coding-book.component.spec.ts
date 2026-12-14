@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatDialogRef } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   BehaviorSubject, of, Subject, throwError
@@ -122,6 +123,18 @@ describe('Studio shared codebook wrapper', () => {
     backend.getCodingBook.mockReturnValue(of(new Blob(['document'])));
     shared.exportCodingBook();
     expect(backend.getCodingBook).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+  });
+
+  // a page of the reports has no dialog to close
+  it('leads to the overview of the workspace when cancelled on the page', () => {
+    TestBed.overrideProvider(MatDialogRef, { useValue: null });
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(ExportCodingBookComponent); fixture.detectChanges();
+
+    fixture.componentInstance.close();
+
+    expect(navigate).toHaveBeenCalledWith(['/a/1/overview']);
     fixture.destroy();
   });
 });
