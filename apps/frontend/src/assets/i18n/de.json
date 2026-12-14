@@ -948,7 +948,41 @@
     "workspace-group": "Bereichsgruppe",
     "role": "Eigene Rolle",
     "drop-box": "Abgabebereich",
-    "no-default-module": "Keiner festgelegt"
+    "no-default-module": "Keiner festgelegt",
+    "states": "Status",
+    "all-units": "Alle Aufgaben",
+    "no-unit-group": "Ohne Aufgabengruppe",
+    "no-state": "Ohne Status",
+    "share": "{{count}} von {{total}} ({{share}} %)",
+    "modules": "Module",
+    "no-module": "keiner",
+    "module-kind": {
+      "editor": "Editor",
+      "player": "Player",
+      "schemer": "Kodierung"
+    },
+    "module-status": {
+      "current": "neueste",
+      "older": "älter",
+      "missing": "nicht installiert"
+    },
+    "modules-outdated": "{{outdated}} von {{units}} Aufgaben nutzen eine ältere oder nicht installierte Version.",
+    "modules-outdated-one": "{{outdated}} von {{units}} Aufgaben nutzt eine ältere oder nicht installierte Version.",
+    "module-units": "{{kind}}: {{module}} · {{group}} ({{count}})",
+    "sizes": "Größe",
+    "size-level": {
+      "small": "klein",
+      "medium": "mittel",
+      "large": "groß",
+      "very-large": "sehr groß"
+    },
+    "sizes-very-large": "{{veryLarge}} von {{units}} Aufgaben sind sehr groß, ab {{size}}.",
+    "sizes-very-large-one": "{{veryLarge}} von {{units}} Aufgaben ist sehr groß, ab {{size}}.",
+    "size-axis": "Größe der Definition auf logarithmischer Achse, Stufen aus den Einstellungen",
+    "sizes-very-large-title": "Sehr große Aufgaben, ab {{size}} ({{count}})",
+    "show-units": "Anzeigen",
+    "sizes-without-content": "{{count}} Aufgaben ohne Inhalt sind nicht eingezeichnet.",
+    "sizes-without-content-one": "{{count}} Aufgabe ohne Inhalt ist nicht eingezeichnet."
   },
   "workspace": {
     "no-responses": "Es liegen keine Kodierungen vor",

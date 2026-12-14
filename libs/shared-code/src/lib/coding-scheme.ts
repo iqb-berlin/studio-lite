@@ -25,8 +25,8 @@ export function hasNothingToCode(variables: VariableInfoInEitherSpelling[] | nul
 
 /**
  * Whether the unit needs a coding, and so its schemer: it has a coding scheme already, or something
- * to code -- what the unit check asks a schemer and a scheme for (#2135), and whether the coding
- * report lists the unit (#2486).
+ * to code -- what the unit check asks a schemer and a scheme for (#2135), whether the coding report
+ * lists the unit (#2486), and whether the overview of the workspace counts its schemer.
  */
 export function needsCoding(hasScheme: boolean, variables: VariableInfoInEitherSpelling[] | null | undefined): boolean {
   return hasScheme || !hasNothingToCode(variables);

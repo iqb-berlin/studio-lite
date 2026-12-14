@@ -1,5 +1,5 @@
 import type {
-  UnitExportContentsDto, UnitInListDto, UnitMetadataReportDto, UnitPropertiesDto
+  UnitExportContentsDto, UnitInListDto, UnitMetadataReportDto, UnitOverviewDto, UnitPropertiesDto
 } from '@studio-lite-lib/api-dto';
 import { AccessLevel } from '@studio-lite/shared-code';
 import {
@@ -122,6 +122,68 @@ describe('What the reports and the unit list read of the units of a workspace', 
             .to.equal(unitA.player);
         });
       });
+    });
+  });
+
+  // what the overview of the workspace draws of each unit: the modules it names, whether it needs a coding and how
+  // large it is
+  describe('GET /api/workspaces/{workspace_id}/units/overview', () => {
+    const codingNeededOf = (unit: UnitData) => cy
+      .requestWorkspaceAPI('GET', `${ids.wsId}/units/overview`, tokens.developer)
+      .then(resp => (resp.body as UnitOverviewDto[]).find(({ id }) => String(id) === unitIds[unit.shortname])
+        ?.codingNeeded);
+
+    before(() => {
+      cy.updateUnitDefinitionAPI(unitIds[unitB.shortname], ids.wsId, tokens.admin).its('status').should('equal', 200);
+      // unit C an information unit, its variables as the editor reports a text: nothing to code (#2135); its
+      // definition empty, so that it has no size
+      cy.requestWorkspaceAPI('PATCH', `${ids.wsId}/units/${unitIds[unitC.shortname]}/definition`, tokens.admin, {
+        definition: '',
+        variables: [{
+          id: 'text_1',
+          alias: 'text_1',
+          type: 'no-value',
+          format: '',
+          multiple: false,
+          nullable: false,
+          values: [],
+          valuePositionLabels: [],
+          valuesComplete: false,
+          page: ''
+        }]
+      }).its('status').should('equal', 200);
+    });
+
+    it('200 positive test: should name the modules and the size of each unit, empty or null where it has none', () => {
+      cy.getUnitDefinitionSummaryAPI(unitIds[unitB.shortname], ids.wsId, tokens.developer).then(summary => {
+        // the size as the unit check reads it
+        expect(summary.body.size, 'size of the definition').to.be.greaterThan(0);
+        cy.requestWorkspaceAPI('GET', `${ids.wsId}/units/overview`, tokens.developer).then(resp => {
+          expect(resp.status).to.equal(200);
+          const overview = (resp.body as UnitOverviewDto[])
+            .map(unit => ({ ...unit, id: String(unit.id) }))
+            .sort((a, b) => Number(a.id) - Number(b.id));
+          expect(overview).to.deep.equal([unitA, unitB, unitC].map(unit => ({
+            id: unitIds[unit.shortname],
+            editor: '',
+            player: unit.player ?? '',
+            schemer: '',
+            // not known of A without variables; B has something to code, C nothing
+            codingNeeded: unit !== unitC,
+            definitionSize: unit === unitB ? summary.body.size : null
+          })));
+        });
+      });
+    });
+
+    // whether a unit has a scheme, the database answers without sending it
+    it('200 positive test: should say a unit with a scheme needs a coding, though it has nothing to code', () => {
+      cy.updateUnitSchemeAPI(unitIds[unitC.shortname], ids.wsId, tokens.admin).its('status').should('equal', 200);
+      codingNeededOf(unitC).should('equal', true);
+    });
+
+    it('403 negative test: should keep them from a user who is not in the workspace', () => {
+      cy.requestWorkspaceAPI('GET', `${ids.wsId}/units/overview`, tokens.outsider).its('status').should('equal', 403);
     });
   });
 

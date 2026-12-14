@@ -20,6 +20,7 @@ import {
   UnitDownloadSettingsDto,
   UnitExportContentsDto,
   UnitInListDto,
+  UnitOverviewDto,
   UnitMetadataValues,
   UnitPropertiesDto,
   UnitSchemeDto,
@@ -117,6 +118,15 @@ export class WorkspaceBackendService {
   getUnitExportContents(workspaceId: number): Observable<UnitExportContentsDto[] | null> {
     return this.http
       .get<UnitExportContentsDto[]>(`${this.serverUrl}workspaces/${workspaceId}/units/export-contents`)
+      .pipe(
+        catchError(() => of(null))
+      );
+  }
+
+  /** What the overview of the workspace draws of each unit: the modules it names and the size of its definition. */
+  getUnitOverview(workspaceId: number): Observable<UnitOverviewDto[] | null> {
+    return this.http
+      .get<UnitOverviewDto[]>(`${this.serverUrl}workspaces/${workspaceId}/units/overview`)
       .pipe(
         catchError(() => of(null))
       );

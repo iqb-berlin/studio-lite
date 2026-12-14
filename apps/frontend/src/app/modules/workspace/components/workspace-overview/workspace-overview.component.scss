@@ -44,3 +44,26 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+
+// The graphics side by side where two of 520px fit, one below the other where not; a graphic alone in its row takes
+// the whole width, and the cards of a row share its height. The sizes take a row of their own: the cloud spreads its
+// points over the width.
+.overview-graphics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.overview-graphic {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+// a graphic with nothing to show leaves no gap
+.overview-graphic:empty {
+  display: none;
+}
+
+.overview-graphic-wide {
+  flex-basis: 100%;
+}
