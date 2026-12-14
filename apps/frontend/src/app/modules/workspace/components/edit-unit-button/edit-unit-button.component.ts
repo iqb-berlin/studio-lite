@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { AccessLevel } from '@studio-lite/shared-code';
 import { RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import { format } from 'date-fns';
@@ -14,7 +14,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatButton } from '@angular/material/button';
 import {
-  lastValueFrom, map, Subject, takeUntil
+  lastValueFrom, map, Subject
 } from 'rxjs';
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -58,7 +58,7 @@ import { SelectUnitComponent, SelectUnitData } from '../select-unit/select-unit.
   imports: [MatButton, MatMenuTrigger, MatTooltip, WrappedIconComponent, MatMenu, MatMenuItem, MatIcon, MatDivider,
     TranslateModule]
 })
-export class EditUnitButtonComponent extends RequestMessageDirective {
+export class EditUnitButtonComponent extends RequestMessageDirective implements OnDestroy {
   /** The ladder, for the template's thresholds. */
   protected readonly AccessLevel = AccessLevel;
   ngUnsubscribe: Subject<void> = new Subject<void>();
@@ -212,7 +212,9 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
           this.appService.dataLoading = true;
           const settings = result as UnitDownloadSettingsDto;
           const download$ = this.backendService.downloadUnits(this.workspaceService.selectedWorkspaceId, settings);
-          download$.pipe(takeUntil(this.ngUnsubscribe)).subscribe(b => {
+          // Not ended with the menu: the spinner leaves the page usable, and opening a unit from the workspace
+          // builds the menu anew. The download ends by itself, and the file is saved wherever the user is (#2480).
+          download$.subscribe(b => {
             if (b) {
               if (typeof b === 'number') {
                 // -1: the download failed, and the spinner turned on for good (#1994)
@@ -429,5 +431,12 @@ export class EditUnitButtonComponent extends RequestMessageDirective {
         this.updateUnitList();
       });
     }
+  }
+
+  // a list asked for after an act is of the workspace left, or of the one built anew around the unit opened:
+  // arriving later, it would show in the workspace left, or lead back into it (#2480)
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
   }
 }
