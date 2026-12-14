@@ -1,24 +1,23 @@
-<div mat-dialog-title class="fx-column-start-start title">
-  <span>{{ 'workspace.coding-report' | translate }}</span>
-  <mat-form-field class="filter">
-    <mat-label>{{'filter-by' | translate}}</mat-label>
-    <input
-      matInput
-      data-cy="coding-report-filter"
+<studio-lite-workspace-page [heading]="'workspace.coding-report' | translate" data-cy="coding-report">
+  <div pageTitle class="title">
+    <mat-form-field class="filter">
+      <mat-label>{{'filter-by' | translate}}</mat-label>
+      <input
+        matInput
+        data-cy="coding-report-filter"
+        [disabled]="isLoading || loadError"
+        (keyup)="applyFilter($event)"
+        #input>
+    </mat-form-field>
+    <mat-slide-toggle
+      class="toggle"
+      data-cy="coding-report-coded-variables-only"
+      [checked]="codedVariablesOnly"
       [disabled]="isLoading || loadError"
-      (keyup)="applyFilter($event)"
-      #input>
-  </mat-form-field>
-  <mat-slide-toggle
-    class="toggle"
-    data-cy="coding-report-coded-variables-only"
-    [checked]="codedVariablesOnly"
-    [disabled]="isLoading || loadError"
-    (toggleChange)="toggleChange()">
-    {{ 'coding-report.coded-variables-only' | translate }}
-  </mat-slide-toggle>
-</div>
-<mat-dialog-content>
+      (toggleChange)="toggleChange()">
+      {{ 'coding-report.coded-variables-only' | translate }}
+    </mat-slide-toggle>
+  </div>
   @if (isLoading) {
     <mat-spinner></mat-spinner>
   } @else if (loadError) {
@@ -141,9 +140,8 @@
       </tr>
     </table>
   }
-</mat-dialog-content>
-<mat-dialog-actions align="end" >
-  <button mat-raised-button
+  <button pageActions
+          mat-raised-button
           color="primary"
           type="button"
           data-cy="coding-report-download"
@@ -151,10 +149,4 @@
           (click)="downloadCodingReport()">
     {{ 'download' | translate }}
   </button>
-  <button mat-raised-button
-          color="primary"
-          type="submit"
-          [mat-dialog-close]="">
-    {{ 'close' | translate }}
-  </button>
-</mat-dialog-actions>
+</studio-lite-workspace-page>

@@ -105,6 +105,6 @@ describe('Column filters of the metadata report', () => {
     cy.get(`${table} [data-cy="metadata-filters-reset"]`).click();
     cy.get(`${table} [data-cy="metadata-filters-chip"]`).should('not.exist');
     shown('3 von 3', ['MDF1', 'MDF2', 'MDF3']);
-    cy.get('[data-cy="metadata-table-view-close"]').click();
+    cy.get('[data-cy="workspace-page-close"]').click();
   });
 });

@@ -6,5 +6,5 @@ export interface WorkspaceTab {
 
 /** The workspace's own tabs a user has: every user has them all so far, as the menu shows its entries to all. */
 export function workspaceTabsFor(): WorkspaceTab[] {
-  return ['overview', 'users'].map(name => ({ name, duplicable: false }));
+  return ['overview', 'users', 'reports'].map(name => ({ name, duplicable: false }));
 }

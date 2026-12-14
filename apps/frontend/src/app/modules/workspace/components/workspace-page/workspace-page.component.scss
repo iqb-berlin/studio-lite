@@ -16,6 +16,43 @@
   gap: 8px 24px;
 }
 
+.workspace-page-title {
+  flex: 1 1 auto;
+}
+
+.workspace-page-title:empty {
+  display: none;
+}
+
+// In a dialog the heading is the dialog's title, on a line of its own; what the page puts beside it stands
+// below, with the title's margin
+.workspace-page-dialog-head {
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.workspace-page-dialog-head .workspace-page-title {
+  padding: 0 24px;
+}
+
+// Material leaves out the content's top margin right after a title, which the head now stands around
+.workspace-page-dialog-head + .mat-mdc-dialog-content {
+  padding-top: 0;
+}
+
+// The page itself takes the height and decides what scrolls in it; a dialog of fixed height gives it all of its
+// own, without the cap Material puts on a dialog's content
+.workspace-page-full-height {
+  display: flex;
+  flex-direction: column;
+}
+
+.mat-mdc-dialog-content.workspace-page-full-height {
+  max-height: none;
+}
+
 .workspace-page-close {
   margin-left: 8px;
 }

@@ -910,7 +910,8 @@
       "comments": "Comments",
       "notes": "Supplementary material",
       "overview": "Overview",
-      "users": "Users"
+      "users": "Users",
+      "reports": "Reports"
     },
     "title": "Workspace",
     "workspace-not-loaded": "Could not load data for the workspace",
@@ -960,6 +961,7 @@
     "print-review": "Print review",
     "metadata": "Metadata",
     "show-metadata": "Show metadata of units",
+    "choose-units": "Choose units",
     "delete-review": "Delete review",
     "add-review": "Add review",
     "start-review": "Start review",

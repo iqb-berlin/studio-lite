@@ -1,10 +1,8 @@
 import {
   Component,
-  Inject,
   OnInit,
   ViewChild
 } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
@@ -19,6 +17,7 @@ import { CodingReportDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { WorkspacePageComponent } from '../workspace-page/workspace-page.component';
 
 type CodingReportColumn = Exclude<keyof CodingReportDto, 'validationProblems' | 'unitKey'> |
 'validationDetails';
@@ -39,7 +38,8 @@ type CodingReportRow = Omit<CodingReportDto, TranslatedField> & Record<Translate
 /**
  * The coding report over a workspace: one row per coding variable, with what the validation of the
  * scheme against the unit's variables found. The severity is derived here, so a unit whose scheme
- * cannot be read at all is told apart from one with a warning in it.
+ * cannot be read at all is told apart from one with a warning in it. A dialog of the workspace menu, and a page of
+ * the workspace's reports.
  */
 @Component({
   selector: 'studio-lite-coding-report',
@@ -47,7 +47,7 @@ type CodingReportRow = Omit<CodingReportDto, TranslatedField> & Record<Translate
   styleUrls: ['./coding-report.component.scss'],
   imports: [
     TranslateModule,
-    MatDialogModule,
+    WorkspacePageComponent,
     MatButtonModule,
     MatTableModule,
     MatTabsModule,
@@ -101,7 +101,6 @@ export class CodingReportComponent implements OnInit {
   }
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) public data: { units: number[] },
     public workspaceService: WorkspaceService,
     public backendService: WorkspaceBackendService,
     private translateService: TranslateService
