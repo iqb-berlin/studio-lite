@@ -23,6 +23,32 @@
              [iqbFilesUploadInputFor]="fileUploadQueue"
              hidden="hidden"/>
     </div>
+    @if (hasModules()) {
+      <div class="info" data-cy="modules-count-info">
+        {{ 'modules.count-info' | translate : {
+          players: (countTexts().players.key | translate : countTexts().players.params),
+          editors: (countTexts().editors.key | translate : countTexts().editors.params),
+          schemers: (countTexts().schemers.key | translate : countTexts().schemers.params)
+        } }}
+      </div>
+    }
+    <mat-button-toggle-group class="type-switch"
+                             data-cy="modules-type-switch"
+                             hideSingleSelectionIndicator
+                             [attr.aria-label]="'modules.type-switch' | translate"
+                             [value]="shownType()"
+                             (change)="showType($event.value)">
+      <mat-button-toggle value="ALL" data-cy="modules-type-ALL">{{ 'modules.type-all' | translate }}</mat-button-toggle>
+      <mat-button-toggle value="PLAYER" data-cy="modules-type-PLAYER">
+        {{ 'modules.type-player' | translate }}
+      </mat-button-toggle>
+      <mat-button-toggle value="EDITOR" data-cy="modules-type-EDITOR">
+        {{ 'modules.type-editor' | translate }}
+      </mat-button-toggle>
+      <mat-button-toggle value="SCHEMER" data-cy="modules-type-SCHEMER">
+        {{ 'modules.type-schemer' | translate }}
+      </mat-button-toggle>
+    </mat-button-toggle-group>
     <div class="scroll-area">
       <iqb-files-upload-queue #fileUploadQueue
                               [httpUrl]="uploadUrl"
@@ -36,27 +62,33 @@
                               [folder]="'y'"
                               (uploadCompleteEvent)="loadModuleList()">
       </iqb-files-upload-queue>
-      <div class="fx-column-start-stretch">
-        <h2>{{'modules.player-name' | translate}}</h2>
-        <studio-lite-verona-modules-table type="PLAYER"
-                                          [modules]="moduleService.players"
-                                          (selectionChanged)="changeSelectedModules($event)">
-        </studio-lite-verona-modules-table>
-      </div>
-      <div class="fx-column-start-stretch">
-        <h2>{{'modules.editor-name' | translate}}</h2>
-        <studio-lite-verona-modules-table type="EDITOR"
-                                          [modules]="moduleService.editors"
-                                          (selectionChanged)="changeSelectedModules($event)">
-        </studio-lite-verona-modules-table>
-      </div>
-      <div class="fx-column-start-stretch">
-        <h2>{{'modules.schemer-name' | translate}}</h2>
-        <studio-lite-verona-modules-table type="SCHEMER"
-                                          [modules]="moduleService.schemers"
-                                          (selectionChanged)="changeSelectedModules($event)">
-        </studio-lite-verona-modules-table>
-      </div>
+      @if (shownType() === 'ALL' || shownType() === 'PLAYER') {
+        <div class="fx-column-start-stretch">
+          <h2>{{'modules.player-name' | translate}}</h2>
+          <studio-lite-verona-modules-table type="PLAYER"
+                                            [modules]="moduleService.players"
+                                            (selectionChanged)="changeSelectedModules($event)">
+          </studio-lite-verona-modules-table>
+        </div>
+      }
+      @if (shownType() === 'ALL' || shownType() === 'EDITOR') {
+        <div class="fx-column-start-stretch">
+          <h2>{{'modules.editor-name' | translate}}</h2>
+          <studio-lite-verona-modules-table type="EDITOR"
+                                            [modules]="moduleService.editors"
+                                            (selectionChanged)="changeSelectedModules($event)">
+          </studio-lite-verona-modules-table>
+        </div>
+      }
+      @if (shownType() === 'ALL' || shownType() === 'SCHEMER') {
+        <div class="fx-column-start-stretch">
+          <h2>{{'modules.schemer-name' | translate}}</h2>
+          <studio-lite-verona-modules-table type="SCHEMER"
+                                            [modules]="moduleService.schemers"
+                                            (selectionChanged)="changeSelectedModules($event)">
+          </studio-lite-verona-modules-table>
+        </div>
+      }
     </div>
   </div>
 </div>

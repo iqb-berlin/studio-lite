@@ -1,9 +1,25 @@
+// the info box and the type switch stay in place; the upload list and the tables below them scroll
 .scroll-area {
-  height: calc(100% - 35px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
 }
 
 .object-list {
   height: calc(100% - 5px);
   width: 100%;
+}
+
+.info {
+  margin: 20px 0;
+  padding: 20px 15px;
+  border-radius: 5px;
+  color: #006064;
+  background: #00606410;
+}
+
+.type-switch {
+  flex: none;
+  align-self: flex-start;
+  margin-bottom: 10px;
 }
