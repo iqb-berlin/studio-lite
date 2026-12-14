@@ -1,7 +1,8 @@
 import {
   baseGroup,
   primaryWorkspace,
-  secondaryWorkspace
+  secondaryWorkspace,
+  UnitData
 } from '../../../support/testData';
 import {
   selectProfileForAreaFromGroup,
@@ -11,11 +12,15 @@ import { IqbProfile } from '../../../support/metadata/iqbProfile';
 import {
   openWorkspaceSettingsDialog,
   saveWorkspaceSettings,
+  selectUnit,
   setModuleWithoutVerification,
   setRouteVisibility,
   verifyModuleConfiguration
 } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
+
+/** A unit of the primary workspace, whose tabs the settings show or hide. */
+const notesUnit: UnitData = { shortname: 'NOTES1', name: 'Material', group: '' };
 
 describe('Workspace Settings & Verona Modules', () => {
   let base: TestBase;
@@ -23,6 +28,8 @@ describe('Workspace Settings & Verona Modules', () => {
   before(() => {
     createTestBaseAPI().then(created => {
       base = created;
+      // the tabs whose settings are checked are a unit's
+      cy.createUnitAPI(base.wsId, notesUnit, base.token).its('status').should('equal', 201);
     });
   });
 
@@ -128,9 +135,12 @@ describe('Workspace Settings & Verona Modules', () => {
     verifyModuleConfiguration(primaryWorkspace, 'Aspect', 'Aspect', 'Schemer');
   });
 
-  // A new workspace starts with the notes route hidden, so it is shown first and hidden again.
+  // A new workspace starts with the notes route hidden, so it is shown first and hidden again. The tabs are a
+  // unit's: the settings are changed while one is open.
   it('shows a route tab (Begleitmaterial / notes) when checked in settings', () => {
     cy.visitWs(primaryWorkspace);
+    selectUnit(notesUnit.shortname);
+    cy.get('[data-cy="workspace-routes-properties"]').should('exist');
 
     cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
     cy.get('[data-cy="workspace-edit-unit-settings"]').click();
@@ -143,6 +153,8 @@ describe('Workspace Settings & Verona Modules', () => {
 
   it('hides the route tab again when unchecked in settings', () => {
     cy.visitWs(primaryWorkspace);
+    selectUnit(notesUnit.shortname);
+    cy.get('[data-cy="workspace-routes-notes"]').should('be.visible');
 
     cy.get('[data-cy="workspace-edit-unit-menu"]').click({ force: true });
     cy.get('[data-cy="workspace-edit-unit-settings"]').click();

@@ -157,7 +157,7 @@ export class AddUnitButtonComponent extends SelectUnitDirective implements OnDes
       this.workspaceService.workspaceSettings.unitGroups.push(newGroup);
       // the group select lists them as the API sorts them (#1872)
       this.workspaceService.workspaceSettings.unitGroups.sort(compareText);
-      // The new unit is selected meanwhile, and a workspace built for it asks for the settings only once these
+      // The new unit is selected meanwhile, and a workspace entered now asks for the settings only once these
       // are saved (#2243). The group alone, as "Gruppen verwalten" adds one: with all the settings it was for the
       // group admin only (#2566).
       this.workspaceService.beginSettingsSave();

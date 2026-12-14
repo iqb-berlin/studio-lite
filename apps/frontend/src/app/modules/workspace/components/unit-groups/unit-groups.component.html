@@ -1,33 +1,26 @@
-<!-- the list is loaded anew from here, in an empty workspace as well (#2382); the count waits for a group,
-     since the list is also empty while it loads -->
-<div class="fx-row-space-between-center quantity-groups-units" data-cy="unit-groups-info">
-  <div class="number-groups-units">
-    @if (numberOfGroups > 0) {
+@if (numberOfGroups > 0) {
+  <div class="fx-row-space-between-center quantity-groups-units">
+    <div class="number-groups-units">
       {{groupsInfo}}
+    </div>
+    @if (!expandedGroups) {
+      <button
+        mat-icon-button
+        [attr.aria-label]="'accordion.expand-all' | translate"
+        (click)="expandedGroups= numberOfGroups; expandAll.next(true)">
+        <mat-icon>expand_more</mat-icon>
+      </button>
+    }
+    @if (expandedGroups>0) {
+      <button
+        mat-icon-button
+        [attr.aria-label]="'accordion.collapse-all' | translate"
+        (click)="expandedGroups= 0; expandAll.next(false)">
+        <mat-icon>expand_less</mat-icon>
+      </button>
     }
   </div>
-  <div class="fx-row-start-center groups-actions">
-    <studio-lite-update-units-button></studio-lite-update-units-button>
-    @if (numberOfGroups > 0) {
-      @if (!expandedGroups) {
-        <button
-          mat-icon-button
-          [attr.aria-label]="'accordion.expand-all' | translate"
-          (click)="expandedGroups= numberOfGroups; expandAll.next(true)">
-          <mat-icon>expand_more</mat-icon>
-        </button>
-      }
-      @if (expandedGroups>0) {
-        <button
-          mat-icon-button
-          [attr.aria-label]="'accordion.collapse-all' | translate"
-          (click)="expandedGroups= 0; expandAll.next(false)">
-          <mat-icon>expand_less</mat-icon>
-        </button>
-      }
-    }
-  </div>
-</div>
+}
 
 <ng-content></ng-content>
 

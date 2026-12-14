@@ -41,7 +41,8 @@ export abstract class SelectUnitDirective {
         this.workspaceService.hasDroppedUnits = units
           .some(unit => unit.targetWorkspaceId === this.workspaceService.selectedWorkspaceId);
         if (unitToSelect) this.selectUnit(unitToSelect);
-        if (units.length === 0) {
+        // the unit open is gone; a page of the workspace's own, such as the unit groups, has none and stays
+        if (units.length === 0 && this.workspaceService.selectedUnit$.value) {
           this.workspaceService.selectedUnit$.next(0);
           this.router.navigate([`/a/${this.workspaceService.selectedWorkspaceId}`]);
         }
@@ -52,15 +53,20 @@ export abstract class SelectUnitDirective {
     if (unitId) {
       const selectedTab = this.selectedRouterLink;
       const routeSuffix = selectedTab >= 0 ? `/${this.navLinks[selectedTab]}` : '';
+      // from the workspace's own tabs, whose address has no pinned tab, the one pinned last comes back
       const secondaryOutletTab = RoutingHelperService.getSecondaryOutlet(
         this.router.routerState.snapshot.url,
         this.routingOutlet,
         this.secondaryRoutingOutlet
-      );
+      ) ?? this.workspaceService.pinnedTab();
       if (secondaryOutletTab) {
+        // the pinned tab is a child of the unit's route, which the first navigation has just opened
         return this.router.navigate([`${unitId}${routeSuffix}`], { relativeTo: this.route.parent })
-          .then(() => this.router
-            .navigate([{ outlets: { secondary: [secondaryOutletTab] } }], { relativeTo: this.route })
+          .then(opened => (opened ? this.router
+            .navigate(
+              [{ outlets: { secondary: [secondaryOutletTab] } }],
+              { relativeTo: this.route.firstChild ?? this.route }
+            ) : opened)
           );
       }
       return this.router.navigate([`${unitId}${routeSuffix}`], { relativeTo: this.route.parent });

@@ -15,8 +15,8 @@ import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 // Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408), and only one
 // edits at all: a browser edits one unit at a time (#2475). A tab that
 // learns from asking that its unit was taken from it says so in a band below the header (#2417), as does every page
-// of a unit opened only to read by someone who may edit it (#2467). In the workspace without a unit open, the bar
-// above the list names a unit the session still edits, and opens it for editing (#2485).
+// of a unit opened only to read by someone who may edit it (#2467). Beside the workspace's own tabs, the bar above the
+// list names a unit the session still edits, and opens it (#2485).
 // The API itself -- who may take a lock, 423, release -- is checked in e2e/api/api-unit-lock.
 describe('Editing a unit', () => {
   // one unit each for the tests that leave it held by another session, or changed
@@ -127,8 +127,8 @@ describe('Editing a unit', () => {
     cy.get('[data-cy="unit-lock-notice"]').should('not.exist');
   });
 
-  // No one else can edit a unit just created (#2459). Created from an open unit, the workspace is built anew on the
-  // way to the new one, and leaving the one before gives back the locks this tab holds: the lock must outlast that.
+  // No one else can edit a unit just created (#2459). Created from an open unit, the one before is left on the way to
+  // the new one, which gives back the locks this tab holds: the lock must outlast that.
   it('opens a unit just created for editing', () => {
     openUnit();
 
@@ -212,11 +212,11 @@ describe('Editing a unit', () => {
     description().should('be.enabled');
   });
 
-  // Back in the workspace after its tab was closed, the session still edits the unit, which no one else can edit
-  // meanwhile; opening it gave its lock back, and it opened for reading (#2485).
-  it('names the unit the session still edits in the workspace without a unit, and opens it for editing', () => {
+  // A page loaded anew on the workspace's own tabs gives back no lock: without the bar it would hide that the session
+  // still edits a unit, which no one else can edit meanwhile (#2485).
+  it('names the unit the session still edits beside the workspace\'s tabs, and opens it for editing', () => {
     holdUnitLockAPI(wsId, unitId);
-    cy.visit(`/#/a/${wsId}`);
+    cy.visit(`/#/a/${wsId}/overview`);
     cy.get('[data-cy="units-area-held-unit"]', { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT })
       .should('contain.text', 'EDIT1');
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${unitId}/properties`).as('loadProps');

@@ -7,6 +7,9 @@
   // tab (#2417), changed while only read (#2443), opened only to read (#2467) --, so that the band covers nothing
   --st-page-top: 70px;
   --st-unit-lock-notice-height: 32px;
+  // a chosen toggle in the studio's teal, pale, as the info boxes of the admin pages are
+  --mat-button-toggle-selected-state-background-color: #00606415;
+  --mat-button-toggle-selected-state-text-color: #006064;
   min-height: 100%;
 }
 
@@ -376,6 +379,14 @@ iframe.unitHost {
 .fx-flex-fill {
   flex: 1 1 0;
   box-sizing: border-box;
+}
+
+// A page of the workspace, under its tab bar: it fills the tab on a white ground.
+.workspace-page {
+  height: 100%;
+  padding: 10px 20px;
+  box-sizing: border-box;
+  background-color: white;
 }
 
 .fx-flex-row-10 {

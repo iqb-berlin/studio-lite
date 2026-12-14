@@ -313,7 +313,7 @@ describe('UnitLockService', () => {
       flushMicrotasks();
     };
 
-    // Created from an open unit, the workspace is built anew on the way to the new one, and is left in between.
+    // The unit open before is left on the way to the new one; leaving the workspace in between keeps it noted.
     it('should take its lock when it opens, and edit it, though the workspace was left in between', fakeAsync(() => {
       service.editWhenOpened(9);
       service.leaveWorkspace();
@@ -690,8 +690,7 @@ describe('UnitLockService', () => {
       }));
   });
 
-  // In the workspace without a unit open, the bar above the unit list names the unit whose lock outlived its page
-  // (#2485)
+  // Beside the workspace's own tabs, the bar above the unit list names the unit whose lock outlived its page (#2485)
   describe('the unit the session edits while no unit is open', () => {
     beforeEach(() => {
       units.set({ '': [{ id: 7, key: 'M7' }, { id: 8, key: 'M8' }] });

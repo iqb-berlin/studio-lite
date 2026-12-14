@@ -2,7 +2,9 @@ import {
   ActivatedRoute, NavigationEnd, Router
 } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import {
+  Component, computed, OnDestroy, OnInit, signal
+} from '@angular/core';
 import { UserWorkspaceFullDto } from '@studio-lite-lib/api-dto';
 import {
   EMPTY, filter, Observable, Subject, switchMap, take, takeUntil, takeWhile
@@ -18,17 +20,19 @@ import { UnitDataAreaComponent } from '../unit-data-area/unit-data-area.componen
 import { UnitsAreaComponent } from '../units-area/units-area.component';
 import { SplitterPaneComponent } from '../../../splitter/components/splitter-pane/splitter-pane.component';
 import { SplitterComponent } from '../../../splitter/components/splitter/splitter.component';
-import { RoutingHelperService } from '../../services/routing-helper.service';
+import { RoutingHelperService, UNIT_ROUTE_PATH } from '../../services/routing-helper.service';
 import { FilterHiddenTabsPipe } from '../../../../pipes/filter-hidden-tabs.pipe';
+import { workspaceTabsFor } from '../../utils/workspace-tabs.utils';
 
 /**
- * The workspace itself: the unit list on one side and the views of the selected unit on the other,
- * split by a draggable gutter.
+ * The workspace itself: the unit list on one side and, on the other, the views of the selected unit or,
+ * while none is, those of the workspace -- split by a draggable gutter.
  *
- * The views -- properties, editor, preview, schemer, comments, notes -- are tabs over two router
+ * The views of a unit -- properties, editor, preview, schemer, comments, notes -- are tabs over two router
  * outlets: a tab can be pinned beside another, which is what "duplicable" means, so a unit can be
  * edited and previewed at once. Which of them a workspace offers is part of its settings, and the
- * hidden ones are filtered out of the tab bar.
+ * hidden ones are filtered out of the tab bar. The workspace's own views, as its overview, take the
+ * first outlet while no unit is open; which of them a user has follows the rights in the workspace.
  */
 @Component({
   selector: 'studio-lite-workspace',
@@ -48,6 +52,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     { name: 'notes', duplicable: true }
   ];
 
+  /** The workspace's own views the user has, shown while no unit is open. */
+  readonly workspaceTabs = computed(() => workspaceTabsFor());
+
   navLinks = this.navTabs.map(link => link.name);
   selectedRouterLink = -1;
   pinnedNavTab: { name: string; duplicable: boolean }[] = [];
@@ -56,6 +63,12 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   private ngUnsubscribe = new Subject<void>();
   private userId = 0;
   private readonly settingsSaving$: Observable<boolean>;
+  private readonly unitRouteState = signal<ActivatedRoute | null>(null);
+  /** The route of the unit open, whose tabs show; `null` while the workspace's own tabs show. */
+  readonly unitRoute = this.unitRouteState.asReadonly();
+  readonly unitOpen = computed(() => this.unitRoute() !== null);
+  /** The route the tabs lead from: the unit's while one is open, else the workspace's. */
+  readonly tabLinkBase = computed(() => this.unitRoute() ?? this.route);
 
   constructor(
     public appService: AppService,
@@ -88,9 +101,9 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     const held = this.workspaceService.rightsHeldFor();
     if (held.workspaceId !== workspaceId || held.userId !== this.userId) {
       // the rights in the workspace before, or of the user logged out before, stood until this one's had
-      // arrived, and for good if they did not (#2379); the same user entering the same workspace again from
-      // one of its units keeps them meanwhile
-      this.forgetRights();
+      // arrived, and for good if they did not (#2379); the same user entering the same workspace again keeps
+      // them meanwhile
+      this.forgetHeldWorkspace();
     }
     this.workspaceService.selectedWorkspaceId = workspaceId;
     if (this.userId === 0) {
@@ -108,26 +121,31 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     } else {
       this.fetchUserWorkspaceDataForUser();
     }
+    // a tab pinned in another workspace does not come back in this one
+    this.workspaceService.setPinnedTab(null);
     this.router.events
       .pipe(
         takeUntil(this.ngUnsubscribe),
         filter(event => event instanceof NavigationEnd))
       .subscribe(event => {
         const url = (event as NavigationEnd).url;
-        this.openSecondaryOutlet(url);
+        this.followRoute(url);
       });
-    this.openSecondaryOutlet(this.router.routerState.snapshot.url);
+    this.followRoute(this.router.routerState.snapshot.url);
   }
 
-  /** The tab chosen, by its name: its place among all tabs is the one the next unit opens with (#2518). */
+  /**
+   * Takes the unit's tab chosen, by its name: its place among all tabs is the one the next unit opens with (#2518).
+   * The workspace's own tabs do not count.
+   */
   onSelectedTabChange(tab: string): void {
-    this.selectedRouterLink = this.navLinks.indexOf(tab);
+    if (this.unitOpen()) this.selectedRouterLink = this.navLinks.indexOf(tab);
   }
 
   private fetchUserWorkspaceDataForUser(): void {
-    // Saved with another profile, the settings leave the open unit, and the workspace is built anew while
-    // they are being saved. Asked for meanwhile, the server could answer with the ones before (#2243). So the
-    // request waits for a save under way, and a save that begins before the answer drops it and asks again.
+    // A workspace entered while its settings are being saved could be answered with the ones before (#2243).
+    // So the request waits for a save under way, and a save that begins before the answer drops it and asks
+    // again.
     this.settingsSaving$.pipe(
       switchMap(saving => (saving ? EMPTY : this.appBackendService.getUserWorkspaceData(
         this.workspaceService.selectedWorkspaceId,
@@ -142,7 +160,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
         } else {
           // the defaults are all the settings there are: what waits for them must not wait forever,
           // and it goes on with no rights in the workspace, not with those of one before (#2379)
-          this.forgetRights();
+          this.forgetHeldWorkspace();
           this.workspaceService.setSettingsLoaded(true);
           this.snackBar.open(
             this.translateService.instant('workspace.workspace-not-loaded'),
@@ -154,14 +172,20 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     );
   }
 
-  private openSecondaryOutlet(url: string): void {
+  private followRoute(url: string): void {
+    const child = this.route.firstChild;
+    const unitRoute = child?.routeConfig?.path === UNIT_ROUTE_PATH ? child : null;
+    this.unitRouteState.set(unitRoute);
     const secondaryOutletTab = RoutingHelperService
       .getSecondaryOutlet(url, this.routingOutlet, this.secondaryRoutingOutlet);
     this.pinnedNavTab = secondaryOutletTab ? [{ name: secondaryOutletTab, duplicable: true }] : [];
+    // the workspace's own tabs have no pinned one: the unit's rests meanwhile
+    if (unitRoute) this.workspaceService.setPinnedTab(secondaryOutletTab);
   }
 
   private initWorkspace(workspace: UserWorkspaceFullDto): void {
     this.workspaceService.selectedWorkspaceName = `${workspace.groupName}: ${workspace.name}`;
+    this.workspaceService.setWorkspaceGroupName(workspace.groupName ?? '');
     this.workspaceService.groupId = workspace.groupId || 0;
     this.workspaceService.setDropBox(workspace.dropBoxId, workspace.dropBoxName);
     this.appService.appConfig.setPageTitle(this.workspaceService.selectedWorkspaceName);
@@ -199,9 +223,15 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     this.workspaceService.setSettingsLoaded(false);
   }
 
-  private forgetRights(): void {
+  /**
+   * Forgets the rights and what the overview names, as they were held for another workspace or user: they
+   * stood until this one's had arrived, and for good if they did not.
+   */
+  private forgetHeldWorkspace(): void {
     this.workspaceService.setUserAccessLevel(AccessLevel.Guest);
     this.workspaceService.isWorkspaceGroupAdmin = false;
     this.workspaceService.setRightsHeldFor(NO_RIGHTS_HOLDER);
+    this.workspaceService.setWorkspaceGroupName('');
+    this.workspaceService.setDropBox(null, undefined);
   }
 }

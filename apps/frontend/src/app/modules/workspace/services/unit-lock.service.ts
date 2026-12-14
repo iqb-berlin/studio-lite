@@ -98,10 +98,10 @@ export class UnitLockService {
 
   /**
    * The unit this session edits while no unit is open, named by its key: its lock outlived the unit's page -- the
-   * tab that edited it was closed and the workspace entered anew, or another tab edits it. Leaving a unit for the
-   * workspace without one gives its lock back; entering the workspace gives back none, and the lock ends with the
-   * session's inactivity, or is given back as forgotten (#2414, #2485). Nothing while the locks are asked for:
-   * until they come, they may still name the unit just left.
+   * page was loaded anew on the workspace's own tabs, the tab that edited it was closed, or another tab edits it.
+   * Leaving a unit for those tabs gives its lock back; a page loaded anew there gives back none, and the lock ends
+   * with the session's inactivity, or is given back as forgotten (#2414, #2485). Nothing while the locks are asked
+   * for: until they come, they may still name the unit just left.
    */
   readonly heldWhileNoneOpen = computed<{ unitId: number; unitKey: string } | null>(() => {
     if (this.unitId() > 0 || !this.locksLoaded()) return null;
@@ -189,7 +189,7 @@ export class UnitLockService {
     this.openings += 1;
     this.workspaceOpen.set(true);
     this.openedUnitId = unitId;
-    // 0 is the workspace without a unit, which has no lock to take
+    // 0 is no unit: the workspace's own tabs, which have no lock to take
     const forEditing = unitId > 0 && this.editOnOpening === unitId;
     this.editOnOpening = 0;
     this.locksLoadedState.set(false);
@@ -218,9 +218,8 @@ export class UnitLockService {
   /**
    * Opens the unit for editing if it is the next one opened: a unit just created, which no one else can edit
    * yet (#2459). The next opening forgets it, whichever unit it opens. The opening takes the lock, not the
-   * creating: on the way to the new unit the workspace is built anew, and the opening gives back every other
-   * lock this tab holds, as it would one taken before. Leaving the workspace keeps the unit noted, since one
-   * left for good forgets it at its next opening anyway.
+   * creating: the opening gives back every other lock this tab holds, as it would one taken before. Leaving the
+   * workspace keeps the unit noted, since one left for good forgets it at its next opening anyway.
    */
   editWhenOpened(unitId: number): void {
     this.editOnOpening = unitId;
