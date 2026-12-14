@@ -25,6 +25,8 @@ import {
   UnitSetListComponent, UnitSetListItem, UnitSetSortField
 } from '../unit-set-list/unit-set-list.component';
 import { SaveLock } from '../../../../classes/save-lock.class';
+import { injectInDialog } from '../../utils/in-dialog';
+import { ReviewSizeComponent } from '../review-size/review-size.component';
 
 /**
  * The reviews of a workspace, a tab of its own: which units each contains, what a reviewer may do in it, and
@@ -38,7 +40,8 @@ import { SaveLock } from '../../../../classes/save-lock.class';
 
   imports: [
     MatButtonToggleGroup, MatButtonToggle, ReviewMenuComponent, AddReviewButtonComponent, UnitSetPageComponent,
-    UnitSetListComponent, SelectUnitListComponent, ReviewConfigComponent, SaveChangesComponent, TranslateModule
+    UnitSetListComponent, SelectUnitListComponent, ReviewConfigComponent, SaveChangesComponent, ReviewSizeComponent,
+    TranslateModule
   ]
 })
 
@@ -51,8 +54,10 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
   selectedReviewId = 0;
   // as saved, from the list: the name typed into the settings is not saved yet
   readonly selectedReviewName = signal('');
-  // what is shown of the review chosen, its units or its settings
-  readonly view = signal<'units' | 'settings'>('units');
+  // what is shown of the review chosen: its units, its settings, or in the tab what playing it brings along
+  readonly view = signal<'units' | 'settings' | 'size'>('units');
+  /** The size is the tab's: the dialog of the workspace menu shows the review as it did before. */
+  readonly inDialog = injectInDialog();
   // Until the reviews have arrived, none can be chosen yet: the hint to choose one would only flash up.
   readonly reviewsLoaded = signal(false);
   // True while the review list or the selected review are on their way: a change to units or

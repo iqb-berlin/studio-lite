@@ -128,6 +128,7 @@ describe('What the reports and the unit list read of the units of a workspace', 
   // what the overview of the workspace draws of each unit: the modules it names, whether it needs a coding and how
   // large it is
   describe('GET /api/workspaces/{workspace_id}/units/overview', () => {
+    const geoGebra = { id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' };
     const codingNeededOf = (unit: UnitData) => cy
       .requestWorkspaceAPI('GET', `${ids.wsId}/units/overview`, tokens.developer)
       .then(resp => (resp.body as UnitOverviewDto[]).find(({ id }) => String(id) === unitIds[unit.shortname])
@@ -139,6 +140,8 @@ describe('What the reports and the unit list read of the units of a workspace', 
       // definition empty, so that it has no size
       cy.requestWorkspaceAPI('PATCH', `${ids.wsId}/units/${unitIds[unitC.shortname]}/definition`, tokens.admin, {
         definition: '',
+        // what a review of it brings along
+        dependenciesToPlay: [geoGebra],
         variables: [{
           id: 'text_1',
           alias: 'text_1',
@@ -154,7 +157,7 @@ describe('What the reports and the unit list read of the units of a workspace', 
       }).its('status').should('equal', 200);
     });
 
-    it('200 positive test: should name the modules and the size of each unit, empty or null where it has none', () => {
+    it('200 positive test: should name the modules, size and needs of each unit, empty or null without', () => {
       cy.getUnitDefinitionSummaryAPI(unitIds[unitB.shortname], ids.wsId, tokens.developer).then(summary => {
         // the size as the unit check reads it
         expect(summary.body.size, 'size of the definition').to.be.greaterThan(0);
@@ -170,7 +173,8 @@ describe('What the reports and the unit list read of the units of a workspace', 
             schemer: '',
             // not known of A without variables; B has something to code, C nothing
             codingNeeded: unit !== unitC,
-            definitionSize: unit === unitB ? summary.body.size : null
+            definitionSize: unit === unitB ? summary.body.size : null,
+            dependenciesToPlay: unit === unitC ? [geoGebra] : []
           })));
         });
       });

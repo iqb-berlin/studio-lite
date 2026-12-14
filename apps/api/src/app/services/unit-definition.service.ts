@@ -113,6 +113,19 @@ export class UnitDefinitionService {
     return new Map(rows.map(row => [row.unitId, row.size]));
   }
 
+  /**
+   * What each of the given units needs to be played, by its unit's id, without the definitions -- for what a review
+   * of them brings along. A unit without a stored definition is absent.
+   */
+  async findAllPlayDependencies(unitIds: number[]): Promise<Map<number, UnitDependency[]>> {
+    if (!unitIds.length) return new Map();
+    const definitions = await this.unitDefinitionsRepository.find({
+      where: { unitId: In(unitIds) },
+      select: { unitId: true, dependenciesToPlay: true }
+    });
+    return new Map(definitions.map(definition => [definition.unitId, definition.dependenciesToPlay ?? []]));
+  }
+
   /** Only the dependency lists, without the definition they belong to -- for the export's packages (#1602). */
   async findOnesDependencies(unitId: number): Promise<UnitDependency[]> {
     const unitDefinition = await this.unitDefinitionsRepository.findOne({

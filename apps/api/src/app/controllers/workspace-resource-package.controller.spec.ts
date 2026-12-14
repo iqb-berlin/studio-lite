@@ -12,6 +12,11 @@ describe('WorkspaceResourcePackageController', () => {
       .toEqual([JwtAuthGuard, ReadOrGroupAdminAccessGuard]);
   });
 
+  it('should let whoever reads the workspace, a group admin as well, reach findPackageSizes', () => {
+    expect(Reflect.getMetadata('__guards__', WorkspaceResourcePackageController.prototype.findPackageSizes))
+      .toEqual([JwtAuthGuard, ReadOrGroupAdminAccessGuard]);
+  });
+
   // a module loads the files in its iframe, without a token, as it loads them from api/packages
   it('should serve the files of a package without a login', () => {
     expect(Reflect.getMetadata('__guards__', WorkspaceResourcePackageController.prototype.findPackageFile))

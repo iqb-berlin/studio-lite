@@ -37,10 +37,22 @@ describe('WorkspaceModuleVersionsComponent', () => {
     dialog = { open: jest.fn() };
     const overview: UnitOverviewDto[] = [
       {
-        id: 1, editor: '', player: 'aspect@2.4', schemer: '', codingNeeded: true, definitionSize: null
+        id: 1,
+        editor: '',
+        player: 'aspect@2.4',
+        schemer: '',
+        codingNeeded: true,
+        definitionSize: null,
+        dependenciesToPlay: []
       },
       {
-        id: 2, editor: '', player: 'aspect@2.6', schemer: '', codingNeeded: true, definitionSize: null
+        id: 2,
+        editor: '',
+        player: 'aspect@2.6',
+        schemer: '',
+        codingNeeded: true,
+        definitionSize: null,
+        dependenciesToPlay: []
       }
     ];
     await TestBed.configureTestingModule({

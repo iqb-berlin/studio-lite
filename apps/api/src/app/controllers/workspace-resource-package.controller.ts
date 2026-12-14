@@ -5,6 +5,7 @@ import {
   ApiBearerAuth, ApiNotFoundResponse, ApiOkResponse, ApiTags
 } from '@nestjs/swagger';
 import { Response } from 'express';
+import { ResourcePackageSizeDto } from '@studio-lite-lib/api-dto';
 import { ResourcePackageService } from '../services/resource-package.service';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { ReadOrGroupAdminAccessGuard } from '../guards/read-or-group-admin-access.guard';
@@ -32,6 +33,18 @@ export class WorkspaceResourcePackageController {
   @ApiTags('resource-package')
   async findPackageNames(@WorkspaceId() workspaceId: number): Promise<string[]> {
     return this.resourcePackageService.findPackageNamesForWorkspace(workspaceId);
+  }
+
+  @Get('resource-packages/sizes')
+  @UseGuards(JwtAuthGuard, ReadOrGroupAdminAccessGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({
+    description: 'The same package names, each with the package that serves it and the bytes of its unpacked files.',
+    type: [ResourcePackageSizeDto]
+  })
+  @ApiTags('resource-package')
+  async findPackageSizes(@WorkspaceId() workspaceId: number): Promise<ResourcePackageSizeDto[]> {
+    return this.resourcePackageService.findPackageSizesForWorkspace(workspaceId);
   }
 
   @Get('packages/*path')

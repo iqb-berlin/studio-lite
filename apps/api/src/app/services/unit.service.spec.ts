@@ -268,7 +268,8 @@ describe('UnitService', () => {
       Object.assign(unitsRepository, { createQueryBuilder: jest.fn().mockReturnValue(query) });
     });
 
-    // the overview counts a unit without a module, or without content, in a column of its own
+    // the overview counts a unit without a module, or without content, in a column of its own; a review counts
+    // nothing a unit without a stored definition would need
     it('should give a unit without a module an empty key for it, and one without content no size', async () => {
       query.getRawMany.mockResolvedValue([
         {
@@ -283,20 +284,35 @@ describe('UnitService', () => {
       ]);
       // unit 3 has an empty definition, as one saved with variables only; unit 2 has none at all
       unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map([[1, 2048], [3, 0]]));
+      const geoGebra = { id: 'GeoGebra.itcr.zip', type: 'FILE_TO_UNPACK' as const };
+      unitDefinitionService.findAllPlayDependencies.mockResolvedValue(new Map([[1, [geoGebra]], [3, []]]));
 
       expect(await service.findOverview(7)).toEqual([
         {
-          id: 1, editor: 'aspect-editor@2.4', player: '', schemer: '', codingNeeded: true, definitionSize: 2048
+          id: 1,
+          editor: 'aspect-editor@2.4',
+          player: '',
+          schemer: '',
+          codingNeeded: true,
+          definitionSize: 2048,
+          dependenciesToPlay: [geoGebra]
         },
         {
-          id: 2, editor: '', player: 'aspect-player@2.4', schemer: '', codingNeeded: true, definitionSize: null
+          id: 2,
+          editor: '',
+          player: 'aspect-player@2.4',
+          schemer: '',
+          codingNeeded: true,
+          definitionSize: null,
+          dependenciesToPlay: []
         },
         {
-          id: 3, editor: '', player: '', schemer: '', codingNeeded: true, definitionSize: null
+          id: 3, editor: '', player: '', schemer: '', codingNeeded: true, definitionSize: null, dependenciesToPlay: []
         }
       ]);
       expect(query.where).toHaveBeenCalledWith(expect.any(String), { workspaceId: 7 });
       expect(unitDefinitionService.findAllDefinitionSizes).toHaveBeenCalledWith([1, 2, 3]);
+      expect(unitDefinitionService.findAllPlayDependencies).toHaveBeenCalledWith([1, 2, 3]);
     });
 
     // the overview leaves out a unit without a schemer only where it surely needs none, as the unit check
@@ -314,6 +330,7 @@ describe('UnitService', () => {
         id: index + 1, editor: '', player: '', schemer: '', ...unit
       })));
       unitDefinitionService.findAllDefinitionSizes.mockResolvedValue(new Map());
+      unitDefinitionService.findAllPlayDependencies.mockResolvedValue(new Map());
 
       expect((await service.findOverview(7)).map(unit => unit.codingNeeded)).toEqual([false, true, true, true]);
     });

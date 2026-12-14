@@ -248,8 +248,8 @@ export class UnitService {
 
   /**
    * What the overview of the workspace draws of each unit beside the unit list: the modules it names, '' where it
-   * names none, whether it needs a coding, and the size of its definition, null without one -- read as the lists of
-   * all units read it, without unpacking a definition (#2285) or reading a scheme.
+   * names none, whether it needs a coding, the size of its definition, null without one, and what it needs to be
+   * played -- read as the lists of all units read it, without unpacking a definition (#2285) or reading a scheme.
    */
   async findOverview(workspaceId: number): Promise<UnitOverviewDto[]> {
     const units = await this.unitsRepository
@@ -264,7 +264,11 @@ export class UnitService {
       .where('unit.workspaceId = :workspaceId', { workspaceId })
       .getRawMany<OverviewRow>();
     if (units.length === 0) return [];
-    const definitionSizes = await this.unitDefinitionService.findAllDefinitionSizes(units.map(unit => unit.id));
+    const unitIds = units.map(unit => unit.id);
+    const [definitionSizes, playDependencies] = await Promise.all([
+      this.unitDefinitionService.findAllDefinitionSizes(unitIds),
+      this.unitDefinitionService.findAllPlayDependencies(unitIds)
+    ]);
     return units.map(unit => ({
       id: unit.id,
       editor: unit.editor ?? '',
@@ -272,7 +276,8 @@ export class UnitService {
       schemer: unit.schemer ?? '',
       codingNeeded: needsCoding(unit.hasScheme, unit.variables),
       // an empty definition is none, as in the lists of all units and of a workspace group (#2285, #2309)
-      definitionSize: definitionSizes.get(unit.id) || null
+      definitionSize: definitionSizes.get(unit.id) || null,
+      dependenciesToPlay: playDependencies.get(unit.id) ?? []
     }));
   }
 

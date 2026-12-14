@@ -1,10 +1,12 @@
 import { primaryWorkspace, standardUser, UnitData } from '../../../support/testData';
 import { loginWithUser } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
+import { goToReviewAdmin } from '../../../support/helpers/review';
 
 const firstUnit: UnitData = { shortname: 'TABS1', name: 'Erste', group: 'Gruppe T' };
 const secondUnit: UnitData = { shortname: 'TABS2', name: 'Zweite', group: 'Gruppe T' };
 const review = 'Folge T';
+const sizedReview = 'Folge U';
 
 /**
  * The tabs of the workspace beside its overview. Each shows the page the workspace menu opens as a dialog: one
@@ -86,6 +88,45 @@ describe('Workspace tabs', () => {
       cy.clickDialogButton(json.workspace.reject);
     });
     cy.url().should('match', /\/overview$/);
+  });
+
+  // what playing its units brings along is the tab's: the dialog of the menu shows the review as it did before
+  it('counts in the tab of a review what playing it brings along, a view its dialog does not have', () => {
+    const unitRow = '[data-cy="review-size-unit"]';
+    const unitSize = '[data-cy="review-size-unit-size"]';
+    cy.updateUnitDefinitionAPI(base.unitIds[0], base.wsId, base.token).its('status').should('equal', 200);
+    cy.addReviewAPI(base.wsId, sizedReview, base.token).then(created => {
+      expect(created.status, sizedReview).to.equal(201);
+      // the second unit first: the view keeps the order of the review
+      cy.updateReviewAPI(base.wsId, {
+        id: Number(created.body), link: '', name: sizedReview, units: base.unitIds.map(Number).reverse()
+      }, base.token).its('status').should('equal', 200);
+    });
+    cy.visitWs(primaryWorkspace);
+    cy.get('[data-cy="workspace-routes-reviews"]').click();
+    cy.contains('[data-cy="reviews"] [data-cy="unit-set-item"]', sizedReview).click();
+    cy.get('[data-cy="workspace-review-config-name"]').should('have.value', sizedReview);
+
+    cy.get('[data-cy="workspace-review-view-size"]').click();
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get(unitRow).should('have.length', 2);
+      cy.get(unitRow).eq(0).should('contain.text', `1. ${secondUnit.shortname}`);
+      cy.get(unitSize).eq(0).should('contain.text', json.workspace['review-size-no-content']);
+      cy.get(unitRow).eq(1).should('contain.text', `2. ${firstUnit.shortname}`);
+      cy.get(unitSize).eq(1).should('not.contain.text', json.workspace['review-size-no-content']);
+      // the units have no player and name nothing else: all there is, is the definition
+      cy.get(unitSize).eq(1).invoke('text').then(size => {
+        cy.get('[data-cy="review-size-total"] strong').invoke('text').should(total => {
+          expect(total.trim()).to.equal(size.trim());
+        });
+      });
+      cy.get('[data-cy="review-size-naming-nothing"]')
+        .should('contain.text', json.workspace['review-size-naming-nothing-one']);
+    });
+
+    goToReviewAdmin();
+    cy.get('mat-dialog-container [data-cy="workspace-review-view-settings"]').should('exist');
+    cy.get('mat-dialog-container [data-cy="workspace-review-view-size"]').should('not.exist');
   });
 
   it('asks before the settings changed and not saved are left, and saves them in the tab', () => {

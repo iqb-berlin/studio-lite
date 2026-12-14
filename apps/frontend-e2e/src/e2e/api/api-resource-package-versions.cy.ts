@@ -74,6 +74,20 @@ describe('Versions of a resource package (#1358)', () => {
     });
   });
 
+  // what a review brings along: each name with the package serving it, by the bytes it was unpacked to -- the
+  // version.txt of 3 bytes, not the zip kept beside it
+  it('gives each name served in a workspace the size of the package serving it there', () => {
+    cy.requestWorkspaceAPI('GET', `${wsA}/resource-packages/sizes`, userToken).then(resp => {
+      expect(resp.status).to.equal(200);
+      expect(resp.body).to.have.deep.members([
+        { packageName: 'TestPackage', name: 'TestPackage-2.0', size: 3 },
+        { packageName: 'TestPackage-1.0', name: 'TestPackage-1.0', size: 3 },
+        { packageName: 'TestPackage-2.0', name: 'TestPackage-2.0', size: 3 }
+      ]);
+    });
+    cy.requestWorkspaceAPI('GET', `${wsB}/resource-packages/sizes`, userToken).its('status').should('equal', 403);
+  });
+
   it('lets only an administrator set the defaults and see the choices of the groups', () => {
     cy.setPackageDefaultsAPI({ TestPackage: 'TestPackage-2.0' }, userToken)
       .its('status').should('be.oneOf', [401, 403]);
