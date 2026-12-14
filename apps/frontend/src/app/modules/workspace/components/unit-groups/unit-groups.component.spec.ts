@@ -1,14 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { UnitGroupsComponent } from './unit-groups.component';
-import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
-
-@Component({ selector: 'studio-lite-update-units-button', template: '', standalone: true })
-class MockUpdateUnitsButtonComponent {}
 
 describe('UnitGroupsComponent', () => {
   let component: UnitGroupsComponent;
@@ -27,30 +22,11 @@ describe('UnitGroupsComponent', () => {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
         }]
-    })
-      .overrideComponent(UnitGroupsComponent, {
-        remove: { imports: [UpdateUnitsButtonComponent] },
-        add: { imports: [MockUpdateUnitsButtonComponent] }
-      })
-      .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(UnitGroupsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
-
-  // The line stands without a group as well, for loading the list anew; while a workspace opens, its list is
-  // empty too, so the count waits for a group (#2382).
-  it('offers loading the list anew without a group, and shows neither the count nor the arrow', () => {
-    component.numberOfGroups = 0;
-    component.expandedGroups = 0;
-    component.groupsInfo = '0 workspace.group | 0 workspace.unit';
-    fixture.detectChanges();
-
-    const line: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-groups-info"]');
-    expect(line.querySelector('studio-lite-update-units-button')).not.toBeNull();
-    expect(line.textContent?.trim()).toBe('');
-    expect(line.querySelector('button')).toBeNull();
   });
 
   // Both buttons were announced as expanding the groups (#2231).

@@ -186,9 +186,9 @@ describe('EditUnitButtonComponent', () => {
       expect(mockWorkspaceService.resetUnitList).not.toHaveBeenCalled();
     });
 
-    // Managing the groups and moving units leave the open unit first, which builds the workspace anew, and ask for
-    // the list only then.
-    it('should still be loaded when asked for after the workspace was built anew', () => {
+    // Managing the groups and moving units ask for the list only once their dialog is closed; the menu that asks
+    // may be gone by then.
+    it('should still be loaded when asked for after the menu is gone', () => {
       fixture.destroy();
 
       component.updateUnitList();
@@ -271,8 +271,8 @@ describe('EditUnitButtonComponent', () => {
       expect(mockWorkspaceService.workspaceSettings.itemMDProfile).toBe('profile');
     });
 
-    // #2243: the unit left for another profile, the workspace is built anew and asks for its settings. Asked
-    // for while they were saved, they came back as they were before.
+    // #2243: a workspace entered while the settings were saved asked for them, and they came back as they were
+    // before.
     describe('counted as a save of the settings', () => {
       let saves = 0;
 

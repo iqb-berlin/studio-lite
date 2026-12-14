@@ -3,9 +3,9 @@ import { standardUser } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT, login, logout } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
-// The button that loads the unit list anew stands in the line above the list that counts its groups and
-// units, and that line stands in an empty workspace as well (#2382). A unit someone else creates meanwhile
-// appears only after the click. A reader, who may change nothing in the workspace, loads the list anew too.
+// The button that loads the unit list anew stands beside the workspace's overview above the list, in an
+// empty workspace as well (#2382). A unit someone else creates meanwhile appears only after the click.
+// A reader, who may change nothing in the workspace, loads the list anew too.
 describe('Loading the unit list anew', () => {
   const unit = { shortname: 'NEU1', name: 'Neu', group: '' };
   let wsId = '';
@@ -21,7 +21,7 @@ describe('Loading the unit list anew', () => {
     });
   });
 
-  it('shows a unit created meanwhile, from the line above the list of an empty workspace', () => {
+  it('shows a unit created meanwhile, from beside the overview of an empty workspace', () => {
     logout();
     login(standardUser.username, standardUser.password);
     cy.intercept({ method: 'GET', pathname: `/api/workspaces/${wsId}/units` }).as('loadUnits');
@@ -31,7 +31,7 @@ describe('Loading the unit list anew', () => {
     cy.createUnitAPI(wsId, unit, token).its('status').should('equal', 201);
     cy.get('studio-lite-unit-selection').should('not.contain', unit.shortname);
 
-    cy.get('[data-cy="unit-groups-info"] [data-cy="workspace-update-units"]').click();
+    cy.get('[data-cy="workspace-overview-row"]').parent().find('[data-cy="workspace-update-units"]').click();
     cy.wait('@loadUnits');
     cy.get('studio-lite-unit-selection').should('contain', unit.shortname);
   });

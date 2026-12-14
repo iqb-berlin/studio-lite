@@ -13,7 +13,7 @@ import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import {
-  ActivatedRoute, convertToParamMap, Navigation, Params, provideRouter, Router
+  ActivatedRoute, Event, NavigationEnd, Params, Router, RouterLink
 } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
@@ -29,12 +29,18 @@ import { UnitEditModeComponent } from '../unit-edit-mode/unit-edit-mode.componen
 import { AddUnitButtonComponent } from '../add-unit-button/add-unit-button.component';
 import { DeleteUnitButtonComponent } from '../delete-unit-button/delete-unit-button.component';
 import { EditUnitButtonComponent } from '../edit-unit-button/edit-unit-button.component';
+import { UpdateUnitsButtonComponent } from '../update-units-button/update-units-button.component';
+import { UNIT_ROUTE_PATH } from '../../services/routing-helper.service';
+
+/** The route below the workspace's: a unit's, or one of the workspace's own tabs. */
+type ChildRoute = { routeConfig: { path: string }; params: Params };
 
 describe('UnitsAreaComponent', () => {
   let fixture: ComponentFixture<UnitsAreaComponent>;
   let workspaceServiceMock: WorkspaceService;
   let userAccessLevel: WritableSignal<AccessLevel>;
-  let paramsSubject: BehaviorSubject<Params>;
+  let routerEvents: Subject<Event>;
+  let route: { snapshot: { firstChild: ChildRoute | null } };
   let unitLockMock: {
     openUnit: jest.Mock;
     leaveWorkspace: jest.Mock;
@@ -52,6 +58,8 @@ describe('UnitsAreaComponent', () => {
   class MockUnitSaveButtonComponent {}
   @Component({ selector: 'studio-lite-unit-edit-mode', template: '', standalone: true })
   class MockUnitEditModeComponent {}
+  @Component({ selector: 'studio-lite-update-units-button', template: '', standalone: true })
+  class MockUpdateUnitsButtonComponent {}
   @Component({ selector: 'studio-lite-unit-selection', template: '', standalone: true })
   class MockUnitSelectionComponent {
     @Input() selectedUnitId!: number;
@@ -81,7 +89,8 @@ describe('UnitsAreaComponent', () => {
   }
 
   beforeEach(async () => {
-    paramsSubject = new BehaviorSubject<Params>({});
+    routerEvents = new Subject<Event>();
+    route = { snapshot: { firstChild: null } };
     lockEnds = new Subject<void>();
     lockPolls = new Subject<void>();
     unitEditStart = { start: jest.fn() };
@@ -111,24 +120,22 @@ describe('UnitsAreaComponent', () => {
         MockUnitSelectionComponent,
         MockAddUnitButtonComponent,
         MockDeleteUnitButtonComponent,
-        MockEditUnitButtonComponent
+        MockEditUnitButtonComponent,
+        MockUpdateUnitsButtonComponent
       ],
       providers: [
         provideHttpClient(),
-        provideRouter([]),
         {
           provide: WorkspaceService,
           useValue: workspaceServiceMock
         },
         {
+          provide: Router,
+          useValue: { events: routerEvents }
+        },
+        {
           provide: ActivatedRoute,
-          // the area of workspace 5, as the route of the workspace without a unit gives it
-          useValue: {
-            params: paramsSubject,
-            snapshot: {
-              pathFromRoot: [{ paramMap: convertToParamMap({}) }, { paramMap: convertToParamMap({ ws: '5' }) }]
-            }
-          }
+          useValue: route
         },
         {
           provide: UnitLockService,
@@ -150,11 +157,12 @@ describe('UnitsAreaComponent', () => {
       .overrideComponent(UnitsAreaComponent, {
         remove: {
           imports: [UnitSelectionComponent, UnitSaveButtonComponent, UnitEditModeComponent, AddUnitButtonComponent,
-            DeleteUnitButtonComponent, EditUnitButtonComponent]
+            DeleteUnitButtonComponent, EditUnitButtonComponent, UpdateUnitsButtonComponent, RouterLink]
         },
         add: {
           imports: [MockUnitSelectionComponent, MockUnitSaveButtonComponent, MockUnitEditModeComponent,
-            MockAddUnitButtonComponent, MockDeleteUnitButtonComponent, MockEditUnitButtonComponent]
+            MockAddUnitButtonComponent, MockDeleteUnitButtonComponent, MockEditUnitButtonComponent,
+            MockUpdateUnitsButtonComponent]
         }
       })
       .compileComponents();
@@ -163,8 +171,15 @@ describe('UnitsAreaComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should update selected unit when route params change', fakeAsync(() => {
-    paramsSubject.next({ u: '123' });
+  const navigateTo = (child: ChildRoute): void => {
+    route.snapshot.firstChild = child;
+    routerEvents.next(new NavigationEnd(1, '', ''));
+  };
+  const unitRoute = (u: string): ChildRoute => ({ routeConfig: { path: UNIT_ROUTE_PATH }, params: { u } });
+  const overviewRoute: ChildRoute = { routeConfig: { path: 'overview' }, params: {} };
+
+  it('should update selected unit when the unit route changes', fakeAsync(() => {
+    navigateTo(unitRoute('123'));
     tick();
 
     expect(workspaceServiceMock.resetUnitData).toHaveBeenCalled();
@@ -172,11 +187,29 @@ describe('UnitsAreaComponent', () => {
   }));
 
   it('should set selected unit to 0 if param is invalid', fakeAsync(() => {
-    paramsSubject.next({ u: 'abc' });
+    navigateTo(unitRoute('123'));
+    navigateTo(unitRoute('abc'));
     tick();
 
     expect(workspaceServiceMock.selectedUnit$.getValue()).toBe(0);
   }));
+
+  // The workspace stays when the overview is opened: no unit is open there, and the one before is left.
+  it('should leave the unit for the workspace\'s own tabs', () => {
+    navigateTo(unitRoute('7'));
+
+    navigateTo(overviewRoute);
+
+    expect(unitLockMock.openUnit).toHaveBeenLastCalledWith(0);
+    expect(workspaceServiceMock.selectedUnit$.getValue()).toBe(0);
+  });
+
+  it('should open the unit once, whichever of its tabs is opened', () => {
+    navigateTo(unitRoute('7'));
+    navigateTo(unitRoute('7'));
+
+    expect(unitLockMock.openUnit.mock.calls).toEqual([[0], [7]]);
+  });
 
   // A unit opens for reading, or for editing when the session still holds its lock after a reload (#87).
   it('should show the unit once its locks are known, and only once', () => {
@@ -185,7 +218,7 @@ describe('UnitsAreaComponent', () => {
     const shown: number[] = [];
     workspaceServiceMock.selectedUnit$.subscribe(unitId => shown.push(unitId));
 
-    paramsSubject.next({ u: '123' });
+    navigateTo(unitRoute('123'));
 
     expect(unitLockMock.openUnit).toHaveBeenCalledWith(123);
     expect(shown).toEqual([0]);
@@ -207,34 +240,6 @@ describe('UnitsAreaComponent', () => {
     fixture.destroy();
 
     expect(lockPolls.observed).toBe(false);
-  });
-
-  // The workspace without a unit and the one with are two routes: the way into a unit builds the area anew, and
-  // giving the locks back on it opened a unit the session still held for reading (#2485)
-  describe('when it goes', () => {
-    const goTowards = (url: string | null) => {
-      const router = TestBed.inject(Router);
-      const navigation = url === null ? null : { finalUrl: router.parseUrl(url) } as Navigation;
-      jest.spyOn(router, 'currentNavigation').mockReturnValue(navigation);
-      fixture.destroy();
-    };
-
-    it('should give back no lock on the way into a unit of this workspace, whose opening gives them back', () => {
-      goTowards('/a/5/12/(properties//secondary:editor)');
-
-      expect(unitLockMock.leaveWorkspace).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      ['the workspace without a unit', '/a/5'],
-      ['a unit of another workspace', '/a/6/12/properties'],
-      ['the start page', '/home'],
-      ['nowhere it is told of', null]
-    ])('should give back the locks of the workspace on the way to %s', (_, url) => {
-      goTowards(url);
-
-      expect(unitLockMock.leaveWorkspace).toHaveBeenCalled();
-    });
   });
 
   // The band below the header offers "Bearbeiten" while the unit opened is only read (#2467)
@@ -265,18 +270,22 @@ describe('UnitsAreaComponent', () => {
 
     beforeEach(() => {
       workspaceServiceMock.selectedUnit$.next(5);
+      fixture.componentInstance.unitOpen = true;
     });
 
     it.each([
-      [AccessLevel.Commenter, false, 'no-access-level', {
-        hint: 'access-rights.no-access-level', noUnit: false, save: false, editMode: false
-      }],
-      [AccessLevel.Developer, false, 'read-only', {
-        hint: 'unit-lock.read-only', noUnit: false, save: false, editMode: true
-      }],
-      [AccessLevel.Developer, true, 'read-only', {
-        hint: undefined, noUnit: false, save: true, editMode: true
-      }]
+      [AccessLevel.Commenter, false, 'no-access-level',
+        {
+          hint: 'access-rights.no-access-level', noUnit: false, save: false, editMode: false
+        }],
+      [AccessLevel.Developer, false, 'read-only',
+        {
+          hint: 'unit-lock.read-only', noUnit: false, save: false, editMode: true
+        }],
+      [AccessLevel.Developer, true, 'read-only',
+        {
+          hint: undefined, noUnit: false, save: true, editMode: true
+        }]
     ] as const)('should show a user of access level %s, editing %s, %s: %j', (level, editing, reason, expected) => {
       userAccessLevel.set(level);
       unitLockMock.editing.set(editing);
@@ -296,35 +305,48 @@ describe('UnitsAreaComponent', () => {
       expect(fixture.componentInstance.readOnlyHint().tooltip).toBe('unit-lock.other-tab-hint');
     });
 
-    // without a unit open, "Nur lesen" named a unit that is not open; the bar says that none is, and so keeps its
-    // height (#2485)
+    // beside the overview, "Nur lesen" named a unit that is not open; the bar says that none is, and so keeps
+    // its height
     it('should offer no editing, say nothing of reading and say that no unit is open', () => {
       userAccessLevel.set(AccessLevel.Developer);
       workspaceServiceMock.selectedUnit$.next(0);
+      fixture.componentInstance.unitOpen = false;
 
       expect(bar()).toEqual({
         hint: undefined, noUnit: true, save: false, editMode: false
       });
     });
 
-    it('should still say that the user may not write while no unit is open', () => {
-      userAccessLevel.set(AccessLevel.Commenter);
-      unitLockMock.readOnlyReason.set('no-access-level');
-      workspaceServiceMock.selectedUnit$.next(0);
+    // left for the overview with its changes discarded, the unit is still edited until its lock is given back:
+    // "Speichern" would have saved what was discarded
+    it('should offer no saving once the unit is left, while its lock is still being given back', () => {
+      userAccessLevel.set(AccessLevel.Developer);
+      unitLockMock.editing.set(true);
+      fixture.componentInstance.unitOpen = false;
 
-      expect(bar()).toEqual({
-        hint: 'access-rights.no-access-level', noUnit: false, save: false, editMode: false
-      });
+      expect(bar().save).toBe(false);
     });
 
-    // the lock outlived the unit's page, and others cannot edit the unit meanwhile (#2485)
+    // the lock outlived the unit's page, and others cannot edit the unit meanwhile
     it('should name the unit the session still edits while no unit is open, rather than that none is', () => {
       userAccessLevel.set(AccessLevel.Developer);
       workspaceServiceMock.selectedUnit$.next(0);
+      fixture.componentInstance.unitOpen = false;
       unitLockMock.heldWhileNoneOpen.set({ unitId: 7, unitKey: 'EDIT1' });
 
       expect(bar()).toEqual({
         hint: undefined, held: 'unit-lock.held-here', noUnit: false, save: false, editMode: false
+      });
+    });
+
+    it('should say that the user may not write while no unit is open', () => {
+      userAccessLevel.set(AccessLevel.Commenter);
+      unitLockMock.readOnlyReason.set('no-access-level');
+      workspaceServiceMock.selectedUnit$.next(0);
+      fixture.componentInstance.unitOpen = false;
+
+      expect(bar()).toEqual({
+        hint: 'access-rights.no-access-level', noUnit: false, save: false, editMode: false
       });
     });
 

@@ -1,16 +1,17 @@
 <div class="fx-column-start-stretch area-container">
 
   <div class="fx-row-space-between-center mat-elevation-z3 save-area">
-    <!-- a unit opens for reading; whoever may write edits it with its lock (#87) -->
-    @if (workspaceService.userAccessLevel() >= AccessLevel.Developer && unitLock.editing()) {
+    <!-- a unit opens for reading; whoever may write edits it with its lock (#87). The unit left goes with its
+         route: its lock is given back only after that, and "Speichern" would save what was discarded on leaving -->
+    @if (unitOpen && workspaceService.userAccessLevel() >= AccessLevel.Developer && unitLock.editing()) {
       <studio-lite-unit-save-button></studio-lite-unit-save-button>
       @if (unitLock.locksLoaded()) {
         <studio-lite-unit-edit-mode></studio-lite-unit-edit-mode>
       }
     } @else {
-      <!-- "Nur lesen" and "In anderem Tab" speak of the open unit, which the workspace without a unit does not have;
+      <!-- "Nur lesen" and "In anderem Tab" speak of the open unit, which the workspace's own tabs do not have;
            that the user may not write holds for the whole workspace -->
-      @if ((workspaceService.selectedUnit$ | async) || unitLock.readOnlyReason() === 'no-access-level') {
+      @if (unitOpen || unitLock.readOnlyReason() === 'no-access-level') {
         <div class="bar-hint fx-row-start-center fx-gap-10"
              [matTooltip]="readOnlyHint().tooltip | translate">
           <mat-icon data-cy="units-area-no-access-level-icon">lock</mat-icon>
@@ -31,7 +32,7 @@
           <span class="bar-hint-text">{{ 'unit-lock.held-here' | translate: held }}</span>
         </button>
       } @else {
-        <!-- without a unit open the bar keeps its height, so that the list below does not move with it -->
+        <!-- beside the workspace's own tabs the bar keeps its height, so that the list below does not move with it -->
         <div class="bar-hint no-unit-hint fx-row-start-center fx-gap-10"
              [matTooltip]="'workspace.no-unit-open' | translate">
           <mat-icon>description</mat-icon>
@@ -45,6 +46,18 @@
         <studio-lite-unit-edit-mode></studio-lite-unit-edit-mode>
       }
     }
+  </div>
+
+  <!-- the workspace's own tabs, and beside them the list loaded anew; leaving a unit for the tabs asks about
+       unsaved changes, as leaving it for another -->
+  <div class="overview-bar">
+    <a class="overview-row fx-row-start-center"
+       routerLink="overview"
+       [class.selected]="!unitOpen"
+       data-cy="workspace-overview-row">
+      {{ 'workspace.routes.overview' | translate }}
+    </a>
+    <studio-lite-update-units-button class="overview-update"></studio-lite-update-units-button>
   </div>
 
   <studio-lite-unit-selection class="unit-list fx-flex-fill"

@@ -1,0 +1,61 @@
+<div class="workspace-page overview-container">
+  <!-- the facts are no graphic: a line at the top of the overview, there whatever the width -->
+  <section class="overview-info"
+           data-cy="workspace-overview-card"
+           [attr.aria-label]="'workspace-overview.title' | translate">
+    @let modules = workspaceService.defaultModules();
+    @let noModule = 'workspace-overview.no-default-module' | translate;
+    <dl class="overview-facts">
+      <div class="overview-fact">
+        <dt class="fact-label">{{ 'workspace-overview.workspace-group' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-workspace-group">
+          {{ workspaceService.workspaceGroupName() }}
+        </dd>
+      </div>
+      <div class="overview-fact">
+        <dt class="fact-label">{{ 'workspace.units' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-units">{{ counts().units }}</dd>
+      </div>
+      <div class="overview-fact">
+        <dt class="fact-label">{{ 'workspace.groups' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-groups">{{ counts().groups }}</dd>
+      </div>
+      <div class="overview-fact">
+        <dt class="fact-label">{{ 'workspace-overview.role' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-role">
+          {{ 'access-rights.access-level-' + workspaceService.userAccessLevel() | translate }}
+        </dd>
+      </div>
+      <div class="overview-fact">
+        <dt class="fact-label">{{ 'workspace-overview.drop-box' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-drop-box">
+          @if (workspaceService.dropBox(); as dropBox) {
+            {{ dropBox.name }}
+          } @else {
+            {{ 'workspace.no-dropbox-defined' | translate }}
+          }
+        </dd>
+      </div>
+    </dl>
+    <dl class="overview-facts">
+      <div class="overview-fact">
+        <dt class="fact-label">{{ 'workspace-settings.default-editor' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-editor">
+          {{ (modules.editor | moduleName:moduleService.editors) || noModule }}
+        </dd>
+      </div>
+      <div class="overview-fact">
+        <dt class="fact-label">{{ 'workspace-settings.default-player' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-player">
+          {{ (modules.player | moduleName:moduleService.players) || noModule }}
+        </dd>
+      </div>
+      <div class="overview-fact">
+        <dt class="fact-label">{{ 'workspace-settings.default-schemer' | translate }}</dt>
+        <dd class="fact-value" data-cy="workspace-overview-schemer">
+          {{ (modules.schemer | moduleName:moduleService.schemers) || noModule }}
+        </dd>
+      </div>
+    </dl>
+  </section>
+</div>

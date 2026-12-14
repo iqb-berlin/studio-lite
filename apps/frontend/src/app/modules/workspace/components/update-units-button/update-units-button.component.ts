@@ -2,18 +2,18 @@ import { Component, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatIconButton } from '@angular/material/button';
-import { MatIcon } from '@angular/material/icon';
+import { MatButton } from '@angular/material/button';
 import { Subject } from 'rxjs';
 import { SelectUnitDirective } from '../../directives/select-unit.directive';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
+import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 
 @Component({
   selector: 'studio-lite-update-units-button',
   templateUrl: './update-units-button.component.html',
   styleUrls: ['./update-units-button.component.scss'],
-  imports: [MatIconButton, MatIcon, MatTooltip, TranslateModule]
+  imports: [MatButton, MatTooltip, WrappedIconComponent, TranslateModule]
 })
 export class UpdateUnitsButtonComponent extends SelectUnitDirective implements OnDestroy {
   ngUnsubscribe = new Subject<void>();

@@ -6,6 +6,7 @@ import {
   FIRST_WORKSPACE_REQUEST_TIMEOUT,
   openWorkspaceSettingsDialog,
   saveWorkspaceSettings,
+  selectUnit,
   setRouteVisibility
 } from '../../../support/helpers';
 import { createGroupAdminBaseAPI, GroupAdminBase } from '../../../support/helpers/test-base';
@@ -18,6 +19,16 @@ const hiddenRoutesOf = (workspace: string) => cy.contains('mat-cell.mat-column-n
   .parent()
   .find('.mat-column-hiddenRoutes');
 
+/** A unit of the primary workspace: its tabs are the ones the settings hide. */
+const tabsUnit = { shortname: 'TABS1', name: 'Reiter', group: '' };
+
+/** Enters the primary workspace and opens the unit, whose tabs show then; the workspace's overview has its own. */
+const openUnitTabs = () => {
+  cy.visitWs(primaryWorkspace);
+  selectUnit(tabsUnit.shortname);
+  cy.get('[data-cy="workspace-routes-properties"]').should('exist');
+};
+
 // ===========================================================================
 describe('Workspace Settings – hiddenRoutes', () => {
   let base: GroupAdminBase;
@@ -25,6 +36,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
   before(() => {
     createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(created => {
       base = created;
+      cy.createUnitAPI(base.wsId, tabsUnit, base.token).its('status').should('equal', 201);
     });
   });
 
@@ -34,7 +46,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
       openWorkspaceSettingsDialog(baseGroup, primaryWorkspace);
       setRouteVisibility('editor', false);
       saveWorkspaceSettings();
-      cy.visitWs(primaryWorkspace);
+      openUnitTabs();
       cy.get('[data-cy="workspace-routes-editor"]').should('not.exist');
     });
 
@@ -60,7 +72,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
       setRouteVisibility('editor', true);
       saveWorkspaceSettings();
 
-      cy.visitWs(primaryWorkspace);
+      openUnitTabs();
       cy.get('[data-cy="workspace-routes-editor"]').should('exist');
     });
 
@@ -84,7 +96,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
       setRouteVisibility('preview', false);
       saveWorkspaceSettings();
 
-      cy.visitWs(primaryWorkspace);
+      openUnitTabs();
       cy.get('[data-cy="workspace-routes-preview"]').should('not.exist');
     });
 
@@ -100,7 +112,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
       setRouteVisibility('preview', true);
       saveWorkspaceSettings();
 
-      cy.visitWs(primaryWorkspace);
+      openUnitTabs();
       cy.get('[data-cy="workspace-routes-preview"]').should('exist');
     });
   });
@@ -113,7 +125,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
       setRouteVisibility('metadata', false);
       saveWorkspaceSettings();
 
-      cy.visitWs(primaryWorkspace);
+      openUnitTabs();
       cy.get('[data-cy="workspace-routes-metadata"]').should('not.exist');
       cy.get('[data-cy="workspace-routes-properties"]').should('exist');
 
@@ -130,7 +142,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
       setRouteVisibility('metadata', true);
       saveWorkspaceSettings();
 
-      cy.visitWs(primaryWorkspace);
+      openUnitTabs();
       cy.get('[data-cy="workspace-routes-metadata"]').should('exist');
     });
   });
@@ -143,7 +155,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
       setRouteVisibility('comments', false);
       saveWorkspaceSettings();
 
-      cy.visitWs(primaryWorkspace);
+      openUnitTabs();
       cy.get('[data-cy="workspace-routes-schemer"]').should('not.exist');
       cy.get('[data-cy="workspace-routes-comments"]').should('not.exist');
     });
@@ -159,7 +171,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
       setRouteVisibility('comments', true);
       saveWorkspaceSettings();
 
-      cy.visitWs(primaryWorkspace);
+      openUnitTabs();
       cy.get('[data-cy="workspace-routes-schemer"]').should('exist');
       cy.get('[data-cy="workspace-routes-comments"]').should('exist');
     });
@@ -207,9 +219,10 @@ describe('Workspace Settings – hiddenRoutes', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Another metadata profile leaves the open unit, and the workspace is built anew. It asked for its settings
-  // while they were being saved and got the ones before: a tab just hidden showed again, and the dialog,
-  // saved once more, wrote the old profile back (#2243).
+  // Another metadata profile leaves the open unit. Built anew then, the workspace asked for its settings while
+  // they were being saved and got the ones before: a tab just hidden showed again, and the dialog, saved once
+  // more, wrote the old profile back (#2243). Now the unit is left for the workspace's overview, and the
+  // workspace stays: what is checked is the outcome, the tab hidden and the profile saved.
   describe('Saving another metadata profile from within the workspace', () => {
     let unitId = '';
 
@@ -237,7 +250,6 @@ describe('Workspace Settings – hiddenRoutes', () => {
       // held back on its way to the server, so that a workspace asking for the settings meanwhile is answered first
       cy.intercept('PATCH', `/api/workspaces/${base.secondaryWsId}/settings`, () => Cypress.Promise.delay(1000))
         .as('saveSettings');
-      cy.intercept('GET', `/api/workspaces/${base.secondaryWsId}/users/*`).as('loadSettings');
 
       openSettings();
       cy.get('[data-cy="edit-workspace-settings-select-unit-profile"]').click();
@@ -246,11 +258,9 @@ describe('Workspace Settings – hiddenRoutes', () => {
       setRouteVisibility('notes', false);
       cy.get('[data-cy="edit-workspace-settings-submit-button"]').click();
       cy.wait('@saveSettings');
-      cy.wait('@loadSettings');
 
-      // Checked before a unit is chosen again: that builds the workspace once more, and it loads the settings
-      // anew, after the save.
-      cy.url().should('match', new RegExp(`/a/${base.secondaryWsId}$`));
+      cy.url().should('match', new RegExp(`/a/${base.secondaryWsId}/overview$`));
+      selectUnit('PROFILE1');
       cy.get('[data-cy="workspace-routes-properties"]').should('exist');
       cy.get('[data-cy="workspace-routes-notes"]').should('not.exist');
       openSettings();

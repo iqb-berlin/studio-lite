@@ -53,23 +53,29 @@ describe('SplitterPaneComponent', () => {
       expect(component.elementRef.nativeElement.style.flexBasis).toBe('150px');
     });
 
-    it('should set flex-basis to auto if isLast is true', () => {
+    // Sized by its content, a pane widened as soon as more of it loaded, and the panes beside it jumped. It
+    // grows into its part, so a flex-basis of 0px does not collapse it.
+    const expectShareOfFreeSpace = () => {
+      const style = component.elementRef.nativeElement.style;
+      expect([style.flexGrow, style.flexShrink, style.flexBasis]).toEqual(['1', '1', '0px']);
+    };
+
+    it('should let the last pane share the free space, whatever its content', () => {
       component.isLast = true;
       component.index = 1;
 
       // eslint-disable-next-line @typescript-eslint/dot-notation
       component['initSize']();
 
-      expect(component.elementRef.nativeElement.style.flexBasis).toBe('auto');
+      expectShareOfFreeSpace();
     });
 
-    // An automatic size is left to the stylesheet; a flex-basis of 0px would collapse the pane.
-    it('should leave the size of a pane with an automatic initial size and no stored size to the stylesheet', () => {
+    it('should let a pane with an automatic initial size and no stored size share the free space', () => {
       component.initialSize = 'auto';
 
       component.init(0, false);
 
-      expect(component.elementRef.nativeElement.style.flexBasis).toBe('');
+      expectShareOfFreeSpace();
       expect(component.size).toBe(0);
     });
 

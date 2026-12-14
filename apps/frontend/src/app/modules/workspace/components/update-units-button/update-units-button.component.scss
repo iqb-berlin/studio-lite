@@ -1,0 +1,9 @@
+// as high as the row it stands in, beside "Übersicht" above the unit list, and as narrow as the list may be
+// dragged: the icon alone, without Material's minimum width and padding
+.update-units-button {
+  height: 100%;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+}
