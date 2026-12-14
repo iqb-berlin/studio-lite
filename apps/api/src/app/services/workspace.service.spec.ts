@@ -873,13 +873,25 @@ describe('WorkspaceService', () => {
       const units = [{ id: 10, key: 'DLB007' }] as UnitForCoding[];
       const rows = [{ unit: 'DLB007' }] as CodingReportDto[];
       (unitService.findAllForCoding as jest.Mock).mockResolvedValue(units);
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ id: 1, settings: {} });
       const build = jest.spyOn(CodingReportClass, 'build').mockReturnValue(rows);
 
       const result = await service.getCodingReport(1);
 
       expect(unitService.findAllForCoding).toHaveBeenCalledWith(1);
-      expect(build).toHaveBeenCalledWith(1, units);
+      expect(build).toHaveBeenCalledWith(1, units, []);
       expect(result).toBe(rows);
+    });
+
+    // A workspace that hides the coding tab was asked for a scheme for every unit (#2478).
+    it('hands the tabs the workspace hides to the report', async () => {
+      (unitService.findAllForCoding as jest.Mock).mockResolvedValue([]);
+      (workspaceRepository.findOne as jest.Mock).mockResolvedValue({ id: 1, settings: { hiddenRoutes: ['schemer'] } });
+      const build = jest.spyOn(CodingReportClass, 'build').mockReturnValue([]);
+
+      await service.getCodingReport(1);
+
+      expect(build).toHaveBeenCalledWith(1, [], ['schemer']);
     });
   });
 });

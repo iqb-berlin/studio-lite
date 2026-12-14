@@ -30,9 +30,16 @@ export class CodingReportClass {
    * -- missing, written by a schemer too old for it, unparsable, or failing while it is evaluated --
    * still gets a row, so the report shows the gap instead of leaving the unit out. A scheme that
    * codes no variables gives no rows: there is nothing in it to report.
+   *
+   * A workspace that hides the coding tab (`schemer` among its `hiddenRoutes`) codes nowhere in the studio: a
+   * unit there without any scheme gets no row, while a scheme that is there and cannot be used is still
+   * reported (#2478).
    */
-  static build(workspaceId: number, units: UnitForCoding[]): CodingReportDto[] {
-    return units.flatMap(unit => CodingReportClass.buildUnitRows(workspaceId, unit));
+  static build(workspaceId: number, units: UnitForCoding[], hiddenRoutes: string[] = []): CodingReportDto[] {
+    const codingShown = !hiddenRoutes.includes('schemer');
+    return units
+      .filter(unit => codingShown || unit.scheme)
+      .flatMap(unit => CodingReportClass.buildUnitRows(workspaceId, unit));
   }
 
   /**
