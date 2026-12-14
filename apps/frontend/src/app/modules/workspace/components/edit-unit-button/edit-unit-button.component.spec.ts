@@ -19,7 +19,6 @@ import {
   RequestReportDto, UnitDownloadSettingsDto, UnitInListDto, UnitMetadataReportDto, UsersInWorkspaceDto,
   WorkspaceSettingsDto
 } from '@studio-lite-lib/api-dto';
-import { saveAs } from 'file-saver-es';
 import { MessageDialogComponent } from '@studio-lite-lib/iqb-components';
 import {
   EditWorkspaceSettingsComponent
@@ -29,7 +28,7 @@ import { environment } from '../../../../../environments/environment';
 import { EditUnitButtonComponent } from './edit-unit-button.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
-import { AppService } from '../../../../services/app.service';
+import { UnitDownloadService } from '../../services/unit-download.service';
 import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { MetadataService } from '../../../metadata/services/metadata.service';
 import { MoveUnitComponent } from '../move-unit/move-unit.component';
@@ -41,14 +40,12 @@ import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-use
 import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
 
-jest.mock('file-saver-es', () => ({ saveAs: jest.fn() }));
-
 describe('EditUnitButtonComponent', () => {
   let component: EditUnitButtonComponent;
   let fixture: ComponentFixture<EditUnitButtonComponent>;
   let mockWorkspaceService: DeepMocked<WorkspaceService>;
   let mockWorkspaceBackendService: DeepMocked<WorkspaceBackendService>;
-  let mockAppService: DeepMocked<AppService>;
+  let mockUnitDownload: DeepMocked<UnitDownloadService>;
   let mockAppBackendService: DeepMocked<AppBackendService>;
   let mockMetadataService: DeepMocked<MetadataService>;
   let mockDialog: DeepMocked<MatDialog>;
@@ -81,9 +78,7 @@ describe('EditUnitButtonComponent', () => {
       Object.assign(mockWorkspaceService.workspaceSettings, changes);
     });
     mockWorkspaceBackendService = createMock<WorkspaceBackendService>();
-    mockAppService = createMock<AppService>({
-      dataLoading: false
-    });
+    mockUnitDownload = createMock<UnitDownloadService>();
     mockAppBackendService = createMock<AppBackendService>({
       setWorkspaceSettings: jest.fn().mockReturnValue(of(true))
     });
@@ -114,7 +109,7 @@ describe('EditUnitButtonComponent', () => {
         },
         { provide: WorkspaceService, useValue: mockWorkspaceService },
         { provide: WorkspaceBackendService, useValue: mockWorkspaceBackendService },
-        { provide: AppService, useValue: mockAppService },
+        { provide: UnitDownloadService, useValue: mockUnitDownload },
         { provide: AppBackendService, useValue: mockAppBackendService },
         { provide: MetadataService, useValue: mockMetadataService },
         { provide: MatDialog, useValue: mockDialog },
@@ -144,10 +139,11 @@ describe('EditUnitButtonComponent', () => {
 
     beforeEach(() => {
       mockWorkspaceService.unitList = { 1: {} } as unknown as typeof mockWorkspaceService.unitList;
-      mockWorkspaceBackendService.downloadUnits.mockReturnValue(of(null));
     });
 
-    it('should download the units with the settings of the dialog', () => {
+    // The download is left to a service: opening a unit from the workspace builds the menu anew, and the export
+    // went on (#2480).
+    it('should leave the download of the units with the settings of the dialog to the download service', () => {
       const settings = buildSettings('xml');
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
         afterClosed: () => of(settings)
@@ -155,38 +151,8 @@ describe('EditUnitButtonComponent', () => {
 
       component.exportUnit();
 
-      expect(mockWorkspaceBackendService.downloadUnits).toHaveBeenCalledWith(
-        mockWorkspaceService.selectedWorkspaceId, settings
-      );
-    });
-
-    // After a failed download the spinner turned on for good (#1994).
-    it('should end the loading indicator when the download fails', () => {
-      mockWorkspaceBackendService.downloadUnits.mockReturnValue(of(-1));
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
-        afterClosed: () => of(buildSettings('xml'))
-      }));
-
-      component.exportUnit();
-
-      expect(mockAppService.dataLoading).toBe(false);
-    });
-
-    // The spinner leaves the page usable: opening a unit builds the menu anew, and the export went on (#2480).
-    it('should save the download when the menu is gone meanwhile', () => {
-      const download = new Subject<number | Blob | null>();
-      mockWorkspaceBackendService.downloadUnits.mockReturnValue(download);
-      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
-        afterClosed: () => of(buildSettings('xml'))
-      }));
-      component.exportUnit();
-      download.next(40);
-
-      fixture.destroy();
-      download.next(new Blob(['zip']));
-
-      expect(saveAs).toHaveBeenCalled();
-      expect(mockAppService.dataLoading).toBe(false);
+      expect(mockUnitDownload.download).toHaveBeenCalledWith(mockWorkspaceService.selectedWorkspaceId, settings);
+      expect(mockWorkspaceBackendService.downloadUnits).not.toHaveBeenCalled();
     });
   });
 
@@ -554,8 +520,7 @@ describe('EditUnitButtonComponent', () => {
 
       component.exportUnit();
 
-      expect(mockWorkspaceBackendService.downloadUnits).not.toHaveBeenCalled();
-      expect(mockAppService.dataLoading).toBe(false);
+      expect(mockUnitDownload.download).not.toHaveBeenCalled();
     });
 
     describe('printUnits', () => {

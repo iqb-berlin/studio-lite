@@ -1188,9 +1188,10 @@ describe('Unit API tests part II', () => {
     });
   });
 
-  // A unit without a definition answered 500 when its variables came alone, and kept none of them (#2479).
+  // A unit without a definition answered 500 when its variables came alone, and kept none of them (#2479). Nor do
+  // they date a definition it does not have (#2261).
   describe('a variable list sent without a definition', () => {
-    it('200 positive test: is stored for a unit that has no definition', () => {
+    it('200 positive test: is stored for a unit that has no definition, which keeps no date of one', () => {
       const adminToken = Cypress.expose(`token_${Cypress.expose('username')}`);
       const unit = { shortname: 'VARS_ONLY', name: 'Variables only', group: '' };
       cy.createUnitAPI(Cypress.expose(ws1.id), unit, adminToken).then(created => {
@@ -1200,11 +1201,15 @@ describe('Unit API tests part II', () => {
         }];
         cy.updateUnitVariablesAPI(unitId, Cypress.expose(ws1.id), variables, adminToken, false).then(saved => {
           cy.getUnitSchemeAPI(unitId, Cypress.expose(ws1.id), adminToken).then(read => {
-            // cleaned up before anything else is asserted, so that a failure leaves ws1 as it was
-            cy.deleteUnitsAPI([unitId], Cypress.expose(ws1.id), adminToken);
-            cy.then(() => {
-              expect(saved.status).to.equal(200);
-              expect(read.body.variables.map((v: { id: string }) => v.id)).to.deep.equal(['text_1']);
+            cy.getUnitPropertiesAPI(Cypress.expose(ws1.id), unitId, adminToken).then(properties => {
+              // cleaned up before anything else is asserted, so that a failure leaves ws1 as it was
+              cy.deleteUnitsAPI([unitId], Cypress.expose(ws1.id), adminToken);
+              cy.then(() => {
+                expect(saved.status).to.equal(200);
+                expect(read.body.variables.map((v: { id: string }) => v.id)).to.deep.equal(['text_1']);
+                expect(properties.body.lastChangedDefinition).to.equal(null);
+                expect(properties.body.lastChangedDefinitionUser).to.equal(null);
+              });
             });
           });
         });

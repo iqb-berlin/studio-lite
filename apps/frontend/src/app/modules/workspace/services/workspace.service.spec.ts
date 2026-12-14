@@ -472,6 +472,23 @@ describe('WorkspaceService', () => {
       expect(backendService.setUnitDefinition).toHaveBeenCalled();
     });
 
+    // The server dates only a definition with content (#2261), not variables saved alone without one (#2479).
+    it.each([
+      ['date', 'd', true],
+      ['leave undated', '', false]
+    ])('should %s the change of the definition %p when only its variables are saved',
+      async (_, definition, dated) => {
+        const definitionStore = new UnitDefinitionStore(1, { definition, variables: [] });
+        definitionStore.setData([{ id: 'v1' } as VariableInfo], definition);
+        unitStores.definitionStore.set(definitionStore);
+        backendService.setUnitDefinition.mockReturnValue(of(true));
+
+        await service.saveUnitData();
+
+        expect(backendService.setUnitDefinition.mock.calls[0][2]).toEqual({ variables: [{ id: 'v1' }] });
+        expect(service.lastChanges().definition !== undefined).toBe(dated);
+      });
+
     it('should save only changed scheme', async () => {
       const schemeStore = new UnitSchemeStore(1, { scheme: 'old', schemeType: 'type' });
       schemeStore.setData('new', 'newType');
