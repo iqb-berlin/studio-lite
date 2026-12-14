@@ -1,4 +1,6 @@
-import type { RequestReportDto, UnitInListDto, UnitRichNotesDto } from '@studio-lite-lib/api-dto';
+import type {
+  RequestReportDto, UnitInListDto, UnitMetadataValues, UnitRichNotesDto
+} from '@studio-lite-lib/api-dto';
 import { AccessLevel } from '@studio-lite/shared-code';
 import { buildDownloadQuery } from '../../support/api';
 import { createTestBaseAPI } from '../../support/helpers/test-base';
@@ -199,6 +201,53 @@ describe('The unit import', () => {
           });
         });
         schemeOf(key).then(scheme => expect(scheme.scheme, 'scheme').to.contain('variableCodings'));
+      });
+    });
+  });
+
+  // #2483: a unit downloaded before it holds the vocabulary fields nothing was chosen in as entries with [];
+  // such a download is imported, and the import leaves them out. Only the XML download carries them as they
+  // were stored: the JSON download has always left them out, so its import cannot show what the import does.
+  describe('a unit downloaded with vocabulary fields nothing was chosen in', () => {
+    const key = 'V2483';
+    const phones = {
+      id: 'iqb_phones',
+      label: [{ lang: 'de', value: 'Kopfhörereinsatz' }],
+      value: [{
+        id: 'https://w3id.org/iqb/v24/kh/b6h', label: [{ lang: 'de', value: 'optional' }], annotation: []
+      }]
+    };
+    const unchosen = {
+      id: 'iqb_school_type', label: [{ lang: 'de', value: 'Schulform' }], value: [], valueAsText: []
+    };
+    const entriesOf = (unitId: string) => cy.getUnitMetadataAPI(wsId, unitId, token).then(read => {
+      expect(read.status, 'metadata of the unit').to.equal(200);
+      return ((read.body as UnitMetadataValues).profiles || []).flatMap(profile => profile.entries || []);
+    });
+
+    // the unit as a save before #2483 left it: the API stores the metadata as they come
+    before(() => {
+      cy.createUnitAPI(wsId, { shortname: key, name: 'Leere Auswahl', group: '' }, token)
+        .then(created => String(created.body))
+        .then(unitId => {
+          cy.requestWorkspaceAPI('PATCH', `${wsId}/units/${unitId}/metadata`, token, {
+            profiles: [{ profileId: 'https://w3id.org/iqb/p2483/unit/', order: 0, entries: [unchosen, phones] }]
+          }).its('status').should('equal', 200);
+          entriesOf(unitId).then(entries => expect(entries.map(entry => entry.id), 'stored before the export')
+            .to.deep.equal(['iqb_school_type', 'iqb_phones']));
+        });
+    });
+
+    it('imports its XML download without them', () => {
+      exportAndDelete(key, 'xml').then(zip => {
+        cy.importUnitsAPI(wsId, zip, token).then(imported => {
+          expect(imported.status).to.equal(201);
+          expect(imported.body.messages).to.deep.equal([]);
+        });
+      });
+      idOf(key).then(unitId => entriesOf(unitId)).then(entries => {
+        expect(entries.map(entry => entry.id), 'imported').to.deep.equal(['iqb_phones']);
+        expect(entries[0].value, 'the concept chosen, with its empty annotation').to.deep.equal(phones.value);
       });
     });
   });
