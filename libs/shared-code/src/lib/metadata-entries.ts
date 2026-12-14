@@ -27,9 +27,7 @@ const withChosenOnly = <P extends ProfileWithEntries>(profiles: P[]): P[] => pro
  * came: a switch left at "no" is an answer. The forms' reports pass through it, and so do imports, which
  * may bring units downloaded before #2483.
  */
-export function withoutUnchosenVocabularies<P extends ProfileWithEntries, M extends MetadataWithProfiles<P>>(
-  metadata: M
-): M {
+export function withoutUnchosenVocabularies<M extends MetadataWithProfiles<ProfileWithEntries>>(metadata: M): M {
   return {
     ...metadata,
     ...(Array.isArray(metadata.profiles) && { profiles: withChosenOnly(metadata.profiles) }),
