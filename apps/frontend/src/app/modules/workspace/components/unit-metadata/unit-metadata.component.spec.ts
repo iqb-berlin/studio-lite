@@ -162,6 +162,28 @@ describe('UnitMetadataComponent', () => {
     });
   }));
 
+  // #2483: the forms report a vocabulary field nothing was chosen in as an empty list
+  it('leaves the vocabulary fields nothing was chosen in out of the profiles and items it stores', fakeAsync(() => {
+    create();
+    flush();
+    const unchosen = {
+      id: 'school_type', label: [], value: [], valueAsText: []
+    };
+    const author = {
+      id: 'author', label: [], value: [{ lang: 'de', value: 'Ana' }], valueAsText: []
+    };
+
+    component.onMetadataChange({ profiles: [{ profileId: 'p71', entries: [author, unchosen] }] } as unknown as
+      Parameters<typeof component.onMetadataChange>[0]);
+    const item = { id: 'item01', profiles: [{ profileId: 'p77', entries: [unchosen] }] };
+    component.onItemsMetadataChange({ items: [item] });
+
+    expect(unitStores.metadataStore()?.getData()).toEqual({
+      profiles: [{ profileId: 'p71', entries: [author] }],
+      items: [{ id: 'item01', profiles: [{ profileId: 'p77', entries: [] }] }]
+    });
+  }));
+
   it('does not clobber stored profiles when a change carries no profiles slice', fakeAsync(() => {
     create();
     flush();

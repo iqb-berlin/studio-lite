@@ -24,6 +24,7 @@ import { LanguageService } from '../../../../services/language.service';
 import { MetadataProfiles, metadataProfiles } from '../../utils/metadata-profiles.utils';
 import { MetadataProfilesComponent } from '../metadata-profiles/metadata-profiles.component';
 import { UnitLockService } from '../../services/unit-lock.service';
+import { withoutUnchosenVocabularies } from '../../../../utils/metadata-entries.utils';
 
 /**
  * The unit's metadata, in a tab of their own beside the properties (#2200): the profile form for the
@@ -193,7 +194,7 @@ export class UnitMetadataComponent implements OnInit, OnDestroy {
    * its own slice of the stored metadata: merging into the store's current value (rather than
    * replacing it, or rebuilding `this.metadata` which would retrigger the items editor and drop
    * in-flight item edits) keeps both the unit profiles and the item metadata when either side
-   * changes.
+   * changes. A vocabulary field nothing was chosen in is left out of what the forms report (#2483).
    */
   onMetadataChange(metadata: Partial<IqbUnitMetadataValues>): void {
     const store = this.formsStore();
@@ -203,7 +204,11 @@ export class UnitMetadataComponent implements OnInit, OnDestroy {
     // a deliberate "clear", undefined is not).
     store.setMetadata({
       ...store.getData(),
-      ...(metadata.profiles && { profiles: metadata.profiles as unknown as UnitMetadataValues['profiles'] })
+      ...(metadata.profiles && {
+        profiles: withoutUnchosenVocabularies({
+          profiles: metadata.profiles as unknown as UnitMetadataValues['profiles']
+        }).profiles
+      })
     });
   }
 
@@ -212,7 +217,7 @@ export class UnitMetadataComponent implements OnInit, OnDestroy {
     if (!store) return;
     store.setMetadata({
       ...store.getData(),
-      ...(metadata.items && { items: metadata.items })
+      ...(metadata.items && { items: withoutUnchosenVocabularies({ items: metadata.items }).items })
     });
   }
 
