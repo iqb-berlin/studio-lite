@@ -97,6 +97,21 @@ export class UnitLockService {
     .find(lock => lock.unitId === this.unitId() && !lock.ownSession));
 
   /**
+   * The unit this session edits while no unit is open, named by its key: its lock outlived the unit's page -- the
+   * tab that edited it was closed and the workspace entered anew, or another tab edits it. Leaving a unit for the
+   * workspace without one gives its lock back; entering the workspace gives back none, and the lock ends with the
+   * session's inactivity, or is given back as forgotten (#2414, #2485). Nothing while the locks are asked for:
+   * until they come, they may still name the unit just left.
+   */
+  readonly heldWhileNoneOpen = computed<{ unitId: number; unitKey: string } | null>(() => {
+    if (this.unitId() > 0 || !this.locksLoaded()) return null;
+    return this.locks()
+      .filter(lock => lock.ownSession)
+      .map(lock => ({ unitId: lock.unitId, unitKey: this.unitKey(lock.unitId) }))
+      .find(held => held.unitKey) ?? null;
+  });
+
+  /**
    * The access level the open unit is shown with: the user's own while editing, otherwise at most
    * that of a commenter -- as the editor and the schemer are told, which have no reading mode of their own.
    */
@@ -203,9 +218,9 @@ export class UnitLockService {
   /**
    * Opens the unit for editing if it is the next one opened: a unit just created, which no one else can edit
    * yet (#2459). The next opening forgets it, whichever unit it opens. The opening takes the lock, not the
-   * creating: on the way to the new unit the workspace is built anew, and leaving the one before gives back
-   * every lock this tab holds, as it would one taken before. For the same reason, leaving the workspace keeps
-   * the unit noted.
+   * creating: on the way to the new unit the workspace is built anew, and the opening gives back every other
+   * lock this tab holds, as it would one taken before. Leaving the workspace keeps the unit noted, since one
+   * left for good forgets it at its next opening anyway.
    */
   editWhenOpened(unitId: number): void {
     this.editOnOpening = unitId;
