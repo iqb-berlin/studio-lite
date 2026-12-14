@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ResourcePackageDto, WorkspaceGroupSettingsDto } from '@studio-lite-lib/api-dto';
+import { ResourcePackageDto, ResourcePackageSizeDto, WorkspaceGroupSettingsDto } from '@studio-lite-lib/api-dto';
 import {
   byText,
   InstalledResourcePackage,
@@ -33,6 +33,7 @@ import * as path from 'path';
 import * as util from 'util';
 import { ResourcePackageNotFoundException } from '../exceptions/resource-package-not-found.exception';
 import { uploadRejection } from '../exceptions/upload-rejection';
+import { folderSize } from '../utils/folder-size';
 import ResourcePackage from '../entities/resource-package.entity';
 import Workspace from '../entities/workspace.entity';
 import WorkspaceGroup from '../entities/workspace-group.entity';
@@ -135,9 +136,36 @@ export class ResourcePackageService {
    */
   async findPackageNamesForWorkspace(workspaceId: number): Promise<string[]> {
     const resolver = await this.resolverFor(workspaceId);
+    return resolver ? ResourcePackageService.servedNames(resolver).map(served => served.packageName) : [];
+  }
+
+  /**
+   * The same package names, each with the package that serves it and the bytes of that package's unpacked files:
+   * what playing a unit that names it brings along. The zip kept beside the files is left out, as nothing plays
+   * it, and so is a package whose folder cannot be read, as none of its files can be served either.
+   */
+  async findPackageSizesForWorkspace(workspaceId: number): Promise<ResourcePackageSizeDto[]> {
+    const resolver = await this.resolverFor(workspaceId);
     if (!resolver) return [];
+    const served = ResourcePackageService.servedNames(resolver);
+    const names = [...new Set(served.map(entry => entry.name))];
+    const sizes = new Map(await Promise.all(names.map(async name => [
+      name,
+      await folderSize(path.resolve(this.resourcePackagesPath, name), [`${name}${RESOURCE_PACKAGE_ENDING}`])
+    ] as const)));
+    return served.flatMap(({ packageName, name }) => {
+      const size = sizes.get(name);
+      return typeof size === 'number' ? [{ packageName, name, size }] : [];
+    });
+  }
+
+  /** The names units can give and find served -- those packages stand in for and those they are installed under. */
+  private static servedNames(resolver: WorkspaceResolver): { packageName: string; name: string }[] {
     const names = resolver.installed.flatMap(resourcePackage => [resourcePackage.packageName, resourcePackage.name]);
-    return [...new Set(names)].filter(name => resolver.resolve(name));
+    return [...new Set(names)].flatMap(packageName => {
+      const resolved = resolver.resolve(packageName);
+      return resolved ? [{ packageName, name: resolved.name }] : [];
+    });
   }
 
   /**

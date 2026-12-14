@@ -1,0 +1,78 @@
+.review-size {
+  padding: 0 16px 16px;
+}
+
+.review-size-total {
+  margin: 8px 0 2px;
+  font-size: 16px;
+}
+
+.review-size-subtitle,
+.review-size-note {
+  margin: 0 0 8px;
+  color: #666;
+  font-size: 13px;
+}
+
+.review-size-heading {
+  margin: 16px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+// a row per unit or part: its name, a bar on one scale for all of them, its size, and what kind of part it is;
+// in a narrow tab the name is cut and what kind of part it is wraps, so that nothing stands beyond the edge
+.review-size-rows {
+  display: grid;
+  grid-template-columns: minmax(100px, 320px) minmax(25%, 1fr) max-content auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.review-size-row-wide {
+  grid-column: 1 / -1;
+}
+
+.review-size-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.review-size-name {
+  margin-left: 8px;
+  color: #666;
+}
+
+.review-size-track {
+  height: 14px;
+}
+
+.review-size-bar {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 3px;
+  background: #006064;
+}
+
+.review-size-bar-part {
+  background: #9e9e9e;
+}
+
+.review-size-value {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.review-size-missing {
+  color: #b71c1c;
+}
+
+.review-size-use {
+  color: #666;
+}
+
+.review-size-message {
+  margin: 16px;
+}

@@ -14,6 +14,7 @@ import {
   CreateReviewDto,
   CreateUnitDto,
   RequestReportDto,
+  ResourcePackageSizeDto,
   ReviewFullDto,
   ReviewInListDto,
   UnitDefinitionDto, UnitDefinitionSummaryDto,
@@ -442,6 +443,13 @@ export class WorkspaceBackendService {
   getResourcePackageNames(workspaceId: number): Observable<string[] | null> {
     return this.http
       .get<string[]>(`${this.serverUrl}workspaces/${workspaceId}/resource-packages`)
+      .pipe(catchError(() => of(null)));
+  }
+
+  /** The package names served in a workspace, each with the package serving it and its size -- null on an error. */
+  getResourcePackageSizes(workspaceId: number): Observable<ResourcePackageSizeDto[] | null> {
+    return this.http
+      .get<ResourcePackageSizeDto[]>(`${this.serverUrl}workspaces/${workspaceId}/resource-packages/sizes`)
       .pipe(catchError(() => of(null)));
   }
 

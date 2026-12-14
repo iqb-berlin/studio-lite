@@ -45,6 +45,11 @@
       <mat-button-toggle value="settings" data-cy="workspace-review-view-settings">
         {{ 'workspace.review-view-settings' | translate }}
       </mat-button-toggle>
+      @if (!inDialog) {
+        <mat-button-toggle value="size" data-cy="workspace-review-view-size">
+          {{ 'workspace.review-view-size' | translate }}
+        </mat-button-toggle>
+      }
     </mat-button-toggle-group>
 
     <studio-lite-select-unit-list offer-selected-only
@@ -66,6 +71,10 @@
       (bookletConfigSettingsChange)="bookletConfigSettingsChange($event)"
       (reviewConfigSettingsChange)="reviewConfigSettingsChange($event)">
     </studio-lite-review-config>
+    <!-- read anew each time it is shown: units may have been saved meanwhile -->
+    @if (view() === 'size' && selectedReviewId > 0 && !isLoadingReview) {
+      <studio-lite-review-size [unitIds]="reviewDataToChange.units"></studio-lite-review-size>
+    }
   </div>
 
   <studio-lite-save-changes unitSetSave

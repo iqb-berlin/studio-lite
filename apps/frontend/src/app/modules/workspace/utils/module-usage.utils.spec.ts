@@ -13,7 +13,7 @@ const installed: Record<string, ModuleVersion> = {
 };
 const unit = (id: number): UnitInListDto => ({ id, key: `U${id}` });
 const modules = (id: number, player: string): UnitOverviewDto => ({
-  id, editor: '', player, schemer: '', codingNeeded: true, definitionSize: null
+  id, editor: '', player, schemer: '', codingNeeded: true, definitionSize: null, dependenciesToPlay: []
 });
 
 describe('moduleUsage', () => {

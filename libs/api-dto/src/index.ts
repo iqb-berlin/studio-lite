@@ -35,6 +35,7 @@ export { UnitValidationDto } from './lib/dtos/setting/unit-validation.dto';
 export { UnitSizeLevelsDto } from './lib/dtos/setting/unit-size-levels.dto';
 export { ResourcePackageDto } from './lib/dtos/resource-package/resource-package.dto';
 export { UpdateResourcePackageDto } from './lib/dtos/resource-package/update-resource-package.dto';
+export { ResourcePackageSizeDto } from './lib/dtos/resource-package/resource-package-size.dto';
 export { ConfigDto } from './lib/dtos/setting/config.dto';
 export { VeronaModuleFileDto } from './lib/dtos/verona-module/verona-module-file.dto';
 export { UnitDefinitionDto } from './lib/dtos/unit/unit-definition.dto';

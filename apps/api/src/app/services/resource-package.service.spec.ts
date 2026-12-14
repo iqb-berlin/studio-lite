@@ -38,8 +38,13 @@ jestEsm.unstable_mockModule('adm-zip', () => ({
   default: jest.fn()
 }));
 
+jestEsm.unstable_mockModule('../utils/folder-size', () => ({
+  folderSize: jest.fn()
+}));
+
 const fs = await import('fs');
 const AdmZipMock = (await import('adm-zip')).default as unknown as jest.Mock;
+const folderSizeMock = (await import('../utils/folder-size')).folderSize as unknown as jest.Mock;
 const { ResourcePackageService: ResourcePackageServiceClass } = await import('./resource-package.service');
 
 const installedPackage = (id: number, name: string, packageName = 'GeoGebra'): ResourcePackage => {
@@ -140,6 +145,30 @@ describe('ResourcePackageService', () => {
       // GeoGebra-5.3 is no default and not installed as GeoGebra: nothing serves GeoGebra, but a module
       // asking for GeoGebra-5.3 by its own name gets it
       expect(await service.findPackageNamesForWorkspace(7)).toEqual(['GeoGebra-5.3', 'avatar']);
+    });
+
+    // what a review of units brings along: a package once, whichever of its names the units give
+    it('should give each name served in a workspace the size of the package serving it, without its zip', async () => {
+      givenTwoVersions({ GeoGebra: 'GeoGebra-5.3' });
+      resourcePackageRepository.find.mockResolvedValue([
+        installedPackage(1, 'GeoGebra-5.0.791'),
+        installedPackage(2, 'GeoGebra-5.3'),
+        installedPackage(3, 'avatar', 'avatar')
+      ]);
+      // the folder of avatar cannot be read: none of its files could be served either
+      folderSizeMock.mockImplementation(async (folder: string) => (folder.endsWith('avatar') ? null : 4096));
+
+      expect(await service.findPackageSizesForWorkspace(7)).toEqual([
+        { packageName: 'GeoGebra', name: 'GeoGebra-5.3', size: 4096 },
+        { packageName: 'GeoGebra-5.0.791', name: 'GeoGebra-5.0.791', size: 4096 },
+        { packageName: 'GeoGebra-5.3', name: 'GeoGebra-5.3', size: 4096 }
+      ]);
+      expect(folderSizeMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/packages\/GeoGebra-5\.3$/),
+        ['GeoGebra-5.3.itcr.zip']
+      );
+      // read once per package, however many names it serves
+      expect(folderSizeMock).toHaveBeenCalledTimes(3);
     });
 
     it('should hand out the zip of the serving package under the package name it stands in for', async () => {

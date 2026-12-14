@@ -1,0 +1,84 @@
+@if (size(); as size) {
+  <div class="review-size" data-cy="review-size">
+    @if (size.units.length) {
+      <p class="review-size-total" data-cy="review-size-total">
+        {{ 'workspace.review-size-total' | translate }}: <strong>{{ size.total | bytes }}</strong>
+      </p>
+      <p class="review-size-subtitle">{{ 'workspace.review-size-subtitle' | translate }}</p>
+
+      <!-- one grid for units and parts, so that all bars stand on one track and share one scale -->
+      <div class="review-size-rows">
+        <h3 class="review-size-heading review-size-row-wide" data-cy="review-size-units">
+          {{ 'workspace.review-size-units' | translate }}: {{ size.unitsSize | bytes }}
+        </h3>
+        @for (unit of size.units; track unit.id; let index = $index) {
+          <span class="review-size-label" data-cy="review-size-unit" [title]="unit.name">
+            {{ index + 1 }}. {{ unit.key }}<span class="review-size-name">{{ unit.name }}</span>
+          </span>
+          <span class="review-size-track">
+            @if (unit.size) {
+              <span class="review-size-bar" [style.width.%]="unit.size * 100 / size.largest"></span>
+            }
+          </span>
+          <span class="review-size-value" data-cy="review-size-unit-size">
+            @if (unit.size === null) {
+              {{ 'workspace.review-size-no-content' | translate }}
+            } @else {
+              {{ unit.size | bytes }}
+            }
+          </span>
+          <span></span>
+        }
+
+        @if (size.parts.length) {
+          <h3 class="review-size-heading review-size-row-wide" data-cy="review-size-parts">
+            {{ 'workspace.review-size-parts' | translate }}: {{ size.partsSize | bytes }}
+          </h3>
+          @for (part of size.parts; track $index) {
+            <span class="review-size-label" data-cy="review-size-part" [title]="part.label">{{ part.label }}</span>
+            <span class="review-size-track">
+              @if (part.size) {
+                <span class="review-size-bar review-size-bar-part" [style.width.%]="part.size * 100 / size.largest">
+                </span>
+              }
+            </span>
+            <span class="review-size-value"
+                  data-cy="review-size-part-size"
+                  [class.review-size-missing]="part.state === 'missing'">
+              @if (part.state === 'installed') {
+                {{ part.size | bytes }}
+              } @else {
+                {{ 'workspace.review-size-state.' + part.state | translate }}
+              }
+            </span>
+            <span class="review-size-use">
+              {{ 'workspace.review-size-kind.' + part.kind | translate }},
+              @if (part.units === size.units.length) {
+                {{ 'workspace.review-size-used-by-all' | translate }}
+              } @else if (part.units === 1) {
+                {{ 'workspace.review-size-used-by-one' | translate }}
+              } @else {
+                {{ 'workspace.review-size-used-by' | translate: { count: part.units } }}
+              }
+            </span>
+          }
+          <p class="review-size-note review-size-row-wide">{{ 'workspace.review-size-parts-note' | translate }}</p>
+        }
+      </div>
+
+      @if (size.namingNothing; as count) {
+        <p class="review-size-note" data-cy="review-size-naming-nothing">
+          @if (count === 1) {
+            {{ 'workspace.review-size-naming-nothing-one' | translate }}
+          } @else {
+            {{ 'workspace.review-size-naming-nothing' | translate: { count: count } }}
+          }
+        </p>
+      }
+    } @else {
+      <p class="review-size-message">{{ 'workspace.review-size-no-units' | translate }}</p>
+    }
+  </div>
+} @else if (size() === null) {
+  <p class="review-size-message" data-cy="review-size-not-read">{{ 'workspace.review-size-not-read' | translate }}</p>
+}
