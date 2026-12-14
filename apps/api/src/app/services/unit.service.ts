@@ -857,13 +857,17 @@ export class UnitService {
       unit.lastChangedMetadata = new Date();
     }
     unit.lastChangedMetadataUser = userName;
+    // A date sent for the definition or the scheme is kept only for a unit that has one with content, as changeset
+    // jojohoch:5 left it (#2261), and a date of none has no user either (#2479). An empty one is none: the column
+    // refused it with a server problem.
     if (dataKeys.indexOf('lastChangedDefinition') >= 0) {
-      unit.lastChangedDefinition = newData.lastChangedDefinition;
-      unit.lastChangedDefinitionUser = userName;
+      const { hasDefinition } = await this.unitDefinitionService.findOnesDefinitionSummary(unitId);
+      unit.lastChangedDefinition = hasDefinition ? newData.lastChangedDefinition || null : null;
+      unit.lastChangedDefinitionUser = unit.lastChangedDefinition ? userName : null;
     }
     if (dataKeys.indexOf('lastChangedScheme') >= 0) {
-      unit.lastChangedScheme = newData.lastChangedScheme;
-      unit.lastChangedSchemeUser = userName;
+      unit.lastChangedScheme = unit.scheme ? newData.lastChangedScheme || null : null;
+      unit.lastChangedSchemeUser = unit.lastChangedScheme ? userName : null;
     }
     try {
       await this.unitsRepository.save(unit);

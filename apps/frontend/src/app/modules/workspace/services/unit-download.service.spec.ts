@@ -55,6 +55,26 @@ describe('UnitDownloadService', () => {
     expect(saveAs).not.toHaveBeenCalled();
   });
 
+  // A second export can start from the menu built anew while the first still runs (#2480).
+  it('should keep the loading indicator, without the progress of either, until the last of two downloads ends', () => {
+    const first = new Subject<number | Blob | null>();
+    const second = new Subject<number | Blob | null>();
+    backendService.downloadUnits.mockReturnValueOnce(first).mockReturnValueOnce(second);
+
+    service.download(5, settings);
+    service.download(5, settings);
+    first.next(40);
+    expect(appService.dataLoading).toBe(true);
+    first.next(new Blob(['zip']));
+    first.complete();
+    expect(appService.dataLoading).toBe(true);
+
+    second.next(-1);
+    second.complete();
+    expect(appService.dataLoading).toBe(false);
+    expect(saveAs).toHaveBeenCalledTimes(1);
+  });
+
   // After a failed download the spinner turned on for good (#1994).
   it('should end the loading indicator when the download fails', () => {
     backendService.downloadUnits.mockReturnValue(of(-1));
