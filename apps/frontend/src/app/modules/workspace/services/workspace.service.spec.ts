@@ -489,6 +489,22 @@ describe('WorkspaceService', () => {
         expect(service.lastChanges().definition !== undefined).toBe(dated);
       });
 
+    // what the editor reports while the save is under way is not saved, and dates nothing (#1845, #2479)
+    it('should not date a definition the editor reports only while the variables are saved', async () => {
+      const definitionStore = new UnitDefinitionStore(1, { definition: '', variables: [] });
+      definitionStore.setData([{ id: 'v1' } as VariableInfo], '');
+      unitStores.definitionStore.set(definitionStore);
+      backendService.setUnitDefinition.mockImplementation(() => {
+        definitionStore.setData([{ id: 'v1' } as VariableInfo], 'first');
+        return of(true);
+      });
+
+      await service.saveUnitData();
+
+      expect(service.lastChanges().definition).toBeUndefined();
+      expect(definitionStore.getChangedData()).toEqual({ definition: 'first' });
+    });
+
     it('should save only changed scheme', async () => {
       const schemeStore = new UnitSchemeStore(1, { scheme: 'old', schemeType: 'type' });
       schemeStore.setData('new', 'newType');

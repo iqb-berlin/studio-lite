@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { format } from 'date-fns';
 import { saveAs } from 'file-saver-es';
+import { finalize } from 'rxjs';
 import { UnitDownloadSettingsDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceBackendService } from './workspace-backend.service';
 import { AppService } from '../../../services/app.service';
@@ -15,24 +16,33 @@ import { AppService } from '../../../services/app.service';
   providedIn: 'root'
 })
 export class UnitDownloadService {
+  /** The downloads under way: the spinner stays until the last of them ends. */
+  private running = 0;
+
   constructor(
     private backendService: WorkspaceBackendService,
     private appService: AppService
   ) {}
 
   download(workspaceId: number, settings: UnitDownloadSettingsDto): void {
+    this.running += 1;
     this.appService.dataLoading = true;
-    this.backendService.downloadUnits(workspaceId, settings).subscribe(b => {
-      if (b) {
+    this.backendService.downloadUnits(workspaceId, settings)
+      .pipe(
+        // saved, failed (-1) or cancelled: after a failure the spinner turned on for good (#1994)
+        finalize(() => {
+          this.running -= 1;
+          this.appService.dataLoading = this.running > 0;
+        })
+      )
+      .subscribe(b => {
         if (typeof b === 'number') {
-          // -1: the download failed, and the spinner turned on for good (#1994)
-          this.appService.dataLoading = b < 0 ? false : b;
-        } else {
+          // the progress of one download; that of several would take turns
+          if (b > 0 && this.running === 1) this.appService.dataLoading = b;
+        } else if (b) {
           const thisMoment = format(new Date(), 'yyyy-MM-dd');
           saveAs(b, `${thisMoment} studio unit download.zip`);
-          this.appService.dataLoading = false;
         }
-      }
-    });
+      });
   }
 }

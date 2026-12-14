@@ -1,4 +1,7 @@
-import { parseDerivedCodings, schemeWithVariables } from './coding-scheme';
+import {
+  needsCoding, parseDerivedCodings, schemeWithVariables
+} from './coding-scheme';
+import { VariableInfoInEitherSpelling } from './variable-info-spelling';
 
 const schemeOf = (variableCodings: unknown[]): string => JSON.stringify({ version: '3.0', variableCodings });
 
@@ -27,6 +30,25 @@ describe('parseDerivedCodings', () => {
     expect(parseDerivedCodings('null')).toEqual([]);
     expect(parseDerivedCodings(schemeOf([null, 'sum', { id: 'sum', sourceType: 'SUM_SCORE' }]))
       .map(coding => coding.id)).toEqual(['sum']);
+  });
+});
+
+// what the unit check asks a schemer and a scheme for (#2135), and the coding report a scheme (#2486)
+describe('needsCoding', () => {
+  const elements = (...types: string[]): VariableInfoInEitherSpelling[] => types
+    .map((type, index) => ({ id: `e_${index}`, alias: `e_${index}`, type }) as VariableInfoInEitherSpelling);
+
+  it('needs none for elements that all have no value, in the spelling of VariableInfo 1.x and of 2.0', () => {
+    expect(needsCoding(false, elements('no-value', 'NO_VALUE'))).toBe(false);
+  });
+
+  it.each([
+    ['a scheme it has already', true, elements('no-value')],
+    ['an element with a value', false, elements('no-value', 'string')],
+    ['elements not known', false, undefined],
+    ['no elements reported', false, []]
+  ])('needs one for %s', (_, hasScheme, variables) => {
+    expect(needsCoding(hasScheme, variables)).toBe(true);
   });
 });
 

@@ -878,6 +878,10 @@ describe('UnitService', () => {
 
       it('should take the dates sent along, each with the user', async () => {
         const sent = new Date(2023, 0, 1);
+        unit.scheme = '{"version":"3.0","variableCodings":[]}';
+        unitDefinitionService.findOnesDefinitionSummary.mockResolvedValue({
+          hasDefinition: true, size: 10, dependenciesToPlay: [], dependenciesToEdit: []
+        });
 
         await service.patchUnitProperties(1, {
           id: 1, lastChangedMetadata: sent, lastChangedDefinition: sent, lastChangedScheme: sent
@@ -890,6 +894,29 @@ describe('UnitService', () => {
           lastChangedDefinitionUser: 'user',
           lastChangedScheme: sent,
           lastChangedSchemeUser: 'user'
+        }));
+      });
+
+      // A changeset emptied the dates of a definition or scheme a unit does not have; a script recreated them (#2261).
+      it.each([
+        ['a date sent for a definition and a scheme the unit does not have', new Date(2023, 0, 1), false, ''],
+        ['null sent as the date', null, true, '{"version":"3.0","variableCodings":[]}'],
+        ['an empty date', '' as unknown as Date, true, '{"version":"3.0","variableCodings":[]}']
+      ])('should keep no date, nor its user, for %s', async (_, sent, hasDefinition, scheme) => {
+        unit.scheme = scheme;
+        unitDefinitionService.findOnesDefinitionSummary.mockResolvedValue({
+          hasDefinition, size: hasDefinition ? 10 : 0, dependenciesToPlay: [], dependenciesToEdit: []
+        });
+
+        await service.patchUnitProperties(1, {
+          id: 1, lastChangedDefinition: sent, lastChangedScheme: sent
+        } as UnitPropertiesDto, 'user');
+
+        expect(unit).toEqual(expect.objectContaining({
+          lastChangedDefinition: null,
+          lastChangedDefinitionUser: null,
+          lastChangedScheme: null,
+          lastChangedSchemeUser: null
         }));
       });
     });

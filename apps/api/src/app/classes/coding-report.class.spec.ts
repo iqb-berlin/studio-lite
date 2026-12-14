@@ -208,26 +208,15 @@ describe('CodingReportClass', () => {
         id: 12, key, name: '', schemer: '', scheme: undefined, variables
       }) as unknown as UnitForCoding;
 
-      it('gives no row to one whose elements all have no value, in either spelling', () => {
+      // which unit needs a coding, needsCoding in shared-code decides
+      it('gives no row to one with nothing to code, and asks one with something to code for a scheme', () => {
         const rows = CodingReportClass.build(3, [
           unitWithVariables('INFO1', [{ id: 'text_1', type: 'no-value' }]),
-          unitWithVariables('INFO2', [{ id: 'text_1', type: 'NO_VALUE' }, { id: 'image_1', type: 'no-value' }])
-        ]);
-
-        expect(rows).toEqual([]);
-      });
-
-      it('asks for a scheme where something is to code, or not known to be nothing', () => {
-        const rows = CodingReportClass.build(3, [
-          unitWithVariables('MIXED', [{ id: 'text_1', type: 'no-value' }, { id: 'text_2', type: 'string' }]),
-          unitWithVariables('UNKNOWN', undefined),
-          unitWithVariables('NONE', [])
+          unitWithVariables('ANSWER1', [{ id: 'text_1', type: 'no-value' }, { id: 'text_2', type: 'string' }])
         ]);
 
         expect(rows.map(row => [row.unitKey, row.validation])).toEqual([
-          ['MIXED', 'SCHEME_MISSING_OR_TOO_OLD'],
-          ['UNKNOWN', 'SCHEME_MISSING_OR_TOO_OLD'],
-          ['NONE', 'SCHEME_MISSING_OR_TOO_OLD']
+          ['ANSWER1', 'SCHEME_MISSING_OR_TOO_OLD']
         ]);
       });
     });

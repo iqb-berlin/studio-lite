@@ -434,7 +434,7 @@ export class WorkspaceService {
         if (sentDefinition.variables) unitSchemeStore?.applyVariables(sentDefinition.variables);
         unitDefinitionStore.applyChanges(sentDefinition);
         // the server keeps the date only for a definition with content (#2261), not for variables saved alone (#2479)
-        this.setChangedNow('definition', !!unitDefinitionStore.getData().definition);
+        this.setChangedNow('definition', unitDefinitionStore.hasSavedDefinition());
       }
     }
     if (saveOk && unitSchemeStore && unitSchemeStore.isChanged()) {
