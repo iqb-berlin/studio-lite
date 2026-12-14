@@ -16,8 +16,10 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
-  RequestReportDto, UnitDownloadSettingsDto, UnitMetadataReportDto, UsersInWorkspaceDto, WorkspaceSettingsDto
+  RequestReportDto, UnitDownloadSettingsDto, UnitInListDto, UnitMetadataReportDto, UsersInWorkspaceDto,
+  WorkspaceSettingsDto
 } from '@studio-lite-lib/api-dto';
+import { saveAs } from 'file-saver-es';
 import { MessageDialogComponent } from '@studio-lite-lib/iqb-components';
 import {
   EditWorkspaceSettingsComponent
@@ -38,6 +40,8 @@ import { TableViewComponent } from '../../../metadata/components/table-view/tabl
 import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-user-list.component';
 import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
+
+jest.mock('file-saver-es', () => ({ saveAs: jest.fn() }));
 
 describe('EditUnitButtonComponent', () => {
   let component: EditUnitButtonComponent;
@@ -166,6 +170,55 @@ describe('EditUnitButtonComponent', () => {
       component.exportUnit();
 
       expect(mockAppService.dataLoading).toBe(false);
+    });
+
+    // The spinner leaves the page usable: opening a unit builds the menu anew, and the export went on (#2480).
+    it('should save the download when the menu is gone meanwhile', () => {
+      const download = new Subject<number | Blob | null>();
+      mockWorkspaceBackendService.downloadUnits.mockReturnValue(download);
+      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ExportUnitComponent>>({
+        afterClosed: () => of(buildSettings('xml'))
+      }));
+      component.exportUnit();
+      download.next(40);
+
+      fixture.destroy();
+      download.next(new Blob(['zip']));
+
+      expect(saveAs).toHaveBeenCalled();
+      expect(mockAppService.dataLoading).toBe(false);
+    });
+  });
+
+  describe('the unit list loaded anew after an act', () => {
+    let groups: Subject<string[]>;
+
+    beforeEach(() => {
+      groups = new Subject<string[]>();
+      mockWorkspaceBackendService.getUnitGroups.mockReturnValue(groups);
+      mockWorkspaceBackendService.getUnitList.mockReturnValue(of([{ id: 3 } as UnitInListDto]));
+    });
+
+    // A list arriving after the workspace was left showed there, or led back into it when it was empty (#2480).
+    it('should be dropped when the workspace is left while it loads', () => {
+      component.updateUnitList();
+
+      fixture.destroy();
+      groups.next(['A']);
+
+      expect(mockWorkspaceBackendService.getUnitList).not.toHaveBeenCalled();
+      expect(mockWorkspaceService.resetUnitList).not.toHaveBeenCalled();
+    });
+
+    // Managing the groups and moving units leave the open unit first, which builds the workspace anew, and ask for
+    // the list only then.
+    it('should still be loaded when asked for after the workspace was built anew', () => {
+      fixture.destroy();
+
+      component.updateUnitList();
+      groups.next(['A']);
+
+      expect(mockWorkspaceService.resetUnitList).toHaveBeenCalledWith([{ id: 3 }]);
     });
   });
 
