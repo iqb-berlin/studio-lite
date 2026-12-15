@@ -386,18 +386,10 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
     }
   }
 
+  // the list loads its users itself, as the tab of the users does
   userList(): void {
-    this.backendService.getUsersList(this.workspaceService.selectedWorkspaceId).subscribe(dataResponse => {
-      if (dataResponse !== false) {
-        this.showUsersDialog.open(WorkspaceUserListComponent, {
-          width: '800px',
-          data: {
-            title: this.translateService
-              .instant('workspace.user-list', { workspace: this.workspaceService.selectedWorkspaceName }),
-            users: dataResponse
-          }
-        });
-      }
+    this.showUsersDialog.open(WorkspaceUserListComponent, {
+      width: '800px'
     });
   }
 

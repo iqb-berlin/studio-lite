@@ -19,7 +19,7 @@ import {
 } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
-  RequestReportDto, UnitDownloadSettingsDto, UnitInListDto, UnitMetadataReportDto, UsersInWorkspaceDto,
+  RequestReportDto, UnitDownloadSettingsDto, UnitInListDto, UnitMetadataReportDto,
   WorkspaceSettingsDto
 } from '@studio-lite-lib/api-dto';
 import { MessageDialogComponent } from '@studio-lite-lib/iqb-components';
@@ -668,24 +668,12 @@ describe('EditUnitButtonComponent', () => {
     }));
   });
 
-  it('should list the users the backend sends for the workspace', () => {
-    const users: UsersInWorkspaceDto = { users: [], workspaceGroupAdmins: [], admins: [] };
-    mockWorkspaceBackendService.getUsersList.mockReturnValue(of(users));
-
+  // the list asks the backend for the users itself, in the dialog as in the tab
+  it('should open the user list, which loads the users itself', () => {
     component.userList();
 
-    expect(mockWorkspaceBackendService.getUsersList).toHaveBeenCalledWith(1);
-    expect(mockDialog.open).toHaveBeenCalledWith(WorkspaceUserListComponent, expect.objectContaining({
-      data: { title: 'workspace.user-list', users }
-    }));
-  });
-
-  it('should open no user list when the backend refuses it', () => {
-    mockWorkspaceBackendService.getUsersList.mockReturnValue(of(false));
-
-    component.userList();
-
-    expect(mockDialog.open).not.toHaveBeenCalled();
+    expect(mockWorkspaceBackendService.getUsersList).not.toHaveBeenCalled();
+    expect(mockDialog.open).toHaveBeenCalledWith(WorkspaceUserListComponent, { width: '800px' });
   });
 
   it.each([[true, 1], [false, 0]])(
