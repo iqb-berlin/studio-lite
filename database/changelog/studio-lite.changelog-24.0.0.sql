@@ -165,11 +165,15 @@ $$;
 CREATE FUNCTION pg_temp."studio_raw"("value" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN jsonb_typeof("value") = 'object' THEN "value"->'raw' ELSE "value" END
 $$;
--- the texts of a simple value: its asText, or the valueAsText of the entry beside an older plain string
+-- the texts of a simple value: its asText, or the valueAsText of the entry beside an older plain string,
+-- which the studio's own form wrote as one object until 18.0.0
 CREATE FUNCTION pg_temp."studio_texts"("entry" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
-  SELECT CASE WHEN jsonb_typeof("entry"->'value') = 'object'
-    THEN COALESCE(NULLIF("entry"->'value'->'asText', 'null'::jsonb), "entry"->'valueAsText')
-    ELSE "entry"->'valueAsText' END
+  SELECT CASE WHEN jsonb_typeof("texts") = 'object' THEN jsonb_build_array("texts") ELSE "texts" END
+  FROM (
+    SELECT CASE WHEN jsonb_typeof("entry"->'value') = 'object'
+      THEN COALESCE(NULLIF("entry"->'value'->'asText', 'null'::jsonb), "entry"->'valueAsText')
+      ELSE "entry"->'valueAsText' END AS "texts"
+  ) AS "stored"
 $$;
 -- the entry without what holds nothing, or NULL when nothing is left
 CREATE FUNCTION pg_temp."studio_answer"("entry" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
@@ -251,4 +255,39 @@ DROP FUNCTION pg_temp."studio_answer"(jsonb);
 DROP FUNCTION pg_temp."studio_texts"(jsonb);
 DROP FUNCTION pg_temp."studio_raw"(jsonb);
 DROP FUNCTION pg_temp."studio_is_text"(jsonb);
+-- rollback SELECT 1;
+
+-- changeset nanoyan:3
+-- A profile nothing was filled in, or whose entries the changesets before took out, was stored as a row
+-- without entries (#2495, #2496). The form and the import leave such a profile out now, so that a unit
+-- or item where nothing was filled in holds no profile, as one never opened does; this deletes the rows
+-- stored before, of units and of items, and takes such profiles out of the older JSON on the unit.
+-- Profiles of another shape stay as they are, and so does the order of the others.
+-- The rollback leaves the metadata as they are: what was deleted held nothing.
+DELETE FROM "public"."unit_metadata" WHERE "entries" = '[]'::jsonb;
+DELETE FROM "public"."unit_item_metadata" WHERE "entries" = '[]'::jsonb;
+UPDATE "public"."unit"
+  SET "metadata" = jsonb_set("metadata", '{profiles}', (
+    SELECT COALESCE(jsonb_agg("profile" ORDER BY "position"), '[]'::jsonb)
+    FROM jsonb_array_elements("metadata"->'profiles') WITH ORDINALITY AS "list"("profile", "position")
+    WHERE "profile"->'entries' IS DISTINCT FROM '[]'::jsonb))
+  WHERE jsonb_typeof("metadata"->'profiles') = 'array'
+    AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements("metadata"->'profiles') AS "list"("profile")
+      WHERE "profile"->'entries' = '[]'::jsonb);
+UPDATE "public"."unit"
+  SET "metadata" = jsonb_set("metadata", '{items}', (
+    SELECT jsonb_agg(CASE WHEN jsonb_typeof("item"->'profiles') = 'array'
+      THEN jsonb_set("item", '{profiles}', (
+        SELECT COALESCE(jsonb_agg("profile" ORDER BY "at"), '[]'::jsonb)
+        FROM jsonb_array_elements("item"->'profiles') WITH ORDINALITY AS "profiles"("profile", "at")
+        WHERE "profile"->'entries' IS DISTINCT FROM '[]'::jsonb))
+      ELSE "item" END ORDER BY "position")
+    FROM jsonb_array_elements("metadata"->'items') WITH ORDINALITY AS "list"("item", "position")))
+  WHERE jsonb_typeof("metadata"->'items') = 'array'
+    AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements("metadata"->'items') AS "list"("item"),
+        jsonb_array_elements(CASE WHEN jsonb_typeof("item"->'profiles') = 'array'
+          THEN "item"->'profiles' ELSE '[]'::jsonb END) AS "profiles"("profile")
+      WHERE "profile"->'entries' = '[]'::jsonb);
 -- rollback SELECT 1;

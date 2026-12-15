@@ -1129,7 +1129,8 @@ describe('WorkspaceImportService', () => {
 
       expect(result.messages).toHaveLength(0);
       expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(10, {
-        profiles: [{ profileId: 'p1', order: -1, entries: [] }],
+        // a profile without entries is not imported (#2495, #2496)
+        profiles: [],
         items: [{ id: 'ITEM1', variableId: 'VAR1', profiles: [] }]
       });
     });
@@ -1159,7 +1160,7 @@ describe('WorkspaceImportService', () => {
       expect(result.messages).toHaveLength(0);
       expect(unitMetadataService.copyItemsWithMetadata).toHaveBeenCalledWith(10, {
         profiles: [{ profileId: 'p1', order: -1, entries: [phones] }],
-        items: [{ id: 'ITEM1', profiles: [{ profileId: 'p2', order: -1, entries: [] }] }]
+        items: [{ id: 'ITEM1', profiles: [] }]
       });
     });
 

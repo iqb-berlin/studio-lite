@@ -8,7 +8,8 @@ import { createTestBaseAPI } from '../../../support/helpers/test-base';
 
 // A field that holds nothing is not stored: a vocabulary field starts as an empty list and was saved as an entry
 // with the value [] (#2483), a text emptied again as an empty text (#2495), a time set back to 0:00 as 0 (#2496).
-// Every switch starts at "no": once a field of the profile holds a value they are stored, until then not.
+// Every switch starts at "no": once a field of the profile holds a value they are stored, until then not. A profile
+// left without entries is not stored either.
 describe('Metadata fields left empty', () => {
   const unit: UnitData = { shortname: 'LEER1', name: 'Leere Felder', group: '' };
   const emptiedUnit: UnitData = { shortname: 'LEER2', name: 'Geleerte Felder', group: '' };
@@ -35,12 +36,15 @@ describe('Metadata fields left empty', () => {
     cy.get('[data-cy="workspace-unit-save-button"]').should('be.disabled');
   };
 
-  const storedEntries = (id: string): Cypress.Chainable<MetadataValuesEntry[]> => cy
+  const storedProfiles = (id: string): Cypress.Chainable<NonNullable<UnitMetadataValues['profiles']>> => cy
     .getUnitMetadataAPI(wsId, id, token)
     .then(resp => {
       expect(resp.status, 'unit metadata').to.equal(200);
-      return ((resp.body as UnitMetadataValues).profiles || []).flatMap(profile => profile.entries || []);
+      return (resp.body as UnitMetadataValues).profiles || [];
     });
+
+  const storedEntries = (id: string): Cypress.Chainable<MetadataValuesEntry[]> => storedProfiles(id)
+    .then(profiles => profiles.flatMap(profile => profile.entries || []));
 
   before(() => {
     createTestBaseAPI({ units: [unit, emptiedUnit] }).then(base => {
@@ -97,7 +101,7 @@ describe('Metadata fields left empty', () => {
       .clear();
     seconds().clear().type('0');
     save();
-    // nothing else holds a value: the switches, at "no" as they started, go too
-    storedEntries(emptiedUnitId).should('deep.equal', []);
+    // nothing else holds a value: the switches, at "no" as they started, go too, and the profile with them
+    storedProfiles(emptiedUnitId).should('deep.equal', []);
   });
 });

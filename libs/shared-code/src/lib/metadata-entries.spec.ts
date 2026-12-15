@@ -5,7 +5,7 @@ const entry = (id: string, value: unknown) => ({ id, label: [{ lang: 'de', value
 
 const keptIds = (entries: { id: string; value?: unknown; valueAsText?: unknown }[]): string[] => withoutEmptyEntries({
   profiles: [{ profileId: 'p71', entries }]
-}).profiles?.[0].entries?.map(kept => kept.id) ?? [];
+}).profiles?.[0]?.entries?.map(kept => kept.id) ?? [];
 
 describe('withoutEmptyEntries', () => {
   // #2483: a vocabulary field starts as an empty list and was stored as an entry
@@ -101,6 +101,16 @@ describe('withoutEmptyEntries', () => {
     ])).toEqual([]);
   });
 
+  // #2496: the studio's own form, until 18.0.0, wrote the text of a time as one object, not as a list
+  it('should read the one text an older form stored beside the value', () => {
+    expect(keptIds([
+      { ...entry('time_unit', '0'), valueAsText: { lang: 'de', value: '00:00' } },
+      { ...entry('spf', 'false'), valueAsText: { lang: 'de', value: 'nein' } }
+    ])).toEqual([]);
+    expect(keptIds([{ ...entry('word_count', '0'), valueAsText: { lang: 'de', value: '0' } }]))
+      .toEqual(['word_count']);
+  });
+
   it('should keep a time that is set, a number of 0 and a legacy 0 that says not what it is', () => {
     expect(keptIds([
       entry('time_unit', { raw: '62', asText: [{ lang: 'de', value: '01:02' }] }),
@@ -139,5 +149,15 @@ describe('withoutEmptyEntries', () => {
       .toEqual(['spf', 'keyboard']);
     expect(keptIds([no('spf'), entry('word_count', { raw: '0', asText: [{ lang: 'de', value: '0' }] })]))
       .toEqual(['spf', 'word_count']);
+  });
+
+  // a profile nothing was filled in would be stored as a row without entries
+  it('should leave out a profile without entries, of the unit and of its items, and keep the item', () => {
+    const answered = { profileId: 'p71', entries: [entry('author', [{ lang: 'de', value: 'Ana' }])] };
+
+    expect(withoutEmptyEntries({
+      profiles: [answered, { profileId: 'p72', entries: [entry('author', [{ lang: 'de', value: '' }])] }],
+      items: [{ id: 'item01', profiles: [{ profileId: 'p77', entries: [] }] }]
+    })).toEqual({ profiles: [answered], items: [{ id: 'item01', profiles: [] }] });
   });
 });

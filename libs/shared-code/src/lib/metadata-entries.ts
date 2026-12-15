@@ -28,7 +28,7 @@ const isText = (item: unknown): item is Text => {
 const isWritten = (text: Text): boolean => typeof text.value === 'string' && !!text.value.trim();
 
 // A simple value -- a switch, a number, a time -- comes from the form as { raw, asText }; the legacy form
-// stored the raw value as a plain string, with its texts in the entry's `valueAsText`.
+// stored the raw value as a plain string, with its text in the entry's `valueAsText`: one object or a list.
 const simpleOf = (value: unknown): { raw?: unknown; asText?: unknown } | undefined => (
   value && typeof value === 'object' && !Array.isArray(value) ? value as { raw?: unknown; asText?: unknown } : undefined
 );
@@ -42,8 +42,9 @@ const rawOf = (value: unknown): unknown => {
 const isTimeAtZero = (entry: EntryWithValue): boolean => {
   const simple = simpleOf(entry.value);
   if (rawOf(entry.value) !== '0') return false;
-  const texts = simple?.asText ?? entry.valueAsText;
-  return Array.isArray(texts) && !!texts.length &&
+  const stored = simple?.asText ?? entry.valueAsText;
+  const texts: unknown[] = Array.isArray(stored) ? stored : [stored];
+  return !!texts.length &&
     texts.every(text => isText(text) && typeof text.value === 'string' && /^0+:0+$/.test(text.value));
 };
 
@@ -87,11 +88,15 @@ const withAnswersOf = <E extends EntryWithValue>(entries: E[]): E[] => {
 };
 
 // An import brings what an old file holds, so a list in another shape stays as it came: the rule takes
-// out the empty entries it can recognise and nothing else.
+// out the empty entries it can recognise and nothing else. A profile left without entries goes as a whole,
+// so that its stored row goes too: a unit or item where nothing was filled in holds no profile, as one never
+// opened does.
 const withAnswersOnly = <P extends ProfileWithEntries>(profiles: P[]): P[] => profiles
-  .map(profile => (Array.isArray(profile?.entries) ?
-    { ...profile, entries: withAnswersOf(profile.entries) } :
-    profile));
+  .flatMap(profile => {
+    if (!Array.isArray(profile?.entries)) return [profile];
+    const entries = withAnswersOf(profile.entries);
+    return entries.length ? [{ ...profile, entries }] : [];
+  });
 
 /**
  * The metadata of a unit and its items without the entries that hold nothing (see `withoutEmptyParts` and
