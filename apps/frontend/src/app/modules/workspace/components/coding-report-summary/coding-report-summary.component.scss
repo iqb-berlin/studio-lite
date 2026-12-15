@@ -1,0 +1,123 @@
+// Room to the switch above it and to the table below, so that the head reads as a block of its own.
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0 24px;
+}
+
+.summary-bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+}
+
+.summary-block {
+  flex: 1 1 280px;
+  max-width: 480px;
+}
+
+.summary-title {
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+// the parts side by side, each as wide as its variables are many
+.summary-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.summary-segment {
+  flex-basis: 0;
+  min-width: 4px;
+  cursor: pointer;
+}
+
+// a part chosen, and the others then pale beside it
+.summary-bar:has(.selected) .summary-segment:not(.selected) {
+  opacity: 0.35;
+}
+
+.summary-legend,
+.summary-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 4px;
+}
+
+.summary-part {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.summary-part:hover {
+  background-color: rgb(0 0 0 / 5%);
+}
+
+.summary-part:focus-visible {
+  outline: 2px solid #005fcc;
+  outline-offset: 1px;
+}
+
+.summary-part.selected {
+  border-color: currentcolor;
+}
+
+.summary-part-error {
+  color: #8e1b14;
+}
+
+.summary-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.summary-count {
+  font-weight: 500;
+}
+
+// How the variables are coded, from automatic to by hand, in the studio's teal; none in its grey. Coding by hand is
+// no warning, so it takes no warning's colour.
+.tone-automatic {
+  background-color: #006064;
+}
+
+.tone-semi-automatic {
+  background-color: #7fafb1;
+}
+
+.tone-manual {
+  background-color: #00606433;
+}
+
+.tone-none {
+  background-color: #bbbbbb;
+}
+
+// what the validation found, in the colours of the table below and of the unit check
+.tone-ok {
+  background-color: #2e5d34;
+}
+
+.tone-warning {
+  background-color: #b26a00;
+}
+
+.tone-error {
+  background-color: #b3261e;
+}

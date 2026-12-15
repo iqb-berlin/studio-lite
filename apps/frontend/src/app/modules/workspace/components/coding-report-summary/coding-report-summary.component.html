@@ -1,0 +1,61 @@
+<div class="summary" data-cy="coding-report-summary">
+  <div class="summary-bars">
+    @for (bar of bars(); track bar.column) {
+      @if (bar.parts.length) {
+        <div class="summary-block">
+          <div class="summary-title">{{ 'coding-report.' + bar.column | translate }}</div>
+          <!-- the legend below holds the same parts as buttons, for the keyboard and for screen readers -->
+          <div class="summary-bar" aria-hidden="true">
+            @for (part of bar.parts; track part.part) {
+              <div class="summary-segment"
+                   [class]="part.tone"
+                   [class.selected]="part.part === selected()"
+                   [style.flex-grow]="part.count"
+                   [matTooltip]="('coding-report.' + part.part | translate) + ': ' + part.count"
+                   (click)="partSelected.emit(part.part)">
+              </div>
+            }
+          </div>
+          <div class="summary-legend">
+            @for (part of bar.parts; track part.part) {
+              <button type="button"
+                      class="summary-part"
+                      data-cy="coding-report-summary-part"
+                      [class.selected]="part.part === selected()"
+                      [attr.aria-pressed]="part.part === selected()"
+                      (click)="partSelected.emit(part.part)">
+                <span class="summary-swatch" [class]="part.tone"></span>
+                <span class="summary-label">{{ 'coding-report.' + part.part | translate }}</span>
+                <span class="summary-count">{{ part.count }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+  @if (summary().increasedTraining || summary().unusableSchemes) {
+    <div class="summary-lines">
+      @if (summary().increasedTraining) {
+        <button type="button"
+                class="summary-part"
+                data-cy="coding-report-summary-training"
+                [class.selected]="selected() === 'training-effort.INCREASED'"
+                [attr.aria-pressed]="selected() === 'training-effort.INCREASED'"
+                (click)="partSelected.emit('training-effort.INCREASED')">
+          {{ 'coding-report.summary-increased-training' | translate: summary() }}
+        </button>
+      }
+      @if (summary().unusableSchemes) {
+        <button type="button"
+                class="summary-part summary-part-error"
+                data-cy="coding-report-summary-unusable"
+                [class.selected]="selected() === 'unusable-scheme'"
+                [attr.aria-pressed]="selected() === 'unusable-scheme'"
+                (click)="partSelected.emit('unusable-scheme')">
+          {{ 'coding-report.summary-unusable-schemes' | translate: summary() }}
+        </button>
+      }
+    </div>
+  }
+</div>
