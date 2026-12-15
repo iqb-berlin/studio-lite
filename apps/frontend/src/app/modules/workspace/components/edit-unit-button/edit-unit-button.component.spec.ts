@@ -14,7 +14,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, ActivatedRoute } from '@angular/router';
-import { BehaviorSubject, of, Subject } from 'rxjs';
+import {
+  BehaviorSubject, NEVER, of, Subject
+} from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
   RequestReportDto, UnitDownloadSettingsDto, UnitInListDto, UnitMetadataReportDto, UsersInWorkspaceDto,
@@ -39,6 +41,7 @@ import { ShowMetadataComponent } from '../show-metadata/show-metadata.component'
 import { TableViewComponent } from '../../../metadata/components/table-view/table-view.component';
 import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-user-list.component';
 import { GroupManageComponent } from '../group-manage/group-manage.component';
+import { ReviewsComponent } from '../reviews/reviews.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
 
 describe('EditUnitButtonComponent', () => {
@@ -690,7 +693,10 @@ describe('EditUnitButtonComponent', () => {
     async (routingOk, opened) => {
       mockRouter.navigate.mockResolvedValue(routingOk);
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<GroupManageComponent>>({
-        afterClosed: () => of(undefined)
+        afterClosed: () => of(undefined),
+        beforeClosed: () => NEVER,
+        backdropClick: () => NEVER,
+        keydownEvents: () => NEVER
       }));
 
       await component.manageGroups();
@@ -698,4 +704,56 @@ describe('EditUnitButtonComponent', () => {
       expect(mockDialog.open).toHaveBeenCalledTimes(opened);
       expect(mockWorkspaceBackendService.getUnitGroups).toHaveBeenCalledTimes(opened);
     });
+
+  // Esc, a click beside them and the browser's back closed them without asking (#2501)
+  describe.each([
+    ['reviews', ReviewsComponent],
+    ['manageGroups', GroupManageComponent]
+  ] as const)('the dialog opened by %s', (method, dialogComponent) => {
+    it('should stay open on navigation and ask before Esc closes it', async () => {
+      mockRouter.navigate.mockResolvedValue(true);
+      const keydownEvents = new Subject<KeyboardEvent>();
+      const canLeave = jest.fn(() => Promise.resolve(false));
+      const dialogRef = {
+        disableClose: false,
+        componentInstance: { canLeave },
+        backdropClick: () => NEVER,
+        keydownEvents: () => keydownEvents,
+        beforeClosed: () => NEVER,
+        afterClosed: () => NEVER,
+        close: jest.fn()
+      };
+      mockDialog.open.mockReturnValue(dialogRef as unknown as MatDialogRef<unknown>);
+
+      await component[method]();
+      keydownEvents.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settle();
+
+      expect(mockDialog.open).toHaveBeenCalledWith(
+        dialogComponent,
+        expect.objectContaining({ closeOnNavigation: false })
+      );
+      expect(canLeave).toHaveBeenCalled();
+      expect(dialogRef.close).not.toHaveBeenCalled();
+    });
+  });
+
+  // Closed by a navigation away, the list loaded for the workspace left led back into it when it had no units
+  it('should load no unit list when the group management closes after the menu is gone (#2501)', async () => {
+    mockRouter.navigate.mockResolvedValue(true);
+    const closed = new Subject<void>();
+    mockDialog.open.mockReturnValue(createMock<MatDialogRef<GroupManageComponent>>({
+      afterClosed: () => closed.asObservable(),
+      beforeClosed: () => NEVER,
+      backdropClick: () => NEVER,
+      keydownEvents: () => NEVER
+    }));
+    await component.manageGroups();
+    mockWorkspaceBackendService.getUnitGroups.mockClear();
+
+    component.ngOnDestroy();
+    closed.next();
+
+    expect(mockWorkspaceBackendService.getUnitGroups).not.toHaveBeenCalled();
+  });
 });

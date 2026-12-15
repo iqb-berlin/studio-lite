@@ -102,4 +102,57 @@ describe('Unit Groups and Group Management', () => {
   it('closes the user list dialog', () => {
     closeWorkspaceUserListDialog();
   });
+
+  // Esc, a click beside the dialog, another group and the browser's back dropped the units ticked for a group
+  // without a word (#2501)
+  it('asks before the units ticked for a group and not saved are dropped', () => {
+    const tickedUnit = '[data-cy="workspace-select-unit-list-checkbox-ASK_B"] input';
+    const keepChanges = (): void => {
+      cy.translate(Cypress.expose('locale')).then(json => {
+        cy.contains('mat-dialog-container', json.workspace['reject-group-continue'])
+          .should('be.visible')
+          .within(() => {
+            cy.contains('button', json.workspace.cancel).click();
+          });
+        // until it is gone, the next question would be found in the one still closing
+        cy.contains('mat-dialog-container', json.workspace['reject-group-continue']).should('not.exist');
+      });
+      cy.get('studio-lite-group-manage').should('exist');
+      cy.contains('studio-lite-group-manage .group-row', 'Ask A').should('have.class', 'selected');
+      cy.get(tickedUnit).should('be.checked');
+    };
+
+    cy.visitWs(primaryWorkspace);
+    workspaceOfPage().then(({ wsId, token }) => {
+      cy.createUnitAPI(wsId, { shortname: 'ASK_A', name: 'Ask A', group: 'Ask A' }, token)
+        .its('status').should('equal', 201);
+      cy.createUnitAPI(wsId, { shortname: 'ASK_B', name: 'Ask B', group: 'Ask B' }, token)
+        .its('status').should('equal', 201);
+    });
+    openGroupManagementDialog();
+    cy.contains('studio-lite-group-manage .group-row', 'Ask A').click();
+    cy.get(tickedUnit).should('not.be.checked').check({ force: true });
+
+    cy.get('body').type('{esc}');
+    keepChanges();
+    // the question's own backdrop may still be fading out
+    cy.get('.cdk-overlay-backdrop').should('have.length', 1).click({ force: true });
+    keepChanges();
+    cy.contains('studio-lite-group-manage .group-row', 'Ask B').click();
+    keepChanges();
+    cy.go('back');
+    keepChanges();
+    cy.location('hash').should('match', /^#\/a\/\d+$/);
+
+    cy.get('body').type('{esc}');
+    cy.translate(Cypress.expose('locale')).then(json => {
+      // the question's button: the group dialog's own one to discard is labelled alike
+      cy.contains('mat-dialog-container', json.workspace['reject-group-continue'])
+        .should('be.visible')
+        .within(() => {
+          cy.contains('button', json.workspace.reject).click();
+        });
+    });
+    cy.get('studio-lite-group-manage').should('not.exist');
+  });
 });
