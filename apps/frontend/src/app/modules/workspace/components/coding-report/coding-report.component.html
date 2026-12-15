@@ -2,10 +2,16 @@
   <span>{{ 'workspace.coding-report' | translate }}</span>
   <mat-form-field class="filter">
     <mat-label>{{'filter-by' | translate}}</mat-label>
-    <input matInput [disabled]="isLoading || loadError" (keyup)="applyFilter($event)" #input>
+    <input
+      matInput
+      data-cy="coding-report-filter"
+      [disabled]="isLoading || loadError"
+      (keyup)="applyFilter($event)"
+      #input>
   </mat-form-field>
   <mat-slide-toggle
     class="toggle"
+    data-cy="coding-report-coded-variables-only"
     [checked]="codedVariablesOnly"
     [disabled]="isLoading || loadError"
     (toggleChange)="toggleChange()">
@@ -141,7 +147,7 @@
           color="primary"
           type="button"
           data-cy="coding-report-download"
-          [disabled]="isLoading || loadError || !dataSource || dataSource.filteredData.length === 0"
+          [disabled]="isLoading || loadError || dataSource.filteredData.length === 0"
           (click)="downloadCodingReport()">
     {{ 'download' | translate }}
   </button>

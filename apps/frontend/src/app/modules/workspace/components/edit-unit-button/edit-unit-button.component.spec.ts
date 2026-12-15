@@ -1,5 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import {
   ComponentFixture, fakeAsync, flush, TestBed
 } from '@angular/core/testing';
@@ -7,13 +8,15 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, ActivatedRoute } from '@angular/router';
-import { BehaviorSubject, of, Subject } from 'rxjs';
+import {
+  BehaviorSubject, NEVER, of, Subject
+} from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import {
   RequestReportDto, UnitDownloadSettingsDto, UnitInListDto, UnitMetadataReportDto, UsersInWorkspaceDto,
@@ -38,6 +41,7 @@ import { ShowMetadataComponent } from '../show-metadata/show-metadata.component'
 import { TableViewComponent } from '../../../metadata/components/table-view/table-view.component';
 import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-user-list.component';
 import { GroupManageComponent } from '../group-manage/group-manage.component';
+import { ReviewsComponent } from '../reviews/reviews.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
 
 describe('EditUnitButtonComponent', () => {
@@ -51,15 +55,21 @@ describe('EditUnitButtonComponent', () => {
   let mockDialog: DeepMocked<MatDialog>;
   let mockRouter: DeepMocked<Router>;
   let mockActivatedRoute: DeepMocked<ActivatedRoute>;
+  let userAccessLevel: WritableSignal<AccessLevel>;
+  let settingsSaving: WritableSignal<boolean>;
 
   // Some dialog results reach the backend calls through native async/await, which fakeAsync cannot
   // flush (the specs compile to es2020); a macrotask runs only after every pending promise callback.
   const settle = (): Promise<void> => new Promise(resolve => { setTimeout(resolve); });
 
   beforeEach(async () => {
+    userAccessLevel = signal(AccessLevel.Guest);
+    settingsSaving = signal(false);
     mockWorkspaceService = createMock<WorkspaceService>({
-      // what the template compares the user's level against: none of these specs is about a level (#2379)
-      userAccessLevel: signal(AccessLevel.Guest),
+      // what the template compares the user's level against: only the spec of the menu raises it (#2379)
+      userAccessLevel,
+      settingsSaving,
+      isWorkspaceGroupAdmin: true,
       selectedWorkspaceName: 'Test Workspace',
       selectedWorkspaceId: 1,
       workspaceSettings: {
@@ -312,6 +322,38 @@ describe('EditUnitButtonComponent', () => {
       await component.settings();
 
       expect(snackBarOpen).toHaveBeenCalledWith('workspace.settings-not-saved', 'workspace.error', { duration: 3000 });
+    });
+
+    // Opened while settings were saved, the dialog showed them as before that save, and saving them set those
+    // back (#2502)
+    it('should not be offered while settings are being saved (#2502)', () => {
+      userAccessLevel.set(AccessLevel.Maintainer);
+      fixture.debugElement.query(By.directive(MatMenuTrigger)).injector.get(MatMenuTrigger).openMenu();
+      fixture.detectChanges();
+      const settingsItem = (): HTMLButtonElement | null => document.querySelector(
+        '[data-cy="workspace-edit-unit-settings"]'
+      );
+      expect(settingsItem()?.disabled).toBe(false);
+
+      settingsSaving.set(true);
+      fixture.detectChanges();
+
+      expect(settingsItem()?.disabled).toBe(true);
+    });
+
+    // Taken over before the save, refused settings stayed in force until the page was loaded again, and the
+    // next save of the settings took them along (#2502)
+    it('should keep the settings as they were when the backend refuses them (#2502)', async () => {
+      mockAppBackendService.setWorkspaceSettings.mockReturnValue(of(false));
+      closeSettingsWith(changedEditor());
+
+      await component.settings();
+
+      expect(mockAppBackendService.setWorkspaceSettings).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ defaultEditor: 'new-editor' })
+      );
+      expect(mockWorkspaceService.workspaceSettings.defaultEditor).toBe('editor');
     });
   });
 
@@ -651,7 +693,10 @@ describe('EditUnitButtonComponent', () => {
     async (routingOk, opened) => {
       mockRouter.navigate.mockResolvedValue(routingOk);
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<GroupManageComponent>>({
-        afterClosed: () => of(undefined)
+        afterClosed: () => of(undefined),
+        beforeClosed: () => NEVER,
+        backdropClick: () => NEVER,
+        keydownEvents: () => NEVER
       }));
 
       await component.manageGroups();
@@ -659,4 +704,56 @@ describe('EditUnitButtonComponent', () => {
       expect(mockDialog.open).toHaveBeenCalledTimes(opened);
       expect(mockWorkspaceBackendService.getUnitGroups).toHaveBeenCalledTimes(opened);
     });
+
+  // Esc, a click beside them and the browser's back closed them without asking (#2501)
+  describe.each([
+    ['reviews', ReviewsComponent],
+    ['manageGroups', GroupManageComponent]
+  ] as const)('the dialog opened by %s', (method, dialogComponent) => {
+    it('should stay open on navigation and ask before Esc closes it', async () => {
+      mockRouter.navigate.mockResolvedValue(true);
+      const keydownEvents = new Subject<KeyboardEvent>();
+      const canLeave = jest.fn(() => Promise.resolve(false));
+      const dialogRef = {
+        disableClose: false,
+        componentInstance: { canLeave },
+        backdropClick: () => NEVER,
+        keydownEvents: () => keydownEvents,
+        beforeClosed: () => NEVER,
+        afterClosed: () => NEVER,
+        close: jest.fn()
+      };
+      mockDialog.open.mockReturnValue(dialogRef as unknown as MatDialogRef<unknown>);
+
+      await component[method]();
+      keydownEvents.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settle();
+
+      expect(mockDialog.open).toHaveBeenCalledWith(
+        dialogComponent,
+        expect.objectContaining({ closeOnNavigation: false })
+      );
+      expect(canLeave).toHaveBeenCalled();
+      expect(dialogRef.close).not.toHaveBeenCalled();
+    });
+  });
+
+  // Closed by a navigation away, the list loaded for the workspace left led back into it when it had no units
+  it('should load no unit list when the group management closes after the menu is gone (#2501)', async () => {
+    mockRouter.navigate.mockResolvedValue(true);
+    const closed = new Subject<void>();
+    mockDialog.open.mockReturnValue(createMock<MatDialogRef<GroupManageComponent>>({
+      afterClosed: () => closed.asObservable(),
+      beforeClosed: () => NEVER,
+      backdropClick: () => NEVER,
+      keydownEvents: () => NEVER
+    }));
+    await component.manageGroups();
+    mockWorkspaceBackendService.getUnitGroups.mockClear();
+
+    component.ngOnDestroy();
+    closed.next();
+
+    expect(mockWorkspaceBackendService.getUnitGroups).not.toHaveBeenCalled();
+  });
 });

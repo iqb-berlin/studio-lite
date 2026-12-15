@@ -208,6 +208,15 @@ describe('ReviewsComponent', () => {
     expect(component.changed).toBe(false);
   }));
 
+  // Esc, a click beside the dialog and the browser's back closed it without asking (#2501)
+  it('should ask about its changes before it is left', async () => {
+    const ask = jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(false);
+    component.changed = true;
+
+    await expect(component.canLeave()).resolves.toBe(false);
+    expect(ask).toHaveBeenCalledWith(true);
+  });
+
   it('should reset data when selecting id 0', fakeAsync(() => {
     jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(true);
     component.reviewDataOriginal = createReviewFull();

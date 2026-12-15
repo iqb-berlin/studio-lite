@@ -2,9 +2,12 @@
 import {
   ComponentFixture, fakeAsync, flush, TestBed
 } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef
+} from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
+import { By } from '@angular/platform-browser';
 import { MatIconModule } from '@angular/material/icon';
 import { Component, Input } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -14,6 +17,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { of } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
+import { ConfirmDialogComponent } from '@studio-lite-lib/iqb-components';
 import { GroupManageComponent } from './group-manage.component';
 import { environment } from '../../../../../environments/environment';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -58,6 +62,7 @@ describe('GroupManageComponent', () => {
   @Component({ selector: 'studio-lite-group-menu', template: '', standalone: true })
   class MockGroupMenuComponent {
     @Input() selectedGroup!: string;
+    @Input() changed!: boolean;
   }
 
   @Component({ selector: 'studio-lite-search-filter', template: '', standalone: true })
@@ -167,6 +172,60 @@ describe('GroupManageComponent', () => {
     expect(backendService.addUnitGroup).not.toHaveBeenCalled();
     expect(backendService.renameUnitGroup).not.toHaveBeenCalled();
     expect(snackBar.open).toHaveBeenCalledWith(message, 'error', { duration: 3000 });
+  });
+
+  // Another group clicked dropped the units ticked for this one without a word (#2501)
+  describe('another group chosen while units are ticked and not saved', () => {
+    let confirm: jest.SpyInstance;
+
+    const answerDiscard = (answer: boolean | undefined): void => {
+      confirm = jest.spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue(createMock<MatDialogRef<unknown>>({ afterClosed: () => of(answer) }));
+    };
+
+    beforeEach(() => {
+      component.units = [unit(1, 'A'), unit(2, 'B')];
+      component.selectGroup('A');
+      component.changed = true;
+    });
+
+    it('should keep the group and what is ticked when the changes are kept', async () => {
+      answerDiscard(undefined);
+
+      await component.chooseGroup('B');
+
+      expect(confirm).toHaveBeenCalledWith(ConfirmDialogComponent, expect.objectContaining({
+        data: expect.objectContaining({ content: 'workspace.reject-group-continue' })
+      }));
+      expect(component.selectedGroup).toBe('A');
+      expect(component.changed).toBe(true);
+    });
+
+    it('should show the other group when the changes are discarded', async () => {
+      answerDiscard(true);
+
+      await component.chooseGroup('B');
+
+      expect(component.selectedGroup).toBe('B');
+      expect(component.changed).toBe(false);
+    });
+
+    // the menu asks before a new or renamed group drops them, which it learns of only through the template
+    it('should tell the group menu that units are ticked and not saved', () => {
+      fixture.detectChanges();
+
+      const menu = fixture.debugElement.query(By.directive(MockGroupMenuComponent)).componentInstance;
+      expect(menu.changed).toBe(true);
+    });
+
+    it('should keep what is ticked when the group shown is clicked again', async () => {
+      answerDiscard(true);
+
+      await component.chooseGroup('A');
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(component.changed).toBe(true);
+    });
   });
 
   it('should pass a name of two characters to the backend', () => {

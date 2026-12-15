@@ -984,6 +984,7 @@
     "units-selected": "Aufgaben ausgewählt",
     "reject-changes": "Verwerfen der Änderungen",
     "reject-review-continue": "Die Änderungen an der Aufgabenfolge werden verworfen.",
+    "reject-group-continue": "Die Änderungen an der Aufgabengruppe werden verworfen.",
     "reject": "Verwerfen",
     "select-review": "Bitte Aufgabenfolge wählen bzw. neu anlegen",
     "review-saved": "Aufgabenfolge gespeichert",

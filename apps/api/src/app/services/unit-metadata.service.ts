@@ -90,14 +90,20 @@ export class UnitMetadataService {
     return manager ? manager.getRepository(UnitMetadata) : this.unitMetadataRepository;
   }
 
+  /**
+   * The profiles of a unit in the order they were created. Unsorted, the rows came in the order the database
+   * found them in, and that changes when rows are written anew, as a change of the current profile does (#2503).
+   */
   async getAllByUnitId(unitId: number, manager?: EntityManager): Promise<UnitMetadataDto[]> {
-    return this.repo(manager).findBy({ unitId: unitId });
+    return (await this.repo(manager).findBy({ unitId: unitId })).sort((a, b) => a.id - b.id);
   }
 
-  /** The unit-level profiles of all the given units, in one query. */
+  /** The unit-level profiles of all the given units, in one query, in the order they were created (#2503). */
   async getAllByUnitIds(unitIds: number[]): Promise<UnitMetadataDto[]> {
     if (!unitIds.length) return [];
-    return this.unitMetadataRepository.findBy({ unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds }) });
+    return (await this.unitMetadataRepository.findBy({
+      unitId: Raw(unitId => `${unitId} = ANY(:unitIds)`, { unitIds })
+    })).sort((a, b) => a.id - b.id);
   }
 
   async addMetadata(unitId: number, metadata: UnitMetadataDto, manager?: EntityManager): Promise<number> {

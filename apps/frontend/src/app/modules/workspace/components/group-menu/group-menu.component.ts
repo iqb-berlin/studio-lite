@@ -9,6 +9,7 @@ import { MatButton } from '@angular/material/button';
 import { InputTextComponent } from '../../../../components/input-text/input-text.component';
 import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 import { WorkspaceService } from '../../services/workspace.service';
+import { CheckForChangesDirective } from '../../directives/check-for-changes.directive';
 
 @Component({
   selector: 'studio-lite-group-menu',
@@ -16,8 +17,10 @@ import { WorkspaceService } from '../../services/workspace.service';
   styleUrls: ['./group-menu.component.scss'],
   imports: [MatButton, MatTooltip, WrappedIconComponent, TranslateModule]
 })
-export class GroupMenuComponent {
+export class GroupMenuComponent extends CheckForChangesDirective {
   @Input() selectedGroup!: string;
+  /** Units ticked or unticked for the selected group and not saved: a new or renamed group drops them (#2501). */
+  @Input() changed = false;
 
   @Output() groupAdded: EventEmitter<string> = new EventEmitter<string>();
   @Output() groupRenamed: EventEmitter<string> = new EventEmitter<string>();
@@ -25,10 +28,14 @@ export class GroupMenuComponent {
 
   constructor(
     private dialog: MatDialog,
-    private translateService: TranslateService
-  ) {}
+    protected translateService: TranslateService,
+    protected confirmDiscardChangesDialog: MatDialog
+  ) {
+    super();
+  }
 
-  addGroup() {
+  async addGroup() {
+    if (!await this.checkForChangesAndContinue(this.changed, 'workspace.reject-group-continue')) return;
     const dialogRef = this.dialog.open(InputTextComponent, {
       width: '500px',
       data: {
@@ -47,7 +54,8 @@ export class GroupMenuComponent {
     });
   }
 
-  renameGroup() {
+  async renameGroup() {
+    if (!await this.checkForChangesAndContinue(this.changed, 'workspace.reject-group-continue')) return;
     const dialogRef = this.dialog.open(InputTextComponent, {
       width: '500px',
       data: {

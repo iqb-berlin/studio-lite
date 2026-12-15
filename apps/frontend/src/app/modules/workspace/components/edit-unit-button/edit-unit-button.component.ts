@@ -12,7 +12,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatMenuTrigger, MatMenu, MatMenuItem } from '@angular/material/menu';
 import { MatButton } from '@angular/material/button';
 import {
-  lastValueFrom, map, Subject
+  lastValueFrom, map, Subject, takeUntil
 } from 'rxjs';
 import { HttpParams } from '@angular/common/http';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -40,6 +40,7 @@ import { ExportCodingBookComponent } from '../export-coding-book/export-coding-b
 import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 import { RequestMessageDirective } from '../../directives/request-message.directive';
 import { SelectUnitComponent, SelectUnitData } from '../select-unit/select-unit.component';
+import { closeWhenLeft } from '../../utils/close-when-left.utils';
 
 /**
  * The menu of everything that can be done to the selected units: moving and copying them, changing
@@ -101,11 +102,12 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
     this.workspaceService.beginSettingsSave();
     try {
       if (profileChanged && !await this.selectUnit(0)) return;
-      this.workspaceService.updateWorkspaceSettings(result);
       const isOK = await lastValueFrom(this.appBackendService.setWorkspaceSettings(
-        this.workspaceService.selectedWorkspaceId, this.workspaceService.workspaceSettings
+        this.workspaceService.selectedWorkspaceId, { ...this.workspaceService.workspaceSettings, ...result }
       ));
       if (isOK) {
+        // taken over only once saved: refused, they stayed in force, and the next save took them along (#2502)
+        this.workspaceService.updateWorkspaceSettings(result);
         this.snackBar.open(
           this.translateService.instant('workspace.settings-saved'),
           '',
@@ -400,17 +402,24 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
   }
 
   reviews(): void {
-    this.reviewsDialog.open(ReviewsComponent, {
-      width: '1400px'
-    });
+    closeWhenLeft(this.reviewsDialog.open(ReviewsComponent, {
+      width: '1400px',
+      // asked by the guards of the workspace's routes instead, before the navigation goes through (#2501)
+      closeOnNavigation: false
+    }));
   }
 
   async manageGroups() {
     const routingOk = await this.selectUnit(0);
     if (routingOk) {
-      this.groupDialog.open(GroupManageComponent, {
-        width: '1400px'
-      }).afterClosed().subscribe(() => {
+      const dialogRef = this.groupDialog.open(GroupManageComponent, {
+        width: '1400px',
+        // asked by the guards of the workspace's routes instead, before the navigation goes through (#2501)
+        closeOnNavigation: false
+      });
+      closeWhenLeft(dialogRef);
+      // closed by a navigation away, the menu is gone with the workspace, and a list loaded now could lead back (#2480)
+      dialogRef.afterClosed().pipe(takeUntil(this.ngUnsubscribe)).subscribe(() => {
         this.updateUnitList();
       });
     }

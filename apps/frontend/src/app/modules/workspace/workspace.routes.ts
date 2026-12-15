@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { WorkspaceComponent } from './components/workspace/workspace.component';
-import { UnitRoutingCanDeactivateGuard } from './guards/unit-routing.guard';
+import { canLeaveDialogs, canLeaveDialogsAndUnit } from './guards/leave-dialog.guard';
 import { UnitEditorComponent } from './components/unit-editor/unit-editor.component';
 import { UnitPreviewComponent } from './components/unit-preview/unit-preview.component';
 import { UnitSchemerComponent } from './components/unit-schemer/unit-schemer.component';
@@ -13,12 +13,13 @@ import { HiddenRouteGuard } from './guards/hidden-route.guard';
 export const WORKSPACE_ROUTES: Routes = [
   {
     path: '',
-    component: WorkspaceComponent
+    component: WorkspaceComponent,
+    canDeactivate: [canLeaveDialogs]
   },
   {
     path: ':u',
     component: WorkspaceComponent,
-    canDeactivate: [UnitRoutingCanDeactivateGuard],
+    canDeactivate: [canLeaveDialogsAndUnit],
     children: [
       {
         path: '', redirectTo: 'properties', pathMatch: 'full'

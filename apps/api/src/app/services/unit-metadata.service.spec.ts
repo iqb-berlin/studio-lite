@@ -87,12 +87,27 @@ describe('UnitMetadataService', () => {
     jest.clearAllMocks();
   });
 
+  // The database answers in the order it finds the rows, and a profile written anew may be found later (#2503)
+  describe('getAllByUnitId', () => {
+    it('should give the profiles in the order they were created, whatever order the rows come in (#2503)', async () => {
+      mockRepository.findBy.mockResolvedValue([{ id: 8, profileId: 'b' }, { id: 7, profileId: 'a' }]);
+
+      expect((await service.getAllByUnitId(1)).map(profile => profile.profileId)).toEqual(['a', 'b']);
+    });
+  });
+
   describe('getAllByUnitIds', () => {
     it('should not query for an empty list', async () => {
       mockRepository.findBy.mockClear();
 
       expect(await service.getAllByUnitIds([])).toEqual([]);
       expect(repository.findBy).not.toHaveBeenCalled();
+    });
+
+    it('should give the profiles in the order they were created, whatever order the rows come in (#2503)', async () => {
+      mockRepository.findBy.mockResolvedValue([{ id: 9, unitId: 2 }, { id: 3, unitId: 1 }, { id: 5, unitId: 2 }]);
+
+      expect((await service.getAllByUnitIds([1, 2])).map(profile => profile.id)).toEqual([3, 5, 9]);
     });
   });
 

@@ -31,7 +31,8 @@ import {
   loginToReviewLink,
   logoutFromReviewLink,
   enableReviewComments,
-  workspaceOfPage
+  workspaceOfPage,
+  selectUnit
 } from '../../../support/helpers';
 import { grantRemovePrivilegeAtWs } from '../../../support/helpers/group-admin';
 import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
@@ -816,6 +817,54 @@ describe('Unit Reviews', () => {
       saveButton().should('be.disabled');
       cy.contains('mat-row', 'Vorher danach').should('exist');
       cy.get('[data-cy="workspace-review-close"]').click();
+    });
+  });
+
+  // Esc, a click beside the review admin and the browser's back closed it and dropped what was not saved (#2501)
+  describe('#2501 leaving the review admin with unsaved changes', () => {
+    const askingReview = 'AskingReview';
+    const reviewName = '[data-cy="workspace-review-config-name"]';
+    const answer = (button: 'cancel' | 'reject'): void => {
+      cy.translate(Cypress.expose('locale')).then(json => {
+        cy.contains('mat-dialog-container', json.workspace['reject-review-continue'])
+          .should('be.visible')
+          .within(() => {
+            cy.contains('button', json.workspace[button]).click();
+          });
+        // until it is gone, the next question would be found in the one still closing
+        cy.contains('mat-dialog-container', json.workspace['reject-review-continue']).should('not.exist');
+      });
+    };
+    const keepChanges = (): void => {
+      answer('cancel');
+      cy.get(reviewName).should('have.value', `${askingReview} geändert`);
+    };
+
+    it('asks before they are dropped, and leaves the unit once they may be', () => {
+      cy.visitWs(primaryWorkspace);
+      workspaceOfPage().then(({ wsId, token }) => {
+        cy.addReviewAPI(wsId, askingReview, token).its('status').should('equal', 201);
+      });
+      // opened over a unit: leaving it asks the review admin first, then the unit
+      selectUnit('M6_AK0011');
+      cy.location('hash').should('match', /^#\/a\/\d+\/\d+/);
+      goToReviewAdmin();
+      selectReviewInAdmin(askingReview);
+      cy.get(reviewName).type(' geändert');
+
+      cy.get('body').type('{esc}');
+      keepChanges();
+      // the question's own backdrop may still be fading out
+      cy.get('.cdk-overlay-backdrop').should('have.length', 1).click({ force: true });
+      keepChanges();
+      cy.go('back');
+      keepChanges();
+      cy.location('hash').should('match', /^#\/a\/\d+\/\d+/);
+
+      cy.go('back');
+      answer('reject');
+      cy.get('studio-lite-reviews').should('not.exist');
+      cy.location('hash').should('not.match', /^#\/a\/\d+\/\d+/);
     });
   });
 });

@@ -43,13 +43,14 @@
           <mat-row class='group-row'
             *matRowDef="let row; columns: displayedColumns;"
             [class.selected]="selectedGroup===row.name"
-            (click)="selectGroup(row.name)">
+            (click)="chooseGroup(row.name)">
           </mat-row>
         </mat-table>
       }
 
       <studio-lite-group-menu
         [selectedGroup]="selectedGroup"
+        [changed]="changed"
         (groupAdded)="addGroup($event)"
         (groupRenamed)="renameGroup($event)"
         (groupDeleted)="deleteGroup()">
