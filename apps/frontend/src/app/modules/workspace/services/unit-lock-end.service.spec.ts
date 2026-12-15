@@ -196,6 +196,24 @@ describe('UnitLockEndService', () => {
       expect(dialogData()).toEqual([{ reason: 'expired' }]);
     }));
 
+    // the refusal shows its own dialog: a question to go on would offer a unit another session holds
+    it('should neither ask nor give the lock back once the save under way was refused for the lock', fakeAsync(() => {
+      let saved: () => void = () => {};
+      workspaceService.saving.set(true);
+      workspaceService.whenSaved.mockReturnValue(new Promise<void>(resolve => {
+        saved = resolve;
+      }));
+
+      turnPassive();
+      unitLock.editing.set(false);
+      saved();
+      flushMicrotasks();
+
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(unitLock.release).not.toHaveBeenCalled();
+      expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
+    }));
+
     it('should ask again the next time the tab turns passive, after an answer or a loss', () => {
       turnPassive();
       dialogClosed.next('continue');

@@ -66,6 +66,8 @@ export class UnitLockEndService {
         // a save under way is waited for: given back meanwhile, the lock would make the server refuse it
         const saved$ = this.workspaceService.saving() ? from(this.workspaceService.whenSaved()) : of(undefined);
         return saved$.pipe(
+          // refused for the lock, the save has ended the editing meanwhile, and the dialog of the refusal says so
+          filter(() => this.unitLock.editing() && this.workspaceService.selectedUnit$.getValue() === unitId),
           switchMap(() => (this.unitStores.changed() ? this.askAboutUnsaved(unitId) : this.endEditing(unitId)))
         );
       })
