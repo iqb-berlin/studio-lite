@@ -29,6 +29,5 @@ export class ReviewMenuComponent {
   @Input() passwordLength!: number;
   @Input() bookletConfigSettings!: BookletConfigDto | undefined;
 
-  @Output() changedChange: EventEmitter<boolean> = new EventEmitter<boolean>();
   @Output() reviewListChange: EventEmitter<number | undefined> = new EventEmitter<number | undefined>();
 }

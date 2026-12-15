@@ -21,7 +21,6 @@ export class DeleteReviewButtonComponent {
   @Input() selectedReviewId!: number;
   @Input() workspaceId!: number;
   @Output() deleted: EventEmitter<null> = new EventEmitter<null>();
-  @Output() changedChange: EventEmitter<boolean> = new EventEmitter<boolean>();
 
   constructor(
     public appService: AppService,
@@ -47,15 +46,14 @@ export class DeleteReviewButtonComponent {
       .subscribe(result => {
         // only the delete button confirms; Esc, a click beside the dialog or navigation give undefined
         if (result === true) {
-          this.changedChange.emit(false);
           this.appService.dataLoading = true;
           this.backendService.deleteReview(
             this.workspaceId,
             this.selectedReviewId
           ).subscribe(ok => {
-            this.selectedReviewId = 0;
             this.appService.dataLoading = false;
             if (ok) {
+              this.selectedReviewId = 0;
               this.deleted.emit();
             } else {
               this.snackBar
