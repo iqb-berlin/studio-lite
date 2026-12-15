@@ -11,7 +11,7 @@
       [secondaryRoutingOutlet]="secondaryRoutingOutlet"
       [pinIcon]="'push_pin'"
       [disabledRouterLink]="pinnedNavTab.length ? pinnedNavTab[0].name : ''"
-      (selectedRouterIndexChange)="selectedRouterLink = $event">
+      (selectedTabChange)="onSelectedTabChange($event)">
     </studio-lite-unit-data-area>
   </studio-lite-splitter-pane>
 
