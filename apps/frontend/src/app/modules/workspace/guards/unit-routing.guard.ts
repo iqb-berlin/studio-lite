@@ -36,7 +36,7 @@ export class UnitRoutingCanDeactivateGuard {
     private unitLock: UnitLockService
   ) { }
 
-  canDeactivate(): Observable<boolean> | Promise<boolean> | boolean {
+  canDeactivate(): Observable<boolean> {
     if (this.workspaceService.saving()) {
       return from(this.workspaceService.whenSaved()).pipe(switchMap(() => this.askIfUnsaved()));
     }

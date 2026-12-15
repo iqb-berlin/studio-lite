@@ -22,6 +22,7 @@ import { WorkspaceBackendService } from '../../services/workspace-backend.servic
 import { WorkspaceService } from '../../services/workspace.service';
 import { AppService } from '../../../../services/app.service';
 import { CheckForChangesDirective } from '../../directives/check-for-changes.directive';
+import { LeavableDialog } from '../../guards/leave-dialog.guard';
 import { SaveChangesComponent } from '../save-changes/save-changes.component';
 import { ReviewConfigComponent } from '../review-config/review-config.component';
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
@@ -49,7 +50,7 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   ]
 })
 
-export class ReviewsComponent extends CheckForChangesDirective implements OnInit, OnDestroy {
+export class ReviewsComponent extends CheckForChangesDirective implements OnInit, OnDestroy, LeavableDialog {
   @ViewChild(MatSort) sort = new MatSort();
 
   private ngUnsubscribe = new Subject<void>();
@@ -91,6 +92,11 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
 
   ngOnInit(): void {
     setTimeout(() => this.loadReviewList());
+  }
+
+  /** Asked on Esc, a click beside the dialog and the browser's back: they closed it without a word (#2501). */
+  canLeave(): Promise<boolean> {
+    return this.checkForChangesAndContinue(this.changed);
   }
 
   ngOnDestroy(): void {

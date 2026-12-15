@@ -27,6 +27,8 @@ import { GroupMenuComponent } from '../group-menu/group-menu.component';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
+import { CheckForChangesDirective } from '../../directives/check-for-changes.directive';
+import { LeavableDialog } from '../../guards/leave-dialog.guard';
 
 /**
  * The dialog for the unit groups of a workspace: creating and renaming them, and moving units in and
@@ -45,7 +47,7 @@ import { RequestMessageComponent } from '../../../../components/request-message/
   ]
 })
 
-export class GroupManageComponent implements OnInit {
+export class GroupManageComponent extends CheckForChangesDirective implements OnInit, LeavableDialog {
   @ViewChild('unitSelectionTable') unitSelectionTable: SelectUnitListComponent | undefined;
   @ViewChild(MatSort) sort = new MatSort();
   changed = false;
@@ -63,14 +65,31 @@ export class GroupManageComponent implements OnInit {
     public appService: AppService,
     private backendService: WorkspaceBackendService,
     private snackBar: MatSnackBar,
-    private translateService: TranslateService,
-    private dialog: MatDialog
-  ) {}
+    protected translateService: TranslateService,
+    private dialog: MatDialog,
+    protected confirmDiscardChangesDialog: MatDialog
+  ) {
+    super();
+  }
 
   ngOnInit(): void {
     setTimeout(() => {
       this.loadGroups();
     });
+  }
+
+  /**
+   * Asked before another group is shown, and on Esc, a click beside the dialog and the browser's back: the units
+   * ticked for the group were dropped without a word (#2501).
+   */
+  canLeave(): Promise<boolean> {
+    return this.checkForChangesAndContinue(this.changed, 'workspace.reject-group-continue');
+  }
+
+  /** The group clicked in the list. Clicked again, the group shown keeps what is ticked. */
+  async chooseGroup(name: string): Promise<void> {
+    if (name === this.selectedGroup) return;
+    if (await this.canLeave()) this.selectGroup(name);
   }
 
   selectGroup(name: string) {
