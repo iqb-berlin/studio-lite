@@ -8,7 +8,7 @@ import { RequestReportDto, WorkspaceSettingsDto } from '@studio-lite-lib/api-dto
 // works in both.
 import AdmZip from 'adm-zip';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
-import { isResourcePackageName, withoutUnchosenVocabularies } from '@studio-lite/shared-code';
+import { isResourcePackageName, withoutEmptyEntries } from '@studio-lite/shared-code';
 import Workspace from '../entities/workspace.entity';
 import { UNIT_KEY_MAX_LENGTH, UNIT_NAME_MAX_LENGTH } from '../entities/unit.entity';
 import { cutToColumn, fitsColumn, isValueTooLong } from '../utils/column-length';
@@ -668,8 +668,9 @@ export class WorkspaceImportService {
       settings?.itemMDProfile,
       unitImportData.metadata
     );
-    // a unit downloaded before #2483 holds its vocabulary fields nothing was chosen in as entries with []
-    return this.unitMetadataService.copyItemsWithMetadata(newUnitId, withoutUnchosenVocabularies(metadata));
+    // a unit downloaded before #2483, #2495 and #2496 holds its fields nothing was chosen or written in as entries:
+    // vocabularies with [], texts emptied again, times at 00:00
+    return this.unitMetadataService.copyItemsWithMetadata(newUnitId, withoutEmptyEntries(metadata));
   }
 
   private async importDefinition(

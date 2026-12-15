@@ -136,3 +136,161 @@ UPDATE "public"."unit" AS "u"
     OR jsonb_path_exists("u"."metadata",
       '$.items[*].profiles[*].entries[*] ? (@.value.type() == "array" && @.value.size() == 0)'));
 -- rollback SELECT 1;
+
+-- changeset nanoyan:2 splitStatements:false
+-- A text field typed into and emptied again was stored as an entry with an empty text (#2495), and a
+-- time field set back to 0:00 as an entry with the value 0 (#2496): the form reported every field that
+-- was not null. The form and the import of units leave such fields out now; this takes out those stored
+-- before, from the profiles of units and items and from the older JSON on the unit, by the same rule as
+-- `withoutEmptyEntries` in libs/shared-code:
+-- - a text, a list of objects with a string value and no id, loses its blank texts and goes when none is
+--   left: of a text in several languages the languages it was written in stay. A language nobody wrote in
+--   comes from the form without a value and counts as blank;
+-- - a time goes when its raw value is "0", in { raw, asText } or as the older plain string, and every one
+--   of its texts (asText, or valueAsText beside the plain string) reads 00:00. A number field writes 0 as
+--   "0" and stays, and so does a plain "0" without texts, which does not say what it is;
+-- - a simple value whose raw value is empty goes: a number emptied again, a switch stored without a value.
+--   An emptied number may also be stored as "NaN": the form read the empty value back as that;
+-- - where nothing else is left in a profile but switches at "no", they go too: every switch starts at "no",
+--   and the form reported it whatever was touched. Once a field of the profile holds a value, a switch at
+--   "yes" included, every switch stays.
+-- The order of the other entries stays, and so do the times of the last change: nobody changed what the
+-- metadata say. JSON of another shape stays as it is. The rule is written once, in functions of this
+-- session only (pg_temp), which the changeset drops again.
+-- The rollback leaves the metadata as they are: what was taken out held nothing.
+-- never NULL: an object without a value is no text, and a NULL would pass for one below
+CREATE FUNCTION pg_temp."studio_is_text"("item" jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT COALESCE(jsonb_typeof("item") = 'object' AND NOT "item" ? 'id' AND (
+    jsonb_typeof("item"->'value') = 'string'
+    OR "item" ? 'lang' AND COALESCE(jsonb_typeof("item"->'value'), 'null') = 'null'), false)
+$$;
+-- the raw value of a simple value: in { raw, asText }, or the older plain string itself
+CREATE FUNCTION pg_temp."studio_raw"("value" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN jsonb_typeof("value") = 'object' THEN "value"->'raw' ELSE "value" END
+$$;
+-- the texts of a simple value: its asText, or the valueAsText of the entry beside an older plain string,
+-- which the studio's own form wrote as one object until 18.0.0
+CREATE FUNCTION pg_temp."studio_texts"("entry" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN jsonb_typeof("texts") = 'object' THEN jsonb_build_array("texts") ELSE "texts" END
+  FROM (
+    SELECT CASE WHEN jsonb_typeof("entry"->'value') = 'object'
+      THEN COALESCE(NULLIF("entry"->'value'->'asText', 'null'::jsonb), "entry"->'valueAsText')
+      ELSE "entry"->'valueAsText' END AS "texts"
+  ) AS "stored"
+$$;
+-- the entry without what holds nothing, or NULL when nothing is left
+CREATE FUNCTION pg_temp."studio_answer"("entry" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE
+    WHEN jsonb_typeof("entry") IS DISTINCT FROM 'object' THEN "entry"
+    WHEN "entry"->'value' = '[]'::jsonb THEN NULL
+    WHEN jsonb_typeof("entry"->'value') = 'array' AND NOT EXISTS (
+      SELECT 1 FROM jsonb_array_elements("entry"->'value') AS "texts"("text")
+      WHERE NOT pg_temp."studio_is_text"("text"))
+      THEN (
+        SELECT CASE WHEN count(*) = 0 THEN NULL
+          ELSE jsonb_set("entry", '{value}', jsonb_agg("text" ORDER BY "at")) END
+        FROM jsonb_array_elements("entry"->'value') WITH ORDINALITY AS "texts"("text", "at")
+        WHERE "text"->>'value' ~ '[^[:space:]]')
+    WHEN pg_temp."studio_raw"("entry"->'value') IN ('""'::jsonb, '"NaN"'::jsonb) THEN NULL
+    WHEN pg_temp."studio_raw"("entry"->'value') = '"0"'::jsonb
+      AND jsonb_typeof(pg_temp."studio_texts"("entry")) = 'array'
+      AND jsonb_array_length(pg_temp."studio_texts"("entry")) > 0
+      AND NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(pg_temp."studio_texts"("entry")) AS "texts"("text")
+        WHERE NOT COALESCE(pg_temp."studio_is_text"("text") AND jsonb_typeof("text"->'value') = 'string'
+          AND "text"->>'value' ~ '^0+:0+$', false))
+      THEN NULL
+    ELSE "entry" END
+$$;
+CREATE FUNCTION pg_temp."studio_without_empty_entries"("entries" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN NOT EXISTS (
+      SELECT 1 FROM jsonb_array_elements("answers") AS "kept"("entry")
+      WHERE NOT COALESCE(jsonb_typeof("entry") = 'object'
+        AND pg_temp."studio_raw"("entry"->'value') = '"false"'::jsonb, false))
+    THEN '[]'::jsonb ELSE "answers" END
+  FROM (
+    SELECT COALESCE(jsonb_agg("answer" ORDER BY "position") FILTER (WHERE "answer" IS NOT NULL), '[]'::jsonb)
+      AS "answers"
+    FROM (
+      SELECT "position", pg_temp."studio_answer"("entry") AS "answer"
+      FROM jsonb_array_elements("entries") WITH ORDINALITY AS "list"("entry", "position")
+    ) AS "checked"
+  ) AS "kept"
+$$;
+CREATE FUNCTION pg_temp."studio_profiles_without_empty_entries"("profiles" jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT COALESCE(jsonb_agg(
+    CASE WHEN jsonb_typeof("profile") = 'object' AND jsonb_typeof("profile"->'entries') = 'array'
+      THEN jsonb_set("profile", '{entries}', pg_temp."studio_without_empty_entries"("profile"->'entries'))
+      ELSE "profile" END
+    ORDER BY "position"), '[]'::jsonb)
+  FROM jsonb_array_elements("profiles") WITH ORDINALITY AS "list"("profile", "position")
+$$;
+CREATE FUNCTION pg_temp."studio_metadata_without_empty_entries"("metadata" jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT "metadata"
+    || CASE WHEN jsonb_typeof("metadata"->'profiles') = 'array'
+      THEN jsonb_build_object('profiles', pg_temp."studio_profiles_without_empty_entries"("metadata"->'profiles'))
+      ELSE '{}'::jsonb END
+    || CASE WHEN jsonb_typeof("metadata"->'items') = 'array' THEN jsonb_build_object('items', (
+      SELECT COALESCE(jsonb_agg(
+        CASE WHEN jsonb_typeof("item") = 'object' AND jsonb_typeof("item"->'profiles') = 'array'
+          THEN jsonb_set("item", '{profiles}', pg_temp."studio_profiles_without_empty_entries"("item"->'profiles'))
+          ELSE "item" END
+        ORDER BY "position"), '[]'::jsonb)
+      FROM jsonb_array_elements("metadata"->'items') WITH ORDINALITY AS "list"("item", "position")))
+      ELSE '{}'::jsonb END
+$$;
+UPDATE "public"."unit_metadata"
+  SET "entries" = pg_temp."studio_without_empty_entries"("entries")
+  WHERE jsonb_typeof("entries") = 'array' AND "entries" <> pg_temp."studio_without_empty_entries"("entries");
+UPDATE "public"."unit_item_metadata"
+  SET "entries" = pg_temp."studio_without_empty_entries"("entries")
+  WHERE jsonb_typeof("entries") = 'array' AND "entries" <> pg_temp."studio_without_empty_entries"("entries");
+UPDATE "public"."unit"
+  SET "metadata" = pg_temp."studio_metadata_without_empty_entries"("metadata")
+  WHERE jsonb_typeof("metadata") = 'object'
+    AND "metadata" <> pg_temp."studio_metadata_without_empty_entries"("metadata");
+DROP FUNCTION pg_temp."studio_metadata_without_empty_entries"(jsonb);
+DROP FUNCTION pg_temp."studio_profiles_without_empty_entries"(jsonb);
+DROP FUNCTION pg_temp."studio_without_empty_entries"(jsonb);
+DROP FUNCTION pg_temp."studio_answer"(jsonb);
+DROP FUNCTION pg_temp."studio_texts"(jsonb);
+DROP FUNCTION pg_temp."studio_raw"(jsonb);
+DROP FUNCTION pg_temp."studio_is_text"(jsonb);
+-- rollback SELECT 1;
+
+-- changeset nanoyan:3
+-- A profile nothing was filled in, or whose entries the changesets before took out, was stored as a row
+-- without entries (#2495, #2496). The form and the import leave such a profile out now, so that a unit
+-- or item where nothing was filled in holds no profile, as one never opened does; this deletes the rows
+-- stored before, of units and of items, and takes such profiles out of the older JSON on the unit.
+-- Profiles of another shape stay as they are, and so does the order of the others.
+-- The rollback leaves the metadata as they are: what was deleted held nothing.
+DELETE FROM "public"."unit_metadata" WHERE "entries" = '[]'::jsonb;
+DELETE FROM "public"."unit_item_metadata" WHERE "entries" = '[]'::jsonb;
+UPDATE "public"."unit"
+  SET "metadata" = jsonb_set("metadata", '{profiles}', (
+    SELECT COALESCE(jsonb_agg("profile" ORDER BY "position"), '[]'::jsonb)
+    FROM jsonb_array_elements("metadata"->'profiles') WITH ORDINALITY AS "list"("profile", "position")
+    WHERE "profile"->'entries' IS DISTINCT FROM '[]'::jsonb))
+  WHERE jsonb_typeof("metadata"->'profiles') = 'array'
+    AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements("metadata"->'profiles') AS "list"("profile")
+      WHERE "profile"->'entries' = '[]'::jsonb);
+UPDATE "public"."unit"
+  SET "metadata" = jsonb_set("metadata", '{items}', (
+    SELECT jsonb_agg(CASE WHEN jsonb_typeof("item"->'profiles') = 'array'
+      THEN jsonb_set("item", '{profiles}', (
+        SELECT COALESCE(jsonb_agg("profile" ORDER BY "at"), '[]'::jsonb)
+        FROM jsonb_array_elements("item"->'profiles') WITH ORDINALITY AS "profiles"("profile", "at")
+        WHERE "profile"->'entries' IS DISTINCT FROM '[]'::jsonb))
+      ELSE "item" END ORDER BY "position")
+    FROM jsonb_array_elements("metadata"->'items') WITH ORDINALITY AS "list"("item", "position")))
+  WHERE jsonb_typeof("metadata"->'items') = 'array'
+    AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements("metadata"->'items') AS "list"("item"),
+        jsonb_array_elements(CASE WHEN jsonb_typeof("item"->'profiles') = 'array'
+          THEN "item"->'profiles' ELSE '[]'::jsonb END) AS "profiles"("profile")
+      WHERE "profile"->'entries' = '[]'::jsonb);
+-- rollback SELECT 1;

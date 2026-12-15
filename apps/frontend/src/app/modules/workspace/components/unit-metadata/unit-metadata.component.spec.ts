@@ -180,7 +180,7 @@ describe('UnitMetadataComponent', () => {
 
     expect(unitStores.metadataStore()?.getData()).toEqual({
       profiles: [{ profileId: 'p71', entries: [author] }],
-      items: [{ id: 'item01', profiles: [{ profileId: 'p77', entries: [] }] }]
+      items: [{ id: 'item01', profiles: [] }]
     });
   }));
 

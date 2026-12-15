@@ -205,10 +205,11 @@ describe('The unit import', () => {
     });
   });
 
-  // #2483: a unit downloaded before it holds the vocabulary fields nothing was chosen in as entries with [];
-  // such a download is imported, and the import leaves them out. Only the XML download carries them as they
-  // were stored: the JSON download has always left them out, so its import cannot show what the import does.
-  describe('a unit downloaded with vocabulary fields nothing was chosen in', () => {
+  // #2483, #2495, #2496: a unit downloaded before them holds the fields that hold nothing as entries: vocabulary
+  // fields nothing was chosen in with [], texts emptied again, times set back to 0:00. Such a download is
+  // imported, and the import leaves them out. The XML download carries them as they were stored; the JSON
+  // download has always left the [] out.
+  describe('a unit downloaded with fields that hold nothing', () => {
     const key = 'V2483';
     const phones = {
       id: 'iqb_phones',
@@ -219,6 +220,14 @@ describe('The unit import', () => {
     };
     const unchosen = {
       id: 'iqb_school_type', label: [{ lang: 'de', value: 'Schulform' }], value: [], valueAsText: []
+    };
+    const emptied = {
+      id: 'iqb_author', label: [{ lang: 'de', value: 'Entwickler:in' }], value: [{ lang: 'de', value: '' }]
+    };
+    const timeAtZero = {
+      id: 'iqb_time_unit',
+      label: [{ lang: 'de', value: 'Aufgabenzeit' }],
+      value: { raw: '0', asText: [{ lang: 'de', value: '00:00' }] }
     };
     const entriesOf = (unitId: string) => cy.getUnitMetadataAPI(wsId, unitId, token).then(read => {
       expect(read.status, 'metadata of the unit').to.equal(200);
@@ -231,10 +240,12 @@ describe('The unit import', () => {
         .then(created => String(created.body))
         .then(unitId => {
           cy.requestWorkspaceAPI('PATCH', `${wsId}/units/${unitId}/metadata`, token, {
-            profiles: [{ profileId: 'https://w3id.org/iqb/p2483/unit/', order: 0, entries: [unchosen, phones] }]
+            profiles: [{
+              profileId: 'https://w3id.org/iqb/p2483/unit/', order: 0, entries: [unchosen, phones, emptied, timeAtZero]
+            }]
           }).its('status').should('equal', 200);
           entriesOf(unitId).then(entries => expect(entries.map(entry => entry.id), 'stored before the export')
-            .to.deep.equal(['iqb_school_type', 'iqb_phones']));
+            .to.deep.equal(['iqb_school_type', 'iqb_phones', 'iqb_author', 'iqb_time_unit']));
         });
     });
 

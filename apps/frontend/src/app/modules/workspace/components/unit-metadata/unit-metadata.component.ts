@@ -13,7 +13,7 @@ import {
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MDProfile } from '@iqbspecs/metadata-profile';
 import { ProfileFormComponent, UnitMetadataValues as IqbUnitMetadataValues } from '@iqb/metadata-components';
-import { withoutUnchosenVocabularies } from '@studio-lite/shared-code';
+import { withoutEmptyEntries } from '@studio-lite/shared-code';
 import { ItemsComponent } from '../../../metadata/components/items/items.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitStoresService } from '../../services/unit-stores.service';
@@ -194,7 +194,8 @@ export class UnitMetadataComponent implements OnInit, OnDestroy {
    * its own slice of the stored metadata: merging into the store's current value (rather than
    * replacing it, or rebuilding `this.metadata` which would retrigger the items editor and drop
    * in-flight item edits) keeps both the unit profiles and the item metadata when either side
-   * changes. A vocabulary field nothing was chosen in is left out of what the forms report (#2483).
+   * changes. What holds nothing is left out of what the forms report: a vocabulary field nothing was chosen
+   * in (#2483), a text emptied again (#2495), a time set back to 00:00 (#2496).
    */
   onMetadataChange(metadata: Partial<IqbUnitMetadataValues>): void {
     const store = this.formsStore();
@@ -205,7 +206,7 @@ export class UnitMetadataComponent implements OnInit, OnDestroy {
     store.setMetadata({
       ...store.getData(),
       ...(metadata.profiles && {
-        profiles: withoutUnchosenVocabularies({
+        profiles: withoutEmptyEntries({
           profiles: metadata.profiles as unknown as UnitMetadataValues['profiles']
         }).profiles
       })
@@ -217,7 +218,7 @@ export class UnitMetadataComponent implements OnInit, OnDestroy {
     if (!store) return;
     store.setMetadata({
       ...store.getData(),
-      ...(metadata.items && { items: withoutUnchosenVocabularies({ items: metadata.items }).items })
+      ...(metadata.items && { items: withoutEmptyEntries({ items: metadata.items }).items })
     });
   }
 
