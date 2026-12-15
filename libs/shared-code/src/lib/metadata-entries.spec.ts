@@ -134,6 +134,15 @@ describe('withoutEmptyEntries', () => {
   });
 
   // switched to "yes" and back, or never touched: every switch starts at "no", and the form reports it
+  // #2496: metadata-components before 1.3.0 read an emptied number back as NaN and stored that at the next edit
+  it('should leave out a number stored as NaN, which holds no switch at "no" either', () => {
+    expect(keptIds([
+      entry('word_count', { raw: 'NaN', asText: [{ lang: 'de', value: 'NaN' }] }),
+      { ...entry('time_unit', 'NaN'), valueAsText: { lang: 'de', value: 'NaN:NaN' } },
+      entry('spf', { raw: 'false', asText: [{ lang: 'de', value: 'nein' }] })
+    ])).toEqual([]);
+  });
+
   it('should leave out the switches at "no" of a profile where nothing else holds a value', () => {
     expect(keptIds([
       entry('spf', { raw: 'false', asText: [{ lang: 'de', value: 'nein' }] }),

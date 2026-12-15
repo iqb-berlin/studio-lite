@@ -149,7 +149,8 @@ UPDATE "public"."unit" AS "u"
 -- - a time goes when its raw value is "0", in { raw, asText } or as the older plain string, and every one
 --   of its texts (asText, or valueAsText beside the plain string) reads 00:00. A number field writes 0 as
 --   "0" and stays, and so does a plain "0" without texts, which does not say what it is;
--- - a simple value whose raw value is empty goes: a number emptied again, a switch stored without a value;
+-- - a simple value whose raw value is empty goes: a number emptied again, a switch stored without a value.
+--   An emptied number may also be stored as "NaN": the form read the empty value back as that;
 -- - where nothing else is left in a profile but switches at "no", they go too: every switch starts at "no",
 --   and the form reported it whatever was touched. Once a field of the profile holds a value, a switch at
 --   "yes" included, every switch stays.
@@ -157,9 +158,11 @@ UPDATE "public"."unit" AS "u"
 -- metadata say. JSON of another shape stays as it is. The rule is written once, in functions of this
 -- session only (pg_temp), which the changeset drops again.
 -- The rollback leaves the metadata as they are: what was taken out held nothing.
+-- never NULL: an object without a value is no text, and a NULL would pass for one below
 CREATE FUNCTION pg_temp."studio_is_text"("item" jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
-  SELECT jsonb_typeof("item") = 'object' AND NOT "item" ? 'id' AND (jsonb_typeof("item"->'value') = 'string'
-    OR "item" ? 'lang' AND COALESCE(jsonb_typeof("item"->'value'), 'null') = 'null')
+  SELECT COALESCE(jsonb_typeof("item") = 'object' AND NOT "item" ? 'id' AND (
+    jsonb_typeof("item"->'value') = 'string'
+    OR "item" ? 'lang' AND COALESCE(jsonb_typeof("item"->'value'), 'null') = 'null'), false)
 $$;
 -- the raw value of a simple value: in { raw, asText }, or the older plain string itself
 CREATE FUNCTION pg_temp."studio_raw"("value" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
@@ -188,7 +191,7 @@ CREATE FUNCTION pg_temp."studio_answer"("entry" jsonb) RETURNS jsonb LANGUAGE sq
           ELSE jsonb_set("entry", '{value}', jsonb_agg("text" ORDER BY "at")) END
         FROM jsonb_array_elements("entry"->'value') WITH ORDINALITY AS "texts"("text", "at")
         WHERE "text"->>'value' ~ '[^[:space:]]')
-    WHEN pg_temp."studio_raw"("entry"->'value') = '""'::jsonb THEN NULL
+    WHEN pg_temp."studio_raw"("entry"->'value') IN ('""'::jsonb, '"NaN"'::jsonb) THEN NULL
     WHEN pg_temp."studio_raw"("entry"->'value') = '"0"'::jsonb
       AND jsonb_typeof(pg_temp."studio_texts"("entry")) = 'array'
       AND jsonb_array_length(pg_temp."studio_texts"("entry")) > 0

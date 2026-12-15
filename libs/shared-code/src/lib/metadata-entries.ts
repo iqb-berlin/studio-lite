@@ -25,6 +25,9 @@ const isText = (item: unknown): item is Text => {
   return typeof value === 'string' || ('lang' in item && (value === undefined || value === null));
 };
 
+// A number emptied again; metadata-components before 1.3.0 read it back as NaN and stored that at the next edit.
+const isWithoutNumber = (raw: unknown): boolean => raw === '' || raw === 'NaN';
+
 const isWritten = (text: Text): boolean => typeof text.value === 'string' && !!text.value.trim();
 
 // A simple value -- a switch, a number, a time -- comes from the form as { raw, asText }; the legacy form
@@ -67,7 +70,7 @@ const withoutEmptyParts = <E extends EntryWithValue>(entry: E): E | undefined =>
     if (!written.length) return undefined;
     return written.length === value.length ? entry : { ...entry, value: written };
   }
-  return rawOf(value) === '' || isTimeAtZero(entry) ? undefined : entry;
+  return isWithoutNumber(rawOf(value)) || isTimeAtZero(entry) ? undefined : entry;
 };
 
 // A switch at "no": the value every switch starts with, which the form reports whatever was touched.
