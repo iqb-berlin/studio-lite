@@ -25,20 +25,24 @@ export class UnitItemMetadataService {
     return manager ? manager.getRepository(UnitItemMetadata) : this.unitItemMetadataRepository;
   }
 
+  /**
+   * The profiles of an item in the order they were created. Unsorted, the rows came in the order the database
+   * found them in, and that changes when rows are written anew, as a change of the current profile does (#2503).
+   */
   async getAllByItemId(unitItemUuid: string, manager?: EntityManager): Promise<UnitItemMetadataDto[]> {
-    return this.repo(manager).findBy({ unitItemUuid: unitItemUuid });
+    return (await this.repo(manager).findBy({ unitItemUuid: unitItemUuid })).sort((a, b) => a.id - b.id);
   }
 
   /**
    * The metadata rows of all the given items, in one query where {@link getAllByItemId} asks once
-   * per item (#2288). The uuids go as one array: a workspace can have more items than a query
-   * takes parameters.
+   * per item (#2288), in the order they were created (#2503). The uuids go as one array: a workspace
+   * can have more items than a query takes parameters.
    */
   async getAllByItemIds(unitItemUuids: string[]): Promise<UnitItemMetadataDto[]> {
     if (!unitItemUuids.length) return [];
-    return this.unitItemMetadataRepository.findBy({
+    return (await this.unitItemMetadataRepository.findBy({
       unitItemUuid: Raw(uuid => `${uuid} = ANY(:unitItemUuids)`, { unitItemUuids })
-    });
+    })).sort((a, b) => a.id - b.id);
   }
 
   /**
