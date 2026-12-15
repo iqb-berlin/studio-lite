@@ -153,8 +153,11 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(reviews => {
         if (this.listLoads() === load) this.reviews = reviews;
+        // The entries are gone with the data: asked about them before adding or deleting a review, the
+        // user is not asked again once the list is back (#2517).
         this.reviewDataOriginal = { id: 0 };
         this.reviewDataToChange = { id: 0 };
+        this.changed = false;
         this.appService.dataLoading = false;
         this.isLoadingReviewList = false;
         // Until selectReview locks again for the review to select, nothing runs in between

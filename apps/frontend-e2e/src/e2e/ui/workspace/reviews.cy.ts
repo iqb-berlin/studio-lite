@@ -867,4 +867,67 @@ describe('Unit Reviews', () => {
       cy.location('hash').should('not.match', /^#\/a\/\d+\/\d+/);
     });
   });
+
+  // Asked about the unsaved changes before a review was added or deleted, the user was asked again once the list
+  // was back -- though nothing was left to discard (#2517)
+  describe('#2517 adding or deleting a review while another one has unsaved changes', () => {
+    const deletedReview = 'DeletedReview';
+    const changedReview = 'ChangedReview';
+    const addedReview = 'AddedReview';
+    const reviewName = '[data-cy="workspace-review-config-name"]';
+
+    before(() => {
+      cy.visitWs(primaryWorkspace);
+      workspaceOfPage().then(({ wsId, token }) => {
+        cy.addReviewAPI(wsId, deletedReview, token).its('status').should('equal', 201);
+        cy.addReviewAPI(wsId, changedReview, token).its('status').should('equal', 201);
+      });
+    });
+
+    it('asks only whether to delete a changed review', () => {
+      cy.visitWs(primaryWorkspace);
+      goToReviewAdmin();
+      selectReviewInAdmin(deletedReview);
+      cy.get(reviewName).type(' geändert');
+      cy.intercept('DELETE', '/api/workspaces/*/reviews/*').as('deleteChangedReview');
+      cy.get('[data-cy="workspace-review-menu-delete-review-button"]').click();
+      cy.translate(Cypress.expose('locale')).then(json => {
+        cy.contains('mat-dialog-container', json.workspace['delete-review-continue']).within(() => {
+          cy.contains('button', json.workspace.delete).click();
+        });
+        waitForSuccess('@deleteChangedReview');
+        // the list is back and nothing is selected: the question about the changes would have come before
+        cy.contains(json.workspace['select-review']).should('be.visible');
+        cy.contains('mat-dialog-container', json.workspace['reject-review-continue']).should('not.exist');
+      });
+      cy.contains('mat-row', deletedReview).should('not.exist');
+      cy.get('[data-cy="workspace-review-close"]').click();
+      cy.get('studio-lite-reviews').should('not.exist');
+    });
+
+    it('asks once about the changes before another review is added', () => {
+      cy.visitWs(primaryWorkspace);
+      goToReviewAdmin();
+      selectReviewInAdmin(changedReview);
+      cy.get(reviewName).type(' geändert');
+      cy.intercept('POST', '/api/workspaces/*/reviews').as('addAfterChanges');
+      cy.get('[data-cy="workspace-review-menu-add-review-button"]').click();
+      cy.translate(Cypress.expose('locale')).then(json => {
+        cy.contains('mat-dialog-container', json.workspace['reject-review-continue']).within(() => {
+          cy.contains('button', json.workspace.reject).click();
+        });
+        cy.get(`input[placeholder="${json.workspace['new-review-name']}"]`)
+          .should('be.visible')
+          .type(addedReview);
+        cy.get('.mat-mdc-dialog-component-host > .mat-mdc-dialog-actions').within(() => {
+          cy.get('button').contains(json.workspace.save).click();
+        });
+        waitForSuccess('@addAfterChanges');
+        cy.get(reviewName).should('have.value', addedReview);
+        cy.contains('mat-dialog-container', json.workspace['reject-review-continue']).should('not.exist');
+      });
+      cy.get('[data-cy="workspace-review-close"]').click();
+      cy.get('studio-lite-reviews').should('not.exist');
+    });
+  });
 });

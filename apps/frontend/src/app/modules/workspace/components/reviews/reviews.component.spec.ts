@@ -599,6 +599,25 @@ describe('ReviewsComponent', () => {
     expect(component.changed).toBe(true);
   }));
 
+  // Asked before a review was added or deleted, the user was asked again once the list was back; cancelled there,
+  // the deleted review stayed selected and the page changed (#2517)
+  it('should not ask about the changes again when the list is loaded anew', fakeAsync(() => {
+    // the user cancels whatever discard question comes
+    const ask = jest.spyOn(component, 'checkForChangesAndContinue')
+      .mockImplementation(changed => Promise.resolve(!changed));
+    backendServiceMock.getReviewList.mockReturnValue(of(createReviewList()));
+    component.selectedReviewId = 2;
+    component.changed = true;
+
+    component.loadReviewList();
+    flushMicrotasks();
+    tick();
+
+    expect(ask).not.toHaveBeenCalledWith(true);
+    expect(component.selectedReviewId).toBe(0);
+    expect(component.changed).toBe(false);
+  }));
+
   it.each<[string, Partial<ReviewFullDto>]>([
     ['password', { password: 'other' }],
     ['setting', { settings: { bookletConfig: { unitTitle: 'OFF' }, reviewConfig: {} } }]

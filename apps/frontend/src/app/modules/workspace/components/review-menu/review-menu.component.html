@@ -1,14 +1,13 @@
 <div class="fx-row-space-between-start">
   <studio-lite-add-review-button [selectedReviewId]="selectedReviewId"
                                  [workspaceId]="workspaceId"
-                                 [(changed)]="changed"
+                                 [changed]="changed"
                                  (added)="reviewListChange.emit($event)"
                                  data-cy="workspace-review-menu-add-review-button">
   </studio-lite-add-review-button>
 
   <studio-lite-delete-review-button [selectedReviewId]="selectedReviewId"
                                     [workspaceId]="workspaceId"
-                                    (changedChange)="changed = $event"
                                     (deleted)="reviewListChange.emit()"
                                     data-cy="workspace-review-menu-delete-review-button">
   </studio-lite-delete-review-button>

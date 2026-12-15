@@ -22,7 +22,6 @@ export class AddReviewButtonComponent extends CheckForChangesDirective {
   @Input() changed!: boolean;
   @Input() workspaceId!: number;
   @Output() added: EventEmitter<number> = new EventEmitter<number>();
-  @Output() changedChange: EventEmitter<boolean> = new EventEmitter<boolean>();
 
   constructor(
     private inputTextDialog: MatDialog,
@@ -37,7 +36,6 @@ export class AddReviewButtonComponent extends CheckForChangesDirective {
   addReview() {
     this.checkForChangesAndContinue(this.changed).then(go => {
       if (go) {
-        this.changedChange.emit(false);
         const dialogRef = this.inputTextDialog.open(InputTextComponent, {
           width: '500px',
           data: {
