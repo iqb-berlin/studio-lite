@@ -323,9 +323,9 @@ describe('Admin API tests', () => {
   });
 
   // What a session is worth is read from its tokens, not from whether a browser is still there:
-  // while an unexpired refresh token exists, someone can return to the session, and it is nobody's
-  // to clear away (#1615). The administrator opens a second session here that nothing touches
-  // again -- the closed browser of the ticket -- and it stays usable all the same.
+  // while an unexpired refresh token exists, someone can return to the session, and clearing the
+  // orphaned sessions leaves it alone (#1615). The administrator opens a second session here that
+  // nothing touches again -- the closed browser of the ticket -- and it stays usable all the same.
   describe('sessions are worth what their tokens are (#1615)', () => {
     type SessionRow = { sessionId: string, activityStatus: string };
     type UserRow = { id: number, sessions?: SessionRow[] };
@@ -348,18 +348,6 @@ describe('Admin API tests', () => {
       cy.getUsersFullAPI(true, Cypress.expose(`token_${Cypress.expose('username')}`)).then(resp => {
         expect(resp.status).to.equal(200);
         expect(findQuietSession(resp.body as UserRow[])?.activityStatus).to.equal('active');
-      });
-    });
-
-    it('400 negative test: should refuse to delete a session that can still be continued', () => {
-      // The heart of the ticket: an administrator clears rows nobody can return to, and this is
-      // not one of them -- however long ago its browser last said anything.
-      cy.deleteSessionAPI(
-        Cypress.expose(`id_${Cypress.expose('username')}`),
-        Cypress.expose('quietSessionId'),
-        Cypress.expose(`token_${Cypress.expose('username')}`)
-      ).then(resp => {
-        expect(resp.status).to.equal(400);
       });
     });
 
@@ -401,6 +389,42 @@ describe('Admin API tests', () => {
     it('401 negative test: should refuse to continue a session that has logged out', () => {
       cy.refreshTokenAPI(Cypress.expose('quietSessionRefresh')).then(resp => {
         expect(resp.status).to.equal(401);
+      });
+    });
+  });
+
+  // An administrator ends a single session of a user, one that is in use included: a lost device, a
+  // computer someone forgot to log out of (#2508). The user's other sessions go on.
+  describe('an administrator ends any session of a user (#2508)', () => {
+    it('200 positive test: should end an active session, its access token included, and no other', () => {
+      cy.loginAPI(userGroupAdmin.username, userGroupAdmin.password).then(session => {
+        expect(session.status).to.equal(201);
+        cy.deleteSessionAPI(
+          Cypress.expose(`id_${userGroupAdmin.username}`),
+          sessionIdOf(session.body.accessToken),
+          Cypress.expose(`token_${Cypress.expose('username')}`)
+        ).then(resp => {
+          expect(resp.status).to.equal(200);
+        });
+        // Logged out with the next request, not when the token expires (#2115).
+        cy.getUserIdAPI(session.body.accessToken).then(resp => {
+          expect(resp.status).to.equal(401);
+          expect(resp.body.message).to.equal(SESSION_ENDED_MESSAGE);
+        });
+        cy.refreshTokenAPI(session.body.refreshToken).then(resp => {
+          expect(resp.status).to.equal(401);
+        });
+        cy.getUserIdAPI(Cypress.expose(`token_${userGroupAdmin.username}`)).then(resp => {
+          expect(resp.status).to.equal(200);
+        });
+        // Ended once already: what was asked for is the case.
+        cy.deleteSessionAPI(
+          Cypress.expose(`id_${userGroupAdmin.username}`),
+          sessionIdOf(session.body.accessToken),
+          Cypress.expose(`token_${Cypress.expose('username')}`)
+        ).then(resp => {
+          expect(resp.status).to.equal(200);
+        });
       });
     });
   });

@@ -23,7 +23,7 @@ describe('findOrphanedSessionIds', () => {
     Date.now = realDateNow;
   });
 
-  const find = (scope?: { userId?: number, sessionId?: string }) => findOrphanedSessionIds(
+  const find = (scope?: { userId?: number }) => findOrphanedSessionIds(
     userSessionRepository,
     refreshTokenRepository,
     scope
@@ -70,15 +70,15 @@ describe('findOrphanedSessionIds', () => {
     });
   });
 
-  it('should narrow the query to a single user or session when asked', async () => {
+  it('should narrow the query to a single user when asked', async () => {
     userSessionRepository.find.mockResolvedValue([{ sessionId: 'sid-1' }] as UserSession[]);
     refreshTokenRepository.find.mockResolvedValue([]);
 
-    await find({ userId: 7, sessionId: 'sid-1' });
+    await find({ userId: 7 });
 
     expect(userSessionRepository.find).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ userId: 7, sessionId: 'sid-1' })
+        where: expect.objectContaining({ userId: 7 })
       })
     );
     expect(refreshTokenRepository.find).toHaveBeenCalledWith(

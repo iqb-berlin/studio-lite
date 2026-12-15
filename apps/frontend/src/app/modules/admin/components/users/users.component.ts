@@ -3,8 +3,9 @@ import {
   MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow
 } from '@angular/material/table';
 import {
-  ViewChild, Component, OnInit, OnDestroy, computed, inject, signal
+  ViewChild, Component, OnInit, OnDestroy, LOCALE_ID, computed, inject, signal
 } from '@angular/core';
+import { formatDate } from '@angular/common';
 import {
   fromEvent, Subject, Subscription, timer
 } from 'rxjs';
@@ -16,6 +17,7 @@ import {
   CreateUserDto, UserFullDto, WorkspaceGroupInListDto, UserSessionInfoDto
 } from '@studio-lite-lib/api-dto';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
+import { ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-components';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatButton, MatFabButton, MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -44,10 +46,13 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
 import { UserFullNamePipe } from '../../../../pipes/user-full-name.pipe';
 import { sortNameColumnAsShown } from '../../../../utils/user-name-sort.utils';
 import { UserWorkspacesComponent, UserWorkspacesData } from '../user-workspaces/user-workspaces.component';
+import { UserSessionsComponent, UserSessionsData } from '../user-sessions/user-sessions.component';
+import { I18nService } from '../../../../services/i18n.service';
+import { ACTIVE_THRESHOLD_MS } from '../../../../app.constants';
 
 /**
  * The user administration: every account with its sessions and what it may administer, and the acts
- * on a selected user -- create, change, delete, and clear sessions nobody can return to.
+ * on a selected user -- create, change, delete, end a session, and clear those nobody can return to.
  *
  * The list reloads itself on a timer so the session states do not go stale while it is open. That
  * poll is marked as a background request, so an open list does not keep its own session alive.
@@ -87,6 +92,9 @@ export class UsersComponent implements OnInit, OnDestroy {
   // Saving a check onto the empty list would replace the stored groups (#2070).
   readonly groupsNotLoaded = this.groupsNotLoadedState.asReadonly();
   readonly groupsLocked = computed(() => this.loadingGroups() || this.groupsNotLoaded());
+  // The users as the last load brought them, for the sessions dialog to follow (#2508).
+  private readonly usersState = signal<UserFullDto[]>([]);
+  private readonly users = this.usersState.asReadonly();
   private groupsRequest?: Subscription;
   private pollingSubscription: Subscription | null = null;
   private readonly ngUnsubscribe = new Subject<void>();
@@ -94,6 +102,8 @@ export class UsersComponent implements OnInit, OnDestroy {
   @ViewChild(MatSort) sort = new MatSort();
 
   private changeResult = inject(ChangeResultService);
+  private i18nService = inject(I18nService);
+  private locale = inject(LOCALE_ID);
 
   constructor(
     private appService: AppService,
@@ -250,27 +260,55 @@ export class UsersComponent implements OnInit, OnDestroy {
     });
   }
 
+  // Every session of the account, each to be ended on its own (#2508). The dialog reads them from the
+  // polled list, so it shows a session gone and a state changed as the list does.
+  showSessions(user: UserFullDto): void {
+    this.dialog.open<UserSessionsComponent, UserSessionsData>(UserSessionsComponent, {
+      width: '600px',
+      data: {
+        name: user.name ?? '',
+        sessions: computed(() => this.users().find(u => u.id === user.id)?.sessions ?? []),
+        end: session => this.endSession(user, session)
+      }
+    });
+  }
+
   // The user comes from the clicked row, not from the table selection: the dot stops the
   // click from reaching the row, so requiring a selection made the only way to remove an
   // orphaned session depend on having selected that row beforehand.
-  deleteSession(user: UserFullDto, session: UserSessionInfoDto): void {
-    if (session.activityStatus !== 'orphaned') {
-      return;
-    }
-
-    const dialogRef = this.dialog.open(DeleteDialogComponent, {
-      width: '400px',
-      data: {
-        title: this.translateService.instant('delete'),
-        content: this.translateService.instant('admin.delete-orphaned-session', {
-          session: session.sessionId,
-          name: user.name
-        })
-      }
-    });
+  // Someone may be working in an active session; the question says what they lose (#2508).
+  endSession(user: UserFullDto, session: UserSessionInfoDto): void {
+    const dialogRef = session.activityStatus === 'orphaned' ?
+      this.dialog.open(DeleteDialogComponent, {
+        width: '400px',
+        data: {
+          title: this.translateService.instant('delete'),
+          content: this.translateService.instant('admin.delete-orphaned-session', {
+            session: session.sessionId,
+            name: user.name
+          })
+        }
+      }) :
+      this.dialog.open(ConfirmDialogComponent, {
+        width: '400px',
+        data: <ConfirmDialogData>{
+          title: this.translateService.instant('admin.end-session-title'),
+          content: session.activityStatus === 'active' ?
+            this.translateService.instant('admin.end-active-session', {
+              minutes: ACTIVE_THRESHOLD_MS / 60000,
+              time: session.lastActivity ?
+                formatDate(session.lastActivity, this.i18nService.shortDateTimeFormat, this.locale) : '',
+              name: user.name
+            }) :
+            this.translateService.instant('admin.end-passive-session', { name: user.name }),
+          confirmButtonLabel: this.translateService.instant('user.end-session'),
+          showCancel: true
+        }
+      });
 
     dialogRef.afterClosed().pipe(takeUntil(this.ngUnsubscribe)).subscribe(result => {
-      if (result) {
+      // Only the confirming button confirms; Esc or a click beside the dialog give undefined (#1844).
+      if (result === true) {
         this.appService.dataLoading = true;
         this.backendService.deleteUserSession(user.id, session.sessionId)
           .pipe(takeUntil(this.ngUnsubscribe)).subscribe(respOk => {
@@ -428,6 +466,7 @@ export class UsersComponent implements OnInit, OnDestroy {
   }
 
   private setObjectsDatasource(users: UserFullDto[], forceRecreate = false): void {
+    this.usersState.set(users);
     this.loggedInUserCount = users.filter(u => u.isLoggedIn).length;
     const allSessions = users.flatMap(user => user.sessions || []);
     this.activeSessionCount = allSessions.filter(session => session.activityStatus === 'active').length;

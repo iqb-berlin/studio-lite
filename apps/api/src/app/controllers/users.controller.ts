@@ -1,6 +1,5 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, Param, ParseArrayPipe, ParseBoolPipe, ParseIntPipe, Patch,
-  Post, Query, UseGuards
+  Body, Controller, Delete, Get, Param, ParseArrayPipe, ParseBoolPipe, ParseIntPipe, Patch, Post, Query, UseGuards
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -29,7 +28,7 @@ import { UserId } from '../decorators/user-id.decorator';
 
 /**
  * `users` -- the accounts of the installation. Administrators create, change and delete them, say
- * which groups each administers and clear sessions that are stuck.
+ * which groups each administers and end their sessions.
  *
  * The list is the one route for group admins as well, and it is served whole, not narrowed to a
  * group: a group admin has to be able to pick anyone to add. So no group stands in its path, and
@@ -169,23 +168,24 @@ export class UsersController {
   }
 
   /**
-   * Deletes one session -- but only an orphaned one, and answers 400 otherwise. An administrator is
-   * not meant to throw a colleague out of a session they are working in; what this clears is a row
-   * no one can return to (see `findOrphanedSessionIds`).
+   * Ends one session of the user, whatever its state: a lost device, a computer someone forgot to
+   * log out of (#2508). The browser of that session is logged out with its next request (#2115).
+   * A session that has already gone is no error: what was asked for is the case.
    */
   @Delete(':userId/sessions/:sessionId')
   @UseGuards(JwtAuthGuard, IsAdminGuard)
   @ApiBearerAuth()
   @ApiTags('users')
-  @ApiOkResponse({ description: 'Session deleted successfully.' })
+  @ApiOkResponse({ description: 'The session has ended, or had ended before.' })
   @ApiForbiddenResponse({ description: 'No admin privileges.' })
   @ApiParam({ name: 'userId', type: Number })
   @ApiParam({ name: 'sessionId', type: String })
-  async removeSession(@Param('userId') userId: number, @Param('sessionId') sessionId: string): Promise<void> {
-    const deleted = await this.authService.logoutOrphanedSession(userId, sessionId);
-    if (!deleted) {
-      throw new BadRequestException('Only orphaned sessions can be deleted.');
-    }
+  async removeSession(
+    @UserId() ownId: number,
+    @Param('userId', ParseIntPipe) userId: number,
+    @Param('sessionId') sessionId: string
+  ): Promise<void> {
+    return this.authService.endSession(userId, sessionId, ownId);
   }
 
   /** Clears every orphaned session of one user at once and answers how many rows went. */

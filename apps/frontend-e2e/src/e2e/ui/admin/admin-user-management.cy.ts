@@ -144,6 +144,47 @@ describe('Admin User Management', () => {
       });
     });
 
+    // One session ends, one in use included: a lost device, a computer someone forgot to log out of (#2508)
+    it('ends a session of an account after warning that someone may be working in it (#2508)', () => {
+      // a user no other test here creates, so that a failure leaves nothing in their way
+      const loggedInUser: UserData = { username: 'sessions2508', password: '5678', isAdmin: false };
+      cy.window().then(win => {
+        const token = win.localStorage.getItem('id_token') || '';
+        cy.createUserAPI(loggedInUser, token).then(user => {
+          expect(user.status, loggedInUser.username).to.equal(201);
+          cy.loginAPI(loggedInUser.username, loggedInUser.password).then(session => {
+            expect(session.status, 'login').to.equal(201);
+            goToAdminUsers();
+            cy.translate(Cypress.expose('locale')).then(json => {
+              // the session the administrator works in is named, not offered
+              cy.contains('mat-row', Cypress.expose('username'))
+                .find('[data-cy="admin-users-sessions"]')
+                .click();
+              cy.get('[data-cy="user-sessions-own"]').should('have.length', 1);
+              cy.get('mat-dialog-container button[mat-dialog-close]').click();
+
+              cy.contains('mat-row', loggedInUser.username)
+                .find('[data-cy="admin-users-sessions"]')
+                .click();
+              cy.get('[data-cy="user-sessions-row"]').should('have.length', 1);
+              cy.get('[data-cy="user-sessions-end"]').click();
+              const warning = json.admin['end-active-session'].split(' (')[0].replace('{{minutes}}', '30');
+              cy.get('tc-confirm-dialog').contains(warning).should('be.visible');
+              cy.contains('tc-confirm-dialog button', json.user['end-session']).click();
+              cy.get('[data-cy="user-sessions-none"]').should('be.visible');
+            });
+            // logged out with the next request (#2115)
+            cy.getUserIdAPI(session.body.accessToken).its('status').should('equal', 401);
+            cy.get('mat-dialog-container button[mat-dialog-close]').click();
+            cy.contains('mat-row', loggedInUser.username)
+              .find('[data-cy="admin-users-sessions"]')
+              .should('not.exist');
+          });
+          cy.deleteUsersAPI([String(user.body)], token).its('status').should('equal', 200);
+        });
+      });
+    });
+
     it('sorts the table by username column', () => {
       cy.get('mat-header-cell').contains('Name', { matchCase: false }).click();
       cy.get('mat-header-cell.mat-sort-header-sorted, [aria-sort]').should('exist');
