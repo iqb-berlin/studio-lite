@@ -963,7 +963,8 @@
       "reviews": "Reviews",
       "groups": "Unit groups",
       "users": "Users",
-      "reports": "Reports"
+      "reports": "Reports",
+      "settings": "Settings"
     },
     "title": "Workspace",
     "workspace-not-loaded": "Could not load data for the workspace",
@@ -1048,6 +1049,7 @@
     "reject-changes": "Discard changes",
     "reject-review-continue": "The changes to the review will be discarded.",
     "reject-group-continue": "The changes to the unit group will be discarded.",
+    "reject-settings-continue": "The changes to the settings will be discarded.",
     "reject": "Discard",
     "select-review": "Please select a review or create a new one",
     "unit-set-sort": "Sort by",

@@ -1,0 +1,18 @@
+<studio-lite-workspace-page data-cy="workspace-settings"
+                            [heading]="'workspace-settings.title' | translate">
+  @if (stored(); as settings) {
+    <!-- Not edited while settings are saved, here or in the dialog of the menu: an edit then started from the
+         settings before that save, and saved, it took back what that save changed. -->
+    <studio-lite-workspace-settings-form [settings]="settings"
+                                         [groupId]="workspaceService.groupId"
+                                         [attr.inert]="workspaceService.settingsSaving() ? '' : null"
+                                         (settingsChange)="edited.set($event)">
+    </studio-lite-workspace-settings-form>
+  }
+  <studio-lite-save-changes pageActions
+                            [changed]="changed()"
+                            [disabled]="workspaceService.settingsSaving()"
+                            (discardChanges)="discard()"
+                            (saveChanges)="save()">
+  </studio-lite-save-changes>
+</studio-lite-workspace-page>

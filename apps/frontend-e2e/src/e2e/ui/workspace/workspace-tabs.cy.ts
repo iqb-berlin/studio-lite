@@ -88,6 +88,30 @@ describe('Workspace tabs', () => {
     cy.url().should('match', /\/overview$/);
   });
 
+  it('asks before the settings changed and not saved are left, and saves them in the tab', () => {
+    const stableOnly = '[data-cy="workspace-settings"] [data-cy="edit-workspace-settings-stable-only"] input';
+    cy.intercept('PATCH', '/api/workspaces/*/settings').as('saveSettings');
+    cy.visitWs(primaryWorkspace);
+    cy.get('[data-cy="workspace-routes-settings"]').click();
+    cy.get(stableOnly).should('be.checked').uncheck({ force: true });
+
+    cy.get('[data-cy="workspace-overview-row"]').click();
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('mat-dialog-container').should('contain.text', json.workspace['reject-settings-continue']);
+      cy.clickDialogButton(json.workspace.cancel);
+      cy.url().should('match', /\/settings$/);
+
+      cy.contains('[data-cy="workspace-settings"] studio-lite-save-changes button', json.workspace.save).click();
+    });
+    cy.wait('@saveSettings').its('response.statusCode').should('equal', 200);
+    cy.get('[data-cy="workspace-overview-row"]').click();
+    cy.url().should('match', /\/overview$/);
+    cy.get('mat-dialog-container').should('not.exist');
+
+    cy.get('[data-cy="workspace-routes-settings"]').click();
+    cy.get(stableOnly).should('not.be.checked');
+  });
+
   // a developer: the unit groups are kept from "maintain" up, as in the menu
   it('leads a user without the right to a tab, who calls it by its address, to the overview', () => {
     loginWithUser(standardUser.username, standardUser.password);

@@ -2,12 +2,14 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { workspaceTabsFor } from './workspace-tabs.utils';
 
 describe('workspaceTabsFor', () => {
-  it.each<[AccessLevel, string[]]>([
-    [AccessLevel.Guest, ['overview', 'users', 'reports']],
-    [AccessLevel.Developer, ['overview', 'users', 'reports']],
-    [AccessLevel.Maintainer, ['overview', 'users', 'reports', 'reviews', 'groups']],
-    [AccessLevel.Super, ['overview', 'users', 'reports', 'reviews', 'groups']]
-  ])('should give level %s the tabs %j', (level, tabs) => {
-    expect(workspaceTabsFor(level).map(tab => tab.name)).toEqual(tabs);
+  it.each<[AccessLevel, boolean, string[]]>([
+    [AccessLevel.Guest, false, ['overview', 'users', 'reports']],
+    [AccessLevel.Developer, true, ['overview', 'users', 'reports']],
+    [AccessLevel.Maintainer, false, ['overview', 'users', 'reports', 'reviews', 'groups']],
+    [AccessLevel.Maintainer, true, ['overview', 'users', 'reports', 'reviews', 'groups', 'settings']],
+    [AccessLevel.Super, false, ['overview', 'users', 'reports', 'reviews', 'groups']],
+    [AccessLevel.Super, true, ['overview', 'users', 'reports', 'reviews', 'groups', 'settings']]
+  ])('should give level %s, as an admin of the group: %s, the tabs %j', (level, groupAdmin, tabs) => {
+    expect(workspaceTabsFor(level, groupAdmin).map(tab => tab.name)).toEqual(tabs);
   });
 });

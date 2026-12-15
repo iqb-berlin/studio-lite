@@ -94,12 +94,18 @@ export class WorkspaceService {
   // whether the settings are the workspace's stored ones, not the defaults it is entered with (#2135)
   private readonly settingsLoadedState = signal(false);
   readonly settingsLoaded = this.settingsLoadedState.asReadonly();
+  // counts the settings set or changed, for whoever holds a copy of them: they are a plain object, changed in place
+  private readonly settingsRevisionState = signal(0);
+  readonly settingsRevision = this.settingsRevisionState.asReadonly();
   unitList: { [key: string]: UnitInListDto[] } = {};
   // the list again, for whoever derives from it: a computed cannot see the field replaced
   private readonly unitListState = signal<{ [key: string]: UnitInListDto[] }>({});
   readonly units = this.unitListState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
   private readonly accessLevelForAll = inject(WorkspaceAccessLevelService);
+  private readonly workspaceGroupAdminState = signal(false);
+  /** Whether the user administers the group of the workspace open last, as `isWorkspaceGroupAdmin`. */
+  readonly workspaceGroupAdmin = this.workspaceGroupAdminState.asReadonly();
   private readonly userAccessLevelState = signal(AccessLevel.Guest);
   /**
    * The user's level in the workspace open last. Entering another one, or the same one as another user, sets it
@@ -117,6 +123,7 @@ export class WorkspaceService {
 
   set isWorkspaceGroupAdmin(value: boolean) {
     this._isWorkspaceGroupAdmin.next(value);
+    this.workspaceGroupAdminState.set(value);
   }
 
   get isWorkspaceGroupAdmin$(): Observable<boolean> {
@@ -250,6 +257,7 @@ export class WorkspaceService {
       player: settings?.defaultPlayer ?? '',
       schemer: settings?.defaultSchemer ?? ''
     });
+    this.settingsRevisionState.update(revision => revision + 1);
   }
 
   constructor(
