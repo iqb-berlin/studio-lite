@@ -257,6 +257,8 @@ describe('UnitLockEndService', () => {
       turnPassive();
 
       expect(dialog.open).toHaveBeenCalledTimes(3);
+      // the editing that ended closed the second only: what the stream replays is older than the editing again
+      expect(closeDialog).toHaveBeenCalledTimes(1);
     });
   });
 

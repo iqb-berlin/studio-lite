@@ -107,7 +107,8 @@ export class UnitLockEndService {
     );
     const closed$ = dialogRef.afterClosed();
     const closedWhenEditingEnds$ = this.editing$.pipe(
-      filter(editing => !editing),
+      // read anew: the stream replays the value its effect last saw, which may be older than the signal's
+      filter(() => !this.unitLock.editing()),
       take(1),
       tap(() => dialogRef.close()),
       ignoreElements(),
@@ -119,8 +120,11 @@ export class UnitLockEndService {
           return this.unitLock.release(unitId)
             .pipe(tap(() => this.workspaceService.showUnitAnew(unitId)));
         }
-        this.unitLock.refreshLocks();
-        return of(true);
+        if (choice === 'continue' || choice === undefined) {
+          this.unitLock.refreshLocks();
+          return of(true);
+        }
+        return of(false);
       })
     );
     return merge(closedWhenEditingEnds$, answered$).pipe(
