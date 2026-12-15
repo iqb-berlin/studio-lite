@@ -1,6 +1,6 @@
 import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import {
   BehaviorSubject, of, Subject, Subscription, take
 } from 'rxjs';
@@ -39,7 +39,8 @@ describe('UnitLockEndService', () => {
   let changed: WritableSignal<boolean>;
   let dialogClosed: Subject<unknown>;
   let closeDialog: jest.Mock;
-  let dialog: { open: jest.Mock };
+  let dialogState: MatDialogState;
+  let dialog: { open: jest.Mock; openDialogs: unknown[] };
   let watching: Subscription;
 
   const turnPassive = () => tabPassive.next(true);
@@ -66,9 +67,18 @@ describe('UnitLockEndService', () => {
     };
     changed = signal(false);
     dialogClosed = new Subject();
+    dialogClosed.subscribe(() => {
+      dialogState = MatDialogState.CLOSED;
+    });
     // as a dialog's: closed once, and done; closed from outside, it answers nothing
     closeDialog = jest.fn(() => dialogClosed.next(undefined));
-    dialog = { open: jest.fn(() => ({ afterClosed: () => dialogClosed.pipe(take(1)), close: closeDialog })) };
+    dialog = {
+      open: jest.fn(() => {
+        dialogState = MatDialogState.OPEN;
+        return { afterClosed: () => dialogClosed.pipe(take(1)), close: closeDialog, getState: () => dialogState };
+      }),
+      openDialogs: []
+    };
     TestBed.configureTestingModule({
       providers: [
         { provide: HeartbeatService, useValue: { tabPassive$: tabPassive } },
@@ -153,26 +163,46 @@ describe('UnitLockEndService', () => {
       expect(workspaceService.saveUnitData).not.toHaveBeenCalled();
     });
 
-    // closed on leaving the page, say: leaving the unit asks about its changes
-    it('should leave the editing as it is when the question is closed without an answer', () => {
+    // going back in the browser closes it, and leaves the unit, with its changes, as it was
+    it('should go on, asking for the locks, when the question is closed without an answer', () => {
       turnPassive();
       dialogClosed.next(undefined);
 
-      expect(unitLock.refreshLocks).not.toHaveBeenCalled();
+      expect(unitLock.refreshLocks).toHaveBeenCalled();
       expect(unitLock.release).not.toHaveBeenCalled();
       expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
     });
 
-    it('should close the question once asking for the locks shows that the unit was taken', () => {
+    // the question on leaving the unit asks about the same changes; the lock stays, as while the question is open
+    it('should not ask while another dialog is open, keeping the lock and the changes', () => {
+      dialog.openDialogs.push({});
+
       turnPassive();
-      lost.next({ unitId: 6 });
+
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(unitLock.release).not.toHaveBeenCalled();
+      expect(workspaceService.saveUnitData).not.toHaveBeenCalled();
+    });
+
+    // taken by another session (#2417), or refused for the lock: the band or the refusal's dialog says why
+    it('should close the question once the editing has ended otherwise', () => {
+      turnPassive();
+      TestBed.tick();
 
       expect(closeDialog).not.toHaveBeenCalled();
 
-      lost.next({ unitId: 7, lock: holder });
+      unitLock.editing.set(false);
+      TestBed.tick();
 
       expect(closeDialog).toHaveBeenCalledTimes(1);
       expect(unitLock.release).not.toHaveBeenCalled();
+    });
+
+    it('should close the question when the workspace is left', () => {
+      turnPassive();
+      watching.unsubscribe();
+
+      expect(closeDialog).toHaveBeenCalledTimes(1);
     });
 
     // given back meanwhile, the lock would make the server refuse the save under way
@@ -214,12 +244,15 @@ describe('UnitLockEndService', () => {
       expect(workspaceService.showUnitAnew).not.toHaveBeenCalled();
     }));
 
-    it('should ask again the next time the tab turns passive, after an answer or a loss', () => {
+    it('should ask again the next time the tab turns passive, after an answer or once the editing has ended', () => {
       turnPassive();
       dialogClosed.next('continue');
       turnActive();
       turnPassive();
-      lost.next({ unitId: 7 });
+      TestBed.tick();
+      unitLock.editing.set(false);
+      TestBed.tick();
+      unitLock.editing.set(true);
       turnActive();
       turnPassive();
 

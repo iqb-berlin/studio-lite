@@ -1,11 +1,11 @@
 import { Injectable } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import {
-  from, merge, Observable, of
+  EMPTY, from, merge, Observable, of
 } from 'rxjs';
 import {
-  distinctUntilChanged, exhaustMap, filter, ignoreElements, switchMap, take, takeUntil, tap
+  distinctUntilChanged, exhaustMap, filter, finalize, ignoreElements, switchMap, take, takeUntil, tap
 } from 'rxjs/operators';
 import { HeartbeatService } from '../../../services/heartbeat.service';
 import { UnitLockNoticeService } from '../../../services/unit-lock-notice.service';
@@ -87,22 +87,27 @@ export class UnitLockEndService {
 
   /**
    * Asks whether to go on with what is unsaved, rather than saving it unasked (#2505). The lock stays meanwhile:
-   * until another session takes it, the unit is still this tab's. Once asking for the locks shows that it was taken
-   * (#2417), the question goes, and the band says so.
+   * until another session takes it, the unit is still this tab's.
+   * - While another dialog is open, it does not ask: the question on leaving the unit asks about the same changes,
+   *   and any other is to be answered first. The lock stays as it does while the question is open.
+   * - Discarding gives the lock back and shows the unit as it is stored.
    * - Going on asks for the locks at once, so that a unit taken meanwhile is told now rather than when saving. It
    *   takes no lock: one given back by whoever took the unit would let the changes overwrite theirs, which the
-   *   server refuses (#2384).
-   * - Discarding gives the lock back and shows the unit as it is stored.
-   * - Closed otherwise -- on leaving the page, say --, nothing happens: leaving the unit asks about its changes.
+   *   server refuses (#2384). Closed without an answer -- going back in the browser closes it --, the editing
+   *   goes on the same way.
+   * - Once the editing ends otherwise -- asking for the locks shows that the unit was taken (#2417), or the server
+   *   refused a change for the lock --, the question goes, and the band or the dialog of the refusal says why. It
+   *   goes as well when the workspace is left.
    */
   private askAboutUnsaved(unitId: number): Observable<unknown> {
+    if (this.dialog.openDialogs.length) return EMPTY;
     const dialogRef = this.dialog.open<UnitLockDialogComponent, UnitLockDialogData, UnitLockDialogChoice>(
       UnitLockDialogComponent,
       { width: '500px', disableClose: true, data: { reason: 'unsaved', unitKey: this.unitLock.unitKey(unitId) } }
     );
     const closed$ = dialogRef.afterClosed();
-    const closedOnLoss$ = this.unitLock.lost$.pipe(
-      filter(loss => loss.unitId === unitId),
+    const closedWhenEditingEnds$ = this.editing$.pipe(
+      filter(editing => !editing),
       take(1),
       tap(() => dialogRef.close()),
       ignoreElements(),
@@ -110,18 +115,19 @@ export class UnitLockEndService {
     );
     const answered$ = closed$.pipe(
       switchMap(choice => {
-        if (choice === 'continue') {
-          this.unitLock.refreshLocks();
-          return of(true);
-        }
         if (choice === 'discard') {
           return this.unitLock.release(unitId)
             .pipe(tap(() => this.workspaceService.showUnitAnew(unitId)));
         }
-        return of(false);
+        this.unitLock.refreshLocks();
+        return of(true);
       })
     );
-    return merge(closedOnLoss$, answered$);
+    return merge(closedWhenEditingEnds$, answered$).pipe(
+      finalize(() => {
+        if (dialogRef.getState() === MatDialogState.OPEN) dialogRef.close();
+      })
+    );
   }
 
   /**
