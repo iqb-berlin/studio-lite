@@ -39,6 +39,23 @@ describe('UnitItemMetadataService', () => {
     jest.clearAllMocks();
   });
 
+  // The database answers in the order it finds the rows, and a profile written anew may be found later (#2503)
+  describe('reading the profiles of items', () => {
+    it('should give those of an item in the order they were created (#2503)', async () => {
+      mockRepository.findBy.mockResolvedValue([{ id: 8, profileId: 'b' }, { id: 7, profileId: 'a' }]);
+
+      expect((await service.getAllByItemId('uuid-1')).map(profile => profile.profileId)).toEqual(['a', 'b']);
+    });
+
+    it('should give those of several items in the order they were created (#2503)', async () => {
+      mockRepository.findBy.mockResolvedValue([
+        { id: 9, unitItemUuid: 'uuid-2' }, { id: 3, unitItemUuid: 'uuid-1' }, { id: 5, unitItemUuid: 'uuid-2' }
+      ]);
+
+      expect((await service.getAllByItemIds(['uuid-1', 'uuid-2'])).map(profile => profile.id)).toEqual([3, 5, 9]);
+    });
+  });
+
   describe('isOfItem', () => {
     it('should ask for the row of the item', async () => {
       mockRepository.exists.mockResolvedValue(true);
