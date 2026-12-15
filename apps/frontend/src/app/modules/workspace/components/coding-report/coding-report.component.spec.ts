@@ -4,6 +4,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, Observable, throwError } from 'rxjs';
 import { MatSort } from '@angular/material/sort';
 import { By } from '@angular/platform-browser';
+import { MatDialogRef } from '@angular/material/dialog';
+import { createMock } from '@golevelup/ts-jest';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { CodingReportComponent } from './coding-report.component';
@@ -362,6 +364,66 @@ describe('CodingReportComponent', () => {
 
     expect(component.codedVariablesOnly).toBe(false);
     expect(component.dataSource.data).toEqual(component.unitDataRows);
+  });
+
+  it('shows only the rows of the part clicked in the head, and all again when it is clicked once more', () => {
+    component.selectPart('validation-status.WARNING');
+
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V3']);
+    expect(component.summary().validations).toEqual([
+      { part: 'validation-status.OK', count: 1 },
+      { part: 'validation-status.WARNING', count: 1 },
+      { part: 'validation-status.ERROR', count: 1 }
+    ]);
+
+    component.selectPart('validation-status.WARNING');
+
+    expect(component.selectedPart()).toBeNull();
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V2', 'V3', '']);
+  });
+
+  // the head counts them as well: a warning of variables without rules only showed an empty table
+  it('switches the toggle off for a part with variables without rules, and keeps it for one without', () => {
+    component.selectPart('validation-status.ERROR');
+
+    expect(component.codedVariablesOnly).toBe(true);
+
+    component.selectPart('validation-status.OK');
+
+    expect(component.codedVariablesOnly).toBe(false);
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V1']);
+  });
+
+  it('switches the toggle off for the variables without rules, and lets go of them when it is switched on', () => {
+    component.selectPart('coding-type.NO_RULES');
+
+    expect(component.codedVariablesOnly).toBe(false);
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V1']);
+
+    component.toggleChange();
+
+    expect(component.selectedPart()).toBeNull();
+    expect(component.dataSource.data.map(row => row.variable)).toEqual(['V2', 'V3', '']);
+  });
+
+  // the head is the tab's; the dialog of the workspace menu shows the report as it did before
+  it('draws the head above the table in the tab, and not in the dialog of the workspace menu', () => {
+    expect(fixture.nativeElement.querySelector('studio-lite-coding-report-summary')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [CodingReportComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: WorkspaceBackendService, useValue: backendService },
+        { provide: WorkspaceService, useValue: workspaceService },
+        { provide: MatDialogRef, useValue: createMock<MatDialogRef<CodingReportComponent>>() }
+      ]
+    });
+    const inDialog = TestBed.createComponent(CodingReportComponent);
+    inDialog.detectChanges();
+
+    expect(inDialog.nativeElement.querySelector('table')).not.toBeNull();
+    expect(inDialog.nativeElement.querySelector('studio-lite-coding-report-summary')).toBeNull();
   });
 
   // A new data source on each toggle left the text filter and the sorting behind on the old one (#2504)

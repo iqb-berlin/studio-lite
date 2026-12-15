@@ -56,6 +56,23 @@ describe('The coding report of units with unusual or broken schemes', () => {
     cy.contains('mat-dialog-container tr', 'auto_1').should('exist');
   });
 
+  // The head over the table is the tab's. Before the tests below, which add units without a scheme.
+  it('counts the units whose scheme cannot be used in the head of its tab, and shows only them on a click', () => {
+    cy.intercept('GET', `/api/workspaces/${wsId}/units/scheme`).as('codingReport');
+    cy.visitWs(primaryWorkspace);
+    cy.get('[data-cy="workspace-routes-reports"]').click();
+    cy.get('[data-cy="workspace-reports-coding"]').click();
+    cy.wait('@codingReport').its('response.statusCode').should('be.oneOf', [200, 304]);
+    cy.get('[data-cy="coding-report-summary-unusable"]').invoke('text').invoke('trim').should('match', /: 1$/);
+    cy.get('[data-cy="coding-report-summary-unusable"]').click();
+
+    cy.contains('[data-cy="coding-report"] tr', 'BROKEN1').should('exist');
+    cy.contains('[data-cy="coding-report"] tr', 'auto_1').should('not.exist');
+
+    cy.get('[data-cy="coding-report-summary-unusable"]').click();
+    cy.contains('[data-cy="coding-report"] tr', 'auto_1').should('exist');
+  });
+
   // The toggle gave the table a new data source each time, without the sorting and the text filter (#2504)
   it('keeps the sorting and the text filter when the uncoded variables are shown or hidden', () => {
     const unitCells = 'mat-dialog-container .coding-report-row td.mat-column-unit';
