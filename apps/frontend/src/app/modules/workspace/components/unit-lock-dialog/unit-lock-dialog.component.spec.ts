@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { UnitLockDto } from '@studio-lite-lib/api-dto';
 import { UnitLockDialogComponent, UnitLockDialogData } from './unit-lock-dialog.component';
@@ -9,14 +9,21 @@ describe('UnitLockDialogComponent', () => {
     unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-07T11:00:00Z'), ownSession: false
   };
 
+  let element: HTMLElement;
+  let close: jest.Mock;
+
   // without a loader, the translate pipe shows the keys, but for the translations given
   function render(
     data: UnitLockDialogData,
     translations?: Record<string, unknown>
   ): { title: string; holder: string | undefined; texts: string[] } {
+    close = jest.fn();
     TestBed.configureTestingModule({
       imports: [UnitLockDialogComponent, TranslateModule.forRoot()],
-      providers: [{ provide: MAT_DIALOG_DATA, useValue: data }]
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close } }
+      ]
     });
     if (translations) {
       const translate = TestBed.inject(TranslateService);
@@ -25,7 +32,7 @@ describe('UnitLockDialogComponent', () => {
     }
     const fixture = TestBed.createComponent(UnitLockDialogComponent);
     fixture.detectChanges();
-    const element: HTMLElement = fixture.nativeElement;
+    element = fixture.nativeElement;
     return {
       title: element.querySelector('h1')?.textContent?.trim() ?? '',
       holder: element.querySelector('[data-cy="unit-lock-dialog-holder"]')?.textContent?.trim(),
@@ -33,6 +40,10 @@ describe('UnitLockDialogComponent', () => {
         .map(text => text.textContent?.trim() ?? '')
     };
   }
+
+  const buttons = () => Array.from(element.querySelectorAll('mat-dialog-actions button'))
+    .map(button => ({ cy: button.getAttribute('data-cy'), text: button.textContent?.trim() }));
+  const click = (cy: string) => element.querySelector<HTMLButtonElement>(`[data-cy="${cy}"]`)?.click();
 
   it('should name the session that holds the unit asked for', () => {
     expect(render({ reason: 'held', lock: holder }))
@@ -61,13 +72,30 @@ describe('UnitLockDialogComponent', () => {
       .toEqual(['unit-lock.other-unit-hint-unnamed', 'unit-lock.other-unit-end']);
   });
 
-  it('should tell whether the editing that ran out saved the changes (#2386)', () => {
-    expect(render({ reason: 'expired', saved: true }))
-      .toEqual({ title: 'unit-lock.expired-title', holder: undefined, texts: ['unit-lock.expired-saved'] });
+  it('should tell that the editing ran out without changes to save (#2386)', () => {
+    expect(render({ reason: 'expired' }))
+      .toEqual({ title: 'unit-lock.expired-title', holder: undefined, texts: ['unit-lock.expired'] });
+    expect(buttons()).toEqual([{ cy: 'unit-lock-dialog-close', text: 'unit-lock.ok' }]);
   });
 
-  it('should tell that the editing ran out without changes to save (#2386)', () => {
-    expect(render({ reason: 'expired', saved: false }).texts).toEqual(['unit-lock.expired']);
+  it('should ask whether to go on with the changes left unsaved, naming the unit (#2505)', () => {
+    const translations = { 'unit-lock': { unsaved: 'unsaved in {{unitKey}}' } };
+
+    expect(render({ reason: 'unsaved', unitKey: 'EDIT3' }, translations))
+      .toEqual({ title: 'unit-lock.unsaved-title', holder: undefined, texts: ['unsaved in EDIT3'] });
+    expect(buttons()).toEqual([
+      { cy: 'unit-lock-dialog-continue', text: 'unit-lock.unsaved-continue' },
+      { cy: 'unit-lock-dialog-discard', text: 'unit-lock.unsaved-discard' }
+    ]);
+  });
+
+  it('should answer which way to go with the changes left unsaved (#2505)', () => {
+    render({ reason: 'unsaved', unitKey: 'EDIT3' });
+
+    click('unit-lock-dialog-continue');
+    click('unit-lock-dialog-discard');
+
+    expect(close.mock.calls).toEqual([['continue'], ['discard']]);
   });
 
   it('should name who edits the unit now when a change can no longer be saved (#2386)', () => {

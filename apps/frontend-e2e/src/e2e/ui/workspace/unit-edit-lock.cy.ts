@@ -1,4 +1,4 @@
-import { AccessLevel } from '@studio-lite/shared-code';
+import { AccessLevel, UI_BAR_REFRESH_INTERVAL_MS } from '@studio-lite/shared-code';
 import { baseGroup, standardUser } from '../../../support/testData';
 import {
   addUnit, clickIndexTabWorkspace, FIRST_WORKSPACE_REQUEST_TIMEOUT, holdUnitLockAPI, login, logout,
@@ -8,8 +8,9 @@ import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 
 // A unit opens for reading, one just created for editing (#2459). Whoever may write starts editing it from the
 // bar above the unit list and holds its lock meanwhile; another session holding the unit is named in a dialog
-// (#87, #2385). The editing ends without the user ending it after 30 minutes without input, or when the server
-// refuses a change for the lock (#2386). The lists mark a unit another session holds, and it cannot be selected
+// (#87, #2385). The editing ends without the user ending it after 30 minutes without input -- with changes unsaved,
+// once the user chooses to discard them (#2505) --, or when the server refuses a change for the lock (#2386).
+// The lists mark a unit another session holds, and it cannot be selected
 // for deleting, moving, submitting or returning (#2387); the list asks every minute who edits what (#2406).
 // Of the tabs of a browser, which share the session and its locks, only one edits a unit (#2408), and only one
 // edits at all: a browser edits one unit at a time (#2475). A tab that
@@ -363,27 +364,39 @@ describe('Editing a unit', () => {
     cy.get('[data-cy="unit-lock-notice"]').should('not.exist');
   });
 
-  it('ends the editing after 30 minutes without input, saving what is unsaved, and says so', () => {
+  // Nothing is saved unasked (#2505): the question offers to go on with the changes or to discard them, and the
+  // lock stays until it is answered. Each time the tab has had no input for 30 minutes, it asks anew.
+  it('asks after 30 minutes without input whether to go on with what is unsaved, saving nothing itself (#2505)', () => {
+    const lockedUnits = () => locksOfTheWorkspace().its('body')
+      .then((locks: { unitId: number }[]) => locks.map(lock => lock.unitId));
     openUnit(expiredUnitId);
     startEditing();
-    description().type('gespeichert');
-    cy.intercept('PATCH', `/api/workspaces/${wsId}/units/${expiredUnitId}/properties`).as('saveProps');
+    description().type('weiter');
+    cy.intercept('PATCH', `/api/workspaces/${wsId}/units/${expiredUnitId}/properties`, cy.spy().as('saveProps'));
     cy.intercept('DELETE', `/api/workspaces/${wsId}/units/${expiredUnitId}/lock`).as('unlock');
 
-    // only the date moves on: the timers of the page run as they do, and the session turns passive
+    // only the date moves on: the timers of the page run as they do, and the tab turns passive
     answerWithoutDate();
     cy.clock(Date.now(), ['Date']).tick(31 * 60 * 1000);
 
-    cy.wait('@saveProps').its('response.statusCode').should('equal', 200);
+    cy.get('[data-cy="unit-lock-dialog-text"]')
+      .should('contain.text', 'Ihr Bearbeitungsrecht für „EDIT3“ abgelaufen')
+      .and('contain.text', 'Ihre Änderungen sind nicht gespeichert');
+    cy.get('[data-cy="unit-lock-dialog-continue"]').click();
+    description().should('be.enabled').and('have.value', 'weiter');
+    lockedUnits().should('include', Number(expiredUnitId));
+
+    // the tab looks at its last input once a second: moved on before it saw the click, it would still count as passive,
+    // and would not turn passive anew
+    cy.wait(UI_BAR_REFRESH_INTERVAL_MS + 500);
+    cy.tick(31 * 60 * 1000);
+
+    cy.get('[data-cy="unit-lock-dialog-discard"]').click();
     cy.wait('@unlock').its('response.statusCode').should('equal', 200);
-    cy.get('[data-cy="unit-lock-dialog-text"]').should('contain.text', 'Ihre Änderungen sind gespeichert');
-    cy.get('[data-cy="unit-lock-dialog-close"]').click();
-    description().should('be.disabled').and('have.value', 'gespeichert');
+    description().should('be.disabled').and('have.value', '');
     cy.get('[data-cy="workspace-unit-edit-button"]').should('exist');
-    locksOfTheWorkspace().its('body')
-      .should((locks: { unitId: number }[]) => {
-        expect(locks.map(lock => lock.unitId)).not.to.include(Number(expiredUnitId));
-      });
+    lockedUnits().should('not.include', Number(expiredUnitId));
+    cy.get('@saveProps').should('not.have.been.called');
   });
 
   // The list asks every minute, and at once when the tab is shown again: that is the way taken here, as a held
