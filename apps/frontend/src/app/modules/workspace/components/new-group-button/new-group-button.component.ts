@@ -63,8 +63,14 @@ export class NewGroupButtonComponent {
                 this.translateService.instant('workspace.error'),
                 { duration: 3000 });
             } else {
-              // taken over only once saved: refused, it stayed in the select and the next save took it along (#2502)
-              this.workspaceService.updateWorkspaceSettings({ unitGroups: withNewGroup });
+              // taken over only once saved: refused, it stayed in the select and the next save took it along (#2502);
+              // into the list as it is now, which may hold a group a new unit brought meanwhile
+              const unitGroupsNow = this.workspaceService.workspaceSettings.unitGroups || [];
+              if (unitGroupsNow.indexOf(result) < 0) {
+                this.workspaceService.updateWorkspaceSettings({
+                  unitGroups: [...unitGroupsNow, result].sort(compareText)
+                });
+              }
               this.snackBar.open(
                 this.translateService.instant('workspace.group-saved'),
                 '',
