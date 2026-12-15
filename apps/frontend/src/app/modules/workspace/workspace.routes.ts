@@ -9,6 +9,7 @@ import { UnitRichNotesComponent } from './components/unit-rich-notes/unit-rich-n
 import { UnitPropertiesComponent } from './components/unit-properties/unit-properties.component';
 import { UnitMetadataComponent } from './components/unit-metadata/unit-metadata.component';
 import { WorkspaceOverviewComponent } from './components/workspace-overview/workspace-overview.component';
+import { WorkspaceUserListComponent } from './components/workspace-user-list/workspace-user-list.component';
 import { HiddenRouteGuard } from './guards/hidden-route.guard';
 import { UNIT_ROUTE_PATH } from './services/routing-helper.service';
 
@@ -29,6 +30,7 @@ export const WORKSPACE_ROUTES: Routes = [
         path: '', redirectTo: 'overview', pathMatch: 'full'
       },
       { path: 'overview', component: WorkspaceOverviewComponent, canDeactivate: [canLeaveDialogs] },
+      { path: 'users', component: WorkspaceUserListComponent, canDeactivate: [canLeaveDialogs] },
       {
         path: UNIT_ROUTE_PATH,
         canDeactivate: [canLeaveDialogsAndUnit],

@@ -1,0 +1,50 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+// In a dialog title, content and buttons are the parts of the dialog's surface, as in every dialog
+:host(.workspace-page-in-dialog) {
+  display: contents;
+}
+
+// the heading, and beside it what the page puts there
+.workspace-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.workspace-page-close {
+  margin-left: 8px;
+}
+
+// heading and buttons keep their height, the page between them scrolls
+.workspace-page-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workspace-page-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.workspace-page-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.workspace-page-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.workspace-page-actions:empty {
+  display: none;
+}

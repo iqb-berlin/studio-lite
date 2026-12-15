@@ -227,7 +227,7 @@ describe('WorkspaceComponent', () => {
 
       navigateTo('/a/5/overview', overviewRoute);
 
-      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview']);
+      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'users']);
       expect(tabBar().unitTabs).toBe(false);
       expect(tabBar().linkBase).toBe(route);
       expect(unitsArea().unitOpen).toBe(false);

@@ -1,0 +1,46 @@
+<!-- In a dialog the frame takes the three parts of every dialog of the studio: the heading becomes the title, and
+     the page's buttons stand beside "Schließen" in the row of buttons at the bottom. -->
+@if (inDialog) {
+  <div class="workspace-page-head">
+    <h1 mat-dialog-title>{{ heading() }}</h1>
+    <ng-container [ngTemplateOutlet]="title"></ng-container>
+  </div>
+  <mat-dialog-content>
+    <ng-container [ngTemplateOutlet]="content"></ng-container>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <ng-container [ngTemplateOutlet]="actions"></ng-container>
+    <button mat-raised-button
+            class="workspace-page-close"
+            type="button"
+            color="primary"
+            data-cy="workspace-page-close"
+            (click)="close()">
+      {{ 'close' | translate }}
+    </button>
+  </mat-dialog-actions>
+} @else {
+  <div class="workspace-page workspace-page-frame">
+    <div class="workspace-page-head">
+      <h2 class="workspace-page-heading">{{ heading() }}</h2>
+      <ng-container [ngTemplateOutlet]="title"></ng-container>
+    </div>
+    <div class="workspace-page-body">
+      <ng-container [ngTemplateOutlet]="content"></ng-container>
+    </div>
+    <div class="workspace-page-actions">
+      <ng-container [ngTemplateOutlet]="actions"></ng-container>
+    </div>
+  </div>
+}
+
+<!-- Each slot can be filled once only: the templates place them where the frame needs them -->
+<ng-template #title>
+  <ng-content select="[pageTitle]"></ng-content>
+</ng-template>
+<ng-template #content>
+  <ng-content></ng-content>
+</ng-template>
+<ng-template #actions>
+  <ng-content select="[pageActions]"></ng-content>
+</ng-template>
