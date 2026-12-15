@@ -12,7 +12,16 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-raised-button color="primary" [mat-dialog-close]="true" data-cy="unit-lock-dialog-close">
-    {{ 'unit-lock.ok' | translate }}
-  </button>
+  @if (asksAboutUnsaved) {
+    <button mat-raised-button color="primary" [mat-dialog-close]="'continue'" data-cy="unit-lock-dialog-continue">
+      {{ 'unit-lock.unsaved-continue' | translate }}
+    </button>
+    <button mat-raised-button [mat-dialog-close]="'discard'" data-cy="unit-lock-dialog-discard">
+      {{ 'unit-lock.unsaved-discard' | translate }}
+    </button>
+  } @else {
+    <button mat-raised-button color="primary" [mat-dialog-close]="true" data-cy="unit-lock-dialog-close">
+      {{ 'unit-lock.ok' | translate }}
+    </button>
+  }
 </mat-dialog-actions>
