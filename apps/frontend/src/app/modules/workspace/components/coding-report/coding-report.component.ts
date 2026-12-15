@@ -84,7 +84,11 @@ export class CodingReportComponent implements OnInit {
 
   validationDetailColumns = ['expandedValidationDetails'];
 
-  dataSource!: MatTableDataSource<CodingReportRow>; // Datasource for the table
+  /**
+   * The table's one data source. Loading and the toggle only set its rows: the text filter and the sorting are
+   * held by the source, and a new one on each toggle had neither (#2504).
+   */
+  readonly dataSource: MatTableDataSource<CodingReportRow> = CodingReportComponent.createDataSource();
   isLoading = false; // Indicates if data is currently loading
   loadError = false;
   codedVariablesOnly = true; // Filter: Display only coded variables
@@ -93,9 +97,7 @@ export class CodingReportComponent implements OnInit {
 
   @ViewChild(MatSort) set matSort(sort: MatSort) {
     // Attach table sorting functionality to the data source
-    if (this.dataSource) {
-      this.dataSource.sort = sort;
-    }
+    this.dataSource.sort = sort;
   }
 
   constructor(
@@ -159,16 +161,18 @@ export class CodingReportComponent implements OnInit {
   }
 
   /**
-   * Updates the data source based on the `codedVariablesOnly` setting.
-   * This is triggered when data is loaded or the filter changes.
+   * Gives the data source the rows the `codedVariablesOnly` setting shows.
+   * This is triggered when data is loaded or the setting changes.
    */
   private updateDataSource(): void {
-    const filteredRows = this.codedVariablesOnly ?
+    this.dataSource.data = this.codedVariablesOnly ?
       this.unitDataRows.filter((row: CodingReportRow) => !row.withoutRules) :
       this.unitDataRows;
+  }
 
-    this.dataSource = new TextSortTableDataSource(filteredRows); // Refresh the data source
-    const defaultSortingDataAccessor = this.dataSource.sortingDataAccessor;
+  private static createDataSource(): MatTableDataSource<CodingReportRow> {
+    const dataSource = new TextSortTableDataSource<CodingReportRow>([]);
+    const defaultSortingDataAccessor = dataSource.sortingDataAccessor;
     const validationSeveritySortOrder: Record<
       CodingReportRow['validationSeverity'], number
     > = {
@@ -176,20 +180,21 @@ export class CodingReportComponent implements OnInit {
       warning: 1,
       ok: 2
     };
-    this.dataSource.sortingDataAccessor = (row, column) => {
+    dataSource.sortingDataAccessor = (row, column) => {
       if (column === 'validationDetails') return validationSeveritySortOrder[row.validationSeverity];
       // The cell is a link. Sorted by that, its address decided the order, and the rows moved away
       // from the order by key they are loaded in (#1872).
       if (column === 'unit') return row.unitKey;
       return defaultSortingDataAccessor(row, column);
     };
-    this.dataSource.filterPredicate = (row, filter) => (
+    dataSource.filterPredicate = (row, filter) => (
       CodingReportComponent.csvColumns
         .map(column => String(row[column] ?? ''))
         .join(' ')
         .toLowerCase()
         .includes(filter)
     );
+    return dataSource;
   }
 
   /**
@@ -225,7 +230,7 @@ export class CodingReportComponent implements OnInit {
   }
 
   downloadCodingReport(): void {
-    const rows = this.dataSource?.filteredData || [];
+    const rows = this.dataSource.filteredData;
     const headers = CodingReportComponent.csvColumns
       .map(column => this.getCsvHeader(column))
       .join(';');

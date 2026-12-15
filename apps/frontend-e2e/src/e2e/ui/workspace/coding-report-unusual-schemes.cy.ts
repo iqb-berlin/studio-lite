@@ -56,6 +56,34 @@ describe('The coding report of units with unusual or broken schemes', () => {
     cy.contains('mat-dialog-container tr', 'auto_1').should('exist');
   });
 
+  // The toggle gave the table a new data source each time, without the sorting and the text filter (#2504)
+  it('keeps the sorting and the text filter when the uncoded variables are shown or hidden', () => {
+    const unitCells = 'mat-dialog-container .coding-report-row td.mat-column-unit';
+    const toggle = () => cy.get('[data-cy="coding-report-coded-variables-only"] button').click();
+    ['KEEP1', 'KEEP2'].forEach(shortname => {
+      cy.createUnitAPI(wsId, { shortname, name: shortname, group: '' }, token).then(created => {
+        expect(created.status).to.equal(201);
+        cy.updateUnitVariablesAPI(String(created.body), wsId, [{
+          id: 'answer', alias: 'answer', type: 'string', format: '', multiple: false, nullable: false
+        }], token).its('status').should('equal', 200);
+      });
+    });
+    openCodingReport();
+
+    cy.get('mat-dialog-container th.mat-column-unit').click();
+    cy.get('mat-dialog-container th.mat-column-unit').click();
+    cy.get('mat-dialog-container th.mat-column-unit').should('have.attr', 'aria-sort', 'descending');
+    toggle();
+    cy.get(unitCells).first().should('contain.text', 'NORULES1');
+    cy.get(unitCells).last().should('contain.text', 'BROKEN1');
+
+    cy.get('[data-cy="coding-report-filter"]').type('KEEP');
+    toggle();
+    cy.get(unitCells).should('have.length', 2);
+    cy.get(unitCells).eq(0).should('contain.text', 'KEEP2');
+    cy.get(unitCells).eq(1).should('contain.text', 'KEEP1');
+  });
+
   // An information unit has nothing to code, and the unit check asks it for no schemer; the report asked it
   // for a scheme all the same (#2486).
   it('leaves a unit without a scheme out when it has nothing to code, and asks one with an answer for a scheme', () => {

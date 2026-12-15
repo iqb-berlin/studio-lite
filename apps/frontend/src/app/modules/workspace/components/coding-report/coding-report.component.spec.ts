@@ -4,10 +4,10 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, Observable, throwError } from 'rxjs';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSort } from '@angular/material/sort';
+import { By } from '@angular/platform-browser';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { CodingReportComponent } from './coding-report.component';
-import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 
 describe('CodingReportComponent', () => {
   let component: CodingReportComponent;
@@ -366,9 +366,27 @@ describe('CodingReportComponent', () => {
     expect(component.dataSource.data).toEqual(component.unitDataRows);
   });
 
-  it('applyFilter updates the table filter', () => {
-    component.dataSource = new TextSortTableDataSource(component.unitDataRows);
+  // A new data source on each toggle left the text filter and the sorting behind on the old one (#2504)
+  it('keeps the text filter and the sorting when the uncoded variables are shown (#2504)', () => {
+    const input = document.createElement('input');
+    input.value = 'abgeleitete';
+    component.applyFilter({ target: input } as unknown as Event);
+    fixture.debugElement.query(By.directive(MatSort)).injector.get(MatSort)
+      .sort({ id: 'variable', start: 'desc', disableClear: false });
+    fixture.detectChanges();
 
+    component.toggleChange();
+    fixture.detectChanges();
+
+    const shownVariables = Array.from(
+      fixture.nativeElement.querySelectorAll('.coding-report-row td.mat-column-variable') as NodeListOf<HTMLElement>
+    ).map(cell => cell.textContent?.trim());
+    expect(shownVariables).toEqual(['V3', 'V2']);
+    // what the download takes
+    expect(component.dataSource.filteredData.map(row => row.variable)).toEqual(['V2', 'V3']);
+  });
+
+  it('applyFilter updates the table filter', () => {
     const input = document.createElement('input');
     input.value = 'v2';
 
