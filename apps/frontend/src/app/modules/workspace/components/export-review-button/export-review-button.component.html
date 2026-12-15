@@ -1,8 +1,11 @@
-<button mat-button
-        class="small-button"
-        [disabled]="!selectedReviewId || !units.length"
+<!-- disabledInteractive: a greyed-out button still shows its tooltip, on hover and on focus -->
+<button mat-icon-button
+        type="button"
+        color="primary"
+        disabledInteractive
         [matTooltip]="'workspace.export-review' | translate"
-        matTooltipPosition="below"
+        [attr.aria-label]="'workspace.export-review' | translate"
+        [disabled]="!selectedReviewId || !units.length"
         (click)="exportReview()">
-  <studio-lite-wrapped-icon icon="get_app"></studio-lite-wrapped-icon>
+  <mat-icon>get_app</mat-icon>
 </button>

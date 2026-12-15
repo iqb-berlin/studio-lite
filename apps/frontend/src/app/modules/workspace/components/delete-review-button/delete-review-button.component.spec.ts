@@ -59,6 +59,16 @@ describe('DeleteReviewButtonComponent', () => {
     fixture.detectChanges();
   });
 
+  // greyed out, the button keeps its tooltip and still takes clicks (disabledInteractive)
+  it('asks nothing while no review is selected', () => {
+    component.selectedReviewId = 0;
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
+
   it('deletes a review after confirmation', () => {
     const deletedSpy = jest.fn();
     component.deleted.subscribe(deletedSpy);

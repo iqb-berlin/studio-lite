@@ -182,6 +182,9 @@ export class WorkspaceService {
   // a rich note added or deleted, for whoever tells whether the unit has any (#2135)
   private readonly richNotesChangedSubject = new Subject<void>();
   readonly richNotesChanged$ = this.richNotesChangedSubject.asObservable();
+  // a unit group added, renamed or deleted, or units given another, for the unit list to show them
+  private readonly unitGroupsChangedSubject = new Subject<void>();
+  readonly unitGroupsChanged$ = this.unitGroupsChangedSubject.asObservable();
   @Output() unitMetadataReloaded = new EventEmitter<void>();
 
   get workspaceSettings(): WorkspaceSettingsDto {
@@ -196,6 +199,11 @@ export class WorkspaceService {
   /** Tells that a rich note of the unit was added or deleted. */
   notifyRichNotesChanged(): void {
     this.richNotesChangedSubject.next();
+  }
+
+  /** Tells that the unit groups changed, or which units belong to them. */
+  notifyUnitGroupsChanged(): void {
+    this.unitGroupsChangedSubject.next();
   }
 
   /** Marks the settings as the workspace's stored ones, or as the defaults it is entered with. */

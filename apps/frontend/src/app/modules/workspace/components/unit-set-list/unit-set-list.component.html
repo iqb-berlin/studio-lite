@@ -1,0 +1,60 @@
+@if (items().length) {
+  <studio-lite-search-filter [title]="searchTitle()" (valueChange)="search($event)"></studio-lite-search-filter>
+
+  <div class="unit-set-sort" role="group" [attr.aria-label]="'workspace.unit-set-sort' | translate">
+    @for (field of sortFields(); track field) {
+      <button type="button"
+              class="unit-set-sort-field"
+              [class.unit-set-sort-active]="sort().field === field"
+              [attr.aria-pressed]="sort().field === field"
+              [attr.data-cy]="'unit-set-sort-' + field"
+              (click)="sortBy(field)">
+        {{ sortLabels[field] | translate }}
+        @if (sort().field === field) {
+          <span aria-hidden="true">{{ sort().ascending ? '↑' : '↓' }}</span>
+          <span class="cdk-visually-hidden">
+            {{ (sort().ascending ? 'workspace.unit-set-ascending' : 'workspace.unit-set-descending') | translate }}
+          </span>
+        }
+      </button>
+    }
+  </div>
+
+  @if (shown().length) {
+    <ul class="unit-set-items">
+      @for (entry of shown(); track entry.item.id) {
+        <li class="unit-set-entry">
+          <button type="button"
+                  class="unit-set-item"
+                  data-cy="unit-set-item"
+                  [class.unit-set-item-selected]="entry.item.id === selected()"
+                  [attr.aria-current]="entry.item.id === selected()"
+                  (click)="choose.emit(entry.item.id)">
+            <span class="unit-set-item-text">
+              <span class="unit-set-item-name" data-cy="unit-set-item-name">{{ entry.item.name }}</span>
+              @if (entry.dates.length) {
+                <span class="unit-set-item-dates">
+                  @for (date of entry.dates; track date.label; let last = $last) {
+                    <!-- the time on hover, beside the entry: below, it would take the click on the next one -->
+                    <span [matTooltip]="date.date | date : i18nService.dateTimeFormat : i18nService.timeZone"
+                          matTooltipPosition="right">
+                      {{ date.label | translate }}
+                      {{ date.date | date : i18nService.dateFormat : i18nService.timeZone }}
+                    </span>
+                    @if (!last) {
+                      <span aria-hidden="true"> · </span>
+                    }
+                  }
+                </span>
+              }
+            </span>
+            <span class="unit-set-item-count" data-cy="unit-set-item-count">{{ entry.item.count }}</span>
+            <span class="cdk-visually-hidden">{{ entry.countLabel | translate }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="unit-set-no-match">{{ 'workspace.unit-set-no-match' | translate }}</p>
+  }
+}

@@ -11,6 +11,7 @@ import {
   closeGroupManagementDialog,
   openWorkspaceUserListDialog,
   closeWorkspaceUserListDialog,
+  showAllUnits,
   workspaceOfPage,
   openUnitProperties,
   startEditing,
@@ -24,9 +25,11 @@ describe('Unit Groups and Group Management', () => {
   let base: TestBase;
 
   before(() => {
-    createTestBaseAPI().then(created => {
-      base = created;
-    });
+    // a unit beside the group's, for the group to show its own only
+    createTestBaseAPI({ units: [{ shortname: 'NO_GRP_U1', name: 'Unit without group', group: '' }] })
+      .then(created => {
+        base = created;
+      });
   });
 
   after(() => {
@@ -68,21 +71,32 @@ describe('Unit Groups and Group Management', () => {
 
   it('group management dialog lists existing groups', () => {
     cy.get('studio-lite-group-manage').within(() => {
-      cy.get('.group-row').should('have.length.greaterThan', 0);
+      cy.get('[data-cy="unit-set-item"]').should('have.length.greaterThan', 0);
     });
+  });
+
+  // A group of a hundred units showed all of the workspace's beside its own
+  it('shows the units of the group chosen only, and all of them once switched', () => {
+    cy.contains('studio-lite-group-manage [data-cy="unit-set-item"]', groupTestNames.newGroup).click();
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-GRP_U1"]').should('exist');
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-NO_GRP_U1"]').should('not.exist');
+
+    showAllUnits();
+
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-NO_GRP_U1"]').should('exist');
   });
 
   it('adds a new unit group from the group management dialog', () => {
     addGroupFromManagement(groupTestNames.dialogGroup);
     cy.get('studio-lite-group-manage').within(() => {
-      cy.get('.group-row').contains(groupTestNames.dialogGroup).should('exist');
+      cy.get('[data-cy="unit-set-item"]').contains(groupTestNames.dialogGroup).should('exist');
     });
   });
 
   it('renames a unit group from the group management dialog', () => {
     renameGroupFromManagement(groupTestNames.dialogGroup, groupTestNames.dialogGroupRenamed);
     // compared whole, as the new name contains the old one
-    cy.get('studio-lite-group-manage .group-row .group-name > :first-child').should($names => {
+    cy.get('studio-lite-group-manage [data-cy="unit-set-item-name"]').should($names => {
       const names = [...$names].map(name => name.innerText.trim());
       expect(names).to.include(groupTestNames.dialogGroupRenamed);
       expect(names).not.to.include(groupTestNames.dialogGroup);
@@ -92,18 +106,18 @@ describe('Unit Groups and Group Management', () => {
   it('deletes a unit group from the group management dialog', () => {
     deleteGroupFromManagement(groupTestNames.dialogGroupRenamed);
     cy.get('studio-lite-group-manage').within(() => {
-      cy.get('.group-row').contains(groupTestNames.dialogGroupRenamed).should('not.exist');
+      cy.get('[data-cy="unit-set-item"]').contains(groupTestNames.dialogGroupRenamed).should('not.exist');
     });
   });
 
   // Enter in the name field saved nothing: only the button did (#2536). A name of one character was refused
   // with "could not save" (#2534).
   it('saves a new unit group of one character with Enter', () => {
-    cy.get('studio-lite-group-menu').find('mat-icon').contains('add').click();
+    cy.get('[data-cy="workspace-group-add"]').click();
     cy.get('mat-dialog-container input[formControlName="text"]').type(`${groupTestNames.enterGroup}{enter}`);
     cy.get('studio-lite-input-text').should('not.exist');
     // compared whole, so that no other name containing it counts
-    cy.get('studio-lite-group-manage .group-row .group-name > :first-child').should($names => {
+    cy.get('studio-lite-group-manage [data-cy="unit-set-item-name"]').should($names => {
       expect([...$names].map(name => name.innerText.trim())).to.include(groupTestNames.enterGroup);
     });
   });
@@ -131,6 +145,7 @@ describe('Unit Groups and Group Management', () => {
   // without a word (#2501)
   it('asks before the units ticked for a group and not saved are dropped', () => {
     const tickedUnit = '[data-cy="workspace-select-unit-list-checkbox-ASK_B"] input';
+    const groupItem = '[data-cy="group-manage"] [data-cy="unit-set-item"]';
     const keepChanges = (): void => {
       cy.translate(Cypress.expose('locale')).then(json => {
         cy.contains('mat-dialog-container', json.workspace['reject-group-continue'])
@@ -142,7 +157,7 @@ describe('Unit Groups and Group Management', () => {
         cy.contains('mat-dialog-container', json.workspace['reject-group-continue']).should('not.exist');
       });
       cy.get('studio-lite-group-manage').should('exist');
-      cy.contains('studio-lite-group-manage .group-row', 'Ask A').should('have.class', 'selected');
+      cy.contains(groupItem, 'Ask A').should('have.attr', 'aria-current', 'true');
       cy.get(tickedUnit).should('be.checked');
     };
 
@@ -154,7 +169,8 @@ describe('Unit Groups and Group Management', () => {
         .its('status').should('equal', 201);
     });
     openGroupManagementDialog();
-    cy.contains('studio-lite-group-manage .group-row', 'Ask A').click();
+    cy.contains(groupItem, 'Ask A').click();
+    showAllUnits();
     cy.get(tickedUnit).should('not.be.checked').check({ force: true });
 
     cy.get('body').type('{esc}');
@@ -162,11 +178,11 @@ describe('Unit Groups and Group Management', () => {
     // the question's own backdrop may still be fading out
     cy.get('.cdk-overlay-backdrop').should('have.length', 1).click({ force: true });
     keepChanges();
-    cy.contains('studio-lite-group-manage .group-row', 'Ask B').click();
+    cy.contains(groupItem, 'Ask B').click();
     keepChanges();
     cy.go('back');
     keepChanges();
-    cy.location('hash').should('match', /^#\/a\/\d+$/);
+    cy.location('hash').should('match', /^#\/a\/\d+\/overview$/);
 
     cy.get('body').type('{esc}');
     cy.translate(Cypress.expose('locale')).then(json => {

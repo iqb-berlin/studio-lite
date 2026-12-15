@@ -1,5 +1,5 @@
 import { Interception } from 'cypress/types/net-stubbing';
-import { selectCheckBox, waitForSuccess } from './common';
+import { selectCheckBox, showAllUnits, waitForSuccess } from './common';
 import { goToWsMenu } from './navigation';
 
 /**
@@ -14,6 +14,35 @@ function waitForReviewShown(name: string, unitCount: number): void {
   cy.get('[data-cy="workspace-review-config-name"]').should('have.value', name);
   cy.get('[data-cy^="workspace-select-unit-list-checkbox-"] input:checked')
     .should('have.length', unitCount);
+}
+
+/**
+ * Waits until the review admin shows the review it chose when it opened, the first of its list. A review
+ * selected before that is done could be replaced by it, and its GET be taken for the one of the review
+ * selected.
+ */
+export function waitForChosenReview(): void {
+  cy.get('[data-cy="reviews"] [data-cy="unit-set-item"][aria-current="true"]').should('exist');
+  cy.get('[data-cy="workspace-review-config-name"]').should('be.enabled');
+}
+
+/**
+ * A button of the review menu, once it may be clicked. A greyed-out button keeps its tooltip and is
+ * not disabled for Cypress, which would click it at once and the click be lost.
+ * @param dataCy - data-cy of the button's component
+ */
+function enabledReviewMenuButton(dataCy: string): Cypress.Chainable<JQuery<HTMLElement>> {
+  return cy.get(`[data-cy="${dataCy}"] .mat-mdc-button-base`).should('not.have.class', 'mat-mdc-button-disabled');
+}
+
+/** Shows the units of the review chosen in the review admin. */
+export function showReviewUnits(): void {
+  cy.get('[data-cy="workspace-review-view-units"]').click();
+}
+
+/** Shows the settings of the review chosen in the review admin. */
+export function showReviewSettings(): void {
+  cy.get('[data-cy="workspace-review-view-settings"]').click();
 }
 
 /**
@@ -74,13 +103,22 @@ function expectSavedReviewUnits(alias: string, unitCount: number): void {
 }
 
 /**
- * Navigates to the review administration view within a workspace
+ * Opens the review administration of the workspace, a dialog, from the workspace menu
  */
 export function goToReviewAdmin(): void {
   goToWsMenu();
   cy.get('[data-cy="workspace-edit-unit-review-admin"]')
     .should('be.visible')
     .click();
+  cy.get('mat-dialog-container [data-cy="reviews"]').should('exist');
+}
+
+/**
+ * Closes the review administration opened from the workspace menu
+ */
+export function closeReviewAdmin(): void {
+  cy.get('[data-cy="workspace-page-close"]').click();
+  cy.get('[data-cy="reviews"]').should('not.exist');
 }
 
 /**
@@ -94,12 +132,13 @@ function interactWithReview(name: string, actionButtonDataCy: string, confirmKey
   // action buttons (e.g. export) stay disabled until that data — including the
   // unit list — has arrived, so wait for the response before clicking, otherwise
   // the click lands on a still-disabled button and the dialog never opens.
+  waitForChosenReview();
   cy.intercept('GET', '/api/workspaces/*/reviews/*').as('getReviewInteraction');
-  cy.contains('mat-row', name)
+  cy.contains('[data-cy="unit-set-item"]', name)
     .should('exist')
     .click();
   cy.wait('@getReviewInteraction');
-  cy.get(`[data-cy="${actionButtonDataCy}"]`)
+  enabledReviewMenuButton(actionButtonDataCy)
     .should('be.visible')
     .click();
 
@@ -147,7 +186,7 @@ export function createReview(name: string, unitNames: string[]): void {
     });
     waitForSuccess('@saveNewReviewUnits');
     expectSavedReviewUnits('@saveNewReviewUnits', unitNames.length);
-    cy.get('[data-cy="workspace-review-close"]').click();
+    closeReviewAdmin();
   });
 }
 
@@ -158,8 +197,9 @@ export function createReview(name: string, unitNames: string[]): void {
  * @returns The review as the API holds it
  */
 export function selectReviewInAdmin(name: string): Cypress.Chainable<{ units: number[], link: string }> {
+  waitForChosenReview();
   cy.intercept('GET', '/api/workspaces/*/reviews/*').as('getReviewInAdmin');
-  cy.contains('mat-row', name).click();
+  cy.contains('[data-cy="unit-set-item"]', name).click();
   cy.wait('@getReviewInAdmin');
   return requestReview('@getReviewInAdmin').then(review => {
     waitForReviewShown(name, review.units.length);
@@ -175,6 +215,8 @@ export function selectReviewInAdmin(name: string): Cypress.Chainable<{ units: nu
 export function modifyReviewUnits(name: string, unitNames: string[]): void {
   selectReviewInAdmin(name).then(({ units: { length: unitsBefore } }) => {
     cy.intercept('PATCH', '/api/workspaces/*/reviews/*').as('updateReview');
+    showReviewUnits();
+    showAllUnits();
     unitNames.forEach(unit => selectCheckBox(unit));
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.get('studio-lite-save-changes').within(() => {
@@ -185,7 +227,7 @@ export function modifyReviewUnits(name: string, unitNames: string[]): void {
     waitForSuccess('@updateReview');
     expectSavedReviewUnits('@updateReview', unitsBefore + unitNames.length);
   });
-  cy.get('[data-cy="workspace-review-close"]').click();
+  closeReviewAdmin();
 }
 
 /**
@@ -264,6 +306,7 @@ export function deleteReview(name: string): void {
  * selected in the review admin -- without saving
  */
 export function enableReviewComments(): void {
+  showReviewSettings();
   cy.translate(Cypress.expose('locale')).then(json => {
     cy.get('studio-lite-review-config').within(() => {
       cy.contains('mat-checkbox', json.workspace['review-allow-comments'])
@@ -279,6 +322,7 @@ export function enableReviewComments(): void {
  * @param password - The password; under 4 characters the review link stays locked
  */
 export function setReviewPassword(password: string): void {
+  showReviewSettings();
   cy.translate(Cypress.expose('locale')).then(json => {
     // Not chained: the form is rendered anew once the review data has arrived, and typing would
     // race against the form being replaced
@@ -311,9 +355,7 @@ export function copyReviewLink(): Cypress.Chainable<string> {
       return true;
     });
   });
-  cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button')
-    .should('be.enabled')
-    .click();
+  enabledReviewMenuButton('workspace-review-menu-copy-review-link-button').click();
   cy.get('@execCommand').should('have.been.calledWith', 'copy');
   return cy.then(() => copied);
 }

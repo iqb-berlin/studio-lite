@@ -79,6 +79,21 @@ describe('AddReviewButtonComponent', () => {
     expect(addedSpy).toHaveBeenCalledWith(101);
   }));
 
+  // the review page drops them only when the list is loaded anew, which a review added asks for (#2517)
+  it('keeps the changes counted when the name dialog is cancelled', fakeAsync(() => {
+    const addedSpy = jest.fn();
+    component.added.subscribe(addedSpy);
+    component.changed = true;
+    dialog.open.mockReturnValueOnce({ afterClosed: () => of(false) });
+    jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(true);
+
+    component.addReview();
+    flushMicrotasks();
+
+    expect(addedSpy).not.toHaveBeenCalled();
+    expect(component.changed).toBe(true);
+  }));
+
   it('does not continue when change guard rejects', fakeAsync(() => {
     jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(false);
 

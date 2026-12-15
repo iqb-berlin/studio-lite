@@ -1,5 +1,5 @@
 import {
-  Component, EventEmitter, Input, OnChanges, OnDestroy, Output, signal, SimpleChanges, ViewChild
+  booleanAttribute, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, signal, SimpleChanges, ViewChild
 } from '@angular/core';
 import {
 
@@ -31,6 +31,9 @@ import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
 
 const anyUnit: Selectable<UnitInListDto> = () => true;
 
+/** Whether two lists name the same units, in whatever order. */
+const sameUnits = (a: number[], b: number[]): boolean => a.length === b.length && a.every(id => b.includes(id));
+
 /**
  * A tickable list of units, used wherever a selection has to be made outside the workspace itself --
  * putting units into a review, into a group, into an export. Given the locks, a unit another session
@@ -59,6 +62,13 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   // Set again on every data source the list loads: the copy dialog loads another workspace's units
   // while the search field keeps its term (#2139).
   private readonly searchTerm = signal('');
+  // Whether only the units chosen are shown, and which those are: the units chosen when it was switched on
+  // or the selection set from outside. A unit unticked meanwhile stays, so that a slip can be undone.
+  readonly selectedOnly = signal(false);
+  private readonly shownUnits = signal<ReadonlySet<number>>(new Set());
+  // A selection set before the units have arrived, ticked once they are there: a group or review chosen as
+  // the tab opens may be there first.
+  private pendingUnitIds: number[] | null = null;
   disabledUnits: number[] = [];
   // The units that cannot be selected: those named in `disabled` and those another session edits.
   unselectableUnits: number[] = [];
@@ -77,6 +87,12 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   /** The locks of the workspace's units, where a unit another session edits must not be selected. */
   @Input() locks: UnitLockDto[] = [];
 
+  /**
+   * Offers to show only the units chosen, where a list holds what a review or a group contains: chosen
+   * from outside, it starts that way as soon as there are some.
+   */
+  @Input({ alias: 'offer-selected-only', transform: booleanAttribute }) offerSelectedOnly = false;
+
   // Leaves out the group alone. A list of its own here lost the name when it got a column (#2014).
   @Input('show-groups')
   set showGroups(value: boolean) {
@@ -88,6 +104,7 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
     this.backendService.getUnitList(value, this.queryParams)
       .subscribe(units => {
         this.setObjectsDatasource(units);
+        if (this.pendingUnitIds) this.selectedUnitIds = this.pendingUnitIds;
         this.setInitialSelection();
       });
   }
@@ -102,12 +119,14 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
       this.objectsDatasource = new TextSortTableDataSource(units);
     }
     this.objectsDatasource
-      .filterPredicate = (unitList: UnitInListDto, filter) => ['key', 'name', 'groupName']
+      .filterPredicate = (unitList: UnitInListDto, filter) => (
+        !this.selectedOnly() || this.shownUnits().has(unitList.id)
+      ) && ['key', 'name', 'groupName']
         .some(column => (unitList[column as keyof UnitInListDto] as string || '')
           .toLowerCase()
-          .includes(filter)
+          .includes(filter.trim())
         );
-    this.objectsDatasource.filter = this.searchTerm();
+    this.applyFilter();
 
     this.objectsDatasource.sort = this.sort;
     this.objectsDatasource.data.forEach(row => {
@@ -161,6 +180,10 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   // TODO move to ngChanges
   @Input('selectedUnitIds')
   set selectedUnitIds(newUnits: number[]) {
+    // A review hands every tick back as its selection: only another selection starts the list anew.
+    if (this.offerSelectedOnly && !sameUnits(newUnits, this.selectedUnitIds)) {
+      this.showSelectedOnly(newUnits.length > 0, newUnits);
+    }
     if (this.selectionChangedSubscription) this.selectionChangedSubscription.unsubscribe();
     this.tableSelectionCheckboxes.clear();
     this.objectsDatasource.data.forEach(row => {
@@ -169,6 +192,7 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
     this.selectionChangedSubscription = this.tableSelectionCheckboxes.changed.subscribe(() => {
       this.selectionChanged.emit(this.selectedUnitIds);
     });
+    this.pendingUnitIds = this.objectsDatasource.data.length ? null : newUnits;
   }
 
   get selectedUnitKey(): string {
@@ -192,7 +216,20 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
 
   filterUnits(term: string): void {
     this.searchTerm.set(term.trim().toLowerCase());
-    this.objectsDatasource.filter = this.searchTerm();
+    this.applyFilter();
+  }
+
+  /** Shows only the units given, or all again. */
+  showSelectedOnly(on: boolean, units = this.selectedUnitIds): void {
+    this.selectedOnly.set(on);
+    this.shownUnits.set(new Set(units));
+    this.applyFilter();
+  }
+
+  private applyFilter(): void {
+    // Material asks no predicate while the filter is empty: a blank one keeps asking it while only the units
+    // chosen are shown.
+    this.objectsDatasource.filter = this.searchTerm() || (this.selectedOnly() ? ' ' : '');
   }
 
   masterToggle(): void {

@@ -42,7 +42,7 @@ export abstract class SelectUnitDirective {
           .some(unit => unit.targetWorkspaceId === this.workspaceService.selectedWorkspaceId);
         if (unitToSelect) this.selectUnit(unitToSelect);
         // the unit open is gone; a page of the workspace's own, such as the unit groups, has none and stays
-        if (units.length === 0 && this.workspaceService.selectedUnit$.value) {
+        if (units.length === 0 && this.unitOpen()) {
           this.workspaceService.selectedUnit$.next(0);
           this.router.navigate([`/a/${this.workspaceService.selectedWorkspaceId}`]);
         }
@@ -71,9 +71,16 @@ export abstract class SelectUnitDirective {
       }
       return this.router.navigate([`${unitId}${routeSuffix}`], { relativeTo: this.route.parent });
     }
+    // a page of the workspace's own has no unit to leave and stays
+    if (!this.unitOpen()) return Promise.resolve(true);
     return this.router.navigate(
       [`a/${this.workspaceService.selectedWorkspaceId}`],
       { relativeTo: this.route.root }
     );
+  }
+
+  // by the address, which the unit open follows only once its locks are known
+  private unitOpen(): boolean {
+    return RoutingHelperService.getUnitId(this.route.snapshot) !== null;
   }
 }

@@ -29,6 +29,7 @@ type RouteStub = {
   parent: unknown;
   root: unknown;
   firstChild: unknown;
+  snapshot: unknown;
 };
 
 class TestSelectUnitDirective extends SelectUnitDirective {
@@ -102,7 +103,9 @@ describe('SelectUnitDirective', () => {
     routeMock = {
       parent: {},
       root: {},
-      firstChild: {}
+      firstChild: {},
+      // a page of the workspace's own, no unit open
+      snapshot: { firstChild: null }
     };
 
     directive = new TestSelectUnitDirective(
@@ -126,8 +129,13 @@ describe('SelectUnitDirective', () => {
     expect(selectSpy).toHaveBeenCalledWith(10);
   });
 
-  it('navigates back to the workspace when the list is empty', () => {
-    workspaceServiceMock.selectedUnit$.next(10);
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  // by the address: the unit open is known there before its locks are, and with it the unit shown
+  it('navigates back to the workspace when the list is empty and a unit is open', () => {
+    jest.spyOn(RoutingHelperService, 'getUnitId').mockReturnValue(10);
     const selectedUnitSpy = jest.spyOn(workspaceServiceMock.selectedUnit$, 'next');
     backendServiceMock.getUnitList.mockReturnValueOnce(of([] as UnitInListDto[]));
 
@@ -202,12 +210,21 @@ describe('SelectUnitDirective', () => {
     expect(routerMock.navigate).toHaveBeenCalledWith(['12'], { relativeTo: routeMock.parent });
   });
 
-  it('navigates to the workspace when no unit id is provided', async () => {
+  it('leaves the unit open for the workspace when no unit id is provided', async () => {
+    jest.spyOn(RoutingHelperService, 'getUnitId').mockReturnValue(7);
+
     await directive.selectUnit();
 
     expect(routerMock.navigate).toHaveBeenCalledWith(
       ['a/5'],
       { relativeTo: routeMock.root }
     );
+  });
+
+  // an act that only closes the unit open, as deleting units does, left such a page for the overview
+  it('stays on a page of the workspace when no unit id is provided and no unit is open', async () => {
+    expect(await directive.selectUnit()).toBe(true);
+
+    expect(routerMock.navigate).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,11 @@
-<button class="small-button"
-        mat-button
+<!-- disabledInteractive: a greyed-out button still shows its tooltip, on hover and on focus -->
+<button mat-icon-button
+        type="button"
+        color="primary"
+        disabledInteractive
         [matTooltip]="'workspace.copy-link-to-clipboard' | translate"
-        matTooltipPosition="below"
+        [attr.aria-label]="'workspace.copy-link-to-clipboard' | translate"
         [disabled]="unitCount < 1 || passwordLength < 4"
         (click)="copyLinkToClipboard()">
-  <studio-lite-wrapped-icon icon="link"></studio-lite-wrapped-icon>
+  <mat-icon>link</mat-icon>
 </button>

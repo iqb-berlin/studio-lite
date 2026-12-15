@@ -3,7 +3,7 @@ import {
 } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
-  Component, computed, OnDestroy, OnInit, signal
+  Component, computed, effect, OnDestroy, OnInit, signal, untracked
 } from '@angular/core';
 import { UserWorkspaceFullDto } from '@studio-lite-lib/api-dto';
 import {
@@ -53,7 +53,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   ];
 
   /** The workspace's own views the user has, shown while no unit is open. */
-  readonly workspaceTabs = computed(() => workspaceTabsFor());
+  readonly workspaceTabs = computed(() => workspaceTabsFor(this.workspaceService.userAccessLevel()));
 
   navLinks = this.navTabs.map(link => link.name);
   selectedRouterLink = -1;
@@ -64,6 +64,8 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   private userId = 0;
   private readonly settingsSaving$: Observable<boolean>;
   private readonly unitRouteState = signal<ActivatedRoute | null>(null);
+  /** The workspace's own tab open, by its path; `null` while a unit is open. */
+  private readonly workspaceTabOpen = signal<string | null>(null);
   /** The route of the unit open, whose tabs show; `null` while the workspace's own tabs show. */
   readonly unitRoute = this.unitRouteState.asReadonly();
   readonly unitOpen = computed(() => this.unitRoute() !== null);
@@ -91,6 +93,14 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     };
     this.workspaceService.setSettingsLoaded(false);
     this.settingsSaving$ = toObservable(this.workspaceService.settingsSaving);
+    // A tab the user has no right to, called by its address, gives way to the overview once the rights are
+    // known: a guard runs before the workspace asks for them. A workspace that failed to load leaves a guest.
+    effect(() => {
+      const tab = this.workspaceTabOpen();
+      if (!tab || !this.workspaceService.settingsLoaded()) return;
+      if (this.workspaceTabs().some(allowed => allowed.name === tab)) return;
+      untracked(() => this.router.navigate(['overview'], { relativeTo: this.route, replaceUrl: true }));
+    });
   }
 
   ngOnInit(): void {
@@ -176,6 +186,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     const child = this.route.firstChild;
     const unitRoute = child?.routeConfig?.path === UNIT_ROUTE_PATH ? child : null;
     this.unitRouteState.set(unitRoute);
+    this.workspaceTabOpen.set(unitRoute ? null : child?.routeConfig?.path ?? null);
     const secondaryOutletTab = RoutingHelperService
       .getSecondaryOutlet(url, this.routingOutlet, this.secondaryRoutingOutlet);
     this.pinnedNavTab = secondaryOutletTab ? [{ name: secondaryOutletTab, duplicable: true }] : [];

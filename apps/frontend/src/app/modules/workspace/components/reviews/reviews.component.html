@@ -1,104 +1,77 @@
-<div class="fx-column-start-stretch">
-  <h1 mat-dialog-title>{{'workspace.review-admin' | translate}}</h1>
-  <div class="fx-row-start-stretch fx-gap-20 select-review-area">
+<studio-lite-unit-set-page data-cy="reviews"
+                           [heading]="'workspace.review-admin' | translate"
+                           [name]="selectedReviewName()"
+                           [chosen]="selectedReviewId > 0"
+                           [hint]="reviewsLoaded() ? ('workspace.select-review' | translate) : ''"
+                           [changed]="changed"
+                           [leave]="leave">
+  <studio-lite-add-review-button unitSetAdd
+                                 [selectedReviewId]="selectedReviewId"
+                                 [workspaceId]="workspaceService.selectedWorkspaceId"
+                                 [changed]="changed"
+                                 (added)="loadReviewList($event)"
+                                 data-cy="workspace-review-menu-add-review-button">
+  </studio-lite-add-review-button>
 
-    <div class="fx-column-end-stretch fx-flex-row-30 review-list-area">
-      @if (reviews.length) {
-        <studio-lite-search-filter
-          [title]="'search-filter.filter-reviews' | translate"
-          (valueChange)="objectsDatasource.filter = $event.trim().toLowerCase()">
-        </studio-lite-search-filter>
-      }
+  <studio-lite-unit-set-list unitSetList
+                             [items]="reviewItems()"
+                             [selected]="selectedReviewId"
+                             [searchTitle]="'search-filter.filter-reviews' | translate"
+                             [sortFields]="sortFields"
+                             (choose)="selectReview($event)">
+  </studio-lite-unit-set-list>
 
-      @if (reviews.length) {
-        <mat-table
-          class="reviews fx-flex-fill"
-          matSortDisableClear
-          matSortActive="name"
-          matSortDirection="asc"
-          matSort
-          [dataSource]="objectsDatasource">
+  <studio-lite-review-menu unitSetActions
+    [selectedReviewId]="selectedReviewId"
+    [units]="reviewDataOriginal.units ? reviewDataOriginal.units : []"
+    [workspaceId]="workspaceService.selectedWorkspaceId"
+    [workspaceGroupId]="workspaceService.groupId"
+    [link]="reviewDataOriginal.link ? reviewDataOriginal.link : ''"
+    [passwordLength]="reviewDataOriginal.password ? reviewDataOriginal.password.length : 0"
+    [bookletConfigSettings]="reviewDataOriginal.settings?.bookletConfig"
+    [changed]="changed"
+    (reviewListChange)="loadReviewList($event)">
+  </studio-lite-review-menu>
 
-          @for (column of displayedColumns; track column) {
-            <ng-container [matColumnDef]="column">
-              <mat-header-cell *matHeaderCellDef
-                mat-sort-header>
-                {{`review.${column}` | translate}}
-              </mat-header-cell>
-              <mat-cell *matCellDef="let review">
-                @if (column === 'changedAt' || column === 'createdAt') {
-                  {{ review[column] | date : i18nService.dateTimeFormat : i18nService.timeZone }}
-                } @else {
-                  {{ review[column] }}
-                }
-              </mat-cell>
-            </ng-container>
-          }
-          <mat-header-row class='review-sort'
-            *matHeaderRowDef="displayedColumns; sticky: true">
-          </mat-header-row>
-          <mat-row class='review-row'
-            *matRowDef="let row; columns: displayedColumns;"
-            [class.selected]="selectedReviewId===row.id"
-          (click)="selectReview(row.id)"></mat-row>
-        </mat-table>
-      }
+  <div class="review-body">
+    <!-- the units and the settings each in the whole width; the view chosen stays when another review is -->
+    <mat-button-toggle-group class="review-view"
+                             hideSingleSelectionIndicator
+                             [value]="view()"
+                             (change)="view.set($event.value)">
+      <mat-button-toggle value="units" data-cy="workspace-review-view-units">
+        {{ 'workspace.review-view-units' | translate: { count: reviewDataToChange.units?.length ?? 0 } }}
+      </mat-button-toggle>
+      <mat-button-toggle value="settings" data-cy="workspace-review-view-settings">
+        {{ 'workspace.review-view-settings' | translate }}
+      </mat-button-toggle>
+    </mat-button-toggle-group>
 
-      <studio-lite-review-menu
-        [selectedReviewId]="selectedReviewId"
-        [units]="reviewDataOriginal.units ? reviewDataOriginal.units : []"
-        [workspaceId]="workspaceService.selectedWorkspaceId"
-        [workspaceGroupId]="workspaceService.groupId"
-        [link]="reviewDataOriginal.link ? reviewDataOriginal.link : ''"
-        [passwordLength]="reviewDataOriginal.password ? reviewDataOriginal.password.length : 0"
-        [bookletConfigSettings]="reviewDataOriginal.settings?.bookletConfig"
-        [changed]="changed"
-        (reviewListChange)="loadReviewList($event)">
-      </studio-lite-review-menu>
-    </div>
-
-    <div class="fx-column-start-stretch fx-flex-row-70"
-      [class.review-changed]="changed"
-      [class.review-not-changed]="!changed">
-      <div class="fx-row-start-stretch fx-flex-fill fx-gap-20 review-changes-area">
-        <div class="fx-flex-row-50">
-          <div [hidden]="selectedReviewId">{{'workspace.select-review' | translate}}</div>
-          <studio-lite-select-unit-list [hidden]="!selectedReviewId"
-            [selectedUnitIds]="reviewDataToChange.units ? reviewDataToChange.units : []"
-            [workspace]="workspaceService.selectedWorkspaceId"
-            [locked]="isLoadingReview"
-            (selectionChanged)="unitSelectionChanged($event)">
-          </studio-lite-select-unit-list>
-        </div>
-        <studio-lite-review-config class="fx-flex-row-50 settings"
-          [selectedReviewId]="selectedReviewId"
-          [disabled]="isLoadingReview"
-          [bookletConfigSettings]="reviewDataToChange.settings?.bookletConfig"
-          [reviewConfigSettings]="reviewDataToChange.settings?.reviewConfig"
-          [(name)]="reviewDataToChange.name"
-          [(password)]="reviewDataToChange.password"
-          (reviewChange)="changed = detectChanges()"
-          (bookletConfigSettingsChange)="bookletConfigSettingsChange($event)"
-          (reviewConfigSettingsChange)="reviewConfigSettingsChange($event)">
-        </studio-lite-review-config>
-      </div>
-      <studio-lite-save-changes [changed]="changed"
-                                [disabled]="!reviewDataToChange.name || isLoadingReview || save.saving()"
-                                (discardChanges)="discardChanges()"
-                                (saveChanges)="saveChanges()">
-      </studio-lite-save-changes>
-    </div>
+    <studio-lite-select-unit-list offer-selected-only
+      [class.review-view-gone]="view() !== 'units'"
+      [selectedUnitIds]="reviewDataToChange.units ? reviewDataToChange.units : []"
+      [workspace]="workspaceService.selectedWorkspaceId"
+      [locked]="isLoadingReview"
+      (selectionChanged)="unitSelectionChanged($event)">
+    </studio-lite-select-unit-list>
+    <studio-lite-review-config
+      [class.review-view-gone]="view() !== 'settings'"
+      [selectedReviewId]="selectedReviewId"
+      [disabled]="isLoadingReview"
+      [bookletConfigSettings]="reviewDataToChange.settings?.bookletConfig"
+      [reviewConfigSettings]="reviewDataToChange.settings?.reviewConfig"
+      [(name)]="reviewDataToChange.name"
+      [(password)]="reviewDataToChange.password"
+      (reviewChange)="changed = detectChanges()"
+      (bookletConfigSettingsChange)="bookletConfigSettingsChange($event)"
+      (reviewConfigSettingsChange)="reviewConfigSettingsChange($event)">
+    </studio-lite-review-config>
   </div>
 
-  <mat-dialog-actions align="end">
-    <div class="fx-row-start-stretch">
-      <button mat-raised-button
-        color="primary"
-        [mat-dialog-close]="false"
-        [disabled]="changed"
-        data-cy="workspace-review-close">
-        {{'close' | translate}}
-      </button>
-    </div>
-  </mat-dialog-actions>
-</div>
+  <studio-lite-save-changes unitSetSave
+                            [changed]="changed"
+                            [disabled]="!reviewDataToChange.name || isLoadingReview || save.saving()"
+                            (discardChanges)="discardChanges()"
+                            (saveChanges)="saveChanges()">
+  </studio-lite-save-changes>
+</studio-lite-unit-set-page>

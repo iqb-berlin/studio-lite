@@ -13,7 +13,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute, RouterState } from '@angular/router';
 import {
   BehaviorSubject, NEVER, of, Subject
 } from 'rxjs';
@@ -40,6 +40,7 @@ import { WorkspaceUserListComponent } from '../workspace-user-list/workspace-use
 import { GroupManageComponent } from '../group-manage/group-manage.component';
 import { ReviewsComponent } from '../reviews/reviews.component';
 import { PrintUnitsDialogComponent } from '../print-units-dialog/print-units-dialog.component';
+import { UNIT_ROUTE_PATH } from '../../services/routing-helper.service';
 
 describe('EditUnitButtonComponent', () => {
   let component: EditUnitButtonComponent;
@@ -57,6 +58,18 @@ describe('EditUnitButtonComponent', () => {
   // Some dialog results reach the backend calls through native async/await, which fakeAsync cannot
   // flush (the specs compile to es2020); a macrotask runs only after every pending promise callback.
   const settle = (): Promise<void> => new Promise(resolve => { setTimeout(resolve); });
+  // where the menu is opened: read-only on the Router, and the workspace's child route, a unit or a page of its own
+  const at = (url: string): void => {
+    Object.defineProperty(mockRouter, 'routerState', {
+      value: createMock<RouterState>({ snapshot: { url } }), configurable: true
+    });
+    const child = url.split('/')[3];
+    const unitRoute = !Number.isNaN(Number(child));
+    Object.defineProperty(mockActivatedRoute, 'snapshot', {
+      value: { firstChild: { routeConfig: { path: unitRoute ? UNIT_ROUTE_PATH : child }, params: { u: child } } },
+      configurable: true
+    });
+  };
 
   beforeEach(async () => {
     userAccessLevel = signal(AccessLevel.Guest);
@@ -209,6 +222,7 @@ describe('EditUnitButtonComponent', () => {
     mockDialog.open.mockReturnValue(createMock<MatDialogRef<EditWorkspaceSettingsComponent>>({
       afterClosed: () => of(mockSettings)
     }));
+    at('/a/1/7/editor');
 
     await component.settings();
 
@@ -225,6 +239,8 @@ describe('EditUnitButtonComponent', () => {
   });
 
   describe('settings', () => {
+    beforeEach(() => at('/a/1/7/editor'));
+
     const closeSettingsWith = (result: WorkspaceSettingsDto | undefined): void => {
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<EditWorkspaceSettingsComponent>>({
         afterClosed: () => of(result)
@@ -369,6 +385,7 @@ describe('EditUnitButtonComponent', () => {
 
     it('should move the selected units after leaving the open unit and warn of the lost drop box history',
       async () => {
+        at('/a/1/7/editor');
         closeMoveDialogWith(true, 2);
 
         component.moveOrCopyUnit(true);
@@ -484,6 +501,7 @@ describe('EditUnitButtonComponent', () => {
     });
 
     it('should submit the selected units to the drop box after leaving the open unit', async () => {
+      at('/a/1/7/editor');
       mockWorkspaceService.dropBox.mockReturnValue({ id: 7, name: 'Abgabe' });
       closeSelectDialogWith(true, [3, 4]);
 
@@ -614,9 +632,59 @@ describe('EditUnitButtonComponent', () => {
     expect(mockDialog.open).toHaveBeenCalledWith(WorkspaceUserListComponent, { width: '800px' });
   });
 
-  it.each([[true, 1], [false, 0]])(
-    'should open the group management only when the open unit could be left (%s)',
-    async (routingOk, opened) => {
+  describe('reviews', () => {
+    beforeEach(() => {
+      mockDialog.open.mockReturnValue(createMock<MatDialogRef<ReviewsComponent>>({
+        beforeClosed: () => NEVER,
+        backdropClick: () => NEVER,
+        keydownEvents: () => NEVER
+      }));
+    });
+
+    const openOn = async (url: string): Promise<void> => {
+      at(url);
+      await component.reviews();
+    };
+
+    it('should open the reviews over the unit or the page open', async () => {
+      await openOn('/a/1/7/editor');
+
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+      expect(mockDialog.open).toHaveBeenCalledWith(ReviewsComponent, expect.objectContaining({ width: '1400px' }));
+    });
+
+    // the same page twice: the tab behind would keep what it showed before the dialog's changes
+    it.each([[true, 1], [false, 0]])(
+      'should open the reviews from their tab only once it could be left (%s)',
+      async (routingOk, opened) => {
+        mockRouter.navigate.mockResolvedValue(routingOk);
+
+        await openOn('/a/1/reviews');
+
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['overview'], { relativeTo: mockActivatedRoute });
+        expect(mockDialog.open).toHaveBeenCalledTimes(opened);
+      });
+
+    // the address begins with the language: compared with it, the tab was never left
+    it('should leave their tab in English as well', async () => {
+      mockRouter.navigate.mockResolvedValue(true);
+      at('/a/1/reviews');
+      Object.defineProperty(mockRouter, 'routerState', {
+        value: createMock<RouterState>({ snapshot: { url: '/en/a/1/reviews' } }), configurable: true
+      });
+
+      await component.reviews();
+
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['overview'], { relativeTo: mockActivatedRoute });
+    });
+  });
+
+  it.each([
+    ['/a/1/7/editor', true, 1], ['/a/1/7/editor', false, 0], ['/a/1/groups', true, 1], ['/a/1/groups', false, 0]
+  ])(
+    'should open the group management only when the unit open or their tab could be left (%s, %s)',
+    async (url, routingOk, opened) => {
+      at(url);
       mockRouter.navigate.mockResolvedValue(routingOk);
       mockDialog.open.mockReturnValue(createMock<MatDialogRef<GroupManageComponent>>({
         afterClosed: () => of(undefined),
@@ -638,6 +706,7 @@ describe('EditUnitButtonComponent', () => {
   ] as const)('the dialog opened by %s', (method, dialogComponent) => {
     it('should stay open on navigation and ask before Esc closes it', async () => {
       mockRouter.navigate.mockResolvedValue(true);
+      at('/a/1/7/editor');
       const keydownEvents = new Subject<KeyboardEvent>();
       const canLeave = jest.fn(() => Promise.resolve(false));
       const dialogRef = {

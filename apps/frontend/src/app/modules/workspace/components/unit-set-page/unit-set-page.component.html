@@ -1,0 +1,28 @@
+<studio-lite-workspace-page [heading]="heading()" [leave]="leave()" [fullHeight]="true">
+  <div class="unit-set-page" [class.unit-set-page-in-dialog]="inDialog">
+    <div class="unit-set-list">
+      <div class="unit-set-list-head">
+        <ng-content select="[unitSetAdd]"></ng-content>
+      </div>
+      <ng-content select="[unitSetList]"></ng-content>
+    </div>
+
+    <div class="unit-set-detail" [class.unit-set-changed]="changed()">
+      <div class="unit-set-hint" [class.unit-set-gone]="chosen()" data-cy="unit-set-hint">{{ hint() }}</div>
+      <div class="unit-set-head" [class.unit-set-gone]="!chosen()">
+        <span class="unit-set-name" data-cy="unit-set-name">{{ name() }}</span>
+        <div class="unit-set-actions">
+          <ng-content select="[unitSetActions]"></ng-content>
+        </div>
+      </div>
+      <div class="unit-set-body" [class.unit-set-gone]="!chosen()">
+        <ng-content></ng-content>
+      </div>
+    </div>
+  </div>
+
+  <!-- saving and discarding: in a dialog beside "Schließen", in a tab below the set -->
+  <div pageActions class="unit-set-save">
+    <ng-content select="[unitSetSave]"></ng-content>
+  </div>
+</studio-lite-workspace-page>

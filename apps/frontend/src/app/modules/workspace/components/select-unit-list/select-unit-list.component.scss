@@ -47,6 +47,13 @@
   cursor: default;
 }
 
+// the switches of what is shown and what the header checkbox acts on, side by side as long as they fit
+.selection-switches {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
 .selection-scope {
   margin: 4px 0;
 }

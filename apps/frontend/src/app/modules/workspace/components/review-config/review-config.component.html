@@ -1,12 +1,7 @@
- <mat-accordion>
-  <mat-expansion-panel
-    [expanded]="!!selectedReviewId"
-    [disabled]="!selectedReviewId">
-    <mat-expansion-panel-header>
-      <mat-panel-title>
-        {{'workspace.review-settings' | translate}}
-      </mat-panel-title>
-    </mat-expansion-panel-header>
+<!-- the settings of the review and those of its booklet side by side, below one another where they do not fit -->
+<div class="review-config">
+  <section class="config-section">
+    <h3 class="config-heading">{{'workspace.review-settings' | translate}}</h3>
     <mat-form-field class="full-width">
       <mat-label>{{ 'workspace.review-name' | translate }}</mat-label>
       <input matInput
@@ -35,21 +30,14 @@
                                     [config]="reviewConfigSettings"
                                     (configChanged)="reviewConfigSettingsChange.emit($event); reviewChange.emit()">
     </studio-lite-review-config-edit>
-  </mat-expansion-panel>
+  </section>
 
-  <mat-expansion-panel
-    expanded="false"
-    [disabled]="!selectedReviewId">
-    <mat-expansion-panel-header>
-      <mat-panel-title>
-        {{'workspace.booklet-settings' | translate}}
-      </mat-panel-title>
-    </mat-expansion-panel-header>
+  <section class="config-section">
+    <h3 class="config-heading">{{'workspace.booklet-settings' | translate}}</h3>
     <div class="info">{{'workspace.booklet-settings-studio-hint' | translate}}</div>
     <studio-lite-booklet-config-edit [disabled]="!selectedReviewId || disabled"
                                      [config]="bookletConfigSettings"
                                      (configChanged)="bookletConfigSettingsChange.emit($event); reviewChange.emit()">
     </studio-lite-booklet-config-edit>
-  </mat-expansion-panel>
-</mat-accordion>
-
+  </section>
+</div>

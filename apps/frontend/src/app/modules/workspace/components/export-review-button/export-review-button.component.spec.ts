@@ -50,7 +50,19 @@ describe('ExportReviewButtonComponent', () => {
 
     fixture = TestBed.createComponent(ExportReviewButtonComponent);
     component = fixture.componentInstance;
+    component.selectedReviewId = 3;
+    component.units = [1];
     fixture.detectChanges();
+  });
+
+  // greyed out, the button keeps its tooltip and still takes clicks (disabledInteractive)
+  it('should open nothing for a review without units', () => {
+    component.units = [];
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+
+    expect(mockDialog.open).not.toHaveBeenCalled();
   });
 
   describe('exportReview', () => {

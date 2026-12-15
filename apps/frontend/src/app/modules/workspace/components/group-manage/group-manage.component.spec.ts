@@ -2,17 +2,13 @@
 import {
   ComponentFixture, fakeAsync, flush, TestBed
 } from '@angular/core/testing';
-import {
-  MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef
-} from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
 import { By } from '@angular/platform-browser';
 import { MatIconModule } from '@angular/material/icon';
 import { Component, Input } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatTableModule } from '@angular/material/table';
-import { MatSortModule } from '@angular/material/sort';
 import { provideHttpClient } from '@angular/common/http';
 import { of } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
@@ -25,12 +21,13 @@ import { AppService } from '../../../../services/app.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
 import { GroupMenuComponent } from '../group-menu/group-menu.component';
+import { AddGroupButtonComponent } from '../add-group-button/add-group-button.component';
 import { SaveChangesComponent } from '../save-changes/save-changes.component';
-import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 
 class MockWorkspaceService {
   selectedWorkspaceId = 1;
+  notifyUnitGroupsChanged = jest.fn();
 }
 
 class MockAppService {
@@ -65,11 +62,6 @@ describe('GroupManageComponent', () => {
     @Input() changed!: boolean;
   }
 
-  @Component({ selector: 'studio-lite-search-filter', template: '', standalone: true })
-  class MockSearchFilterComponent {
-    @Input() title!: string;
-  }
-
   beforeEach(async () => {
     snackBar = createMock<MatSnackBar>();
     backendService = createMock<WorkspaceBackendService>({
@@ -81,22 +73,15 @@ describe('GroupManageComponent', () => {
       imports: [
         MatSnackBarModule,
         MatDialogModule,
-        MatTableModule,
-        MatSortModule,
         MatIconModule,
         MatTooltipModule,
         TranslateModule.forRoot(),
         MockGroupMenuComponent,
         MockSelectUnitListComponent,
-        MockSearchFilterComponent,
         MockSaveChangesComponent
       ],
       providers: [
         provideHttpClient(),
-        {
-          provide: MAT_DIALOG_DATA,
-          useValue: {}
-        },
         {
           provide: 'SERVER_URL',
           useValue: environment.backendUrl
@@ -112,7 +97,6 @@ describe('GroupManageComponent', () => {
           imports: [
             GroupMenuComponent,
             SelectUnitListComponent,
-            SearchFilterComponent,
             SaveChangesComponent
           ]
         },
@@ -120,7 +104,6 @@ describe('GroupManageComponent', () => {
           imports: [
             MockGroupMenuComponent,
             MockSelectUnitListComponent,
-            MockSearchFilterComponent,
             MockSaveChangesComponent
           ]
         }
@@ -156,8 +139,24 @@ describe('GroupManageComponent', () => {
     flush();
     fixture.detectChanges();
 
-    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.group-row'));
-    expect(rows.map(row => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Alpha 2', 'Beta 1', 'Gamma']);
+    const items: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('[data-cy="unit-set-item"]'));
+    expect(items.map(item => ['name', 'count']
+      .map(part => item.querySelector(`[data-cy="unit-set-item-${part}"]`)?.textContent?.trim())))
+      .toEqual([['Alpha', '2'], ['Beta', '1'], ['Gamma', '0']]);
+  }));
+
+  // The dialog chose no group, and the tab would open on an empty page
+  it('should choose the first group of the list once opened, an empty one as well', fakeAsync(() => {
+    backendService.getUnitList.mockReturnValue(of([unit(1, 'Klasse 10'), unit(2, 'Klasse 9')]));
+    backendService.getUnitGroups.mockReturnValue(of(['klasse 2']));
+
+    fixture.detectChanges();
+    flush();
+    fixture.detectChanges();
+
+    expect(component.selectedGroup).toBe('klasse 2');
+    expect(fixture.nativeElement.querySelector('.unit-set-item-selected [data-cy="unit-set-item-name"]')
+      .textContent.trim()).toBe('klasse 2');
   }));
 
   // A group needs a name; an empty one is refused before the backend (#1973).
@@ -208,12 +207,15 @@ describe('GroupManageComponent', () => {
       expect(component.changed).toBe(false);
     });
 
-    // the menu asks before a new or renamed group drops them, which it learns of only through the template
-    it('should tell the group menu that units are ticked and not saved', () => {
+    // the menu and the button for a new group ask before a renamed or a new group drops them, which they learn
+    // of only through the template
+    it('should tell the group menu and the button for a new group that units are ticked and not saved', () => {
       fixture.detectChanges();
 
       const menu = fixture.debugElement.query(By.directive(MockGroupMenuComponent)).componentInstance;
+      const add = fixture.debugElement.query(By.directive(AddGroupButtonComponent)).componentInstance;
       expect(menu.changed).toBe(true);
+      expect(add.changed).toBe(true);
     });
 
     it('should keep what is ticked when the group shown is clicked again', async () => {
@@ -267,18 +269,6 @@ describe('GroupManageComponent', () => {
     expect(snackBar.open).toHaveBeenCalledWith(message, 'error', { duration: 3000 });
   });
 
-  it('should filter the groups by any part of their name regardless of case', fakeAsync(() => {
-    backendService.getUnitGroups.mockReturnValue(of(['Neue Gruppe', 'Beta']));
-    fixture.detectChanges();
-    flush();
-
-    component.objectsDatasource.filter = 'gru';
-    fixture.detectChanges();
-
-    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.group-row'));
-    expect(rows.map(row => row.textContent?.trim())).toEqual(['Neue Gruppe']);
-  }));
-
   it('should keep the group selected with its units after saving them', () => {
     backendService.getUnitList.mockReturnValue(of([unit(1, 'A'), unit(2, 'A'), unit(3, 'B')]));
     backendService.setGroupUnits.mockReturnValue(of({ source: 'unit-group', messages: [] }));
@@ -294,6 +284,8 @@ describe('GroupManageComponent', () => {
     expect(component.selectedGroup).toBe('A');
     expect(unitList.selectedUnitIds).toEqual([1, 2]);
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-saved', '', { duration: 1000 });
+    // the unit list beside the page shows the groups as saved
+    expect(jest.mocked(TestBed.inject(WorkspaceService).notifyUnitGroupsChanged).mock.calls).toEqual([[]]);
   });
 
   // #2384: a unit another session is editing keeps its group, and "saved" alone hid that
@@ -320,10 +312,12 @@ describe('GroupManageComponent', () => {
 
     expect(backendService.getUnitList).not.toHaveBeenCalled();
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-not-saved', 'error', { duration: 3000 });
+    expect(TestBed.inject(WorkspaceService).notifyUnitGroupsChanged).not.toHaveBeenCalled();
   });
 
-  it('should reload the groups with none selected after deleting one', () => {
+  it('should reload the groups with the first one selected after deleting one', () => {
     backendService.deleteUnitGroup.mockReturnValue(of(true));
+    backendService.getUnitList.mockReturnValue(of([unit(1, 'C'), unit(2, 'B')]));
     const unitList = createMock<SelectUnitListComponent>({ selectedUnitIds: [1] });
     component.unitSelectionTable = unitList;
     component.selectedGroup = 'A';
@@ -332,8 +326,15 @@ describe('GroupManageComponent', () => {
 
     expect(backendService.deleteUnitGroup).toHaveBeenCalledWith(1, 'A');
     expect(backendService.getUnitGroups).toHaveBeenCalledWith(1);
-    expect(component.selectedGroup).toBe('');
-    expect(unitList.selectedUnitIds).toEqual([]);
+    expect(component.selectedGroup).toBe('B');
+    expect(unitList.selectedUnitIds).toEqual([2]);
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-deleted', '', { duration: 1000 });
+  });
+
+  it('should let the page go without asking while nothing is changed', async () => {
+    const open = jest.spyOn(TestBed.inject(MatDialog), 'open');
+
+    await expect(component.canLeave()).resolves.toBe(true);
+    expect(open).not.toHaveBeenCalled();
   });
 });

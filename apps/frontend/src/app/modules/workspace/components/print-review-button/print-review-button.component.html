@@ -1,8 +1,11 @@
-<button mat-button
-        class="small-button"
-        matTooltipPosition="below"
+<!-- disabledInteractive: a greyed-out button still shows its tooltip, on hover and on focus -->
+<button mat-icon-button
+        type="button"
+        color="primary"
+        disabledInteractive
         [matTooltip]="'workspace.print-review' | translate"
+        [attr.aria-label]="'workspace.print-review' | translate"
         [disabled]="!selectedReviewId || !units.length"
         (click)="showPrintOptions()">
-  <studio-lite-wrapped-icon icon="print"></studio-lite-wrapped-icon>
+  <mat-icon>print</mat-icon>
 </button>

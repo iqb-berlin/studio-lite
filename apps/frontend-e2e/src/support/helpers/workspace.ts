@@ -320,7 +320,20 @@ export function returnSubmittedUnits(unitNames: string[]): void {
 export function openGroupManagementDialog(): void {
   goToWsMenu();
   cy.get('[data-cy="workspace-edit-unit-manage-unit-groups"]').click();
-  cy.get('studio-lite-group-manage').should('exist');
+  cy.get('mat-dialog-container studio-lite-group-manage').should('exist');
+}
+
+/**
+ * Clicks a button of the dialog opened over the group management: the group management has a "Speichern" of
+ * its own among its buttons, below the other.
+ * @param buttonName - The text of the button
+ */
+function clickGroupDialogButton(buttonName: string): void {
+  // the last: one closed just before may still be fading out
+  cy.get('studio-lite-input-text, tc-confirm-dialog')
+    .last()
+    .closest('mat-dialog-container')
+    .within(() => cy.clickDialogButton(buttonName));
 }
 
 /**
@@ -330,10 +343,10 @@ export function openGroupManagementDialog(): void {
  * addGroupFromManagement('New Group');
  */
 export function addGroupFromManagement(groupName: string): void {
-  cy.get('studio-lite-group-menu').find('mat-icon').contains('add').click();
+  cy.get('[data-cy="workspace-group-add"]').click();
   cy.get('mat-dialog-container input[formControlName="text"]').type(groupName);
   cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickDialogButton(json.save);
+    clickGroupDialogButton(json.save);
   });
 }
 
@@ -345,11 +358,11 @@ export function addGroupFromManagement(groupName: string): void {
  * renameGroupFromManagement('Old Name', 'New Name');
  */
 export function renameGroupFromManagement(oldGroupName: string, newGroupName: string): void {
-  cy.get('studio-lite-group-manage .group-row').contains(oldGroupName).click();
-  cy.get('studio-lite-group-menu').find('mat-icon').contains('edit').click();
+  cy.get('studio-lite-group-manage [data-cy="unit-set-item"]').contains(oldGroupName).click();
+  cy.get('[data-cy="workspace-group-rename"]').click();
   cy.get('mat-dialog-container input[formControlName="text"]').clear().type(newGroupName);
   cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickDialogButton(json.save);
+    clickGroupDialogButton(json.save);
   });
 }
 
@@ -360,10 +373,10 @@ export function renameGroupFromManagement(oldGroupName: string, newGroupName: st
  * deleteGroupFromManagement('Group to Delete');
  */
 export function deleteGroupFromManagement(groupName: string): void {
-  cy.get('studio-lite-group-manage .group-row').contains(groupName).click();
-  cy.get('studio-lite-group-menu').find('mat-icon').contains('delete').click();
+  cy.get('studio-lite-group-manage [data-cy="unit-set-item"]').contains(groupName).click();
+  cy.get('[data-cy="workspace-group-delete"]').click();
   cy.translate(Cypress.expose('locale')).then(json => {
-    cy.clickDialogButton(json.delete);
+    clickGroupDialogButton(json.delete);
   });
 }
 

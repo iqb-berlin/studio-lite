@@ -56,6 +56,7 @@ describe('UnitSelectionComponent', () => {
   beforeEach(async () => {
     workspaceServiceMock = {
       onCommentsUpdated: new Subject<void>(),
+      unitGroupsChanged$: new Subject<void>(),
       workspaceSettings: { unitGroups: [] },
       selectedWorkspaceId: 1,
       resetUnitList: jest.fn(),
@@ -116,6 +117,15 @@ describe('UnitSelectionComponent', () => {
     fixture = TestBed.createComponent(UnitSelectionComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  // the unit groups are edited on a page of the workspace beside the list
+  it('should load the units anew when the unit groups change', () => {
+    jest.mocked(backendServiceMock.getUnitList).mockClear();
+
+    (workspaceServiceMock.unitGroupsChanged$ as Subject<void>).next();
+
+    expect(jest.mocked(backendServiceMock.getUnitList).mock.calls).toHaveLength(1);
   });
 
   it('should calculate stats when setting unitList', () => {

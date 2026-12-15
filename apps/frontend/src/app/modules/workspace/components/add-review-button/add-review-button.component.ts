@@ -5,17 +5,17 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatButton } from '@angular/material/button';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { InputTextComponent } from '../../../../components/input-text/input-text.component';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { CheckForChangesDirective } from '../../directives/check-for-changes.directive';
-import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 
 @Component({
   selector: 'studio-lite-add-review-button',
   templateUrl: './add-review-button.component.html',
   styleUrls: ['./add-review-button.component.scss'],
-  imports: [MatButton, MatTooltip, WrappedIconComponent, TranslateModule]
+  imports: [MatIconButton, MatIcon, MatTooltip, TranslateModule]
 })
 export class AddReviewButtonComponent extends CheckForChangesDirective {
   @Input() selectedReviewId!: number;

@@ -6,16 +6,16 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatButton } from '@angular/material/button';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
-import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 
 @Component({
   selector: 'studio-lite-delete-review-button',
   templateUrl: './delete-review-button.component.html',
   styleUrls: ['./delete-review-button.component.scss'],
-  imports: [MatButton, MatTooltip, WrappedIconComponent, TranslateModule]
+  imports: [MatIconButton, MatIcon, MatTooltip, TranslateModule]
 })
 export class DeleteReviewButtonComponent {
   @Input() selectedReviewId!: number;
@@ -31,6 +31,8 @@ export class DeleteReviewButtonComponent {
   ) {}
 
   deleteReview() {
+    // greyed out, the button still takes clicks: disabledInteractive keeps its tooltip
+    if (!this.selectedReviewId) return;
     const dialogRef = this.confirmDiscardChangesDialog
       .open(ConfirmDialogComponent, {
         width: '400px',
