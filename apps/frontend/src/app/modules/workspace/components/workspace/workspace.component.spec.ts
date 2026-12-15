@@ -233,10 +233,13 @@ describe('WorkspaceComponent', () => {
       expect(unitsArea().unitOpen).toBe(false);
     });
 
-    it('should be those the user\'s rights in the workspace give', async () => {
-      await configure('/a/5/overview', { workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer } });
+    it('should be those the user\'s rights in the workspace and its group give', async () => {
+      await configure('/a/5/overview', {
+        workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer }, groupAdmin: true
+      });
 
-      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'users', 'reports', 'reviews', 'groups']);
+      expect(tabBar().navTabs.map(tab => tab.name))
+        .toEqual(['overview', 'users', 'reports', 'reviews', 'groups', 'settings']);
     });
 
     describe('called by its address without the right to it', () => {

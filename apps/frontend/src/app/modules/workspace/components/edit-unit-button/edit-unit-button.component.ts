@@ -27,7 +27,8 @@ import {
 import {
   EditWorkspaceSettingsComponent
 } from '../../../../components/edit-workspace-settings/edit-workspace-settings.component';
-import { BackendService as AppBackendService } from '../../../../services/backend.service';
+import { WorkspaceSettingsSaveService } from '../../services/workspace-settings-save.service';
+import { workspaceSettingsChanges } from '../../utils/workspace-settings.utils';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { UnitDownloadService } from '../../services/unit-download.service';
 import { MoveUnitData } from '../../models/move-unit-data.interface';
@@ -69,7 +70,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
     public uploadReportDialog: MatDialog,
     public translateService: TranslateService,
     private editSettingsDialog: MatDialog,
-    private appBackendService: AppBackendService,
+    private settingsSave: WorkspaceSettingsSaveService,
     private messageDialog: MatDialog,
     private showUsersDialog: MatDialog,
     private groupDialog: MatDialog,
@@ -81,44 +82,25 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
   }
 
   async settings(): Promise<void> {
+    if (!await this.leaveTab('settings')) return;
+    // What the dialog starts from: compared with the settings as they stand once it closes, the unit groups loaded
+    // meanwhile would count as changed by it, and the ones before would be saved.
+    const settings = { ...this.workspaceService.workspaceSettings };
     const dialogRef = this.editSettingsDialog.open(EditWorkspaceSettingsComponent, {
       width: '900px',
       data: {
-        settings: this.workspaceService.workspaceSettings,
+        settings,
         selectedRow: { id: this.workspaceService.selectedWorkspaceId }
       }
     });
     const result = await lastValueFrom(dialogRef.afterClosed());
     if (!result) return;
-    const profileChanged = (result.unitMDProfile !== this.workspaceService.workspaceSettings.unitMDProfile) ||
-      (result.itemMDProfile !== this.workspaceService.workspaceSettings.itemMDProfile);
-    // Another profile leaves the open unit first. Marked before that, a workspace entered meanwhile asks for its
-    // settings only once these are saved: asked for during the save, the server could answer with the ones
-    // before, and they replaced the new (#2243).
-    this.workspaceService.beginSettingsSave();
-    try {
-      if (profileChanged && !await this.selectUnit(0)) return;
-      const isOK = await lastValueFrom(this.appBackendService.setWorkspaceSettings(
-        this.workspaceService.selectedWorkspaceId, { ...this.workspaceService.workspaceSettings, ...result }
-      ));
-      if (isOK) {
-        // taken over only once saved: refused, they stayed in force, and the next save took them along (#2502)
-        this.workspaceService.updateWorkspaceSettings(result);
-        this.snackBar.open(
-          this.translateService.instant('workspace.settings-saved'),
-          '',
-          { duration: 1000 }
-        );
-      } else {
-        this.snackBar.open(
-          this.translateService.instant('workspace.settings-not-saved'),
-          this.translateService.instant('workspace.error'),
-          { duration: 3000 }
-        );
-      }
-    } finally {
-      this.workspaceService.endSettingsSave();
-    }
+    // only what the dialog changed is saved, as on the settings tab
+    const changes = workspaceSettingsChanges(settings, result);
+    if (!Object.keys(changes).length) return;
+    const profileChanged = 'unitMDProfile' in changes || 'itemMDProfile' in changes;
+    // another profile leaves the open unit first
+    await this.settingsSave.save(changes, () => (profileChanged ? this.selectUnit(0) : Promise.resolve(true)));
   }
 
   async moveOrCopyUnit(moveOnly: boolean): Promise<void> {

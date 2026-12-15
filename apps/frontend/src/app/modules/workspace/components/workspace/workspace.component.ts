@@ -53,7 +53,10 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   ];
 
   /** The workspace's own views the user has, shown while no unit is open. */
-  readonly workspaceTabs = computed(() => workspaceTabsFor(this.workspaceService.userAccessLevel()));
+  readonly workspaceTabs = computed(() => workspaceTabsFor(
+    this.workspaceService.userAccessLevel(),
+    this.workspaceService.workspaceGroupAdmin()
+  ));
 
   navLinks = this.navTabs.map(link => link.name);
   selectedRouterLink = -1;

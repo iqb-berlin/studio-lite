@@ -915,7 +915,8 @@
       "reviews": "Aufgabenfolgen",
       "groups": "Aufgabengruppen",
       "users": "Nutzer:innen",
-      "reports": "Berichte"
+      "reports": "Berichte",
+      "settings": "Einstellungen"
     },
     "title": "Arbeitsbereich",
     "workspace-not-loaded": "Konnte Daten für Arbeitsbereich nicht laden",
@@ -1000,6 +1001,7 @@
     "reject-changes": "Verwerfen der Änderungen",
     "reject-review-continue": "Die Änderungen an der Aufgabenfolge werden verworfen.",
     "reject-group-continue": "Die Änderungen an der Aufgabengruppe werden verworfen.",
+    "reject-settings-continue": "Die Änderungen an den Einstellungen werden verworfen.",
     "reject": "Verwerfen",
     "select-review": "Bitte Aufgabenfolge wählen bzw. neu anlegen",
     "unit-set-sort": "Sortieren nach",
