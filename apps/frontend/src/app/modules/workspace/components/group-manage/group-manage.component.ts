@@ -1,22 +1,13 @@
 import {
-  Component, OnInit, ViewChild
+  Component, OnDestroy, OnInit, signal, ViewChild
 } from '@angular/core';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
+import { compareText } from '@studio-lite/shared-code';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { combineLatest } from 'rxjs';
-import { MatSort, MatSortHeader } from '@angular/material/sort';
-import {
-
-  MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow,
-  MatRowDef, MatRow
-} from '@angular/material/table';
+import { combineLatest, Subject, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { MatButton } from '@angular/material/button';
-import { MatBadge } from '@angular/material/badge';
 
-import {
-  MatDialog, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
-} from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
@@ -24,15 +15,18 @@ import { AppService } from '../../../../services/app.service';
 import { Group } from '../../models/group.interface';
 import { SaveChangesComponent } from '../save-changes/save-changes.component';
 import { GroupMenuComponent } from '../group-menu/group-menu.component';
-import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
-import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { AddGroupButtonComponent } from '../add-group-button/add-group-button.component';
+import { UnitSetPageComponent } from '../unit-set-page/unit-set-page.component';
+import { UnitSetListComponent, UnitSetListItem } from '../unit-set-list/unit-set-list.component';
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 import { CheckForChangesDirective } from '../../directives/check-for-changes.directive';
 import { LeavableDialog } from '../../guards/leave-dialog.guard';
 
 /**
- * The dialog for the unit groups of a workspace: creating and renaming them, and moving units in and
- * out. A group is a name on the units, so what is edited here is which units carry it.
+ * The unit groups of a workspace, a tab of its own: creating and renaming them, and moving units in and
+ * out. A group is a name on the units, so what is edited here is which units carry it. Every change saved
+ * shows in the unit list beside it at once; the units chosen for a group and not saved are asked about before
+ * they would be lost: the page left, another group chosen, one added or renamed.
  */
 @Component({
   selector: 'studio-lite-group-manage',
@@ -40,25 +34,24 @@ import { LeavableDialog } from '../../guards/leave-dialog.guard';
   styleUrls: ['./group-manage.component.scss'],
 
   imports: [
-    MatDialogTitle, MatDialogContent, SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef,
-    MatHeaderCell, MatSortHeader, MatCellDef, MatCell, MatBadge, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow,
-    GroupMenuComponent, SelectUnitListComponent, SaveChangesComponent, MatDialogActions, MatButton, MatDialogClose,
-    TranslateModule
+    GroupMenuComponent, AddGroupButtonComponent, UnitSetPageComponent, UnitSetListComponent, SelectUnitListComponent,
+    SaveChangesComponent, TranslateModule
   ]
 })
 
-export class GroupManageComponent extends CheckForChangesDirective implements OnInit, LeavableDialog {
+export class GroupManageComponent extends CheckForChangesDirective implements OnInit, OnDestroy, LeavableDialog {
   @ViewChild('unitSelectionTable') unitSelectionTable: SelectUnitListComponent | undefined;
-  @ViewChild(MatSort) sort = new MatSort();
   changed = false;
   selectedGroup = '';
   units: UnitInListDto[] = [];
   groups: Group[] = [];
+  // the groups as the list shows them, a group named by its name
+  readonly groupItems = signal<UnitSetListItem<string>[]>([]);
   groupUnitsOriginal: number[] = [];
   groupUnitsToChange: number[] = [];
-
-  objectsDatasource = new TextSortTableDataSource<Group>();
-  displayedColumns = ['name'];
+  // Until the groups have arrived, none can be chosen yet: the hint to choose one would only flash up.
+  readonly groupsLoaded = signal(false);
+  private readonly ngUnsubscribe = new Subject<void>();
 
   constructor(
     public workspaceService: WorkspaceService,
@@ -78,12 +71,30 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     });
   }
 
+  // A tab is left more often than a dialog: what it loads is dropped then, what it saves goes through and still
+  // tells the unit list.
+  ngOnDestroy(): void {
+    this.appService.dataLoading = false;
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
+  }
+
   /**
-   * Asked before another group is shown, and on Esc, a click beside the dialog and the browser's back: the units
-   * ticked for the group were dropped without a word (#2501).
+   * Asked before another group is shown, and on every way out of the page: another tab, a unit, the browser's
+   * back, and in a dialog Esc and a click beside it. The units ticked for the group were dropped without a word
+   * (#2501). A new or a renamed group is asked about by its button, before the name is typed.
    */
   canLeave(): Promise<boolean> {
     return this.checkForChangesAndContinue(this.changed, 'workspace.reject-group-continue');
+  }
+
+  /** The same question for the frame, asked in a dialog before "Schließen" closes it. */
+  readonly leave = () => this.canLeave();
+
+  /** Loads the groups anew after a change saved, and has the unit list show it. */
+  private reloadAfterChange(selectGroup = ''): void {
+    this.loadGroups(selectGroup);
+    this.workspaceService.notifyUnitGroupsChanged();
   }
 
   /** The group clicked in the list. Clicked again, the group shown keeps what is ticked. */
@@ -112,7 +123,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     combineLatest([
       this.backendService.getUnitList(this.workspaceService.selectedWorkspaceId),
       this.backendService.getUnitGroups(this.workspaceService.selectedWorkspaceId)
-    ]).subscribe(result => {
+    ]).pipe(takeUntil(this.ngUnsubscribe)).subscribe(result => {
       const units = result[0];
       const settingGroups = result[1];
       this.units = units;
@@ -130,24 +141,15 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
         if (!groups[g]) groups[g] = 0;
       });
       this.groups = Object.keys(groups).map(key => ({ name: key, count: groups[key] }));
+      this.groupItems.set(this.groups.map(group => ({ id: group.name, ...group })));
       this.groupUnitsOriginal = [];
       this.groupUnitsToChange = [];
       this.appService.dataLoading = false;
       this.changed = false;
-      this.selectGroup(selectGroup);
-      // be sure that mat sort is initialized
-      setTimeout(() => this.setObjectsDatasource(this.groups));
+      this.groupsLoaded.set(true);
+      // Without one named, the first group of the list is chosen: one is open as soon as the tab is.
+      this.selectGroup(selectGroup || (this.groups.map(group => group.name).sort(compareText)[0] ?? ''));
     });
-  }
-
-  private setObjectsDatasource(groups: Group[]): void {
-    this.objectsDatasource = new TextSortTableDataSource(groups);
-    this.objectsDatasource
-      .filterPredicate = (group: Group, filter) => ['name']
-        .some(column => (group[column as keyof Group] as string || '')
-          .toLowerCase()
-          .includes(filter));
-    this.objectsDatasource.sort = this.sort;
   }
 
   unitSelectionChanged(): void {
@@ -173,7 +175,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
         this.groupUnitsToChange
       ).subscribe(report => {
         if (report) {
-          this.loadGroups(this.selectedGroup);
+          this.reloadAfterChange(this.selectedGroup);
           if (report.messages.length) {
             // units another session is editing keep their group, and are named (#2384)
             this.dialog.open(RequestMessageComponent, { width: '500px', data: report });
@@ -200,7 +202,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     return original.size !== toChange.size || [...toChange].some(id => !original.has(id));
   }
 
-  addGroup(group: string) {
+  addGroup(group: string): void {
     if (!group || group.length < 2) {
       this.snackBar.open(
         this.translateService.instant('workspace.new-group-not-saved'),
@@ -215,7 +217,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     ).subscribe(isOK => {
       this.appService.dataLoading = false;
       if (isOK) {
-        this.loadGroups(group);
+        this.reloadAfterChange(group);
         this.snackBar.open(
           this.translateService.instant('workspace.new-group-saved'),
           '',
@@ -229,7 +231,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     });
   }
 
-  renameGroup(group: string) {
+  renameGroup(group: string): void {
     if (!group || group.length < 2) {
       this.snackBar.open(
         this.translateService.instant('workspace.group-not-renamed'),
@@ -245,7 +247,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     ).subscribe(isOK => {
       this.appService.dataLoading = false;
       if (isOK) {
-        this.loadGroups(group);
+        this.reloadAfterChange(group);
         this.snackBar.open(
           this.translateService.instant('workspace.group-renamed'),
           '',
@@ -268,7 +270,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
       this.selectedGroup = '';
       this.appService.dataLoading = false;
       if (ok) {
-        this.loadGroups();
+        this.reloadAfterChange();
         this.snackBar.open(
           this.translateService.instant('workspace.group-deleted'),
           '',

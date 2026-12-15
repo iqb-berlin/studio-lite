@@ -26,6 +26,7 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { UnitLockService } from '../../services/unit-lock.service';
 import { NewUnitComponent } from '../new-unit/new-unit.component';
 import { SelectUnitComponent } from '../select-unit/select-unit.component';
+import { UNIT_ROUTE_PATH } from '../../services/routing-helper.service';
 
 describe('AddUnitButtonComponent', () => {
   let component: AddUnitButtonComponent;
@@ -84,7 +85,10 @@ describe('AddUnitButtonComponent', () => {
     unitLock = { editWhenOpened: jest.fn() };
     snackBar = { open: jest.fn() };
     router = { navigate: jest.fn() } as unknown as Router;
-    route = { parent: {}, root: {} } as unknown as ActivatedRoute;
+    // a unit open, which the dialogs leave first
+    route = {
+      parent: {}, root: {}, snapshot: { firstChild: { routeConfig: { path: UNIT_ROUTE_PATH }, params: { u: '7' } } }
+    } as unknown as ActivatedRoute;
 
     await TestBed.configureTestingModule({
       imports: [

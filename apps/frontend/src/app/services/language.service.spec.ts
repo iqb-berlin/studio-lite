@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { UiLanguage } from '@studio-lite/shared-code';
+import { ChildrenOutletContexts } from '@angular/router';
 import { of } from 'rxjs';
 import { LanguageService, OFFERED_UI_LANGUAGES } from './language.service';
 import { UnitRoutingCanDeactivateGuard } from '../modules/workspace/guards/unit-routing.guard';
@@ -64,6 +65,25 @@ describe('LanguageService', () => {
     await service.switchTo('en');
 
     expect(fakeWindow.location.reload).not.toHaveBeenCalled();
+  });
+
+  // Shown as a tab, the unit groups leave the header within reach; their unsaved ticks were dropped unasked
+  it.each([[false, 0], [true, 1]])('should ask the page shown before it reloads, which answers %s', async (
+    answer: boolean, reloads: number
+  ) => {
+    const service = create('#/a/5/groups');
+    const canLeave = jest.fn(() => Promise.resolve(answer));
+    const page = {
+      outlet: { isActivated: true, component: { canLeave } },
+      children: { getContext: () => null }
+    };
+    jest.spyOn(TestBed.inject(ChildrenOutletContexts), 'getContext')
+      .mockReturnValue(page as unknown as ReturnType<ChildrenOutletContexts['getContext']>);
+
+    await service.switchTo('en');
+
+    expect(canLeave).toHaveBeenCalled();
+    expect(fakeWindow.location.reload).toHaveBeenCalledTimes(reloads);
   });
 
   it.each([['de'], ['fr']])('should neither ask nor reload for %s from German', async (code: string) => {

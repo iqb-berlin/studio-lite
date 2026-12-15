@@ -1,9 +1,11 @@
-<a mat-button
-   class="small-button"
-   [href]="locationOrigin + '/#/review/' + selectedReviewId"
+<!-- disabledInteractive: a greyed-out button still shows its tooltip, on hover and on focus -->
+<a mat-icon-button
+   color="primary"
    target="_blank"
-   [matTooltip]="unitCount ? ('workspace.start-review' | translate) : ''"
-   matTooltipPosition="below"
+   disabledInteractive
+   [href]="locationOrigin + '/#/review/' + selectedReviewId"
+   [matTooltip]="'workspace.start-review' | translate"
+   [attr.aria-label]="'workspace.start-review' | translate"
    [disabled]="!unitCount">
-  <studio-lite-wrapped-icon icon="launch"></studio-lite-wrapped-icon>
+  <mat-icon>launch</mat-icon>
 </a>

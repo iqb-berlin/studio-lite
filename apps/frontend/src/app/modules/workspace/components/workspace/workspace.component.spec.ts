@@ -233,6 +233,38 @@ describe('WorkspaceComponent', () => {
       expect(unitsArea().unitOpen).toBe(false);
     });
 
+    it('should be those the user\'s rights in the workspace give', async () => {
+      await configure('/a/5/overview', { workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer } });
+
+      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'users', 'reports', 'reviews', 'groups']);
+    });
+
+    describe('called by its address without the right to it', () => {
+      const groupsRoute: ChildRoute = { routeConfig: { path: 'groups' } };
+      const navigations = () => jest.mocked(TestBed.inject(Router).navigate).mock.calls;
+
+      it('should give way to the overview once the rights are known', async () => {
+        await configure('/a/5/groups', { child: groupsRoute });
+
+        expect(navigations()).toEqual([[['overview'], { relativeTo: route, replaceUrl: true }]]);
+      });
+
+      // the guards run before the workspace asks for the rights
+      it('should stay while the rights are being asked for', async () => {
+        await configure('/a/5/groups', { child: groupsRoute, answer: new Subject<UserWorkspaceFullDto | null>() });
+
+        expect(navigations()).toEqual([]);
+      });
+
+      it('should stay with the right to it', async () => {
+        await configure('/a/5/groups', {
+          child: groupsRoute, workspace: { ...loadedWorkspace, userAccessLevel: AccessLevel.Maintainer }
+        });
+
+        expect(navigations()).toEqual([]);
+      });
+    });
+
     // the next unit opens with the unit's tab selected last, not with the index of the overview's
     it('should take the tab selected for the next unit only from the unit\'s tabs', async () => {
       await configure('/a/5/7/editor');

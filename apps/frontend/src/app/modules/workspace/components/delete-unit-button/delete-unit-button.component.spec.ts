@@ -17,6 +17,7 @@ import { RequestMessageComponent } from '../../../../components/request-message/
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
+import { UNIT_ROUTE_PATH } from '../../services/routing-helper.service';
 
 describe('DeleteUnitButtonComponent', () => {
   let component: DeleteUnitButtonComponent;
@@ -49,7 +50,10 @@ describe('DeleteUnitButtonComponent', () => {
     appService = { dataLoading: false };
     workspaceService = { selectedWorkspaceId: 3 };
     router = { navigate: jest.fn(), routerState: { snapshot: { url: '' } } } as unknown as Router;
-    route = { parent: {}, root: {} } as unknown as ActivatedRoute;
+    // a unit open, which the dialogs leave first
+    route = {
+      parent: {}, root: {}, snapshot: { firstChild: { routeConfig: { path: UNIT_ROUTE_PATH }, params: { u: '7' } } }
+    } as unknown as ActivatedRoute;
 
     await TestBed.configureTestingModule({
       imports: [

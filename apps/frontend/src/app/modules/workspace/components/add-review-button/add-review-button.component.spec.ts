@@ -82,6 +82,19 @@ describe('AddReviewButtonComponent', () => {
     expect(changedSpy).toHaveBeenCalledWith(false);
   }));
 
+  // the review page took them as dropped: unmarked, not savable, and saved along with the next change
+  it('keeps the changes counted when the name dialog is cancelled', fakeAsync(() => {
+    const changedSpy = jest.fn();
+    component.changedChange.subscribe(changedSpy);
+    dialog.open.mockReturnValueOnce({ afterClosed: () => of(false) });
+    jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(true);
+
+    component.addReview();
+    flushMicrotasks();
+
+    expect(changedSpy).not.toHaveBeenCalled();
+  }));
+
   it('does not continue when change guard rejects', fakeAsync(() => {
     jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(false);
 

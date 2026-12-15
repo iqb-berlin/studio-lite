@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import {
   inject, Injectable, InjectionToken, Injector
 } from '@angular/core';
+import { ChildrenOutletContexts } from '@angular/router';
 import { firstValueFrom, from, isObservable } from 'rxjs';
 import { DEFAULT_UI_LANGUAGE, UI_LANGUAGES, UiLanguage } from '@studio-lite/shared-code';
 import { languageOfHash, splitLanguagePrefix } from '../utils/language-prefix.utils';
@@ -45,14 +46,15 @@ export class LanguageService {
   }
 
   /**
-   * Reloads the current page in another language, once unsaved changes to a unit are saved or
-   * dropped -- the question leaving the unit asks. That question is the workspace's guard, loaded
-   * only now: imported, it would sit in the bundle every page loads at start. Without it, nothing
-   * is reloaded, so no change can be lost unasked.
+   * Reloads the current page in another language, once unsaved changes are saved or dropped: to a
+   * unit, the question leaving the unit asks, and on a page of the workspace such as the unit groups,
+   * the question leaving that page asks. Those questions are the workspace's guards, loaded only now:
+   * imported, they would sit in the bundle every page loads at start. Without them, nothing is
+   * reloaded, so no change can be lost unasked.
    */
   async switchTo(code: string): Promise<void> {
     if (code === this.active.code || !this.codes.includes(code)) return;
-    if (!await this.mayLeaveUnit()) return;
+    if (!await this.mayLeave()) return;
     const { rest } = splitLanguagePrefix(this.window.location.hash.replace(/^#/, ''), this.codes);
     this.reloadAt(`#${LanguageService.prefixOf(code)}${rest || '/'}`);
   }
@@ -67,18 +69,28 @@ export class LanguageService {
     this.window.location.reload();
   }
 
-  private async mayLeaveUnit(): Promise<boolean> {
-    let guardModule: typeof import('../modules/workspace/guards/unit-routing.guard');
+  private async mayLeave(): Promise<boolean> {
+    let guardModules: [
+      typeof import('../modules/workspace/guards/unit-routing.guard'),
+      typeof import('../modules/workspace/guards/leave-dialog.guard')
+    ];
     try {
-      guardModule = await import('../modules/workspace/guards/unit-routing.guard');
+      guardModules = await Promise.all([
+        import('../modules/workspace/guards/unit-routing.guard'),
+        import('../modules/workspace/guards/leave-dialog.guard')
+      ]);
     } catch (error) {
       // Typically the chunk of an older release, gone after an update while the page was open.
       // eslint-disable-next-line no-console
       console.error('The check for unsaved changes could not be loaded; the language stays.', error);
       return false;
     }
-    const mayLeave = this.injector.get(guardModule.UnitRoutingCanDeactivateGuard).canDeactivate();
-    return await firstValueFrom(isObservable(mayLeave) ? mayLeave : from(Promise.resolve(mayLeave))) === true;
+    const [unitGuardModule, pageGuardModule] = guardModules;
+    const unitAnswer = this.injector.get(unitGuardModule.UnitRoutingCanDeactivateGuard).canDeactivate();
+    const unitLeft = isObservable(unitAnswer) ? unitAnswer : from(Promise.resolve(unitAnswer));
+    if (await firstValueFrom(unitLeft) !== true) return false;
+    // shown as a tab, where the header stays within reach, unlike behind a dialog
+    return pageGuardModule.leaveShownPages(this.injector.get(ChildrenOutletContexts));
   }
 
   private get window(): Window {

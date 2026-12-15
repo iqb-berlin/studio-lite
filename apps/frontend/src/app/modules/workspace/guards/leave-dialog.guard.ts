@@ -1,11 +1,11 @@
 import { inject } from '@angular/core';
-import { CanDeactivateFn } from '@angular/router';
+import { CanDeactivateFn, ChildrenOutletContexts, PRIMARY_OUTLET } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { from, Observable, of } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { UnitRoutingCanDeactivateGuard } from './unit-routing.guard';
 
-/** A dialog of the workspace that holds changes until they are saved. */
+/** A dialog of the workspace, or a page of its own shown as a tab, that holds changes until they are saved. */
 export interface LeavableDialog {
   /** Whether the dialog may be left: at once without unsaved changes, else as the user answers. */
   canLeave(): Promise<boolean>;
@@ -30,7 +30,29 @@ export async function leaveDialogs(dialog: MatDialog): Promise<boolean> {
   return mayLeave;
 }
 
-/** Leaving the workspace without a unit: the dialogs open over it are asked first (#2501). */
+// what the router shows down its primary outlets, the outermost first
+const shownComponents = (contexts: ChildrenOutletContexts): unknown[] => {
+  const context = contexts.getContext(PRIMARY_OUTLET);
+  if (!context) return [];
+  const shown = context.outlet?.isActivated ? [context.outlet.component] : [];
+  return [...shown, ...shownComponents(context.children)];
+};
+
+/**
+ * Asks the pages the router shows that hold changes until they are saved, as a tab of the workspace does: for a way
+ * out that passes the router and its guards by, as reloading the page in another language does.
+ */
+export async function leaveShownPages(contexts: ChildrenOutletContexts): Promise<boolean> {
+  return shownComponents(contexts).filter(isLeavable).reduce<Promise<boolean>>(
+    async (asked, page) => (await asked) && page.canLeave(),
+    Promise.resolve(true)
+  );
+}
+
+/**
+ * Leaving a page of the workspace's own that holds nothing unsaved, as the overview: the dialogs open over it are
+ * asked (#2501).
+ */
 export const canLeaveDialogs: CanDeactivateFn<unknown> = () => leaveDialogs(inject(MatDialog));
 
 /**
@@ -42,4 +64,14 @@ export const canLeaveDialogsAndUnit: CanDeactivateFn<unknown> = (): Observable<b
   return from(leaveDialogs(inject(MatDialog))).pipe(
     switchMap(mayLeave => (mayLeave ? unitGuard.canDeactivate() : of(false)))
   );
+};
+
+/**
+ * Leaving a page of the workspace's own that holds changes until they are saved, such as the reviews or the unit
+ * groups, on every way out of it: another tab, a unit, the row of the overview, the browser's back. The dialogs open
+ * over it are asked first, then the page, for the same reason as with a unit.
+ */
+export const canLeaveDialogsAndPage: CanDeactivateFn<LeavableDialog> = page => {
+  const dialog = inject(MatDialog);
+  return leaveDialogs(dialog).then(mayLeave => mayLeave && page.canLeave());
 };

@@ -138,6 +138,9 @@ describe('Review API tests', () => {
         .then(resp => {
           expect(resp.status).to.equal(200);
           expect(resp.body.length).to.equal(2);
+          // Teil1 was given one unit in 64, Teil2 none
+          expect(resp.body.map((review: { name: string; unitCount: number }) => [review.name, review.unitCount]))
+            .to.deep.equal([['Teil1', 1], ['Teil2', 0]]);
         });
     });
 
@@ -1082,6 +1085,12 @@ describe('Review API tests', () => {
         unitsSeenByReviewer().should('deep.equal', []);
         cy.getReviewAPI(Cypress.expose(ws1.id), Cypress.expose('id_review1'), groupAdminToken)
           .its('body.units').should('deep.equal', []);
+        // the list of the reviews counts the units the review shows, not its entries
+        cy.getAllReviewAPI(Cypress.expose(ws1.id), groupAdminToken)
+          .its('body')
+          .then((reviews: { name: string; unitCount: number }[]) => reviews.find(review => review.name === 'Teil1'))
+          .its('unitCount')
+          .should('equal', 0);
         cy.getReviewPropertiesAPI(
           Cypress.expose('id_review1'),
           Cypress.expose(unit4.shortname),

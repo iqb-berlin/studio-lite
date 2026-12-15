@@ -31,6 +31,9 @@ import {
   loginToReviewLink,
   logoutFromReviewLink,
   enableReviewComments,
+  closeReviewAdmin,
+  showReviewSettings,
+  waitForChosenReview,
   workspaceOfPage,
   selectUnit
 } from '../../../support/helpers';
@@ -61,8 +64,7 @@ describe('Unit Reviews', () => {
 
     enableReviewComments();
     cy.translate(Cypress.expose('locale')).then(json => {
-      // Set Booklet Configuration
-      cy.get('mat-expansion-panel-header').contains(json.workspace['booklet-settings']).click();
+      // Set Booklet Configuration, beside the review's own
 
       // Paging Mode
       cy.get('mat-form-field').contains(json['booklet-config'].pagingMode.label).click();
@@ -89,7 +91,7 @@ describe('Unit Reviews', () => {
       cy.get('mat-option').contains(json['booklet-config'].unitTitle.ON).click();
 
       saveReviewConfig();
-      cy.get('[data-cy="workspace-review-close"]').click();
+      closeReviewAdmin();
     });
   });
 
@@ -123,7 +125,7 @@ describe('Unit Reviews', () => {
     cy.intercept('POST', '/api/workspaces/*/download-units').as('reviewDownload');
     exportReview(review);
     waitForSuccess('@reviewDownload');
-    cy.get('[data-cy="workspace-review-close"]').click();
+    closeReviewAdmin();
   });
 
   it('opens the print view of the review units via the admin menu', () => {
@@ -134,7 +136,7 @@ describe('Unit Reviews', () => {
     });
     printReview(review);
     cy.get('@windowOpen').should('have.been.calledWithMatch', /^#\/print\?.*unitIds=/);
-    cy.get('[data-cy="workspace-review-close"]').click();
+    closeReviewAdmin();
   });
 
   it('allows modifying the unit selection for an existing review', () => {
@@ -363,6 +365,7 @@ describe('Unit Reviews', () => {
 
     goToReviewAdmin();
     selectReviewInAdmin(codingReviewName);
+    showReviewSettings();
 
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.get('studio-lite-review-config').within(() => {
@@ -372,7 +375,7 @@ describe('Unit Reviews', () => {
       });
 
       saveReviewConfig();
-      cy.get('[data-cy="workspace-review-close"]').click();
+      closeReviewAdmin();
     });
   });
 
@@ -398,8 +401,8 @@ describe('Unit Reviews', () => {
     goToReviewAdmin();
     deleteReview(review);
     // while the review admin is open: once closed, it has no rows left to check
-    cy.contains('mat-row', review).should('not.exist');
-    cy.get('[data-cy="workspace-review-close"]').click();
+    cy.contains('[data-cy="unit-set-item"]', review).should('not.exist');
+    closeReviewAdmin();
   });
 
   // Externals reach a review through the link the copy button hands out, with the review's password
@@ -472,13 +475,16 @@ describe('Unit Reviews', () => {
         // The review data has to be in place first: without its units the button is locked for
         // another reason
         cy.get(`input[placeholder="${json.workspace['review-name']}"]`).should('have.value', externalReview);
-        cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button').should('be.disabled');
+        // greyed out, and not disabled for Cypress, so that its tooltip shows
+        cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button')
+          .should('have.class', 'mat-mdc-button-disabled');
 
         setReviewPassword('abc');
         cy.contains(json.workspace['review-password-info']).should('be.visible');
-        cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button').should('be.disabled');
+        cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button')
+          .should('have.class', 'mat-mdc-button-disabled');
       });
-      cy.get('[data-cy="workspace-review-close"]').click();
+      closeReviewAdmin();
     });
 
     it('copies the link of the review once its password is saved', () => {
@@ -496,7 +502,7 @@ describe('Unit Reviews', () => {
       cy.translate(Cypress.expose('locale')).then(json => {
         cy.contains(json.workspace['link-copied']).should('be.visible');
       });
-      cy.get('[data-cy="workspace-review-close"]').click();
+      closeReviewAdmin();
       logout();
     });
 
@@ -692,7 +698,8 @@ describe('Unit Reviews', () => {
     const firstReview = 'LockedReviewOne';
     const secondReview = 'LockedReviewTwo';
     const newReview = 'LockedReviewNew';
-    const unitCheckbox = '[data-cy="workspace-select-unit-list-checkbox-M6_AK0013"] input';
+    // in both reviews, so that it is shown with either: the unit list shows a review's units only
+    const unitCheckbox = '[data-cy="workspace-select-unit-list-checkbox-M6_AK0011"] input';
     const reviewName = '[data-cy="workspace-review-config-name"]';
 
     const holdBackReview = (): void => {
@@ -722,18 +729,20 @@ describe('Unit Reviews', () => {
       selectReviewInAdmin(firstReview);
       expectLocked(false);
       holdBackReview();
-      cy.contains('mat-row', secondReview).click();
+      cy.contains('[data-cy="unit-set-item"]', secondReview).click();
       expectLocked(true);
       cy.wait('@heldBackReview');
       expectLocked(false);
       cy.get(reviewName).should('have.value', secondReview);
       cy.get('[data-cy^="workspace-select-unit-list-checkbox-"] input:checked').should('have.length', 2);
-      cy.get('[data-cy="workspace-review-close"]').click();
+      closeReviewAdmin();
     });
 
     it('locks the units and the settings of a new review until it has loaded', () => {
       cy.visitWs(primaryWorkspace);
       goToReviewAdmin();
+      // the review chosen when the admin opened is not the one held back
+      waitForChosenReview();
       cy.intercept('POST', '/api/workspaces/*/reviews').as('createLockedReview');
       holdBackReview();
       cy.get('[data-cy="workspace-review-menu-add-review-button"]')
@@ -753,7 +762,7 @@ describe('Unit Reviews', () => {
       cy.wait('@heldBackReview');
       expectLocked(false);
       cy.get(reviewName).should('have.value', newReview);
-      cy.get('[data-cy="workspace-review-close"]').click();
+      closeReviewAdmin();
     });
 
     // Until then the menu had link, units and settings of the review selected before (#1810)
@@ -769,11 +778,11 @@ describe('Unit Reviews', () => {
       selectReviewInAdmin(firstReview);
       expectMenuLocked(false);
       holdBackReview();
-      cy.contains('mat-row', secondReview).click();
+      cy.contains('[data-cy="unit-set-item"]', secondReview).click();
       expectMenuLocked(true);
       cy.wait('@heldBackReview');
       expectMenuLocked(false);
-      cy.get('[data-cy="workspace-review-close"]').click();
+      closeReviewAdmin();
     });
   });
 
@@ -794,6 +803,7 @@ describe('Unit Reviews', () => {
       });
       goToReviewAdmin();
       selectReviewInAdmin(savingReview);
+      showReviewSettings();
       // the answer to the first save is held back until the test has typed on
       let release = (): void => undefined;
       const held = new Promise<void>(resolve => { release = resolve; });
@@ -815,8 +825,8 @@ describe('Unit Reviews', () => {
       saveButton().should('be.enabled').click();
       cy.wait('@saveReviewSlowly').its('request.body.name').should('equal', 'Vorher danach');
       saveButton().should('be.disabled');
-      cy.contains('mat-row', 'Vorher danach').should('exist');
-      cy.get('[data-cy="workspace-review-close"]').click();
+      cy.contains('[data-cy="unit-set-item"]', 'Vorher danach').should('exist');
+      closeReviewAdmin();
     });
   });
 
@@ -850,6 +860,8 @@ describe('Unit Reviews', () => {
       cy.location('hash').should('match', /^#\/a\/\d+\/\d+/);
       goToReviewAdmin();
       selectReviewInAdmin(askingReview);
+      // the name is edited with the settings, not beside the units
+      showReviewSettings();
       cy.get(reviewName).type(' geändert');
 
       cy.get('body').type('{esc}');

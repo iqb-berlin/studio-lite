@@ -1,23 +1,15 @@
 import {
-  Component, OnDestroy, OnInit, signal, ViewChild
+  Component, OnDestroy, OnInit, signal
 } from '@angular/core';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import {
   BookletConfigDto, ReviewConfigDto, ReviewFullDto, ReviewInListDto
 } from '@studio-lite-lib/api-dto';
-import {
-  MatDialog, MatDialogTitle, MatDialogActions, MatDialogClose
-} from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
-import {
-
-  MatTable, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow,
-  MatRowDef, MatRow
-} from '@angular/material/table';
-import { MatSort, MatSortHeader } from '@angular/material/sort';
-import { MatButton } from '@angular/material/button';
-import { DatePipe } from '@angular/common';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
+import { byText } from '@studio-lite/shared-code';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AppService } from '../../../../services/app.service';
@@ -27,15 +19,17 @@ import { SaveChangesComponent } from '../save-changes/save-changes.component';
 import { ReviewConfigComponent } from '../review-config/review-config.component';
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
 import { ReviewMenuComponent } from '../review-menu/review-menu.component';
-import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
-import { I18nService } from '../../../../services/i18n.service';
+import { AddReviewButtonComponent } from '../add-review-button/add-review-button.component';
+import { UnitSetPageComponent } from '../unit-set-page/unit-set-page.component';
+import {
+  UnitSetListComponent, UnitSetListItem, UnitSetSortField
+} from '../unit-set-list/unit-set-list.component';
 import { SaveLock } from '../../../../classes/save-lock.class';
-import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 
 /**
- * The reviews of a workspace: which units each contains, what a reviewer may do in it, and the
- * booklet configuration it is presented with. It warns before leaving with unsaved changes, which is
- * what {@link CheckForChangesDirective} underneath it provides.
+ * The reviews of a workspace, a tab of its own: which units each contains, what a reviewer may do in it, and
+ * the booklet configuration it is presented with. It warns before another review is chosen or the page is
+ * left with unsaved changes, which is what {@link CheckForChangesDirective} underneath it provides.
  */
 @Component({
   selector: 'studio-lite-reviews',
@@ -43,22 +37,24 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   styleUrls: ['./reviews.component.scss'],
 
   imports: [
-    MatDialogTitle, SearchFilterComponent, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell,
-    MatSortHeader, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, ReviewMenuComponent,
-    SelectUnitListComponent, ReviewConfigComponent, SaveChangesComponent, MatDialogActions, MatButton, MatDialogClose,
-    TranslateModule, DatePipe
+    MatButtonToggleGroup, MatButtonToggle, ReviewMenuComponent, AddReviewButtonComponent, UnitSetPageComponent,
+    UnitSetListComponent, SelectUnitListComponent, ReviewConfigComponent, SaveChangesComponent, TranslateModule
   ]
 })
 
 export class ReviewsComponent extends CheckForChangesDirective implements OnInit, OnDestroy, LeavableDialog {
-  @ViewChild(MatSort) sort = new MatSort();
-
   private ngUnsubscribe = new Subject<void>();
   private reviewRequest?: Subscription;
   // The list resets the review data on arrival: a review clicked meanwhile does not unlock
   private isLoadingReviewList = false;
   changed = false;
   selectedReviewId = 0;
+  // as saved, from the list: the name typed into the settings is not saved yet
+  readonly selectedReviewName = signal('');
+  // what is shown of the review chosen, its units or its settings
+  readonly view = signal<'units' | 'settings'>('units');
+  // Until the reviews have arrived, none can be chosen yet: the hint to choose one would only flash up.
+  readonly reviewsLoaded = signal(false);
   // True while the review list or the selected review are on their way: a change to units or
   // settings made now would be reset by their arrival, so both stay disabled until then, and save too.
   isLoadingReview = false;
@@ -72,15 +68,14 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
   // either order, and only the one begun last has every review created or deleted meanwhile.
   private readonly listLoads = signal(0);
   reviews: ReviewInListDto[] = [];
+  // the reviews as the list shows them
+  readonly reviewItems = signal<UnitSetListItem<number>[]>([]);
+  readonly sortFields: UnitSetSortField[] = ['name', 'changedAt', 'createdAt'];
   reviewDataOriginal: ReviewFullDto = { id: 0 };
   reviewDataToChange: ReviewFullDto = { id: 0 };
 
-  objectsDatasource = new TextSortTableDataSource<ReviewInListDto>();
-  displayedColumns = ['name', 'createdAt', 'changedAt'];
-
   constructor(
     public workspaceService: WorkspaceService,
-    public i18nService: I18nService,
     public appService: AppService,
     private backendService: WorkspaceBackendService,
     private snackBar: MatSnackBar,
@@ -94,10 +89,16 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
     setTimeout(() => this.loadReviewList());
   }
 
-  /** Asked on Esc, a click beside the dialog and the browser's back: they closed it without a word (#2501). */
+  /**
+   * Asked on every way out of the page: another tab, a unit, the browser's back, and in a dialog Esc and a click
+   * beside it. They closed the dialog without a word (#2501).
+   */
   canLeave(): Promise<boolean> {
     return this.checkForChangesAndContinue(this.changed);
   }
+
+  /** The same question for the frame, asked in a dialog before "Schließen" closes it. */
+  readonly leave = () => this.canLeave();
 
   ngOnDestroy(): void {
     // The requests cancelled below cannot take the spinner down any more (#2105)
@@ -112,6 +113,7 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
         this.reviewLoads.update(loads => loads + 1);
         this.changed = false;
         this.selectedReviewId = id;
+        this.selectedReviewName.set(this.nameOf(id));
         // A late answer for the review selected before would overwrite this one.
         this.reviewRequest?.unsubscribe();
         if (this.selectedReviewId > 0) {
@@ -126,7 +128,10 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
             .subscribe(data => {
               // Without an answer nothing stays selected: an empty form saved onto this review, or
               // the data of the one before, would overwrite it.
-              if (!data) this.selectedReviewId = 0;
+              if (!data) {
+                this.selectedReviewId = 0;
+                this.selectedReviewName.set('');
+              }
               this.reviewDataOriginal = data || { id: 0 };
               this.reviewDataToChange = data ? ReviewsComponent.copyFrom(data) : { id: 0 };
               this.changed = false;
@@ -152,43 +157,48 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
     this.backendService.getReviewList(this.workspaceService.selectedWorkspaceId)
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(reviews => {
-        if (this.listLoads() === load) this.reviews = reviews;
+        if (this.listLoads() === load) this.setReviews(reviews);
         this.reviewDataOriginal = { id: 0 };
         this.reviewDataToChange = { id: 0 };
         this.appService.dataLoading = false;
         this.isLoadingReviewList = false;
         // Until selectReview locks again for the review to select, nothing runs in between
         this.isLoadingReview = false;
-        this.selectReview(id);
-        // be sure that mat sort is initialized
-        setTimeout(() => this.setObjectsDatasource(this.reviews));
+        this.reviewsLoaded.set(true);
+        // Without one named, the first review of the list is chosen: one is open as soon as the tab is.
+        this.selectReview(id || ([...this.reviews].sort(byText(review => review.name))[0]?.id ?? 0));
       });
   }
 
   /**
-   * The list alone, for the new name and the time of the change: reloading the whole review would
-   * replace what was entered while the save was under way (#2094).
+   * The list alone, for the name, the time of the change and the number of units saved: reloading the
+   * whole review would replace what was entered while the save was under way (#2094).
    */
-  private reloadReviewNames(): void {
+  private reloadReviewList(): void {
     this.listLoads.update(loads => loads + 1);
     const load = this.listLoads();
     this.backendService.getReviewList(this.workspaceService.selectedWorkspaceId)
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(reviews => {
         if (this.listLoads() !== load) return;
-        this.reviews = reviews;
-        this.setObjectsDatasource(this.reviews);
+        this.setReviews(reviews);
+        this.selectedReviewName.set(this.nameOf(this.selectedReviewId));
       });
   }
 
-  private setObjectsDatasource(reviews: ReviewInListDto[]): void {
-    this.objectsDatasource = new TextSortTableDataSource(reviews);
-    this.objectsDatasource
-      .filterPredicate = (reviewList: ReviewInListDto, filter) => ['name']
-        .some(column => (reviewList[column as keyof ReviewInListDto] as string || '')
-          .toLowerCase()
-          .includes(filter));
-    this.objectsDatasource.sort = this.sort;
+  private nameOf(id: number): string {
+    return this.reviews.find(review => review.id === id)?.name ?? '';
+  }
+
+  private setReviews(reviews: ReviewInListDto[]): void {
+    this.reviews = reviews;
+    this.reviewItems.set(reviews.map(review => ({
+      id: review.id,
+      name: review.name ?? '',
+      count: review.unitCount ?? 0,
+      createdAt: review.createdAt,
+      changedAt: review.changedAt
+    })));
   }
 
   unitSelectionChanged(selectedUnitIds: number[]): void {
@@ -214,7 +224,6 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
       const load = this.reviewLoads();
       // a copy: what is sent must not change with the edits made while it is under way
       const sent = structuredClone(this.reviewDataToChange);
-      const renamed = this.reviewDataOriginal.name !== sent.name;
       if (!this.save.start(sent)) return;
       this.backendService.setReview(
         this.workspaceService.selectedWorkspaceId,
@@ -232,7 +241,7 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
             // loaded anew meanwhile, perhaps before the save had arrived: once more, to show what is stored
             this.selectReview(reviewId);
           }
-          if (renamed) this.reloadReviewNames();
+          this.reloadReviewList();
           this.snackBar.open(
             this.translateService.instant('workspace.review-saved'),
             '',

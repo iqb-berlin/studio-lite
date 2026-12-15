@@ -54,12 +54,16 @@ describe('CopyReviewLinkButtonComponent', () => {
     expect(snackBar.open).toHaveBeenCalledWith('workspace.link-copied', '', { duration: 1000 });
   });
 
-  it('disables the button when prerequisites are not met', () => {
+  // greyed out, the button keeps its tooltip and still takes clicks (disabledInteractive)
+  it('greys out the button and copies nothing when prerequisites are not met', () => {
     component.unitCount = 0;
     component.passwordLength = 3;
     fixture.detectChanges();
 
     const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    button.click();
+
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(clipboard.copy).not.toHaveBeenCalled();
   });
 });

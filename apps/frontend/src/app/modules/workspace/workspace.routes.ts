@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { WorkspaceComponent } from './components/workspace/workspace.component';
-import { canLeaveDialogs, canLeaveDialogsAndUnit } from './guards/leave-dialog.guard';
+import { canLeaveDialogs, canLeaveDialogsAndPage, canLeaveDialogsAndUnit } from './guards/leave-dialog.guard';
 import { UnitEditorComponent } from './components/unit-editor/unit-editor.component';
 import { UnitPreviewComponent } from './components/unit-preview/unit-preview.component';
 import { UnitSchemerComponent } from './components/unit-schemer/unit-schemer.component';
@@ -14,6 +14,8 @@ import { WorkspaceReportsComponent } from './components/workspace-reports/worksp
 import { ShowMetadataComponent } from './components/show-metadata/show-metadata.component';
 import { CodingReportComponent } from './components/coding-report/coding-report.component';
 import { ExportCodingBookComponent } from './components/export-coding-book/export-coding-book.component';
+import { GroupManageComponent } from './components/group-manage/group-manage.component';
+import { ReviewsComponent } from './components/reviews/reviews.component';
 import { HiddenRouteGuard } from './guards/hidden-route.guard';
 import { UNIT_ROUTE_PATH } from './services/routing-helper.service';
 
@@ -38,6 +40,7 @@ export const WORKSPACE_ROUTES: Routes = [
       {
         path: 'reports',
         component: WorkspaceReportsComponent,
+        canDeactivate: [canLeaveDialogs],
         children: [
           {
             path: '', redirectTo: 'metadata', pathMatch: 'full'
@@ -47,6 +50,8 @@ export const WORKSPACE_ROUTES: Routes = [
           { path: 'codebook', component: ExportCodingBookComponent }
         ]
       },
+      { path: 'reviews', component: ReviewsComponent, canDeactivate: [canLeaveDialogsAndPage] },
+      { path: 'groups', component: GroupManageComponent, canDeactivate: [canLeaveDialogsAndPage] },
       {
         path: UNIT_ROUTE_PATH,
         canDeactivate: [canLeaveDialogsAndUnit],

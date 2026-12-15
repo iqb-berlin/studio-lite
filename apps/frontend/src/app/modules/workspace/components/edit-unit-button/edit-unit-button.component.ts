@@ -368,7 +368,8 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
     });
   }
 
-  reviews(): void {
+  async reviews(): Promise<void> {
+    if (!await this.leaveTab('reviews')) return;
     closeWhenLeft(this.reviewsDialog.open(ReviewsComponent, {
       width: '1400px',
       // asked by the guards of the workspace's routes instead, before the navigation goes through (#2501)
@@ -377,7 +378,7 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
   }
 
   async manageGroups() {
-    const routingOk = await this.selectUnit(0);
+    const routingOk = await this.selectUnit(0) && await this.leaveTab('groups');
     if (routingOk) {
       const dialogRef = this.groupDialog.open(GroupManageComponent, {
         width: '1400px',
@@ -390,6 +391,14 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
         this.updateUnitList();
       });
     }
+  }
+
+  // A page open as a tab would stay behind its dialog, showing what it held before it, and what is unsaved there
+  // could overwrite what the dialog saves: the dialog opens over the overview instead. Whether it may.
+  // Told by the route, not by the address: that begins with the language, `/en/a/5/reviews`.
+  private async leaveTab(tab: string): Promise<boolean> {
+    if (this.route.snapshot.firstChild?.routeConfig?.path !== tab) return true;
+    return this.router.navigate(['overview'], { relativeTo: this.route });
   }
 
   // a list asked for after an act is of the workspace left: arriving later, it would show in the workspace left,

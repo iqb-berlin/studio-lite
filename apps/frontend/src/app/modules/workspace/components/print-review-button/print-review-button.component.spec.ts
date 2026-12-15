@@ -3,14 +3,7 @@ import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
-import { Component, Input } from '@angular/core';
 import { PrintReviewButtonComponent } from './print-review-button.component';
-import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
-
-@Component({ selector: 'studio-lite-wrapped-icon', template: '', standalone: true })
-class MockWrappedIconComponent {
-  @Input() icon!: string;
-}
 
 describe('PrintReviewButtonComponent', () => {
   let component: PrintReviewButtonComponent;
@@ -34,15 +27,12 @@ describe('PrintReviewButtonComponent', () => {
         { provide: MatDialog, useValue: mockDialog },
         { provide: Router, useValue: mockRouter }
       ]
-    })
-      .overrideComponent(PrintReviewButtonComponent, {
-        remove: { imports: [WrappedIconComponent] },
-        add: { imports: [MockWrappedIconComponent] }
-      })
-      .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(PrintReviewButtonComponent);
     component = fixture.componentInstance;
+    component.selectedReviewId = 3;
+    component.units = [1];
     fixture.detectChanges();
   });
 
@@ -69,5 +59,15 @@ describe('PrintReviewButtonComponent', () => {
 
     expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
     expect(windowOpenSpy).not.toHaveBeenCalled();
+  });
+
+  // greyed out, the button keeps its tooltip and still takes clicks (disabledInteractive)
+  it('should open nothing for a review without units', () => {
+    component.units = [];
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+
+    expect(mockDialog.open).not.toHaveBeenCalled();
   });
 });

@@ -9,8 +9,6 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
   BookletConfigDto, ReviewConfigDto, ReviewFullDto, ReviewInListDto
 } from '@studio-lite-lib/api-dto';
-import { MatTableModule } from '@angular/material/table';
-import { MatSortModule } from '@angular/material/sort';
 import { provideHttpClient } from '@angular/common/http';
 import { of, Subject } from 'rxjs';
 import { ReviewsComponent } from './reviews.component';
@@ -54,11 +52,6 @@ describe('ReviewsComponent', () => {
     @Input() password!: string | undefined;
     @Input() bookletConfigSettings!: BookletConfigDto | undefined;
     @Input() reviewConfigSettings!: ReviewConfigDto | undefined;
-  }
-
-  @Component({ selector: 'studio-lite-search-filter', template: '', standalone: false })
-  class MockSearchFilterComponent {
-    @Input() title!: string;
   }
 
   @Component({ selector: 'studio-lite-save-changes', template: '', standalone: false })
@@ -137,12 +130,9 @@ describe('ReviewsComponent', () => {
         MockReviewMenuComponent,
         MockSelectUnitListComponent,
         MockReviewConfigComponent,
-        MockSaveChangesComponent,
-        MockSearchFilterComponent
+        MockSaveChangesComponent
       ],
       imports: [
-        MatTableModule,
-        MatSortModule,
         MatDialogModule,
         MatSnackBarModule,
         TranslateModule.forRoot()
@@ -366,6 +356,13 @@ describe('ReviewsComponent', () => {
     }));
   });
 
+  it.each([[false, 0], [true, 1]])('should ask before it is left only with changes (%s)', async (changed, asked) => {
+    component.changed = changed;
+
+    await expect(component.canLeave()).resolves.toBe(true);
+    expect(jest.mocked(dialogMock.open).mock.calls).toHaveLength(asked);
+  });
+
   it('should discard changes and restore from original', () => {
     component.changed = true;
     component.reviewDataOriginal = createReviewFull();
@@ -378,16 +375,19 @@ describe('ReviewsComponent', () => {
     expect(component.reviewDataToChange.units).not.toBe(component.reviewDataOriginal.units);
   });
 
-  it('should save changes and keep list when name unchanged', () => {
+  // The list shows the number of units and the time of the change, also of a save without a new name
+  it('should save changes and reload only the list when the name is unchanged', () => {
     component.reviewDataOriginal = createReviewFull({ name: 'Same' });
     component.reviewDataToChange = createReviewFull({ name: 'Same' });
     component.selectedReviewId = 1;
     backendServiceMock.setReview.mockReturnValue(of(true));
+    backendServiceMock.getReviewList.mockReturnValue(of([{ id: 1, name: 'Same', unitCount: 3 }]));
     const loadSpy = jest.spyOn(component, 'loadReviewList');
 
     component.saveChanges();
 
     expect(backendServiceMock.setReview).toHaveBeenCalledWith(7, 1, component.reviewDataToChange);
+    expect(component.reviews).toEqual([{ id: 1, name: 'Same', unitCount: 3 }]);
     expect(loadSpy).not.toHaveBeenCalled();
     expect(component.changed).toBe(false);
     expect(snackBarMock.open).toHaveBeenCalled();
@@ -432,11 +432,11 @@ describe('ReviewsComponent', () => {
     tick();
 
     expect(component.reviews).toEqual([{ id: 1, name: 'New' }, { id: 2, name: 'Created' }]);
-    expect(component.objectsDatasource.data).toEqual([{ id: 1, name: 'New' }, { id: 2, name: 'Created' }]);
+    expect(component.reviewItems().map(item => item.name)).toEqual(['New', 'Created']);
   }));
 
   // Closing the dialog cancelled the list, whose answer alone took the spinner down (#2105)
-  it('should take the spinner down when the dialog is closed while the list loads', () => {
+  it('should take the spinner down when the page is left while the list loads', () => {
     backendServiceMock.getReviewList.mockReturnValue(new Subject<ReviewInListDto[]>());
     component.loadReviewList();
     expect(appServiceMock.dataLoading).toBe(true);
@@ -635,16 +635,22 @@ describe('ReviewsComponent', () => {
     expect(component.reviewDataToChange.settings).toEqual(settings);
   });
 
-  it('should filter the reviews by any part of their name regardless of case', fakeAsync(() => {
-    backendServiceMock.getReviewList.mockReturnValue(of([
-      ...createReviewList(), { id: 3, name: 'Erste Probe' }
-    ]));
-    component.loadReviewList();
+  // The dialog chose no review, and the tab would open on an empty page
+  it.each([
+    [undefined, 2, 'probe 9'],
+    [1, 1, 'Probe 10']
+  ])('should choose the review named (%s) or else the first of the list once loaded', fakeAsync((
+    named: number | undefined, chosen: number, name: string
+  ) => {
+    backendServiceMock.getReviewList.mockReturnValue(of([{ id: 1, name: 'Probe 10' }, { id: 2, name: 'probe 9' }]));
+    jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(true);
+
+    component.loadReviewList(named);
     flushMicrotasks();
     tick();
 
-    component.objectsDatasource.filter = 'pro';
-
-    expect(component.objectsDatasource.filteredData.map(review => review.name)).toEqual(['Erste Probe']);
+    expect(component.selectedReviewId).toBe(chosen);
+    expect(component.selectedReviewName()).toBe(name);
+    expect(backendServiceMock.getReview).toHaveBeenCalledWith(7, chosen);
   }));
 });
