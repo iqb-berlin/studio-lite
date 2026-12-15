@@ -164,6 +164,22 @@ describe('NewGroupButtonComponent', () => {
     expect(mockWorkspaceService.workspaceSettings.unitGroups).toEqual(['Alt']);
   });
 
+  // Taken over as the list was before the save, the new group dropped one that a new unit brought meanwhile (#2502)
+  it('should keep a group added while the new one is being saved (#2502)', () => {
+    mockWorkspaceService.workspaceSettings.unitGroups = ['Alt'];
+    mockDialog.open.mockReturnValue({ afterClosed: () => of('Neu') });
+    const saved = new Subject<boolean>();
+    mockBackendService.setWorkspaceSettings.mockReturnValue(saved);
+
+    component.newGroup();
+    // as "Neue Aufgabe" adds the group of the unit it created
+    mockWorkspaceService.workspaceSettings.unitGroups.push('Mitte');
+    saved.next(true);
+    saved.complete();
+
+    expect(mockWorkspaceService.workspaceSettings.unitGroups).toEqual(['Alt', 'Mitte', 'Neu']);
+  });
+
   it('should not add group if it already exists', () => {
     const existingGroup = 'Existing Group';
     mockWorkspaceService.workspaceSettings.unitGroups = [existingGroup];
