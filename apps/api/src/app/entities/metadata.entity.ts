@@ -1,6 +1,7 @@
 import { Column, PrimaryGeneratedColumn, ValueTransformer } from 'typeorm';
 import { MetadataValuesEntry } from '@studio-lite-lib/api-dto';
 import { toW3idProfileId } from '@studio-lite/shared-code';
+import { withOwnText } from '../utils/metadata-own-text';
 
 /**
  * Rewrites the legacy github spelling of an IQB profile id to its canonical w3id
@@ -24,6 +25,18 @@ export const profileIdTransformer: ValueTransformer = {
 };
 
 /**
+ * Stores the entries without `valueAsText`, their text in the value itself (#2484). The studio sends back profiles
+ * nobody edited as the API gave them, and a copy and an import carry the field as well; on the column none of them
+ * can store it. Reading leaves the entries as they are: the API adds the field where it answers with metadata.
+ */
+export const entriesTransformer: ValueTransformer = {
+  to: (entries?: MetadataValuesEntry[]): MetadataValuesEntry[] | undefined => (
+    Array.isArray(entries) ? entries.map(withOwnText) : entries
+  ),
+  from: (entries?: MetadataValuesEntry[]): MetadataValuesEntry[] | undefined => entries
+};
+
+/**
  * What every metadata row has, whatever it is attached to: the profile it follows, the entries
  * filled in under that profile, and the profile's `order` (see `profile-order.ts`). Not a table of
  * its own -- {@link UnitMetadata} and {@link UnitItemMetadata} inherit it and each add the column
@@ -37,7 +50,8 @@ class Metadata {
     type: 'jsonb',
     array: false,
     default: () => "'[]'",
-    nullable: false
+    nullable: false,
+    transformer: entriesTransformer
   })
   entries: MetadataValuesEntry[] = [];
 

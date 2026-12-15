@@ -294,3 +294,63 @@ UPDATE "public"."unit"
           THEN "item"->'profiles' ELSE '[]'::jsonb END) AS "profiles"("profile")
       WHERE "profile"->'entries' = '[]'::jsonb);
 -- rollback SELECT 1;
+
+-- changeset nanoyan:4 splitStatements:false
+-- `valueAsText` stood beside the value of a stored entry, though the schema metadata-values@3.x has the text in
+-- the value itself (#2484): the API adds the field when reading, and the studio sent it back. The API stores it
+-- no more; this takes it out of the profiles of units and items, by the same rule as `withOwnText` in
+-- apps/api/src/app/utils/metadata-own-text.ts:
+-- - beside { raw, asText }, beside the terms of a vocabulary and the texts of a text field it goes;
+-- - where a simple value, { raw } or the older plain string, has no text of its own, the text moves into it, as
+--   { raw, asText }: it may be the only one there is. Blank languages do not move along;
+-- - an entry of another shape stays as it is.
+-- The older JSON on the unit stays as it is too: it is read with the field and moves into the tables, by the same
+-- rule, when its unit is saved. The order of the entries and the times of the last change stay. The rule is
+-- written in functions of this session only (pg_temp), which the changeset drops again.
+-- The rollback leaves the metadata as they are: the studio reads both shapes.
+CREATE FUNCTION pg_temp."studio_written_texts"("stored" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT jsonb_agg("text" ORDER BY "at")
+  FROM jsonb_array_elements(CASE jsonb_typeof("stored")
+    WHEN 'array' THEN "stored" WHEN 'object' THEN jsonb_build_array("stored") ELSE '[]'::jsonb END)
+    WITH ORDINALITY AS "texts"("text", "at")
+  WHERE jsonb_typeof("text") = 'object' AND COALESCE("text"->>'value', '') <> ''
+$$;
+-- a term or a text, which carry their own text; never NULL
+CREATE FUNCTION pg_temp."studio_is_term_or_text"("item" jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT COALESCE(jsonb_typeof("item") = 'object'
+    AND ("item" ? 'id' OR "item" ? 'lang' OR COALESCE(jsonb_typeof("item"->'value') = 'string', false)), false)
+$$;
+CREATE FUNCTION pg_temp."studio_with_own_text"("entry" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE
+    WHEN jsonb_typeof("entry") IS DISTINCT FROM 'object' OR NOT "entry" ? 'valueAsText' THEN "entry"
+    WHEN jsonb_typeof("entry"->'value') = 'array' THEN
+      CASE WHEN EXISTS (
+        SELECT 1 FROM jsonb_array_elements("entry"->'value') AS "list"("item")
+        WHERE NOT pg_temp."studio_is_term_or_text"("item"))
+        THEN "entry" ELSE "entry" - 'valueAsText' END
+    WHEN jsonb_typeof("entry"->'value') = 'string'
+      OR jsonb_typeof("entry"->'value') = 'object' AND jsonb_typeof("entry"->'value'->'raw') = 'string' THEN
+      CASE WHEN pg_temp."studio_written_texts"("entry"->'valueAsText') IS NULL
+          OR pg_temp."studio_written_texts"("entry"->'value'->'asText') IS NOT NULL
+        THEN "entry" - 'valueAsText'
+        ELSE ("entry" - 'valueAsText') || jsonb_build_object('value',
+          CASE WHEN jsonb_typeof("entry"->'value') = 'string'
+            THEN jsonb_build_object('raw', "entry"->'value') ELSE "entry"->'value' END
+          || jsonb_build_object('asText', pg_temp."studio_written_texts"("entry"->'valueAsText'))) END
+    ELSE "entry" END
+$$;
+CREATE FUNCTION pg_temp."studio_entries_with_own_text"("entries" jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT COALESCE(jsonb_agg(pg_temp."studio_with_own_text"("entry") ORDER BY "position"), '[]'::jsonb)
+  FROM jsonb_array_elements("entries") WITH ORDINALITY AS "list"("entry", "position")
+$$;
+UPDATE "public"."unit_metadata"
+  SET "entries" = pg_temp."studio_entries_with_own_text"("entries")
+  WHERE jsonb_typeof("entries") = 'array' AND "entries" <> pg_temp."studio_entries_with_own_text"("entries");
+UPDATE "public"."unit_item_metadata"
+  SET "entries" = pg_temp."studio_entries_with_own_text"("entries")
+  WHERE jsonb_typeof("entries") = 'array' AND "entries" <> pg_temp."studio_entries_with_own_text"("entries");
+DROP FUNCTION pg_temp."studio_entries_with_own_text"(jsonb);
+DROP FUNCTION pg_temp."studio_with_own_text"(jsonb);
+DROP FUNCTION pg_temp."studio_is_term_or_text"(jsonb);
+DROP FUNCTION pg_temp."studio_written_texts"(jsonb);
+-- rollback SELECT 1;

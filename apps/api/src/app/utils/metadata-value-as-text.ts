@@ -137,11 +137,12 @@ function fillProfileValueAsText<T extends ProfileValues>(
 }
 
 /**
- * Backfill a display text (valueAsText) for entries that have none, e.g. rows stored before
- * valueAsText was populated. Only structured values carry their own text: vocabulary entries hold
- * it in `text`, multilingual free text is already language-coded. A plain string cannot be
- * resolved here (a coded value needs its vocabulary, free text carries no language), so it is
- * left empty rather than guessed. Returns new objects; the stored entities are not mutated.
+ * Add the display text (valueAsText), which is not stored (#2484, see `withOwnText`). Only the
+ * older JSON on the unit may still carry it, and an entry whose shape nothing here knows. Only
+ * structured values carry their own text: vocabulary entries hold it in `text`, multilingual free
+ * text is already language-coded. A plain string cannot be resolved here (a coded value needs its
+ * vocabulary, free text carries no language), so it is left empty rather than guessed. Returns new
+ * objects; the stored entities are not mutated.
  *
  * `hideNumbering` maps profileId -> entryId -> true when that vocabulary field hides the
  * numbering. Empty (the default) keeps the numbering everywhere, which matches the behaviour
