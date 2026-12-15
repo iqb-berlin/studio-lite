@@ -101,11 +101,12 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
     this.workspaceService.beginSettingsSave();
     try {
       if (profileChanged && !await this.selectUnit(0)) return;
-      this.workspaceService.updateWorkspaceSettings(result);
       const isOK = await lastValueFrom(this.appBackendService.setWorkspaceSettings(
-        this.workspaceService.selectedWorkspaceId, this.workspaceService.workspaceSettings
+        this.workspaceService.selectedWorkspaceId, { ...this.workspaceService.workspaceSettings, ...result }
       ));
       if (isOK) {
+        // taken over only once saved: refused, they stayed in force, and the next save took them along (#2502)
+        this.workspaceService.updateWorkspaceSettings(result);
         this.snackBar.open(
           this.translateService.instant('workspace.settings-saved'),
           '',

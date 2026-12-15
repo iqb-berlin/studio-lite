@@ -45,17 +45,15 @@ export class NewGroupButtonComponent {
 
     dialogRef.afterClosed().subscribe(result => {
       if (typeof result === 'string') {
-        if (!this.workspaceService.workspaceSettings.unitGroups) {
-          this.workspaceService.workspaceSettings.unitGroups = [];
-        }
-        if (this.workspaceService.workspaceSettings.unitGroups.indexOf(result) < 0) {
-          this.workspaceService.workspaceSettings.unitGroups.push(result);
+        const unitGroups = this.workspaceService.workspaceSettings.unitGroups || [];
+        if (unitGroups.indexOf(result) < 0) {
           // the group select lists them as the API sorts them (#1872)
-          this.workspaceService.workspaceSettings.unitGroups.sort(compareText);
+          const withNewGroup = [...unitGroups, result].sort(compareText);
           // a workspace built meanwhile asks for the settings only once these are saved (#2243)
           this.workspaceService.beginSettingsSave();
           this.appBackendService.setWorkspaceSettings(
-            this.workspaceService.selectedWorkspaceId, this.workspaceService.workspaceSettings
+            this.workspaceService.selectedWorkspaceId,
+            { ...this.workspaceService.workspaceSettings, unitGroups: withNewGroup }
           ).pipe(
             finalize(() => this.workspaceService.endSettingsSave())
           ).subscribe(isOK => {
@@ -65,6 +63,8 @@ export class NewGroupButtonComponent {
                 this.translateService.instant('workspace.error'),
                 { duration: 3000 });
             } else {
+              // taken over only once saved: refused, it stayed in the select and the next save took it along (#2502)
+              this.workspaceService.updateWorkspaceSettings({ unitGroups: withNewGroup });
               this.snackBar.open(
                 this.translateService.instant('workspace.group-saved'),
                 '',

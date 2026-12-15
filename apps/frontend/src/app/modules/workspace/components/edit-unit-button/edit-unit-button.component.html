@@ -11,10 +11,12 @@
 <mat-menu #menuOther>
   @if (workspaceService.userAccessLevel() >= AccessLevel.Maintainer) {
     @if (workspaceService.isWorkspaceGroupAdmin) {
+      <!-- opened while settings are saved, the dialog showed them as before that save (#2502) -->
       <button
         [matTooltip]="'workspace-settings.title' | translate"
         matTooltipPosition="right"
         mat-menu-item
+        [disabled]="workspaceService.settingsSaving()"
         (click)="settings()"
         data-cy="workspace-edit-unit-settings">
         <mat-icon>settings</mat-icon>
