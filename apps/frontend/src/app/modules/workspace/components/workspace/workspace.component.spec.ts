@@ -44,7 +44,7 @@ class MockUnitDataAreaComponent {
   @Input() secondaryRoutingOutlet!: string;
   @Input() pinIcon!: string;
   @Input() disabledRouterLink!: string;
-  @Output() selectedRouterIndexChange = new EventEmitter<number>();
+  @Output() selectedTabChange = new EventEmitter<string>();
 }
 
 // A class rather than createMock: the login replaces authData before announcing it, as AppService does.

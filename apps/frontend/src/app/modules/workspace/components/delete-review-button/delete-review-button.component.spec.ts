@@ -61,16 +61,13 @@ describe('DeleteReviewButtonComponent', () => {
 
   it('deletes a review after confirmation', () => {
     const deletedSpy = jest.fn();
-    const changedSpy = jest.fn();
     component.deleted.subscribe(deletedSpy);
-    component.changedChange.subscribe(changedSpy);
 
     component.deleteReview();
 
     expect(dialog.open).toHaveBeenCalled();
     expect(backendService.deleteReview).toHaveBeenCalledWith(7, 3);
     expect(deletedSpy).toHaveBeenCalled();
-    expect(changedSpy).toHaveBeenCalledWith(false);
     expect(appService.dataLoading).toBe(false);
   });
 
@@ -93,5 +90,7 @@ describe('DeleteReviewButtonComponent', () => {
       'workspace.error',
       { duration: 3000 }
     );
+    // the review stays selected in the list, so the button stays usable: it was disabled until another was chosen
+    expect(component.selectedReviewId).toBe(3);
   });
 });

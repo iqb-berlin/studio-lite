@@ -6,6 +6,7 @@ import {
   FIRST_WORKSPACE_REQUEST_TIMEOUT,
   openWorkspaceSettingsDialog,
   saveWorkspaceSettings,
+  selectUnit,
   setRouteVisibility
 } from '../../../support/helpers';
 import { createGroupAdminBaseAPI, GroupAdminBase } from '../../../support/helpers/test-base';
@@ -27,6 +28,15 @@ describe('Workspace Settings – hiddenRoutes', () => {
       base = created;
     });
   });
+
+  /**
+   * Loads the page anew at this address of the unit, as a bookmark does, not by the router of the page open, which
+   * would keep the unit list and the settings it has.
+   */
+  const openAnew = (unitId: string, address: string) => {
+    cy.window().then(win => win.history.replaceState(null, '', `#/a/${base.wsId}/${unitId}/${address}`));
+    cy.reload();
+  };
 
   // -------------------------------------------------------------------------
   describe('Hiding the Editor tab', () => {
@@ -171,12 +181,6 @@ describe('Workspace Settings – hiddenRoutes', () => {
   describe('Opening a hidden tab by its address', () => {
     let unitId = '';
 
-    /** Loads the page anew at this address, as a bookmark does, not by the router of the page open. */
-    const openAnew = (address: string) => {
-      cy.window().then(win => win.history.replaceState(null, '', `#/a/${base.wsId}/${unitId}/${address}`));
-      cy.reload();
-    };
-
     before(() => {
       cy.createUnitAPI(base.wsId, { shortname: 'HIDDEN1', name: 'Ausgeblendet', group: '' }, base.token)
         .then(created => {
@@ -188,7 +192,7 @@ describe('Workspace Settings – hiddenRoutes', () => {
     });
 
     it('leads to the properties instead of a hidden tab', () => {
-      openAnew('notes');
+      openAnew(unitId, 'notes');
 
       cy.url({ timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT })
         .should('match', new RegExp(`/a/${base.wsId}/${unitId}/properties$`));
@@ -197,12 +201,44 @@ describe('Workspace Settings – hiddenRoutes', () => {
     });
 
     it('unpins a hidden tab pinned beside another', () => {
-      openAnew('(properties//secondary:editor)');
+      openAnew(unitId, '(properties//secondary:editor)');
 
       cy.url({ timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT })
         .should('match', new RegExp(`/a/${base.wsId}/${unitId}/properties$`));
       cy.get('[data-cy="workspace-routes-properties"]').should('exist');
       cy.get('studio-lite-unit-editor').should('not.exist');
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // With a tab hidden before the one chosen, the next unit opened one tab further left: the place of the tab
+  // among those shown was looked up among all tabs (#2518).
+  describe('Opening another unit with a tab hidden before the one chosen', () => {
+    const unitIds: string[] = [];
+
+    before(() => {
+      ['SWITCH1', 'SWITCH2'].forEach(shortname => {
+        cy.createUnitAPI(base.wsId, { shortname, name: shortname, group: '' }, base.token)
+          .then(created => {
+            expect(created.status, 'unit').to.equal(201);
+            unitIds.push(String(created.body));
+          });
+      });
+      cy.updateWsSettingsAPI(base.wsId, { hiddenRoutes: ['notes', 'metadata'] }, base.token)
+        .its('status').should('equal', 200);
+    });
+
+    // from the editor, one tab further left was the hidden metadata, which led to the properties
+    ['preview', 'editor'].forEach(tab => {
+      it(`opens the next unit in the ${tab} as well`, () => {
+        openAnew(unitIds[0], 'properties');
+        cy.get(`[data-cy="workspace-routes-${tab}"]`, { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT }).click();
+        cy.url().should('match', new RegExp(`/a/${base.wsId}/${unitIds[0]}/${tab}$`));
+
+        selectUnit('SWITCH2');
+
+        cy.url().should('match', new RegExp(`/a/${base.wsId}/${unitIds[1]}/${tab}$`));
+      });
     });
   });
 

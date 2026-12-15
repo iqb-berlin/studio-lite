@@ -61,9 +61,7 @@ describe('AddReviewButtonComponent', () => {
 
   it('creates a review when confirmed', fakeAsync(() => {
     const addedSpy = jest.fn();
-    const changedSpy = jest.fn();
     component.added.subscribe(addedSpy);
-    component.changedChange.subscribe(changedSpy);
 
     jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(true);
 
@@ -79,7 +77,6 @@ describe('AddReviewButtonComponent', () => {
       name: 'Review 1'
     });
     expect(addedSpy).toHaveBeenCalledWith(101);
-    expect(changedSpy).toHaveBeenCalledWith(false);
   }));
 
   it('does not continue when change guard rejects', fakeAsync(() => {

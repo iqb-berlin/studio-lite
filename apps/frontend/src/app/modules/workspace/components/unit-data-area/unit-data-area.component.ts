@@ -1,5 +1,5 @@
 import {
-  Component, EventEmitter, Input, Output, ViewChild
+  Component, EventEmitter, Input, Output
 } from '@angular/core';
 import { MatTabNav, MatTabLink, MatTabNavPanel } from '@angular/material/tabs';
 import {
@@ -23,25 +23,24 @@ import { WorkspaceService } from '../../services/workspace.service';
   ]
 })
 export class UnitDataAreaComponent {
-  @ViewChild(MatTabNav) nav: MatTabNav | undefined;
   @Input() disabledRouterLink!: string;
   @Input() navTabs!: { name: string; duplicable: boolean }[];
   @Input() routingOutlet: string = 'primary'; // angular default
   @Input() secondaryRoutingOutlet!: string;
   @Input() pinIcon!: string;
-  @Output() selectedRouterIndexChange: EventEmitter<number> = new EventEmitter<number>();
+  /**
+   * The name of the tab chosen. Its place among the tabs shown would point at another one in the list of all
+   * tabs, which the next unit opens with, once a tab before it is hidden (#2518).
+   */
+  @Output() selectedTabChange: EventEmitter<string> = new EventEmitter<string>();
 
   constructor(public workspaceService: WorkspaceService,
               private router: Router,
               public route: ActivatedRoute) { }
 
-  onActiveRouterLinkChange(isActive: boolean): void {
+  onActiveRouterLinkChange(isActive: boolean, tab: string): void {
     if (isActive) {
-      setTimeout(() => {
-        if (this.nav) {
-          this.selectedRouterIndexChange.emit(this.nav.selectedIndex);
-        }
-      });
+      setTimeout(() => this.selectedTabChange.emit(tab));
     }
   }
 
