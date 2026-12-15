@@ -119,6 +119,11 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
     this.openSecondaryOutlet(this.router.routerState.snapshot.url);
   }
 
+  /** The tab chosen, by its name: its place among all tabs is the one the next unit opens with (#2518). */
+  onSelectedTabChange(tab: string): void {
+    this.selectedRouterLink = this.navLinks.indexOf(tab);
+  }
+
   private fetchUserWorkspaceDataForUser(): void {
     // Saved with another profile, the settings leave the open unit, and the workspace is built anew while
     // they are being saved. Asked for meanwhile, the server could answer with the ones before (#2243). So the

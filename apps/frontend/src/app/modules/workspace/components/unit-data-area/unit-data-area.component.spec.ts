@@ -47,14 +47,16 @@ describe('UnitDataAreaComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should emit selectedRouterIndexChange on active link', fakeAsync(() => {
-    const emitSpy = jest.spyOn(component.selectedRouterIndexChange, 'emit');
-    (component as { nav?: { selectedIndex: number } }).nav = { selectedIndex: 2 };
+  // Its place among the tabs shown pointed at the tab before it once a tab was hidden (#2518)
+  it('should report the name of the tab that becomes active, and nothing for the one left', fakeAsync(() => {
+    const emitSpy = jest.spyOn(component.selectedTabChange, 'emit');
 
-    component.onActiveRouterLinkChange(true);
+    component.onActiveRouterLinkChange(false, 'editor');
+    component.onActiveRouterLinkChange(true, 'preview');
     tick();
 
-    expect(emitSpy).toHaveBeenCalledWith(2);
+    expect(emitSpy).toHaveBeenCalledTimes(1);
+    expect(emitSpy).toHaveBeenCalledWith('preview');
   }));
 
   it('should navigate when toggling pinned tab', () => {
