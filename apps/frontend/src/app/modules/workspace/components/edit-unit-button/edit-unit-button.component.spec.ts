@@ -1,5 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import {
   ComponentFixture, fakeAsync, flush, TestBed
 } from '@angular/core/testing';
@@ -7,7 +8,7 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialogModule, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { provideHttpClient } from '@angular/common/http';
@@ -51,15 +52,21 @@ describe('EditUnitButtonComponent', () => {
   let mockDialog: DeepMocked<MatDialog>;
   let mockRouter: DeepMocked<Router>;
   let mockActivatedRoute: DeepMocked<ActivatedRoute>;
+  let userAccessLevel: WritableSignal<AccessLevel>;
+  let settingsSaving: WritableSignal<boolean>;
 
   // Some dialog results reach the backend calls through native async/await, which fakeAsync cannot
   // flush (the specs compile to es2020); a macrotask runs only after every pending promise callback.
   const settle = (): Promise<void> => new Promise(resolve => { setTimeout(resolve); });
 
   beforeEach(async () => {
+    userAccessLevel = signal(AccessLevel.Guest);
+    settingsSaving = signal(false);
     mockWorkspaceService = createMock<WorkspaceService>({
-      // what the template compares the user's level against: none of these specs is about a level (#2379)
-      userAccessLevel: signal(AccessLevel.Guest),
+      // what the template compares the user's level against: only the spec of the menu raises it (#2379)
+      userAccessLevel,
+      settingsSaving,
+      isWorkspaceGroupAdmin: true,
       selectedWorkspaceName: 'Test Workspace',
       selectedWorkspaceId: 1,
       workspaceSettings: {
@@ -312,6 +319,38 @@ describe('EditUnitButtonComponent', () => {
       await component.settings();
 
       expect(snackBarOpen).toHaveBeenCalledWith('workspace.settings-not-saved', 'workspace.error', { duration: 3000 });
+    });
+
+    // Opened while settings were saved, the dialog showed them as before that save, and saving them set those
+    // back (#2502)
+    it('should not be offered while settings are being saved (#2502)', () => {
+      userAccessLevel.set(AccessLevel.Maintainer);
+      fixture.debugElement.query(By.directive(MatMenuTrigger)).injector.get(MatMenuTrigger).openMenu();
+      fixture.detectChanges();
+      const settingsItem = (): HTMLButtonElement | null => document.querySelector(
+        '[data-cy="workspace-edit-unit-settings"]'
+      );
+      expect(settingsItem()?.disabled).toBe(false);
+
+      settingsSaving.set(true);
+      fixture.detectChanges();
+
+      expect(settingsItem()?.disabled).toBe(true);
+    });
+
+    // Taken over before the save, refused settings stayed in force until the page was loaded again, and the
+    // next save of the settings took them along (#2502)
+    it('should keep the settings as they were when the backend refuses them (#2502)', async () => {
+      mockAppBackendService.setWorkspaceSettings.mockReturnValue(of(false));
+      closeSettingsWith(changedEditor());
+
+      await component.settings();
+
+      expect(mockAppBackendService.setWorkspaceSettings).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ defaultEditor: 'new-editor' })
+      );
+      expect(mockWorkspaceService.workspaceSettings.defaultEditor).toBe('editor');
     });
   });
 

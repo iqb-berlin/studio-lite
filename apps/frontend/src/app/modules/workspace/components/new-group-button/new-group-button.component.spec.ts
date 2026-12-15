@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -20,8 +21,13 @@ describe('NewGroupButtonComponent', () => {
       unitGroups: [] as string[]
     },
     selectedWorkspaceId: 1,
+    settingsSaving: signal(false),
     beginSettingsSave: jest.fn(),
-    endSettingsSave: jest.fn()
+    endSettingsSave: jest.fn(),
+    // as the service changes them
+    updateWorkspaceSettings: jest.fn((changes: { unitGroups?: string[] }) => {
+      Object.assign(mockWorkspaceService.workspaceSettings, changes);
+    })
   };
 
   const mockBackendService = {
@@ -60,6 +66,18 @@ describe('NewGroupButtonComponent', () => {
   afterEach(() => {
     jest.clearAllMocks();
     mockWorkspaceService.workspaceSettings.unitGroups = [];
+    mockWorkspaceService.settingsSaving.set(false);
+  });
+
+  // Added while settings were saved, the group went with the settings as before that save (#2502)
+  it('should not be offered while settings are being saved (#2502)', () => {
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+
+    mockWorkspaceService.settingsSaving.set(true);
+    fixture.detectChanges();
+
+    expect(button.disabled).toBe(true);
   });
 
   it('should add new group and save settings when dialog returns string', () => {
@@ -128,6 +146,22 @@ describe('NewGroupButtonComponent', () => {
       'workspace.error',
       { duration: 3000 }
     );
+  });
+
+  // Added before the save, a refused group stayed in the group select, and the next save of the settings took it
+  // along (#2502)
+  it('should leave the groups as they were when the backend refuses the new one (#2502)', () => {
+    mockWorkspaceService.workspaceSettings.unitGroups = ['Alt'];
+    mockDialog.open.mockReturnValue({ afterClosed: () => of('Neu') });
+    mockBackendService.setWorkspaceSettings.mockReturnValue(of(false));
+
+    component.newGroup();
+
+    expect(mockBackendService.setWorkspaceSettings).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ unitGroups: ['Alt', 'Neu'] })
+    );
+    expect(mockWorkspaceService.workspaceSettings.unitGroups).toEqual(['Alt']);
   });
 
   it('should not add group if it already exists', () => {
