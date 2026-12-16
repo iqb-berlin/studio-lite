@@ -49,7 +49,7 @@ Below the player is a bar of icons; what they do is said by the hint shown when 
   scheme, the dialog only shows the response data; without responses and scheme it says "Create the coding scheme
   first.".
 - **Print** opens the *Print options* and then the print view in a new tab. With unsaved changes it says "Save the
-  changes to the unit first" instead. The options are described in the chapter "Printing".
+  changes to the unit first" instead. The options are described in [Printing](print.html#options).
 - **Page display** sets how the player shows several pages: *Page by page*, *Buttons* (default), *Scrolling* or *Snap
   scrolling*. The choice applies to all units until the page is reloaded.
 - **Pages:** if the unit has more than one page, the page selection ‹ 1 2 3 › is shown (*Select page*).

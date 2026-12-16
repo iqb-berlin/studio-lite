@@ -43,8 +43,9 @@ Up to four signs stand before the key. What they mean is also given by the hint 
 
 - **Dot on the far left** (*New comments*): someone else has commented since one last saw the comments of the unit. It
   disappears as soon as one looks at them. For a unit one has never opened, it does not appear.
-- **Triangle,** in a drop box only: the unit was submitted here from another workspace (point up, *Submitted unit*),
-  and it has been returned already when the point is down (*Returned unit*).
+- **Triangle:** pointing up (*Submitted unit*), it stands in a drop box: the unit was submitted here from another
+  workspace. Pointing down (*Returned unit*), it stands in the workspace the unit was returned to from the drop box (see
+  [Submitting](move-copy-submit.html#submit)).
 - **Coloured square:** the status of the unit. Which statuses exist and which colour they have is set by the admins of
   the workspace group.
 - **Lock:** someone else is editing the unit, for instance "Mara Klein has been editing this unit since …". The sign
@@ -92,8 +93,8 @@ The bar above the list shows what can be done with the open unit:
 ## The buttons below the list {#buttons}
 
 - The **plus** adds units. For developers, it creates a new unit straight away; for admins, it opens a menu that also
-  offers *New from an existing unit* and *Import unit(s)*.
-- The **wastebasket** deletes units. It is active for admins only.
+  offers *New from an existing unit* and *Import unit(s)* (see [Adding, importing, deleting units](add-delete.html)).
+- The **wastebasket** deletes units. It is active for admins only (see [Deleting](add-delete.html#delete)).
 - **More functions** opens a menu with everything that concerns several units or the whole workspace.
 
 ![More functions](more-functions.png "The menu More functions as the Admin role sees it.")
@@ -101,13 +102,13 @@ The bar above the list shows what can be done with the open unit:
 Depending on the role, the menu contains:
 
 - *Settings*: the settings of the workspace, for admins of the workspace group with the Admin role;
-- *Unit groups* and *Reviews*, for admins;
+- *Unit groups* (see [Unit groups](unit-groups.html)) and *Reviews*, for admins;
 - *Users*: who has access to the workspace;
-- *Export*: downloading units as a file, for the testcenter for instance;
-- *Reports* with *Metadata*, *Coding* and *Codebook*;
-- *Print preview*;
-- *Move* (for admins) and *Copy* to other workspaces;
-- *Submit* and *Return* for the drop box.
+- *Export*: downloading units as a file, for the testcenter for instance (see [Export for the testcenter](export.html));
+- *Reports* with *Metadata*, *Coding* and *Codebook* (see [Reports](reports.html));
+- *Print preview* (see [Printing](print.html));
+- *Move* (for admins) and *Copy* to other workspaces, *Submit* and *Return* for the drop box (see [Moving, copying,
+  submitting, returning](move-copy-submit.html)).
 
 Entries the role may not use are missing. *Submit* is grey when no drop box is set for the workspace, *Return* when no
 submitted unit is there.
@@ -126,7 +127,7 @@ A new workspace has no units yet: the list is empty, and the bar shows *No unit 
 
 The first unit is created with the plus below the list. A new unit is being edited straight away (see
 [Edit lock](unit-lock.html#new-unit)). Units from another studio are taken over with *Import unit(s)*, which admins find
-in the menu of the plus.
+in the menu of the plus (see [Importing](add-delete.html#import)).
 
 ## Reading and commenting {#commenting}
 

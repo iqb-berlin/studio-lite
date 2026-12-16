@@ -36,5 +36,11 @@ system administration under *Modules*. Where it is missing, the window says so.
 - [Editor, preview and coding](modules.html): what the studio does around the Verona modules.
 - [Comments](comments.html): writing, replying, linking to items, voting.
 - [Supplementary material](rich-notes.html): material and links for the unit, by category.
+- [Adding, importing, deleting units](add-delete.html): new units, import, deleting, choosing the units.
+- [Moving, copying, submitting, returning](move-copy-submit.html): bringing units into other workspaces.
+- [Unit groups](unit-groups.html): creating, renaming and deleting groups and assigning units.
+- [Export for the testcenter](export.html): format, additional files, logins, booklet.
+- [Printing](print.html): print options and print page.
+- [Reports](reports.html): metadata report, coding report, codebook.
 
 More chapters will follow.

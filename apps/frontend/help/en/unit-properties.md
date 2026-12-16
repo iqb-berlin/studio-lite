@@ -73,8 +73,8 @@ pointing at them with the mouse. Until the list of units has loaded, they are gr
 
 ![Actions](unit-actions.png "The card Actions as the Admin role sees it.")
 
-- **Submit unit** submits the unit to the drop box named in the settings of the workspace; below it stands "Drop box: …"
-  or "No drop box defined". After the question the unit leaves the workspace.
+- **Submit unit** submits the unit to the drop box the admins of the workspace group have set for the workspace; below
+  it stands "Drop box: …" or "No drop box defined". After the question the unit leaves the workspace.
 - **Return unit** returns a submitted unit in the drop box to its workspace; below it stands "Submitted from: …". The
   button is active only for a unit that was submitted and has not been returned yet.
 - **Copy unit** creates a copy in another workspace. The dialog asks for the target workspace, listed as "workspace
@@ -88,7 +88,7 @@ pointing at them with the mouse. Until the list of units has loaded, they are gr
 Which buttons appear depends on the role: Submit and Return from Commenter upwards, Delete for admins only. Copy appears
 for everyone who has the Admin role in another workspace, as that is the only place units are copied to; Move needs the
 Admin role here as well. Several units at once are submitted, copied and moved under *More functions* (see
-[The workspace](workspace.html#buttons)).
+[Moving, copying, submitting, returning](move-copy-submit.html)).
 
 ## When the properties do not load {#not-loaded}
 

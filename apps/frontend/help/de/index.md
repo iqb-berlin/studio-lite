@@ -36,5 +36,11 @@ Systemverwaltung unter *Module* eingetragen. Fehlt sie, steht im Fenster ein Hin
 - [Editor, Vorschau und Kodierung](modules.html): was das Studio um die Verona-Module herum tut.
 - [Kommentare](comments.html): schreiben, antworten, mit Items verbinden, abstimmen.
 - [Begleitmaterial](rich-notes.html): Material und Links zur Aufgabe, nach Kategorien.
+- [Aufgaben anlegen, importieren, löschen](add-delete.html): neue Aufgaben, Import, Löschen, die Auswahl der Aufgaben.
+- [Verschieben, kopieren, abgeben, zurückgeben](move-copy-submit.html): Aufgaben in andere Arbeitsbereiche bringen.
+- [Aufgabengruppen](unit-groups.html): Gruppen anlegen, umbenennen, löschen und Aufgaben zuordnen.
+- [Export für das Testcenter](export.html): Format, zusätzliche Dateien, Logins, Testheft.
+- [Drucken](print.html): Druckoptionen und Druckseite.
+- [Berichte](reports.html): Metadaten-Bericht, Kodierbericht, Codebook.
 
 Weitere Kapitel folgen.

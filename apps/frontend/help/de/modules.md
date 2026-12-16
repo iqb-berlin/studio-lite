@@ -50,7 +50,7 @@ Unter dem Player steht eine Leiste aus Symbolen; was sie tun, sagt der Hinweis b
   Kodierschema, zeigt der Dialog nur die Antwortdaten; ohne Antworten und Schema kommt „Kodierung erst anlegen und
   verändern!“.
 - **Drucken** öffnet die *Druckoptionen* und danach die Druckansicht in einem neuen Tab. Bei ungespeicherten Änderungen
-  kommt stattdessen „Aufgaben Änderungen erst speichern“. Die Optionen beschreibt das Kapitel „Drucken“.
+  kommt stattdessen „Aufgaben Änderungen erst speichern“. Die Optionen beschreibt [Drucken](print.html#options).
 - **Seitendarstellung** stellt ein, wie der Player mehrere Seiten zeigt: *Blättern*, *Schaltflächen* (Standard),
   *Scrollen* oder *Magnetisch Scrollen*. Die Wahl gilt für alle Aufgaben, bis die Seite neu geladen wird.
 - **Seiten:** Hat die Aufgabe mehr als eine Seite, steht die Seitenwahl ‹ 1 2 3 › da (*Seite auswählen*).
