@@ -14,12 +14,13 @@ Schlägt die Anmeldung fehl, erscheint kurz „Login nicht erfolgreich“, ohne 
 falsch geschrieben.
 
 In einem Studio ohne jedes Konto heißt der Kasten „Anlegen eines ersten Nutzer:innen-Accounts“. Wer sich dort
-anmeldet, legt damit das erste Konto an, mit Rechten der Systemverwaltung.
+anmeldet, legt damit das erste Konto an, mit Rechten der Systemverwaltung (siehe
+[Das erste Konto](admin-users.html#first-account)).
 
 ## Kennwort vergessen {#forgotten-password}
 
 Die Anmeldung hat keinen Weg, ein vergessenes Kennwort zurückzusetzen oder ein Konto zu beantragen. Ein neues Kennwort
-setzt die Systemverwaltung.
+setzt die Systemverwaltung (siehe [Kontodaten ändern](admin-users.html#edit)).
 
 ## Über einen Link anmelden {#direct-link}
 

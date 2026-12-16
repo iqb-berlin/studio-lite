@@ -1,5 +1,7 @@
 import { AccessLevel } from '@studio-lite/shared-code';
-import { HELP_PAGE_BY_PLACE, HELP_PAGE_BY_TAB } from '../models/help-sections';
+import {
+  HELP_PAGE_BY_ADMIN_TAB, HELP_PAGE_BY_GROUP_ADMIN_TAB, HELP_PAGE_BY_PLACE, HELP_PAGE_BY_TAB
+} from '../models/help-sections';
 
 /** Who asks for the help: logged in with an account, by the link of a review, or not at all. */
 export interface HelpAsker {
@@ -18,8 +20,9 @@ export interface HelpAsker {
  *
  * The page decides the chapter, and the role the section, where the same page is not the same for every role: to
  * whoever may only comment in a workspace, its chapter opens at reading and commenting. A unit open on a tab opens the
- * chapter on that tab, for every role, whatever tab is pinned beside it. Pages without a chapter of their own open the
- * help's start page.
+ * chapter on that tab, for every role, whatever tab is pinned beside it. In the two administrations the tab decides
+ * the chapter; an address they do not know shows their tab *Nutzer:innen*, and opens its chapter. Pages without a
+ * chapter of their own open the help's start page.
  */
 export function helpPageFor(place: string, tab: string, asker: HelpAsker, startPage: string): string {
   switch (place) {
@@ -37,6 +40,10 @@ export function helpPageFor(place: string, tab: string, asker: HelpAsker, startP
       return asker.workspaceAccessLevel === AccessLevel.Commenter ?
         HELP_PAGE_BY_PLACE.workspaceToComment : HELP_PAGE_BY_PLACE.workspace;
     }
+    case 'wsg-admin':
+      return HELP_PAGE_BY_GROUP_ADMIN_TAB.get(tab) ?? HELP_PAGE_BY_PLACE.groupAdmin;
+    case 'admin':
+      return HELP_PAGE_BY_ADMIN_TAB.get(tab) ?? HELP_PAGE_BY_PLACE.admin;
     default:
       return startPage;
   }

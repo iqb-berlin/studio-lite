@@ -121,7 +121,7 @@ Deshalb wird vor dem Verlassen des Platzes gespeichert. Gespeichertes geht nie v
 Manchmal muss eine Aufgabe frei werden, obwohl die Person, die sie bearbeitet, nicht erreichbar ist. Dafür steht in der
 Bereichsgruppenverwaltung unter *Aufgaben* ein Schloss bei jeder Aufgabe, die gerade bearbeitet wird. Ein Klick darauf
 fragt nach, und erst *Entziehen* beendet die Bearbeitung. Bei der Person, die bearbeitet hat, erscheint innerhalb einer
-Minute das Band „… wurde entzogen“.
+Minute das Band „… wurde entzogen“ (siehe [Aufgaben und Items der Gruppe](group-units.html#locks)).
 
 ![Bereichsgruppenverwaltung mit Schloss](group-admin-locks.png "In der Bereichsgruppenverwaltung: das Schloss an einer Aufgabe, die gerade bearbeitet wird.")
 

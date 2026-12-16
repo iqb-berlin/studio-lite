@@ -32,8 +32,8 @@ workspace. The field then says "Invalid length, invalid characters or already ta
 
 - **Name:** the title of the unit, at most 100 characters. It stands beside the key in the list.
 - **Status:** how far the unit has got. Which states there are and what colour they have is set by the admins of the
-  workspace group. The colour appears as a square in the list (see [Signs in the list](workspace.html#markers)). The
-  empty choice means: no status.
+  workspace group (see [Settings of the workspace group](group-settings.html#states)). The colour appears as a square in
+  the list (see [Signs in the list](workspace.html#markers)). The empty choice means: no status.
 - **Group:** the unit group the unit stands in in the list. The plus beside it (*Create a new group*) asks for the name
   of a new group. The group is saved at once and is then offered to everyone; it is assigned to the unit only after
   *Save*.

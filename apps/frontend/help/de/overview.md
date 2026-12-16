@@ -9,9 +9,11 @@ wie die Kopfzeile und die Dialoge bedient werden.
 Die Arbeit ist in drei Ebenen geordnet:
 
 - Eine **Bereichsgruppe** fasst die Arbeitsbereiche eines Vorhabens oder Teams zusammen, etwa eines Fachs. Die
-  Systemverwaltung legt Bereichsgruppen an und bestimmt ihre Admins.
+  Systemverwaltung legt Bereichsgruppen an und bestimmt ihre Admins (siehe
+  [Bereichsgruppen und Übersichten](admin-groups.html)).
 - Ein **Arbeitsbereich** enthält die Aufgaben. Wer in einem Arbeitsbereich arbeitet und mit welchen Rechten, legen die
-  Admins der Bereichsgruppe fest (siehe [Rollen und Rechte](roles.html)).
+  Admins der Bereichsgruppe fest (siehe [Rollen und Rechte](roles.html) und
+  [Bereichsgruppenverwaltung: Aufbau und Rechte](group-admin.html)).
 - Eine **Aufgabe** (Unit) ist das, was später im Test gezeigt wird: Inhalt, Kodierung, Metadaten, Kommentare und
   Begleitmaterial gehören zu ihr.
 
@@ -39,9 +41,9 @@ eigene Programme, die nach den Verona-Spezifikationen gebaut sind und im Studio 
 Jedes Modul bringt seine eigene Oberfläche mit. Wie diese bedient wird, beschreibt die Hilfe des Moduls; im
 Hilfefenster wird sie mit *Modul* gewählt (siehe [Hilfe zu den Modulen](index.html#module-help)).
 
-Die Module installiert die Systemverwaltung. Von einem Modul können mehrere Versionen installiert sein. Eine Version mit
-einem Zusatz hinter der Nummer, etwa `2.5.0-beta`, ist eine Vorabversion; die übrigen gelten als stabil. Welche Module
-eine Aufgabe nutzt, steht in ihren Eigenschaften.
+Die Module installiert die Systemverwaltung (siehe [Module, Widgets und Pakete](admin-modules.html)). Von einem Modul
+können mehrere Versionen installiert sein. Eine Version mit einem Zusatz hinter der Nummer, etwa `2.5.0-beta`, ist eine
+Vorabversion; die übrigen gelten als stabil. Welche Module eine Aufgabe nutzt, steht in ihren Eigenschaften.
 
 ## Testcenter und Kodierbox {#testcenter}
 
@@ -66,7 +68,8 @@ Zeigen mit der Maus erscheint.
   Kapitel, das zur gezeigten Seite passt.
 - Das **i** (*Impressum/Datenschutz*) zeigt Impressum und Datenschutzerklärung. Ein zweiter Klick führt zurück zur
   Startseite.
-- Das **Werkzeug** (*Systemverwaltung*) erscheint nur für Konten mit Rechten der Systemverwaltung.
+- Das **Werkzeug** (*Systemverwaltung*) erscheint nur für Konten mit Rechten der Systemverwaltung (siehe
+  [Systemverwaltung: Konten und Sitzungen](admin-users.html)).
 - Mit dem **Sprachsymbol** (*Sprache wählen*) wird die Sprache der Oberfläche gewechselt (siehe
   [Anmelden, Sitzung und Konto](account.html#language)).
 - Das **Kontosymbol** (*Profilverwaltung*) öffnet das Menü des eigenen Kontos.

@@ -8,8 +8,10 @@ the settings of the workspace (see [Showing and hiding tabs](workspace-settings.
 
 ## Categories {#categories}
 
-The categories are set by the system administration for everyone. The admins of a workspace group can set categories of
-their own in its settings, which then apply to all workspaces of the group. The categories form a tree:
+The categories are set by the system administration for everyone (see
+[Settings of the administration](admin-settings.html#rich-note-tags)). The admins of a workspace group can set
+categories of their own in its settings, which then apply to all workspaces of the group (see
+[Settings of the workspace group](group-settings.html#rich-note-tags)). The categories form a tree:
 
 - The top categories are always shown, even without supplementary material. This shows what a unit is meant to be
   described by.

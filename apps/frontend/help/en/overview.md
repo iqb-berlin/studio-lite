@@ -9,9 +9,10 @@ and the dialogues are used.
 The work is arranged in three levels:
 
 - A **workspace group** brings together the workspaces of a project or team, a subject for instance. The administration
-  creates workspace groups and appoints their admins.
+  creates workspace groups and appoints their admins (see [Workspace groups and overviews](admin-groups.html)).
 - A **workspace** holds the units. Who works in a workspace and with which rights is set by the admins of the workspace
-  group (see [Roles and rights](roles.html)).
+  group (see [Roles and rights](roles.html) and
+  [Workspace group administration: layout and rights](group-admin.html)).
 - A **unit** is what is shown in the test later: its content, coding, metadata, comments and supplementary material
   belong to it.
 
@@ -37,7 +38,8 @@ of their own, built to the Verona specifications and shown in the studio:
 Every module brings its own interface. How it is used is described by the help of the module; in the help window it is
 chosen with *Module* (see [Help on the modules](index.html#module-help)).
 
-The modules are installed by the administration. Several versions of a module can be installed. A version with an
+The modules are installed by the administration (see [Modules, widgets and resource packages](admin-modules.html)).
+Several versions of a module can be installed. A version with an
 addition after its number, such as `2.5.0-beta`, is a pre-release; the others count as stable. Which modules a unit uses
 is stated in its properties.
 
@@ -64,7 +66,8 @@ when the mouse points at them.
   the page shown.
 - The **i** (*Legal notice/privacy*) shows the legal notice and the privacy policy. A second click leads back to the
   home page.
-- The **tool** (*Administration*) appears only for accounts with the rights of the administration.
+- The **tool** (*Administration*) appears only for accounts with the rights of the administration (see
+  [Administration: accounts and sessions](admin-users.html)).
 - With the **language icon** (*Select language*), the language of the interface is changed (see
   [Logging in, session and account](account.html#language)).
 - The **account icon** (*Profile*) opens the menu of one's own account.

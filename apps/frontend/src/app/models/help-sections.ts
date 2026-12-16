@@ -41,7 +41,11 @@ export const HELP_PAGE_BY_PLACE = {
   /** the same, to whoever may only read and comment there */
   workspaceToComment: 'workspace.html#commenting',
   /** a review, where the window shows this chapter alone */
-  review: 'review.html'
+  review: 'review.html',
+  /** the workspace group administration on its tab *Nutzer:innen*, which also an address it does not know shows */
+  groupAdmin: 'group-admin.html',
+  /** the administration on its tab *Nutzer:innen*, likewise */
+  admin: 'admin-users.html'
 } as const;
 
 /** The chapter, and its section, that the help button opens on a tab of a unit, by the tab's part of the address. */
@@ -55,6 +59,29 @@ export const HELP_PAGE_BY_TAB: ReadonlyMap<string, string> = new Map([
   ['notes', 'rich-notes.html']
 ]);
 
+/**
+ * The chapter, and its section, that the help button opens on the other tabs of the workspace group administration, by
+ * the tab's part of the address.
+ */
+export const HELP_PAGE_BY_GROUP_ADMIN_TAB: ReadonlyMap<string, string> = new Map([
+  ['workspaces', 'group-workspaces.html'],
+  ['units', 'group-units.html'],
+  ['unit-items', 'group-units.html#items'],
+  ['settings', 'group-settings.html']
+]);
+
+/** The same for the other tabs of the administration. */
+export const HELP_PAGE_BY_ADMIN_TAB: ReadonlyMap<string, string> = new Map([
+  ['workspace-groups', 'admin-groups.html'],
+  ['workspaces', 'admin-groups.html#workspaces'],
+  ['units', 'admin-groups.html#units'],
+  ['unit-items', 'admin-groups.html#items'],
+  ['v-modules', 'admin-modules.html'],
+  ['widgets', 'admin-modules.html#widgets'],
+  ['packages', 'admin-modules.html#packages'],
+  ['settings', 'admin-settings.html']
+]);
+
 /** The chapter that *Mehr dazu* on the card *Technische Validierung* opens. */
 export const UNIT_CHECK_HELP = 'unit-check.html';
 
@@ -64,6 +91,8 @@ export const HELP_PAGES_OPENED: readonly string[] = [
     ...Object.values(UNIT_LOCK_NOTICE_HELP),
     ...Object.values(HELP_PAGE_BY_PLACE),
     ...Array.from(HELP_PAGE_BY_TAB.values()),
+    ...Array.from(HELP_PAGE_BY_GROUP_ADMIN_TAB.values()),
+    ...Array.from(HELP_PAGE_BY_ADMIN_TAB.values()),
     UNIT_CHECK_HELP
   ])
 ];

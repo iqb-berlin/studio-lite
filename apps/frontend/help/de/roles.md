@@ -14,8 +14,8 @@ In jedem Arbeitsbereich hat eine Person eine von drei Rollen. Jede Rolle darf al
 - **Admin:** dazu Aufgaben verschieben, löschen und importieren, eine Aufgabe aus einer vorhandenen erstellen,
   Aufgabenfolgen anlegen und löschen und Aufgabengruppen verwalten.
 
-Die Rollen vergeben die Admins der Bereichsgruppe. Dort zeigt die Tabelle *Zugriffsrechte der Rollen* genau, welche
-Rolle was darf:
+Die Rollen vergeben die Admins der Bereichsgruppe (siehe [Bereichsgruppenverwaltung: Aufbau und
+Rechte](group-admin.html#roles)). Dort zeigt die Tabelle *Zugriffsrechte der Rollen* genau, welche Rolle was darf:
 
 ![Zugriffsrechte der Rollen](roles-table.png "Die Tabelle Zugriffsrechte der Rollen aus der Bereichsgruppenverwaltung.")
 
@@ -53,19 +53,21 @@ Ansprechpersonen für eine andere Rolle.
 
 Die Admins einer Bereichsgruppe verwalten sie: Sie vergeben die Rollen in ihren Arbeitsbereichen, legen Arbeitsbereiche
 an und ändern die Einstellungen der Gruppe. Auf der Startseite steht dafür im Kopf der Karte ihrer Bereichsgruppe ein
-Zahnrad (*Bereichsgruppenverwaltung*).
+Zahnrad (*Bereichsgruppenverwaltung*); wie sie aufgebaut ist, beschreibt
+[Bereichsgruppenverwaltung: Aufbau und Rechte](group-admin.html).
 
 Das Recht, eine Bereichsgruppe zu verwalten, ist keine Rolle in ihren Arbeitsbereichen. Um selbst in einem
 Arbeitsbereich der Gruppe zu arbeiten, brauchen auch die Admins der Gruppe dort eine Rolle. Sie können sie sich in der
-Bereichsgruppenverwaltung selbst geben. Wo sie die Rolle Admin haben, steht für sie unter *Weitere Funktionen* auch
-*Einstellungen*, die Einstellungen des Arbeitsbereichs (siehe [Arbeitsbereichseinstellungen](workspace-settings.html)).
+Bereichsgruppenverwaltung selbst geben (siehe [Selbst in einem Arbeitsbereich arbeiten](group-admin.html#own-role)). Wo
+sie die Rolle Admin haben, steht für sie unter *Weitere Funktionen* auch *Einstellungen*, die Einstellungen des
+Arbeitsbereichs (siehe [Arbeitsbereichseinstellungen](workspace-settings.html)).
 
 ## Systemverwaltung {#administration}
 
 Konten mit Rechten der Systemverwaltung (System-Administrator:innen) verwalten das ganze Studio: Konten, Bereichsgruppen
-und ihre Admins, Module und die Einstellungen. Sie sehen in der Kopfzeile das Werkzeug *Systemverwaltung*, auf der
-Startseite alle Bereichsgruppen und in der Info zur Anmeldung „Berechtigung zum Ändern von Nutzer:innen-Rechten und
-Arbeitsbereichen“.
+und ihre Admins, Module und die Einstellungen (siehe [Systemverwaltung: Konten und Sitzungen](admin-users.html)). Sie
+sehen in der Kopfzeile das Werkzeug *Systemverwaltung*, auf der Startseite alle Bereichsgruppen und in der Info zur
+Anmeldung „Berechtigung zum Ändern von Nutzer:innen-Rechten und Arbeitsbereichen“.
 
 Jede Bereichsgruppe dürfen sie verwalten. In einem Arbeitsbereich, in dem sie keine Rolle haben, arbeiten sie mit den
 Rechten von Kommentierer:innen; die Leiste zeigt dann *Schreibgeschützt*. Auf der Startseite stehen nur die

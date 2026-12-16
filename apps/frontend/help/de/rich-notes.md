@@ -9,8 +9,10 @@ ausblenden](workspace-settings.html#tabs)).
 
 ## Kategorien {#categories}
 
-Die Kategorien legt die Systemverwaltung für alle fest. Die Admins einer Bereichsgruppe können in deren Einstellungen
-eigene festlegen, die dann für alle Arbeitsbereiche der Gruppe gelten. Die Kategorien bilden einen Baum:
+Die Kategorien legt die Systemverwaltung für alle fest (siehe
+[Einstellungen der Systemverwaltung](admin-settings.html#rich-note-tags)). Die Admins einer Bereichsgruppe können in
+deren Einstellungen eigene festlegen, die dann für alle Arbeitsbereiche der Gruppe gelten (siehe
+[Einstellungen der Bereichsgruppe](group-settings.html#rich-note-tags)). Die Kategorien bilden einen Baum:
 
 - Die obersten Kategorien stehen immer da, auch ohne Begleitmaterial. So ist zu sehen, wozu eine Aufgabe beschrieben
   werden soll.

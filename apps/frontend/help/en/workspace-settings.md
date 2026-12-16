@@ -10,7 +10,7 @@ The settings are changed by the admins of the workspace group, in two ways:
 - in the workspace, under *More functions* with *Settings*. The entry is there only where one is admin of the workspace
   group and has the Admin role in the workspace at the same time (see [Roles and rights](roles.html)).
 - in the workspace group administration, with *Change workspace settings* for the workspace selected. This works
-  without a role in the workspace as well.
+  without a role in the workspace as well (see [Workspaces of the group](group-workspaces.html#settings)).
 
 Both ways open the same dialogue *Workspace settings*. On the left stand the *Verona modules*, on the right the
 *Metadata* and the *Visible tabs*.
@@ -41,8 +41,8 @@ versions: here in the dialogue and in the properties of the units. In a new work
 [Metadata and items](metadata.html)).
 
 - The profiles of the workspace group are offered. Which ones these are, the admins of the workspace group set in its
-  settings. Where the group has none, "The workspace group has no unit profiles." or "The workspace group has no item
-  profiles." appears.
+  settings (see [Settings of the workspace group](group-settings.html#profiles)). Where the group has none, "The
+  workspace group has no unit profiles." or "The workspace group has no item profiles." appears.
 - The empty entry means: no profile.
 - In brackets after a profile stand the languages it is complete in.
 - A saved profile the workspace group no longer offers is marked "(not in the workspace group)".

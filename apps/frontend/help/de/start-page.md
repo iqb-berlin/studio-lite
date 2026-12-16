@@ -35,8 +35,8 @@ sonst außerhalb der Sicht läge.
 ## Die Bereichsgruppenverwaltung {#group-admin}
 
 Admins einer Bereichsgruppe sehen im Kopf ihrer Karte ein Zahnrad (*Bereichsgruppenverwaltung*). Es öffnet die
-Verwaltung der Gruppe. Eine Bereichsgruppe, in der sie selbst keinen Arbeitsbereich haben, steht für sie trotzdem da,
-nur mit Namen und Zahnrad.
+Verwaltung der Gruppe (siehe [Bereichsgruppenverwaltung: Aufbau und Rechte](group-admin.html)). Eine Bereichsgruppe, in
+der sie selbst keinen Arbeitsbereich haben, steht für sie trotzdem da, nur mit Namen und Zahnrad.
 
 System-Administrator:innen sehen alle Bereichsgruppen mit Zahnrad, aber nur die Arbeitsbereiche, in denen sie eine
 Rolle haben.
@@ -45,7 +45,8 @@ Rolle haben.
 
 Die Systemverwaltung kann einen Hinweis für alle setzen, etwa eine angekündigte Wartung. Er steht mit einer Glocke oben
 in der Anmeldung und in *Arbeitsbereich wählen*, in der Sprache der Oberfläche. Ist für den Hinweis ein Ende
-eingestellt, verschwindet er danach von selbst.
+eingestellt, verschwindet er danach von selbst (siehe
+[Einstellungen der Systemverwaltung](admin-settings.html#warning)).
 
 ## Infos zum Studio {#app-info}
 
@@ -72,5 +73,6 @@ Bereichsgruppe. Daneben steht der Knopf *Abmelden*. Wie eine Aufgabenfolge durch
 
 ## Schneefall {#snowfall}
 
-Die Systemverwaltung kann auf der Startseite Schnee fallen lassen. Abschalten lässt er sich nur dort. Ist im
+Die Systemverwaltung kann auf der Startseite Schnee fallen lassen. Abschalten lässt er sich nur dort (siehe
+[Einstellungen der Systemverwaltung](admin-settings.html#effects)). Ist im
 Betriebssystem eingestellt, Bewegung zu reduzieren, fällt kein Schnee.
