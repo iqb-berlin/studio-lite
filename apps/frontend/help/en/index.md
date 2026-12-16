@@ -30,5 +30,11 @@ system administration under *Modules*. Where it is missing, the window says so.
 - [The workspace](workspace.html): list, tabs, bar and More functions.
 - [Edit lock](unit-lock.html): a unit is only ever changed by one person.
 - [Saving, discarding, leaving](save.html): what happens to changes.
+- [Properties and actions](unit-properties.html): key, status, group, modules; submitting, copying, deleting.
+- [Technical validation](unit-check.html): what the check reports and how it is fixed.
+- [Metadata and items](metadata.html): profiles, metadata of the unit, items.
+- [Editor, preview and coding](modules.html): what the studio does around the Verona modules.
+- [Comments](comments.html): writing, replying, linking to items, voting.
+- [Supplementary material](rich-notes.html): material and links for the unit, by category.
 
 More chapters will follow.

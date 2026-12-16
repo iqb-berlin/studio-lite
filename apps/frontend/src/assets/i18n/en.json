@@ -826,6 +826,7 @@
   },
   "unit-check": {
     "title": "Technical validation",
+    "help": "More about this",
     "hint": "The current state of the unit is checked, including changes that have not been saved yet.",
     "ok": "OK",
     "not-loaded": "Could not be loaded.",

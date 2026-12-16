@@ -52,8 +52,17 @@ Up to four signs stand before the key. What they mean is also given by the hint 
 
 ## The tabs {#tabs}
 
-An open unit has up to seven tabs: *Properties*, *Metadata*, *Editor*, *Preview*, *Coding* (where the schemer works),
-*Comments* and *Supplementary material*. The tab chosen stays chosen when another unit is opened.
+An open unit has up to seven tabs:
+
+- *Properties* (see [Properties and actions](unit-properties.html)), with the
+  [technical validation](unit-check.html);
+- *Metadata* (see [Metadata and items](metadata.html));
+- *Editor*, *Preview* and *Coding*, where the schemer works (see [Editor, preview and coding](modules.html));
+- *Comments* (see [Comments](comments.html));
+- *Supplementary material* (see [Supplementary material](rich-notes.html)).
+
+The tab chosen stays chosen when another unit is opened. The help button in the header opens the chapter on the tab
+chosen.
 
 If a tab is missing, it is hidden in the settings of the workspace under *Visible tabs*. The properties cannot be hidden.
 New workspaces hide *Supplementary material*. This is set by the admins of the workspace group.
@@ -125,7 +134,7 @@ Whoever has the Commenter role in the workspace changes no unit; the bar shows *
 
 - Every unit can be opened, and every tab can be looked at: the content in the editor, the preview, the coding, the
   properties and the metadata.
-- Comments are written in the tab *Comments*. The dot *New comments* in the list shows where others have commented
+- Comments are written in the tab *Comments* (see [Comments](comments.html)). The dot *New comments* in the list shows where others have commented
   since.
 - *More functions* offers *Users*, *Export*, *Reports*, *Print preview*, *Copy*, and *Submit* and *Return*.
 

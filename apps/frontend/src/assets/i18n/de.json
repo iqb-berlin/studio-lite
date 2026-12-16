@@ -828,6 +828,7 @@
   },
   "unit-check": {
     "title": "Technische Validierung",
+    "help": "Mehr dazu",
     "hint": "Geprüft wird der aktuelle Stand der Aufgabe, auch noch nicht gespeicherte Änderungen.",
     "ok": "in Ordnung",
     "not-loaded": "Konnte nicht geladen werden.",

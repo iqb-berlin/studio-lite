@@ -36,6 +36,7 @@ import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
 import { HelpService } from './services/help.service';
 import { UNIT_LOCK_NOTICE_HELP, UnitLockNoticeText } from './models/help-sections';
 import { helpPageFor } from './utils/help-page.utils';
+import { shownTab } from './utils/help-module.utils';
 import { WorkspaceAccessLevelService } from './services/workspace-access-level.service';
 
 /**
@@ -119,7 +120,7 @@ export class AppComponent implements OnInit, OnDestroy {
   /** The chapter of the help on the page shown, with the section for the role (#2524). */
   protected helpPageHere(): string {
     const { userId, reviews } = this.appService.authData;
-    return helpPageFor(this.currentRoutePath, {
+    return helpPageFor(this.currentRoutePath, shownTab(this.router.parseUrl(this.router.url)), {
       userId,
       reviewCount: reviews.length,
       workspaceAccessLevel: this.workspaceAccessLevel.accessLevel()

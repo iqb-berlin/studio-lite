@@ -77,3 +77,15 @@ export function shoot(
     cy.screenshot(`help/${language}/${name}`, { capture: 'viewport', overwrite: true, clip: box(element[0]) });
   });
 }
+
+/**
+ * Gives the first user, as whom the browser is logged in, an invented name: the studio shows it where it names who
+ * changed or wrote something, and otherwise the login name of the test account.
+ */
+export function nameFirstUser(token: string): void {
+  cy.getUserIdAPI(token).then(me => {
+    cy.updateMyData(token, {
+      id: String(me.body.userId), description: '', email: '', firstName: 'Jonas', lastName: 'Berger'
+    }).its('status').should('be.oneOf', [200, 204]);
+  });
+}

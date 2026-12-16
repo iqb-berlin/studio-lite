@@ -60,6 +60,10 @@ If *Edit* is selected all the same, a message names who is editing the unit.
 Reading, preview, comments, copying, exporting and printing go on as before. The unit can be edited as soon as the
 editing there ends. The quickest way is to talk to each other.
 
+Until then, what otherwise applies to commenters applies to everyone at this unit, admins included: editor and coding only
+show it, properties and metadata are grey, and comments can be written but not linked to items (*Link to item: unit
+being edited*). What else waits for the editing is listed under [What the lock protects and what stays free](#protected).
+
 ## One browser edits one unit {#one-browser}
 
 All tabs of a browser belong to one login. So that there are never two versions of the same unit, only one tab edits at
@@ -122,9 +126,18 @@ the editing ends as usual.
 
 ## Nothing is saved in read-only mode {#not-saved}
 
-Some editors can be operated in read-only mode as well. What is changed there only changes the display; nothing is
-saved. The band points this out as soon as something is changed: "Changes will not be saved". Whoever may edit the
-unit makes the change again after *Edit*.
+Some editors and schemers can be operated in read-only mode as well. What is changed there only changes the display;
+nothing is saved. The band points this out as soon as something is changed, with a text of its own for each reason:
+
+- "… is open for reading only. Changes will not be saved. To edit it, click "Edit".": the unit is free, but *Edit* was
+  not chosen.
+- "… is open for reading only: Mara Klein has been editing it since … Changes made here will not be saved."
+- "… is being edited in another tab. Changes made here will not be saved."
+- "… is read-only. Changes will not be saved.": the own role allows no changes.
+
+When the unit is left afterwards, the band reminds once more: "Changes to "…" were not saved: the unit was open for
+reading only." Whoever chooses *Edit* after such a change loses it: the editor starts anew for the editing, with the
+saved state. The change is then made again.
 
 ## What the lock protects and what stays free {#protected}
 
@@ -174,6 +187,13 @@ is not overwritten.
 
 If work goes on in another tab of the studio, the studio releases the unit after about two minutes. Otherwise it is free
 for others as soon as there was no input in the studio for 30 minutes.
+
+### What applies in a studio without HTTPS? {#faq-without-https}
+
+If the address of the studio begins with `http://` instead of `https://`, the browser offers the tabs no way to agree
+among themselves. The tabs then do not know exactly which unit another tab is editing. If a tab leaves a unit that
+another tab of the same browser is editing, it releases it, and the editing tab can no longer save its changes. In such a
+studio, a unit is best opened in one tab only. HTTPS is set up by those who run the studio.
 
 ### Does reading count as input? {#faq-reading}
 
