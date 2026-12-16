@@ -42,7 +42,8 @@ The area *Review settings* holds:
 
 - *Name*: without it, *Save* stays grey.
 - *Password*: it stands there in plain text. As long as it has one to three characters, "External access only with a
-  password (at least 4 characters)" appears.
+  password (at least 4 characters)" appears. A changed password ends every login through the link half an hour after
+  saving at the latest (see [When the login ends](review.html#logged-out)).
 - Four ticks, all off in a new review. They apply to everyone who looks through the review, with an account as well.
 
 | Tick | What the review shows in addition |
@@ -61,9 +62,9 @@ The area *Booklet settings* is folded up. Its six selection fields set how the u
 buttons for moving between pages and between units, *How the pages of a unit are shown*, the *Arrow design*, the
 header and a line with the title of the unit.
 
-An empty field leaves the default in force. In the review this means: a header without text and no line with the
-title. The hint "Default:" below a field names the value that applies in the testcenter. When the review is exported,
-the values are taken into the settings of the booklet.
+An empty field leaves the default in force. In the review this means: a header without text and no line with the title.
+The hint "Default:" below a field names the value that applies in the testcenter. When the review is exported, the
+values are preset in the settings of the booklet and can still be changed there.
 
 ## Saving {#save}
 

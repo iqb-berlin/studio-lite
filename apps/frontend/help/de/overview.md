@@ -85,7 +85,9 @@ Aufgabe, etwa wenn sie nur zum Lesen geöffnet ist (siehe [Bearbeitungssperre](u
 ## Dialoge und Warten {#dialogs}
 
 Viele Funktionen öffnen einen Dialog über der Seite. Ein Dialog wird mit seinen Knöpfen beantwortet. Mit Esc oder einem
-Klick neben den Dialog wird er geschlossen, als wäre *Abbrechen* gewählt: Es geschieht nichts.
+Klick neben den Dialog wird er geschlossen, als wäre *Abbrechen* gewählt: Es geschieht nichts. Fragt ein Dialog nur nach
+einem Namen, etwa für einen neuen Arbeitsbereich oder eine neue Aufgabenfolge, wirkt Enter im Feld wie der Knopf
+darunter, sobald dieser aktiv ist.
 
 Ausnahmen:
 

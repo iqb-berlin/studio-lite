@@ -45,7 +45,7 @@ Three buttons stand below the list of groups:
 - **Wastebasket** (*Delete group*) deletes the chosen group after the question "The group currently selected, "…", will
   be deleted. All units are kept." Its units stand without a group afterwards.
 
-A name needs at least two characters; otherwise "Could not save the new group" or "Could not rename group" appears.
+A name needs at least one character: *Save* stays grey while the field is empty.
 
 ## A group for one unit {#unit}
 

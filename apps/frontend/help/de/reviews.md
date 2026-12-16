@@ -42,7 +42,8 @@ Im Bereich *Review-Einstellungen* stehen:
 
 - *Name*: ohne ihn bleibt *Speichern* grau.
 - *Kennwort*: Es steht im Klartext da. Solange es ein bis drei Zeichen hat, erscheint „Zugriff von Extern nur mit
-  Kennwort (mind. 4 Zeichen)“.
+  Kennwort (mind. 4 Zeichen)“. Ein geändertes Kennwort beendet jede Anmeldung über den Link spätestens eine halbe Stunde
+  nach dem Speichern (siehe [Wenn die Anmeldung endet](review.html#logged-out)).
 - Vier Häkchen, bei einer neuen Aufgabenfolge alle aus. Sie gelten für alle, die die Aufgabenfolge durchsehen, auch mit
   Konto.
 
@@ -64,7 +65,7 @@ Unit*, das *Pfeil-Design*, der Kopfbereich und eine Zeile mit dem Titel der Aufg
 
 Ein leeres Feld lässt die Voreinstellung gelten. Im Review heißt das: Kopfbereich ohne Text und keine Zeile mit dem
 Titel. Der Hinweis „Standard:“ unter einem Feld nennt den Wert, der im Testcenter gilt. Beim Export der Aufgabenfolge
-werden die Werte in die Einstellungen des Testhefts übernommen.
+sind die Werte in den Einstellungen des Testhefts vorbelegt und lassen sich dort noch ändern.
 
 ## Speichern {#save}
 

@@ -24,8 +24,9 @@ categories of their own in its settings, which then apply to all workspaces of t
 The plus at a category opens the dialog *Add supplementary material*:
 
 - **Category:** preselected is the one the plus stood at; offered are the categories under the same top category.
-- **Supplementary material:** the text, with a toolbar for lists. Pasted lines like "a)", "b)" become a list. Here too,
-  *Link to item* links the material to items of the unit.
+- **Supplementary material:** the text, with a toolbar for formatting, colours, lists and images; images have the same
+  limits as in comments (see [Writing a comment](comments.html#write)). Pasted lines like "a)", "b)" become a list. Here
+  too, *Link to item* links the material to items of the unit.
 - **Links:** *Add link* adds a link, with *URL*, *Type*, *Label* and *Description*. Seven kinds are offered as type, from
   *Competence description* to *Example unit (practice)*. *Remove link* takes it out again.
 

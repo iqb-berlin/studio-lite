@@ -26,8 +26,9 @@ Das Plus an einer Kategorie öffnet den Dialog *Begleitmaterial hinzufügen*:
 
 - **Kategorie:** vorgewählt ist die, an der das Plus stand; zur Wahl stehen die Kategorien unter derselben obersten
   Kategorie.
-- **Begleitmaterial:** der Text, mit Werkzeugleiste für Aufzählungen. Eingefügte Zeilen wie „a)“, „b)“ werden zur Liste.
-  Auch hier verbindet *Mit Item verbinden* das Material mit Items der Aufgabe.
+- **Begleitmaterial:** der Text, mit einer Werkzeugleiste für Formatierung, Farben, Aufzählungen und Bilder; für Bilder
+  gelten dieselben Grenzen wie bei Kommentaren (siehe [Einen Kommentar schreiben](comments.html#write)). Eingefügte
+  Zeilen wie „a)“, „b)“ werden zur Liste. Auch hier verbindet *Mit Item verbinden* das Material mit Items der Aufgabe.
 - **Links:** *Link hinzufügen* fügt einen Link an, mit *URL*, *Typ*, *Bezeichnung* und *Beschreibung*. Als Typ stehen
   sieben Arten zur Wahl, von *Kompetenzbeschreibung* bis *Beispielaufgabe (Training)*. *Link entfernen* nimmt ihn wieder
   heraus.

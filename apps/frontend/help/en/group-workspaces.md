@@ -56,11 +56,12 @@ group. After saving, the name stands in the column *Drop box*. Several workspace
 
 ## Moving to another workspace group {#move}
 
-The arrow moves the selected workspace with all its units to another workspace group. In the dialog, the group is
-chosen under *Select workspace group*. The choice is the groups one also manages oneself; system administrators see all
-of them. Whoever manages only this one group gets a hint instead of the choice.
+The arrow moves the selected workspace with all its units to another workspace group. In the dialogue *Move workspace*,
+the group is chosen under *Select workspace group*; only then does *Move* become active. The choice is the groups one
+also manages oneself; system administrators see all of them. Whoever manages only this one group gets the hint "There is
+no other workspace group to move the workspace into." instead of the choice, and *Close* closes the dialogue.
 
-Moving changes more than the group; the dialog warns of it:
+Moving changes more than the group; where a group can be chosen, the dialogue warns of it:
 
 - All units lose their status. The states belong to the settings of a workspace group (see
   [Settings of the workspace group](group-settings.html#states)).

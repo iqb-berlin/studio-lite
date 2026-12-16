@@ -60,11 +60,13 @@ können denselben Abgabebereich haben.
 
 ## In eine andere Bereichsgruppe verschieben {#move}
 
-Der Pfeil verschiebt den gewählten Arbeitsbereich mit allen Aufgaben in eine andere Bereichsgruppe. Im Dialog wird die
-Gruppe unter *Bereichsgruppe auswählen* gewählt. Zur Wahl stehen die Gruppen, die man selbst auch verwaltet;
-System-Administrator:innen sehen alle. Wer nur diese eine Gruppe verwaltet, bekommt statt der Auswahl einen Hinweis.
+Der Pfeil verschiebt den gewählten Arbeitsbereich mit allen Aufgaben in eine andere Bereichsgruppe. Im Dialog
+*Arbeitsbereich verschieben* wird die Gruppe unter *Bereichsgruppe auswählen* gewählt; erst dann wird *Verschieben*
+aktiv. Zur Wahl stehen die Gruppen, die man selbst auch verwaltet; System-Administrator:innen sehen alle. Wer nur diese
+eine Gruppe verwaltet, bekommt statt der Auswahl den Hinweis „Es gibt keine andere Bereichsgruppe, in die der
+Arbeitsbereich verschoben werden kann.“, und *Schließen* schließt den Dialog.
 
-Beim Verschieben ändert sich mehr als die Gruppe; der Dialog warnt davor:
+Beim Verschieben ändert sich mehr als die Gruppe; steht eine Gruppe zur Wahl, warnt der Dialog davor:
 
 - Alle Aufgaben verlieren ihren Status. Die Status gehören zu den Einstellungen einer Bereichsgruppe (siehe
   [Einstellungen der Bereichsgruppe](group-settings.html#states)).

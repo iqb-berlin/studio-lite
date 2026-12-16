@@ -47,8 +47,7 @@ Unter der Liste der Gruppen stehen drei Knöpfe:
 - **Papierkorb** (*Gruppe löschen*) löscht die gewählte Gruppe nach der Frage „Die aktuell ausgewählte Gruppe "…" wird
   gelöscht. Alle Aufgaben bleiben erhalten.“ Ihre Aufgaben stehen danach ohne Gruppe.
 
-Ein Name braucht mindestens zwei Zeichen; sonst erscheint „Konnte neue Gruppe nicht speichern“ oder „Konnte Gruppe
-nicht umbenennen“.
+Ein Name braucht mindestens ein Zeichen: Solange das Feld leer ist, bleibt *Speichern* grau.
 
 ## Eine Gruppe für eine Aufgabe {#unit}
 

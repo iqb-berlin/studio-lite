@@ -82,6 +82,8 @@ Startseite führt, oder durch Schließen des Tabs.
 
 ## Wenn die Anmeldung endet {#logged-out}
 
-Eine Anmeldung über den Link hat keinen Balken unter der Kopfzeile und wird durch Eingaben nicht verlängert. Ist sie
-abgelaufen, führt der nächste Schritt zur Startseite mit der Anmeldung. Dann wird der Link erneut geöffnet und das
-Kennwort wieder eingegeben. Gesendete Kommentare bleiben erhalten.
+Eine Anmeldung über den Link hat keinen Balken unter der Kopfzeile. Sie bleibt bestehen, solange in der Aufgabenfolge
+gearbeitet wird, und läuft erst nach etwa sieben Tagen ohne Schritt ab. Wird das Kennwort der Aufgabenfolge geändert
+oder die Aufgabenfolge gelöscht, endet sie spätestens eine halbe Stunde danach. Ist die Anmeldung zu Ende, führt der
+nächste Schritt zur Startseite mit der Anmeldung. Dann wird der Link erneut geöffnet und das Kennwort eingegeben.
+Gesendete Kommentare bleiben erhalten.
