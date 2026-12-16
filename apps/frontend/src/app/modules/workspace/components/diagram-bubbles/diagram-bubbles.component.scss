@@ -1,0 +1,92 @@
+.bubble-table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.bubble-y-name {
+  width: 24px;
+  padding: 0;
+  text-align: center;
+  color: #666;
+}
+
+// read from below, as the name of an upright axis is
+.bubble-y-text {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+// the values of both axes stay in view while a large diagram scrolls
+.bubble-row-head {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 140px;
+  max-width: 220px;
+  padding: 4px 8px;
+  background-color: white;
+  font-weight: 400;
+  text-align: right;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+// a term may be a whole sentence, which would leave no room for the diagram: the rest is in its tooltip
+.bubble-head-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.bubble-cell {
+  width: 64px;
+  min-width: 64px;
+  height: 60px;
+  padding: 0;
+  border: 1px solid #e0e0e0;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.bubble {
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bubble:hover {
+  filter: brightness(0.9);
+}
+
+.bubble:focus-visible {
+  outline: 2px solid #005fcc;
+  outline-offset: 1px;
+}
+
+.bubble-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background-color: white;
+}
+
+.bubble-column-head {
+  min-width: 64px;
+  max-width: 120px;
+  padding: 6px 4px;
+  font-weight: 400;
+  vertical-align: top;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.bubble-x-name {
+  padding: 4px;
+  color: #666;
+  text-align: center;
+}

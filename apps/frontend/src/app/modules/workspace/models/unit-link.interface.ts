@@ -4,4 +4,6 @@ export interface UnitLink {
   key: string;
   name?: string;
   size?: string;
+  /** the ids of the items of the unit that are meant, where the list is about items */
+  items?: string;
 }

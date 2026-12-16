@@ -1,0 +1,32 @@
+<div class="pie-frame">
+  <svg class="pie" viewBox="-102 -102 204 204" aria-hidden="true">
+    @for (slice of slices(); track slice.cell.column.id) {
+      <g class="pie-slice" data-cy="diagram-slice" (click)="cellChosen.emit(slice.cell)">
+        <title>{{ slice.cell.label }} ({{ slice.percent }})</title>
+        <path class="pie-slice-area" [attr.d]="slice.path" [attr.fill]="slice.fill"></path>
+        <text class="pie-slice-text" [attr.x]="slice.left" [attr.y]="slice.top" [attr.fill]="slice.ink">
+          {{ slice.percentOnSlice }}
+        </text>
+      </g>
+    }
+  </svg>
+  <table class="pie-values">
+    <caption class="pie-name">{{ name() }}</caption>
+    <tbody>
+      @for (slice of slices(); track slice.cell.column.id) {
+        <tr data-cy="diagram-pie-value">
+          <th class="pie-value" scope="row">
+            <span class="pie-color" [style.background-color]="slice.fill"></span>
+            <button type="button"
+                    class="pie-show-units"
+                    data-cy="diagram-pie-units"
+                    aria-haspopup="dialog"
+                    (click)="cellChosen.emit(slice.cell)">{{ slice.cell.column.text }}</button>
+          </th>
+          <td class="pie-number">{{ slice.cell.subjects.length }}</td>
+          <td class="pie-number">{{ slice.percent }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

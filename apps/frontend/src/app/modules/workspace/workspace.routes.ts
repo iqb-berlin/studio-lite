@@ -14,6 +14,7 @@ import { WorkspaceReportsComponent } from './components/workspace-reports/worksp
 import { ShowMetadataComponent } from './components/show-metadata/show-metadata.component';
 import { CodingReportComponent } from './components/coding-report/coding-report.component';
 import { ExportCodingBookComponent } from './components/export-coding-book/export-coding-book.component';
+import { MetadataDiagramComponent } from './components/metadata-diagram/metadata-diagram.component';
 import { GroupManageComponent } from './components/group-manage/group-manage.component';
 import { WorkspaceSettingsComponent } from './components/workspace-settings/workspace-settings.component';
 import { ReviewsComponent } from './components/reviews/reviews.component';
@@ -51,6 +52,7 @@ export const WORKSPACE_ROUTES: Routes = [
           { path: 'codebook', component: ExportCodingBookComponent }
         ]
       },
+      { path: 'diagram', component: MetadataDiagramComponent, canDeactivate: [canLeaveDialogs] },
       { path: 'reviews', component: ReviewsComponent, canDeactivate: [canLeaveDialogsAndPage] },
       { path: 'groups', component: GroupManageComponent, canDeactivate: [canLeaveDialogsAndPage] },
       { path: 'settings', component: WorkspaceSettingsComponent, canDeactivate: [canLeaveDialogsAndPage] },

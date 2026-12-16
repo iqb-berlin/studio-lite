@@ -1,0 +1,52 @@
+@if (classes().length > 1) {
+  <studio-lite-diagram-legend [name]="countName()" [entries]="classes()"></studio-lite-diagram-legend>
+}
+<table class="bubble-table">
+  <tbody>
+    @for (row of rows(); track row.category.id) {
+      <tr data-cy="diagram-row">
+        @if ($first) {
+          <td class="bubble-y-name" [attr.rowspan]="rows().length" aria-hidden="true">
+            <span class="bubble-y-text">{{ yName() }}</span>
+          </td>
+        }
+        <th class="bubble-row-head" scope="row" [title]="row.category.text">
+          <span class="bubble-head-text">{{ row.category.text }}</span>
+        </th>
+        @for (bubble of row.cells; track bubble.cell.column.id) {
+          <td class="bubble-cell">
+            @if (bubble.cell.subjects.length) {
+              <button type="button"
+                      class="bubble"
+                      data-cy="diagram-bubble"
+                      aria-haspopup="dialog"
+                      [style.width.px]="bubble.size"
+                      [style.height.px]="bubble.size"
+                      [style.background-color]="bubble.color?.fill"
+                      [style.color]="bubble.color?.ink"
+                      [title]="bubble.cell.label"
+                      [attr.aria-label]="bubble.cell.label"
+                      (click)="cellChosen.emit(bubble.cell)">
+                {{ bubble.cell.subjects.length }}
+              </button>
+            }
+          </td>
+        }
+      </tr>
+    }
+  </tbody>
+  <tfoot class="bubble-foot">
+    <tr>
+      <td class="bubble-corner" colspan="2"></td>
+      @for (column of grid().columns; track column.id) {
+        <th class="bubble-column-head" scope="col" data-cy="diagram-column" [title]="column.text">
+          <span class="bubble-head-text">{{ column.text }}</span>
+        </th>
+      }
+    </tr>
+    <tr>
+      <td class="bubble-corner" colspan="2"></td>
+      <td class="bubble-x-name" [attr.colspan]="grid().columns.length" aria-hidden="true">{{ xName() }}</td>
+    </tr>
+  </tfoot>
+</table>

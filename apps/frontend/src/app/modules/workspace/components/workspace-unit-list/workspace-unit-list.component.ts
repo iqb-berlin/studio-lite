@@ -17,7 +17,7 @@ export interface WorkspaceUnitListData {
 /**
  * The units behind a number or a part of a graphic of the overview, as a table of links to their properties.
  * In a card, the list of a workspace of a hundred units would be longer than the card. A link followed closes
- * the dialog. The sizes only where the units come with them.
+ * the dialog. The sizes and the items only where the units come with them.
  */
 @Component({
   templateUrl: './workspace-unit-list.component.html',
@@ -32,6 +32,7 @@ export class WorkspaceUnitListComponent {
   /** the tab pinned beside the unit last, which comes back with the unit opened */
   readonly pinnedTab: string | null;
   readonly withSizes: boolean;
+  readonly withItems: boolean;
 
   constructor(
     @Inject(MAT_DIALOG_DATA) readonly data: WorkspaceUnitListData,
@@ -40,5 +41,6 @@ export class WorkspaceUnitListComponent {
     this.workspaceId = workspaceService.selectedWorkspaceId;
     this.pinnedTab = workspaceService.pinnedTab();
     this.withSizes = data.units.some(unit => !!unit.size);
+    this.withItems = data.units.some(unit => !!unit.items);
   }
 }

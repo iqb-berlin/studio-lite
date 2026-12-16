@@ -227,7 +227,7 @@ describe('WorkspaceComponent', () => {
 
       navigateTo('/a/5/overview', overviewRoute);
 
-      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'users', 'reports']);
+      expect(tabBar().navTabs.map(tab => tab.name)).toEqual(['overview', 'users', 'reports', 'diagram']);
       expect(tabBar().unitTabs).toBe(false);
       expect(tabBar().linkBase).toBe(route);
       expect(unitsArea().unitOpen).toBe(false);
@@ -239,7 +239,7 @@ describe('WorkspaceComponent', () => {
       });
 
       expect(tabBar().navTabs.map(tab => tab.name))
-        .toEqual(['overview', 'users', 'reports', 'reviews', 'groups', 'settings']);
+        .toEqual(['overview', 'users', 'reports', 'diagram', 'reviews', 'groups', 'settings']);
     });
 
     describe('called by its address without the right to it', () => {

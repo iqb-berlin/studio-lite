@@ -17,6 +17,7 @@ export function workspaceTabsFor(level: AccessLevel, groupAdmin: boolean): Works
     { name: 'overview', shown: true },
     { name: 'users', shown: true },
     { name: 'reports', shown: true },
+    { name: 'diagram', shown: true },
     { name: 'reviews', shown: maintainer },
     { name: 'groups', shown: maintainer },
     { name: 'settings', shown: maintainer && groupAdmin }

@@ -1,0 +1,39 @@
+<div class="points-frame">
+  <span class="points-y-name"><span class="points-y-text">{{ yName() }}</span></span>
+  <div class="points-y-axis" [style.height.px]="diagram().height">
+    @for (tick of diagram().yTicks; track tick.id) {
+      <span class="points-y-tick" data-cy="diagram-y-tick" [style.top.px]="tick.at" [title]="tick.text">
+        <span class="points-tick-text">{{ tick.text }}</span>
+      </span>
+    }
+  </div>
+  <div class="points-area" [style.width.px]="diagram().width" [style.height.px]="diagram().height">
+    @for (line of diagram().xLines; track $index) {
+      <span class="points-x-line" [style.left.px]="line"></span>
+    }
+    @for (line of diagram().yLines; track $index) {
+      <span class="points-y-line" [style.top.px]="line"></span>
+    }
+    @for (point of diagram().points; track point.id) {
+      <a class="point"
+         data-cy="diagram-point"
+         [routerLink]="point.unitId | unitLink: workspaceId() : pinnedTab()"
+         [style.left.px]="point.left"
+         [style.top.px]="point.top"
+         [title]="point.label"
+         [attr.aria-label]="point.label"></a>
+    }
+  </div>
+  <div class="points-x-axis" [style.width.px]="diagram().width">
+    @for (tick of diagram().xTicks; track tick.id) {
+      <span class="points-x-tick"
+            data-cy="diagram-x-tick"
+            [style.left.px]="tick.at"
+            [style.width.px]="diagram().xBand"
+            [title]="tick.text">
+        <span class="points-tick-text">{{ tick.text }}</span>
+      </span>
+    }
+  </div>
+  <span class="points-x-name">{{ xName() }}</span>
+</div>

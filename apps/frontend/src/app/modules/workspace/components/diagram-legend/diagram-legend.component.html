@@ -1,0 +1,11 @@
+<div class="legend" data-cy="diagram-legend">
+  <span class="legend-name">{{ name() }}</span>
+  <ul class="legend-entries">
+    @for (entry of entries(); track entry.id) {
+      <li class="legend-entry" [title]="entry.text">
+        <span class="legend-color" [style.background-color]="entry.fill"></span>
+        <span class="legend-text">{{ entry.text }}</span>
+      </li>
+    }
+  </ul>
+</div>

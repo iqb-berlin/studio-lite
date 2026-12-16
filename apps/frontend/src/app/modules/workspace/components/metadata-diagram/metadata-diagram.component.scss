@@ -1,0 +1,36 @@
+.diagram-message {
+  margin: 8px 0;
+}
+
+.diagram-choice {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 8px 12px;
+  padding-top: 4px;
+}
+
+.diagram-axis-choice {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  max-width: 280px;
+}
+
+.diagram-field {
+  width: 100%;
+}
+
+.diagram-count {
+  flex-shrink: 0;
+  margin: 8px 0;
+  color: #666;
+}
+
+// a diagram of many values scrolls below what is chosen for it
+.diagram-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}

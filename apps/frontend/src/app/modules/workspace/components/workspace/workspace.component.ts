@@ -107,7 +107,7 @@ export class WorkspaceComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.workspaceService.resetUnitList([]);
+    this.workspaceService.resetUnitList([], false);
     const workspaceKey = 'ws';
     const workspaceId = Number(this.route.snapshot.params[workspaceKey]);
     this.userId = this.appService.authData.userId;

@@ -1,0 +1,77 @@
+.bars-frame {
+  width: max-content;
+  font-size: 13px;
+}
+
+.bars {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  width: 88px;
+}
+
+// the bars stand on the axis, whatever their height
+.bar-upright {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid #666;
+}
+
+.bar-total {
+  font-weight: 500;
+}
+
+.bar-part {
+  width: 44px;
+  padding: 0;
+  border: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bar-total + .bar-part {
+  border-radius: 4px 4px 0 0;
+}
+
+.bar-part:hover {
+  filter: brightness(0.9);
+}
+
+.bar-part:focus-visible {
+  outline: 2px solid #005fcc;
+  outline-offset: 1px;
+}
+
+.bar-name {
+  height: 52px;
+  padding: 6px 4px 0;
+  text-align: center;
+}
+
+// a term may be a whole sentence: the rest is in its tooltip
+.bar-name-text {
+  display: -webkit-box;
+  overflow: hidden;
+  hyphens: auto;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.bars-x-name {
+  margin: 4px 0;
+  color: #666;
+  text-align: center;
+}

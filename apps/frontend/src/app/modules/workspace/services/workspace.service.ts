@@ -101,6 +101,9 @@ export class WorkspaceService {
   // the list again, for whoever derives from it: a computed cannot see the field replaced
   private readonly unitListState = signal<{ [key: string]: UnitInListDto[] }>({});
   readonly units = this.unitListState.asReadonly();
+  // whether the units are the workspace's, not the empty list it is entered with, which looks like one without units
+  private readonly unitListLoadedState = signal(false);
+  readonly unitListLoaded = this.unitListLoadedState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
   private readonly accessLevelForAll = inject(WorkspaceAccessLevelService);
   private readonly workspaceGroupAdminState = signal(false);
@@ -329,7 +332,8 @@ export class WorkspaceService {
     this.unitKeyRefusedState.set(refused);
   }
 
-  resetUnitList(data: UnitInListDto[]) {
+  /** `loaded` is false for the empty list a workspace is entered with. */
+  resetUnitList(data: UnitInListDto[], loaded = true) {
     this.unitList = {};
     const unitGroups = [...this.workspaceSettings.unitGroups || []];
     const usedUnitGroups: string[] = [];
@@ -347,6 +351,7 @@ export class WorkspaceService {
     const notUsedGroups = unitGroups.filter(g => !usedUnitGroups.includes(g));
     notUsedGroups.forEach(groupName => this.addEmptyUnitGroup(groupName));
     this.unitListState.set(this.unitList);
+    this.unitListLoadedState.set(loaded);
   }
 
   private addEmptyUnitGroup(groupName: string) {

@@ -5,6 +5,9 @@
       <tr>
         <th class="unit-list-head" scope="col">{{ 'workspace.unit-key' | translate }}</th>
         <th class="unit-list-head" scope="col">{{ 'workspace.unit-name' | translate }}</th>
+        @if (withItems) {
+          <th class="unit-list-head" scope="col">{{ 'metadata.items' | translate }}</th>
+        }
         @if (withSizes) {
           <th class="unit-list-head unit-list-size" scope="col">{{ 'workspace-overview.sizes' | translate }}</th>
         }
@@ -17,6 +20,9 @@
             <a [routerLink]="unit.id | unitLink: workspaceId : pinnedTab" mat-dialog-close>{{ unit.key }}</a>
           </td>
           <td class="unit-list-cell">{{ unit.name }}</td>
+          @if (withItems) {
+            <td class="unit-list-cell">{{ unit.items }}</td>
+          }
           @if (withSizes) {
             <td class="unit-list-cell unit-list-size">{{ unit.size }}</td>
           }

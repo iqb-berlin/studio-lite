@@ -1,0 +1,113 @@
+.points-frame {
+  display: grid;
+  grid-template-columns: 24px 160px max-content;
+  width: max-content;
+  padding-top: 8px;
+  font-size: 13px;
+}
+
+.points-y-name {
+  align-self: center;
+  color: #666;
+}
+
+// read from below, as the name of an upright axis is
+.points-y-text {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+// the values of both axes stay in view while a large diagram scrolls
+.points-y-axis {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: white;
+}
+
+.points-y-tick {
+  position: absolute;
+  right: 8px;
+  left: 0;
+  transform: translateY(-50%);
+  text-align: right;
+}
+
+.points-x-axis {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  grid-column: 3;
+  height: 58px;
+  background-color: white;
+}
+
+.points-x-tick {
+  position: absolute;
+  top: 6px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+// a term may be a whole sentence, which would leave no room for the diagram: the rest is in its tooltip
+.points-tick-text {
+  display: -webkit-box;
+  overflow: hidden;
+  hyphens: auto;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.points-x-name {
+  grid-column: 3;
+  padding: 4px;
+  color: #666;
+  text-align: center;
+}
+
+.points-area {
+  position: relative;
+  box-sizing: border-box;
+}
+
+.points-x-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #e0e0e0;
+}
+
+.points-y-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid #e0e0e0;
+}
+
+// the white ring keeps two points apart that lie on one another
+.point {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1px solid white;
+  border-radius: 50%;
+  background-color: #006064;
+  transform: translate(-50%, -50%);
+}
+
+.point:hover {
+  z-index: 1;
+  background-color: #00838f;
+  outline: 2px solid #00838f;
+}
+
+.point:focus-visible {
+  z-index: 1;
+  outline: 2px solid #005fcc;
+  outline-offset: 1px;
+}

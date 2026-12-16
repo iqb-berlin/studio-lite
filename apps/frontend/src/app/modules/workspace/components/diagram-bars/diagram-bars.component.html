@@ -1,0 +1,30 @@
+@if (colors().length) {
+  <studio-lite-diagram-legend [name]="yName()" [entries]="colors()"></studio-lite-diagram-legend>
+}
+<div class="bars-frame">
+  <ul class="bars">
+    @for (bar of bars(); track bar.column.id) {
+      <li class="bar" data-cy="diagram-bar">
+        <div class="bar-upright">
+          <span class="bar-total" data-cy="diagram-bar-total">{{ bar.total }}</span>
+          @for (part of bar.parts; track part.cell.row.id) {
+            <button type="button"
+                    class="bar-part"
+                    data-cy="diagram-bar-part"
+                    aria-haspopup="dialog"
+                    [style.height.px]="part.height"
+                    [style.background-color]="part.color.fill"
+                    [style.color]="part.color.ink"
+                    [title]="part.cell.label"
+                    [attr.aria-label]="part.cell.label"
+                    (click)="cellChosen.emit(part.cell)">{{ part.text }}</button>
+          }
+        </div>
+        <span class="bar-name" [title]="bar.column.text">
+          <span class="bar-name-text">{{ bar.column.text }}</span>
+        </span>
+      </li>
+    }
+  </ul>
+  <p class="bars-x-name">{{ xName() }}</p>
+</div>

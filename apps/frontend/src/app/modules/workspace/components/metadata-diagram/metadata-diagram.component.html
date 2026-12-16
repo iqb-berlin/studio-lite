@@ -1,0 +1,156 @@
+<studio-lite-workspace-page [heading]="'metadata-diagram.title' | translate"
+                            [fullHeight]="true"
+                            data-cy="metadata-diagram">
+  @if (state() === 'loading') {
+    <p class="diagram-message" role="status">{{ 'metadata-diagram.loading' | translate }}</p>
+  } @else if (state() === 'failed') {
+    <p class="diagram-message" role="alert">{{ 'metadata-diagram.not-loaded' | translate }}</p>
+  } @else {
+    @for (warning of warnings(); track warning) {
+      <p class="diagram-message" data-cy="diagram-profile-not-loaded">{{ warning }}</p>
+    }
+    <div class="diagram-choice">
+      <mat-button-toggle-group hideSingleSelectionIndicator
+                               data-cy="diagram-level"
+                               [value]="level()"
+                               (change)="choose({ show: $event.value })"
+                               [attr.aria-label]="'metadata-diagram.level' | translate">
+        <mat-button-toggle value="units" data-cy="diagram-level-units">
+          {{ 'metadata-diagram.units' | translate }}
+        </mat-button-toggle>
+        <mat-button-toggle value="items" data-cy="diagram-level-items">
+          {{ 'metadata-diagram.items' | translate }}
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+      @if (x()) {
+        <mat-button-toggle-group hideSingleSelectionIndicator
+                                 data-cy="diagram-type"
+                                 [value]="type()"
+                                 (change)="chooseType($event.value)"
+                                 [attr.aria-label]="'metadata-diagram.type' | translate">
+          @for (option of types; track option.name) {
+            <mat-button-toggle [value]="option.name"
+                               [attr.data-cy]="'diagram-type-' + option.name"
+                               [matTooltip]="'metadata-diagram.type-' + option.name | translate"
+                               [aria-label]="'metadata-diagram.type-' + option.name | translate">
+              <mat-icon>{{ option.icon }}</mat-icon>
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      }
+      @if (x(); as field) {
+        <div class="diagram-axis-choice">
+          <mat-form-field class="diagram-field" subscriptSizing="dynamic">
+            <mat-label>{{ 'metadata-diagram.x' | translate }}</mat-label>
+            <mat-select data-cy="diagram-x" [value]="field.key" (valueChange)="chooseField('x', $event)">
+              @for (group of fieldGroups(); track group.name) {
+                <mat-optgroup [label]="group.name | translate">
+                  @for (option of group.fields; track option.key) {
+                    <mat-option [value]="option.key">{{ option.name }}</mat-option>
+                  }
+                </mat-optgroup>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if (field.hasAreas) {
+            <mat-checkbox data-cy="diagram-x-terms"
+                          [checked]="xTerms()"
+                          (change)="choose({ xTerms: $event.checked ? 1 : null })">
+              {{ 'metadata-diagram.terms' | translate }}
+            </mat-checkbox>
+          }
+        </div>
+        <button mat-icon-button
+                type="button"
+                data-cy="diagram-swap"
+                [disabled]="!y()"
+                [matTooltip]="'metadata-diagram.swap' | translate"
+                [attr.aria-label]="'metadata-diagram.swap' | translate"
+                (click)="swapAxes()">
+          <mat-icon>swap_horiz</mat-icon>
+        </button>
+      }
+      @if (x()) {
+        <div class="diagram-axis-choice">
+          <mat-form-field class="diagram-field" subscriptSizing="dynamic">
+            <mat-label>{{ 'metadata-diagram.y' | translate }}</mat-label>
+            <mat-select data-cy="diagram-y"
+                        [value]="y()?.key ?? noField"
+                        (valueChange)="chooseField('y', $event)">
+              <mat-option [value]="noField" data-cy="diagram-y-none">
+                {{ 'metadata-diagram.no-field' | translate }}
+              </mat-option>
+              @for (group of fieldGroups(); track group.name) {
+                <mat-optgroup [label]="group.name | translate">
+                  @for (option of group.fields; track option.key) {
+                    <mat-option [value]="option.key">{{ option.name }}</mat-option>
+                  }
+                </mat-optgroup>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if (y()?.hasAreas) {
+            <mat-checkbox data-cy="diagram-y-terms"
+                          [checked]="yTerms()"
+                          (change)="choose({ yTerms: $event.checked ? 1 : null })">
+              {{ 'metadata-diagram.terms' | translate }}
+            </mat-checkbox>
+          }
+        </div>
+      }
+    </div>
+    @if (diagram(); as shown) {
+      <p class="diagram-count" data-cy="diagram-count">
+        {{ shown.countText | translate: shown }}
+        @if (shown.several; as several) {
+          <span data-cy="diagram-several">
+            {{ several.key | translate: several.params }}
+          </span>
+        }
+        @if (shown.points?.leftOut; as count) {
+          <span data-cy="diagram-left-out">{{ 'metadata-diagram.left-out' | translate: { count } }}</span>
+        }
+      </p>
+      <div class="diagram-area">
+        @switch (shown.type) {
+          @case ('points') {
+            @if (shown.points; as points) {
+              <studio-lite-diagram-points [diagram]="points"
+                                          [xName]="shown.xName"
+                                          [yName]="shown.yName"
+                                          [workspaceId]="workspaceId"
+                                          [pinnedTab]="workspaceService.pinnedTab()">
+              </studio-lite-diagram-points>
+            }
+          }
+          @case ('bars') {
+            <studio-lite-diagram-bars [grid]="shown.grid"
+                                      [colors]="shown.colors"
+                                      [xName]="shown.xName"
+                                      [yName]="shown.yName"
+                                      (cellChosen)="showUnits($event)">
+            </studio-lite-diagram-bars>
+          }
+          @case ('pie') {
+            <studio-lite-diagram-pie [cells]="shown.grid.rows[0].cells"
+                                     [colors]="shown.colors"
+                                     [name]="shown.xName"
+                                     [language]="language"
+                                     (cellChosen)="showUnits($event)">
+            </studio-lite-diagram-pie>
+          }
+          @default {
+            <studio-lite-diagram-bubbles [grid]="shown.grid"
+                                         [xName]="shown.xName"
+                                         [yName]="shown.yName"
+                                         [countName]="'metadata-diagram.number-of-' + level() | translate"
+                                         (cellChosen)="showUnits($event)">
+            </studio-lite-diagram-bubbles>
+          }
+        }
+      </div>
+    } @else if (nothingToShow(); as reason) {
+      <p class="diagram-message" data-cy="diagram-nothing">{{ reason | translate }}</p>
+    }
+  }
+</studio-lite-workspace-page>
