@@ -1,0 +1,83 @@
+:root {
+  --text: rgba(0, 0, 0, 0.87);
+  --muted: #5b666d;
+  --background: #ffffff;
+  --surface: #f2f5f6;
+  --line: #d8dfe2;
+  /* the studio's primary colour (cyan 900, iqb-theme3.scss) */
+  --accent: #006064;
+  --note: #fff3e0;
+  --note-line: #e07a10;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 15px/1.6 Roboto, "Helvetica Neue", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--background);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+header .home { font-weight: 600; color: var(--text); text-decoration: none; }
+header .languages { margin-left: auto; display: flex; gap: 12px; font-size: 13px; }
+
+a { color: var(--accent); }
+
+.page {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+nav ul { list-style: none; margin: 0; padding: 0; position: sticky; top: 20px; }
+nav li { margin: 2px 0; }
+nav a { display: block; padding: 4px 10px; border-radius: 6px; text-decoration: none; color: var(--text); }
+nav a[aria-current="page"] { background: var(--surface); color: var(--accent); font-weight: 600; }
+
+main { max-width: 800px; }
+main h1 { font-size: 26px; line-height: 1.25; margin: 0 0 14px; }
+main h2 { font-size: 20px; margin: 32px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+main h3 { font-size: 17px; margin: 22px 0 6px; }
+
+figure { margin: 18px 0; }
+figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+figure img.shrunk { cursor: zoom-in; }
+figure.zoomed { overflow-x: auto; }
+figure.zoomed img { max-width: none; cursor: zoom-out; }
+figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
+
+blockquote {
+  margin: 18px 0;
+  padding: 8px 14px;
+  border-left: 4px solid var(--note-line);
+  background: var(--note);
+  border-radius: 0 6px 6px 0;
+}
+blockquote p { margin: 6px 0; }
+
+/* the help window of the studio is narrow: the chapters move above the text */
+@media (max-width: 760px) {
+  .page { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; }
+  nav ul { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
+  nav li { margin: 0; }
+}

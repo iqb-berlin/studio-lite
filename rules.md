@@ -8,6 +8,13 @@
 - **Preferred Solution**: Use the `translate` pipe in templates or the `TranslateService` in components to retrieve localized strings.
 - **Exception**: The names of the languages in the language menu stand in `UI_LANGUAGES` (`libs/shared-code`), each in its own language. They are not translated: whoever is looking for their language has to recognise it whatever language the page is in (#2175).
 
+### Help: A Chapter Changes with What It Describes
+- **Rule**: A change to behaviour or to the interface that a chapter of the help describes (`apps/frontend/help/<language>/*.md`) changes the chapter in the same pull request, in every language. A screenshot that shows what changed is taken anew with `npm run help-screenshots`, which runs the scenes in `apps/frontend-e2e/src/e2e/ui/help/` against a running API and puts the screenshots into `apps/frontend/help/img/`.
+- **Rule**: A chapter explains in the passive voice what a person sees and what happens ("*Bearbeiten* locks the unit"), not in commands ("Click …"). The interface elements are named as `de.json`/`en.json` name them; English follows `TRANSLATION.md`.
+- **Rule**: Examples and screenshots use invented people, workspaces and units only, and every screenshot comes from a scene: one taken by hand differs in size and data from the rest and cannot be taken again.
+- **Rule**: Every heading below the title carries a fixed id at its end, the same in every language: `## Eine Aufgabe öffnet zum Lesen {#read-only}`. The studio opens a chapter at a section by it; a renamed id breaks those links. `help-files.spec.ts` checks that every language has the same chapters, sections and screenshots.
+- **Rationale**: The help is read where the studio is used. A chapter that describes yesterday's interface misleads more than no chapter: its readers do what it says and wonder why the studio does something else.
+
 ## TypeScript & Angular
 
 ### Performance: Template Bindings
