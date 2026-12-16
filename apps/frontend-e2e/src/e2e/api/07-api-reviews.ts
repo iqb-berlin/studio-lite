@@ -957,6 +957,48 @@ describe('Review API tests', () => {
     });
   });
 
+  // A review login ended for good after 30 minutes: it got no refresh token (#2535).
+  describe('#2535 renewing a review login', () => {
+    const adminToken = () => Cypress.expose(`token_${Cypress.expose('username')}`);
+    const review: ReviewData = { id: 0, link: '', name: 'Teil2535' };
+    let refreshToken = '';
+
+    before(() => {
+      cy.addReviewAPI(Cypress.expose(ws1.id), review.name, adminToken()).then(created => {
+        expect(created.status).to.equal(201);
+        review.id = created.body;
+        cy.getReviewAPI(Cypress.expose(ws1.id), `${review.id}`, adminToken()).then(resp => {
+          review.link = resp.body.link;
+          cy.setReviewPasswordAPI(Cypress.expose(ws1.id), review, 'erstes', adminToken())
+            .its('status').should('equal', 200);
+          cy.loginAPI(review.link, 'erstes').then(login => {
+            expect(login.status).to.equal(201);
+            expect(login.body.refreshToken).to.be.a('string').with.length.above(0);
+            refreshToken = login.body.refreshToken;
+          });
+        });
+      });
+    });
+
+    after(() => {
+      cy.deleteReviewAPI(Cypress.expose(ws1.id), `${review.id}`, adminToken());
+    });
+
+    it('201 positive test: should renew a review login, and the new token opens the review', () => {
+      cy.refreshTokenAPI(refreshToken).then(resp => {
+        expect(resp.status).to.equal(201);
+        refreshToken = resp.body.refreshToken;
+        cy.getReviewAsReviewerAPI(`${review.id}`, resp.body.accessToken).its('status').should('equal', 200);
+      });
+    });
+
+    it('401 negative test: should not renew a review login once the password was changed', () => {
+      cy.setReviewPasswordAPI(Cypress.expose(ws1.id), review, 'zweites', adminToken())
+        .its('status').should('equal', 200);
+      cy.refreshTokenAPI(refreshToken).its('status').should('equal', 401);
+    });
+  });
+
   // The guards check the level in the workspace of the path. The review was taken from its id
   // alone and a new one put into the workspace of the body, so managing one workspace reached
   // the reviews of every other one. review1 lives in ws1; userGroupAdmin may manage ws2 as well.
