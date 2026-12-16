@@ -2,7 +2,9 @@ import { DOCUMENT } from '@angular/common';
 import {
   computed, inject, Injectable, signal
 } from '@angular/core';
+import { moduleHelpAddress } from '@studio-lite/shared-code';
 import { LanguageService } from './language.service';
+import { VeronaModuleClass } from '../models/verona-module.class';
 
 /** Where the help window stands and how large it is, in pixels of the browser window. */
 export interface HelpWindowPlace {
@@ -17,6 +19,11 @@ export interface HelpPageRequest {
   page: string;
 }
 
+/** The help of a module the window is asked to show, by the module's key; a value of its own as well. */
+export interface HelpModuleRequest {
+  key: string;
+}
+
 /**
  * The studio's help (#2525): whether its window is open, and which page of the help it shows, in the language of the
  * interface.
@@ -24,6 +31,10 @@ export interface HelpPageRequest {
  * A page is named relative to the folder of its language, with the section if there is one: `unit-lock.html#held`.
  * What the window shows is kept for the tab, so that it is open again on the same page after a reload and after a
  * change of language, which reloads the studio. Where the window stands and how large it is is kept for the browser.
+ *
+ * Instead of the studio's help, the window can show the help of a Verona module (#2526): a page of someone else, at the
+ * address set for the module. That it does, and which module's help, is kept for the tab as well; the module stays
+ * the one chosen last when the window is closed.
  */
 @Injectable({
   providedIn: 'root'
@@ -31,6 +42,8 @@ export interface HelpPageRequest {
 export class HelpService {
   static readonly PAGE_KEY = 'studio-help-page';
   static readonly PLACE_KEY = 'studio-help-place';
+  static readonly SOURCE_KEY = 'studio-help-source';
+  static readonly MODULE_KEY = 'studio-help-module';
   static readonly START_PAGE = 'index.html';
   private static readonly PAGE = /^[a-z0-9-]+\.html(#[a-z0-9-]+)?$/;
 
@@ -39,6 +52,8 @@ export class HelpService {
   private readonly requested = signal<HelpPageRequest | null>(HelpService.storedRequest());
   private readonly shown = signal(this.requested()?.page ?? HelpService.START_PAGE);
   private readonly placed = signal<HelpWindowPlace | null>(HelpService.storedPlace());
+  private readonly moduleRequested = signal<HelpModuleRequest | null>(HelpService.storedModuleRequest());
+  private readonly chosenModule = signal(sessionStorage.getItem(HelpService.MODULE_KEY));
 
   /** The page last asked for, while the window is open. */
   readonly request = this.requested.asReadonly();
@@ -46,6 +61,12 @@ export class HelpService {
   /** The page the window shows now, which may be one reached by a link in the help. */
   readonly page = this.shown.asReadonly();
   readonly place = this.placed.asReadonly();
+  /** The module whose help was asked for last, while the window shows the help of a module. */
+  readonly moduleRequest = this.moduleRequested.asReadonly();
+  /** Whether the window shows the studio's help or that of a module. */
+  readonly source = computed<'studio' | 'module'>(() => (this.moduleRequested() ? 'module' : 'studio'));
+  /** The key of the module whose help was chosen last in this tab, whatever the window shows now. */
+  readonly lastModule = this.chosenModule.asReadonly();
 
   /** The address of a page of the help in the language of the interface. */
   href(page: string): string {
@@ -60,16 +81,47 @@ export class HelpService {
     }
   }
 
-  /** Opens the window at the page, or shows the page in it. Anything that is no page of the help is its start page. */
+  /**
+   * Opens the window at the page of the studio's help, or shows the page in it, also where it showed the help of a
+   * module. Anything that is no page of the help is its start page.
+   */
   show(page: string): void {
     const valid = HelpService.PAGE.test(page) ? page : HelpService.START_PAGE;
+    this.moduleRequested.set(null);
+    sessionStorage.removeItem(HelpService.SOURCE_KEY);
     this.requested.set({ page: valid });
     this.remember(valid);
   }
 
+  /** Shows the studio's help again, at the page it showed last. */
+  showStudio(): void {
+    this.show(this.page());
+  }
+
+  /** Shows the help of the module with the key, at its start address, in the open window. */
+  showModule(key: string): void {
+    if (!this.isOpen()) return;
+    this.moduleRequested.set({ key });
+    this.chosenModule.set(key);
+    sessionStorage.setItem(HelpService.SOURCE_KEY, 'module');
+    sessionStorage.setItem(HelpService.MODULE_KEY, key);
+  }
+
+  /**
+   * The address of a module's help for its version and the language of the interface, or `null` for a module that has
+   * none, or none that is an `https:` address.
+   */
+  moduleAddress(module: VeronaModuleClass): string | null {
+    return module.helpUrl ?
+      moduleHelpAddress(module.helpUrl, module.metadata.version, this.languageService.active.code) :
+      null;
+  }
+
   close(): void {
     this.requested.set(null);
+    this.moduleRequested.set(null);
     sessionStorage.removeItem(HelpService.PAGE_KEY);
+    sessionStorage.removeItem(HelpService.SOURCE_KEY);
   }
 
   /**
@@ -102,6 +154,12 @@ export class HelpService {
   private static storedRequest(): HelpPageRequest | null {
     const page = sessionStorage.getItem(HelpService.PAGE_KEY);
     return page && HelpService.PAGE.test(page) ? { page } : null;
+  }
+
+  private static storedModuleRequest(): HelpModuleRequest | null {
+    const key = sessionStorage.getItem(HelpService.MODULE_KEY);
+    const open = HelpService.storedRequest() !== null;
+    return open && key && sessionStorage.getItem(HelpService.SOURCE_KEY) === 'module' ? { key } : null;
   }
 
   private static storedPlace(): HelpWindowPlace | null {

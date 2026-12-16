@@ -1,16 +1,45 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture, fakeAsync, flushMicrotasks, TestBed
+} from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
+import { AuthDataDto, VeronaModuleMetadataDto } from '@studio-lite-lib/api-dto';
 import { HelpWindowComponent } from './help-window.component';
 import { HelpService } from '../../services/help.service';
 import { LanguageService } from '../../services/language.service';
 import { HeartbeatService } from '../../services/heartbeat.service';
 import { TrackIframeActivityDirective } from '../../directives/track-iframe-activity.directive';
+import { AppService } from '../../services/app.service';
+import { ModuleService } from '../../services/module.service';
+import { WorkspaceService } from '../../modules/workspace/services/workspace.service';
+import { VeronaModuleClass } from '../../models/verona-module.class';
+
+const veronaModule = (key: string, name: string, helpUrl: string | null): VeronaModuleClass => new VeronaModuleClass({
+  key,
+  sortKey: key,
+  metadata: { name, version: `${key.split('@')[1]}.2` } as VeronaModuleMetadataDto,
+  helpUrl
+});
 
 describe('HelpWindowComponent', () => {
   let fixture: ComponentFixture<HelpWindowComponent>;
   let help: HelpService;
   let code: string;
+  let app: { authData: { userId: number }; authDataChanged: Subject<AuthDataDto> };
+  let modules: {
+    editors: Record<string, VeronaModuleClass>;
+    players: Record<string, VeronaModuleClass>;
+    schemers: Record<string, VeronaModuleClass>;
+    widgets: Record<string, VeronaModuleClass>;
+    listVersion: ReturnType<typeof signal<number>>;
+    widgetVersion: ReturnType<typeof signal<number>>;
+    loadList: jest.Mock;
+    loadWidgets: jest.Mock;
+  };
+  let workspace: { settingsLoaded: ReturnType<typeof signal<boolean>>; workspaceSettings: object };
 
   const element = (cy: string): HTMLElement => fixture.nativeElement.querySelector(`[data-cy="${cy}"]`);
   const frames = (): HTMLIFrameElement[] => Array.from(fixture.nativeElement.querySelectorAll('iframe'));
@@ -23,11 +52,34 @@ describe('HelpWindowComponent', () => {
 
   beforeEach(() => {
     code = 'de';
+    app = { authData: { userId: 1 }, authDataChanged: new Subject() };
+    modules = {
+      editors: {
+        'editor-a@1.0': veronaModule('editor-a@1.0', 'Editor A', 'https://example.org/editor/{version}/{lang}/')
+      },
+      players: { 'player-a@2.1': veronaModule('player-a@2.1', 'Player A', null) },
+      schemers: { 'schemer-a@2.0': veronaModule('schemer-a@2.0', 'Schemer A', 'https://example.org/schemer/') },
+      widgets: {},
+      listVersion: signal(1),
+      widgetVersion: signal(1),
+      loadList: jest.fn().mockResolvedValue(undefined),
+      loadWidgets: jest.fn().mockResolvedValue(true)
+    };
+    workspace = {
+      settingsLoaded: signal(false),
+      workspaceSettings: {
+        defaultEditor: 'editor-a@1.0', defaultPlayer: 'player-a@2.1', defaultSchemer: 'schemer-a@2.0'
+      }
+    };
     TestBed.configureTestingModule({
       imports: [HelpWindowComponent, TranslateModule.forRoot()],
       providers: [
+        provideRouter([]),
         { provide: LanguageService, useFactory: () => ({ active: { code } }) },
-        { provide: HeartbeatService, useValue: { registerUserActivity: jest.fn() } }
+        { provide: HeartbeatService, useValue: { registerUserActivity: jest.fn() } },
+        { provide: AppService, useFactory: () => app },
+        { provide: ModuleService, useFactory: () => modules },
+        { provide: WorkspaceService, useFactory: () => workspace }
       ]
     });
     help = TestBed.inject(HelpService);
@@ -128,5 +180,129 @@ describe('HelpWindowComponent', () => {
     expect(help.place()).toEqual({
       left: 30, top: 90, width: 520, height: 570
     });
+  });
+
+  describe('the help of a module (#2526)', () => {
+    const moduleFrame = (): HTMLIFrameElement => element('help-window-module-frame') as HTMLIFrameElement;
+    const choose = (source: 'studio' | 'module'): void => {
+      element(`help-window-source-${source}`).querySelector('button')!.click();
+      flushMicrotasks();
+      fixture.detectChanges();
+    };
+    const inWorkspaceOn = (url: string): void => {
+      workspace.settingsLoaded.set(true);
+      jest.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(url);
+    };
+
+    it.each([
+      ['/a/5/12/schemer', 'schemer-a@2.0'],
+      ['/a/5/12/(preview//secondary:editor)', 'player-a@2.1'],
+      ['/a/5/12/properties', 'editor-a@1.0']
+    ])('should offer in a workspace on %s the module its settings name', fakeAsync((url: string, key: string) => {
+      inWorkspaceOn(url);
+
+      choose('module');
+
+      expect(help.moduleRequest()).toEqual({ key });
+    }));
+
+    it('should offer the module chosen last outside a workspace, even where it was in a workspace', fakeAsync(() => {
+      inWorkspaceOn('/a/5/12/schemer');
+      choose('module');
+      help.showModule('player-a@2.1');
+      choose('studio');
+      workspace.settingsLoaded.set(false);
+
+      choose('module');
+
+      expect(help.moduleRequest()).toEqual({ key: 'player-a@2.1' });
+    }));
+
+    it('should show the help of a module in a sandboxed frame that does not watch for activity', fakeAsync(() => {
+      choose('module');
+
+      expect(frames()).toHaveLength(1);
+      expect(moduleFrame().getAttribute('src')).toBe('https://example.org/editor/1.0.2/de/');
+      expect(moduleFrame().getAttribute('sandbox')).toBe('allow-scripts');
+      expect(moduleFrame().getAttribute('referrerpolicy')).toBe('no-referrer');
+      expect(fixture.debugElement.query(By.css('iframe')).injector.get(TrackIframeActivityDirective, null)).toBeNull();
+      expect(element('help-window-new-tab').getAttribute('href')).toBe('https://example.org/editor/1.0.2/de/');
+    }));
+
+    it('should go to the start address of the module\'s help, in a frame of its own', fakeAsync(() => {
+      choose('module');
+      const first = moduleFrame();
+
+      element('help-window-home').click();
+      fixture.detectChanges();
+
+      expect(moduleFrame()).not.toBe(first);
+      expect(help.moduleRequest()).toEqual({ key: 'editor-a@1.0' });
+    }));
+
+    it('should say where a help is set for a module without one', fakeAsync(() => {
+      choose('module');
+      help.showModule('player-a@2.1');
+      fixture.detectChanges();
+
+      expect(frames()).toHaveLength(0);
+      expect(element('help-window-no-module-help')).toBeTruthy();
+      expect(element('help-window-new-tab')).toBeNull();
+    }));
+
+    it('should show the studio\'s help again at the page it showed last', fakeAsync(() => {
+      help.loaded(`${document.baseURI}help/de/unit-lock.html`);
+      choose('module');
+
+      choose('studio');
+
+      expect(frames()[0].getAttribute('src')).toBe(`${document.baseURI}help/de/unit-lock.html`);
+    }));
+
+    it.each<[string, () => void]>([
+      ['the studio\'s help is chosen again', () => choose('studio')],
+      ['a page of it is asked for, as by the band', () => help.show('unit-lock.html#held')]
+    ])('should stay with the studio\'s help when %s while the modules are still loading', fakeAsync(
+      (_: string, meanwhile: () => void) => {
+        element('help-window-source-module').querySelector('button')!.click();
+        meanwhile();
+        flushMicrotasks();
+
+        expect(help.source()).toBe('studio');
+      }
+    ));
+
+    it('should load the modules again after a reload on the help of a module', fakeAsync(() => {
+      help.showModule('schemer-a@2.0');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [HelpWindowComponent, TranslateModule.forRoot()],
+        providers: [
+          provideRouter([]),
+          { provide: LanguageService, useValue: { active: { code: 'de' } } },
+          { provide: AppService, useValue: app },
+          { provide: ModuleService, useValue: modules },
+          { provide: WorkspaceService, useValue: workspace }
+        ]
+      });
+      modules.loadList.mockClear();
+      fixture = TestBed.createComponent(HelpWindowComponent);
+      fixture.detectChanges();
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(modules.loadList).toHaveBeenCalled();
+      expect(moduleFrame().getAttribute('src')).toBe('https://example.org/schemer/');
+    }));
+
+    it('should offer no module before the login, and show the studio\'s help instead', fakeAsync(() => {
+      choose('module');
+
+      app.authDataChanged.next({ userId: 0 } as AuthDataDto);
+      fixture.detectChanges();
+
+      expect(element('help-window-source')).toBeNull();
+      expect(frames()[0].getAttribute('src')).toBe(`${document.baseURI}help/de/index.html`);
+    }));
   });
 });

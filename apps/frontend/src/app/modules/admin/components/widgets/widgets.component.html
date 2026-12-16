@@ -42,7 +42,8 @@
             <h2>{{ 'modules.' + (group.model | upperSnakeCaseToKebabCase) | translate }}</h2>
             <studio-lite-verona-modules-table [type]="group.model"
                                               [modules]="group.modules"
-                                              (selectionChanged)="changeSelectedModules($event)">
+                                              (selectionChanged)="changeSelectedModules($event)"
+                                              (helpUrlChanged)="loadModuleList()">
             </studio-lite-verona-modules-table>
           </div>
         }

@@ -1,10 +1,12 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   NotAcceptableException,
   Param,
   ParseArrayPipe,
+  Patch,
   Post,
   Query, Res, StreamableFile,
   UploadedFile,
@@ -24,7 +26,7 @@ import {
   ApiUnauthorizedResponse
 } from '@nestjs/swagger';
 import {
-  VeronaModuleFileDto, VeronaModuleInListDto, VeronaModuleType
+  VeronaModuleFileDto, VeronaModuleHelpDto, VeronaModuleInListDto, VeronaModuleType
 } from '@studio-lite-lib/api-dto';
 import { VERONA_MODULE_TYPES, isKnownVeronaModuleType } from '@studio-lite/shared-code';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -36,7 +38,7 @@ import { IsAdminGuard } from '../guards/is-admin.guard';
 /**
  * `verona-modules` -- the installed modules. Every logged-in user may read them: the list a chooser
  * offers, and the module file itself, which the frontend loads to open a unit. Installing and
- * deleting is for administrators.
+ * deleting, and the address of a module's help, are for administrators.
  *
  * On installation a module's type is read from the module itself; the types named on the request are
  * the set it has to fall into. They are checked here so a typo is refused with 406 before the upload
@@ -134,6 +136,19 @@ export class VeronaModuleController {
 
     const uniqueTypes = Array.from(new Set(normalizedTypes)) as VeronaModuleType[];
     return this.veronaModulesService.upload(file.buffer, uniqueTypes);
+  }
+
+  /** Sets or removes the address of a module's help (#2526). */
+  @Patch(':key')
+  @UseGuards(JwtAuthGuard, IsAdminGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: 'Address of the module\'s help set.' })
+  @ApiForbiddenResponse({ description: 'No admin privileges.' })
+  @ApiNotAcceptableResponse({ description: 'No https: address.' })
+  @ApiNotFoundResponse({ description: 'Verona module not found.' })
+  @ApiTags('verona-module')
+  async setHelpUrl(@Param('key') key: string, @Body() body: VeronaModuleHelpDto): Promise<void> {
+    return this.veronaModulesService.setHelpUrl(key, body?.helpUrl);
   }
 
   @Delete()

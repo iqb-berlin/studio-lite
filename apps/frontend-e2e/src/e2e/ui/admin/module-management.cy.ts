@@ -136,6 +136,33 @@ describe('Verona Module Management', () => {
     cy.get('mat-row').should('have.length', 3);
   });
 
+  // The row shows the address the server holds: the list is loaded again after the dialog (#2526)
+  it('sets the address of a module\'s help, only an https: one, and removes it again', () => {
+    cy.visit('/');
+    cy.findAdminSettings().click();
+    clickIndexTabAdmin('v-modules');
+    cy.intercept('PATCH', '**/api/verona-modules/*').as('setHelpUrl');
+
+    cy.contains('mat-row', 'Schemer').find('[data-cy="module-help-not-set"]').should('exist');
+    cy.contains('mat-row', 'Schemer').find('[data-cy="module-help-edit"]').click();
+    cy.get('[data-cy="module-help-address"]').type('http://example.org/help/');
+    cy.get('[data-cy="module-help-save"]').should('be.disabled');
+    cy.get('[data-cy="module-help-address"]').clear()
+      .type('https://example.org/help/{version}/{lang}/', { parseSpecialCharSequences: false })
+      .type('{enter}');
+
+    cy.wait('@setHelpUrl').its('response.statusCode').should('equal', 200);
+    cy.contains('mat-row', 'Schemer').find('[data-cy="module-help-set"]').should('exist');
+
+    cy.contains('mat-row', 'Schemer').find('[data-cy="module-help-edit"]').click();
+    cy.get('[data-cy="module-help-address"]').should('have.value', 'https://example.org/help/{version}/{lang}/')
+      .clear();
+    cy.get('[data-cy="module-help-save"]').click();
+
+    cy.wait('@setHelpUrl').its('response.statusCode').should('equal', 200);
+    cy.contains('mat-row', 'Schemer').find('[data-cy="module-help-not-set"]').should('exist');
+  });
+
   it('deletes modules successfully', () => {
     deleteAllModules();
 

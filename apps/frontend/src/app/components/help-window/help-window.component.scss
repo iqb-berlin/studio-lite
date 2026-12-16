@@ -61,6 +61,32 @@
   border: none;
 }
 
+// what the window shows: the studio's help or a module's, and which module's (#2526)
+.help-window-source {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.help-window-source-switch {
+  flex: none;
+  --mat-button-toggle-height: 36px;
+}
+
+.help-window-module {
+  flex: 1 1 auto;
+  min-width: 0;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+}
+
+.help-window-note {
+  margin: 16px;
+}
+
 // while the window is moved, the pointer stays with the page instead of being caught by the frame
 .dragging .help-window-frame {
   pointer-events: none;

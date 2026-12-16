@@ -48,6 +48,7 @@ export { UnitInViewDto } from './lib/dtos/unit/unit-in-view.dto';
 export { UnitLockDto } from './lib/dtos/unit/unit-lock.dto';
 export { VeronaModuleMetadataDto } from './lib/dtos/verona-module/verona-module-metadata.dto';
 export { VeronaModuleInListDto } from './lib/dtos/verona-module/verona-module-in-list.dto';
+export { VeronaModuleHelpDto } from './lib/dtos/verona-module/verona-module-help.dto';
 export { GroupNameDto } from './lib/dtos/workspace/group-name.dto';
 export { NameDto } from './lib/dtos/workspace/name.dto';
 export { RenameGroupNameDto } from './lib/dtos/workspace/rename-group-name.dto';
