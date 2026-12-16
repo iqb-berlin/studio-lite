@@ -11,11 +11,12 @@ import {
   Component, EventEmitter, Input, Output
 } from '@angular/core';
 import {
-  WorkspaceGroupInListDto, UserInListDto
+  WorkspaceGroupInListDto, UserInListDto, WorkspaceInListDto
 } from '@studio-lite-lib/api-dto';
 import { UntypedFormGroup, FormControl } from '@angular/forms';
 import { provideHttpClient } from '@angular/common/http';
 import { of, Subject } from 'rxjs';
+import { ConfirmDialogData } from '@studio-lite-lib/iqb-components';
 import { WorkspaceGroupsComponent } from './workspace-groups.component';
 import { environment } from '../../../../../environments/environment';
 import { AppService } from '../../../../services/app.service';
@@ -57,7 +58,8 @@ describe('WorkspaceGroupsComponent', () => {
       addWorkspaceGroup: jest.fn().mockReturnValue(of(true)),
       changeWorkspaceGroup: jest.fn().mockReturnValue(of(true)),
       setWorkspaceGroupProfiles: jest.fn().mockReturnValue(of(true)),
-      deleteWorkspaceGroups: jest.fn().mockReturnValue(of(true))
+      deleteWorkspaceGroups: jest.fn().mockReturnValue(of(true)),
+      getWorkspacesOfGroup: jest.fn().mockReturnValue(of([]))
     };
 
     mockAppService = {
@@ -398,6 +400,71 @@ describe('WorkspaceGroupsComponent', () => {
     component.openDeleteDialog(group5);
 
     expect(mockBackendService.deleteWorkspaceGroups).not.toHaveBeenCalled();
+  });
+
+  // The question named the group only, not the workspaces and units deleted with it (#2532)
+  describe('the question before a group is deleted', () => {
+    const workspace = (unitsCount: number): WorkspaceInListDto => ({
+      id: 1, name: 'ws', groupId: 5, dropBoxId: 0, unitsCount
+    });
+    const irreversible = 'admin.delete-group-irreversible';
+
+    // the parameters of a text shown beside its key, so that the counts can be read off the question
+    const askWith = (workspaces: WorkspaceInListDto[] | null): string => {
+      jest.spyOn(TestBed.inject(TranslateService), 'instant').mockImplementation(
+        (key: string | string[], params?: object) => (params ? `${key}(${Object.values(params).join(',')})` : `${key}`)
+      );
+      (mockBackendService.getWorkspacesOfGroup as jest.Mock).mockReturnValue(of(workspaces));
+      const open = closeConfirmationWith(false);
+      component.openDeleteDialog(group5);
+      return (open.mock.calls[0][1]?.data as ConfirmDialogData).content;
+    };
+
+    it.each<[string, WorkspaceInListDto[] | null, string]>([
+      ['nothing more for a group without workspaces', [], 'admin.delete-group(group5)'],
+      ['one workspace without units', [workspace(0)],
+        `admin.delete-group(group5) admin.delete-group-one-workspace-no-units(1,0) ${irreversible}`],
+      ['one workspace and one unit', [workspace(1)],
+        `admin.delete-group(group5) admin.delete-group-one-workspace-one-unit(1,1) ${irreversible}`],
+      ['one workspace and its units', [workspace(4)],
+        `admin.delete-group(group5) admin.delete-group-one-workspace-units(1,4) ${irreversible}`],
+      ['the workspaces without units', [workspace(0), workspace(0)],
+        `admin.delete-group(group5) admin.delete-group-workspaces-no-units(2,0) ${irreversible}`],
+      ['the workspaces and one unit', [workspace(0), workspace(1)],
+        `admin.delete-group(group5) admin.delete-group-workspaces-one-unit(2,1) ${irreversible}`],
+      ['the workspaces and the units of all of them', [workspace(2), workspace(3)],
+        `admin.delete-group(group5) admin.delete-group-workspaces-units(2,5) ${irreversible}`],
+      ['that all its workspaces and units go when they could not be loaded', null,
+        `admin.delete-group(group5) admin.delete-group-contents-unknown ${irreversible}`]
+    ])('should name %s', (_, workspaces, question) => {
+      expect(askWith(workspaces)).toBe(question);
+      expect(mockBackendService.getWorkspacesOfGroup).toHaveBeenCalledWith(5);
+    });
+
+    it('should open one question for a second click while the workspaces load', () => {
+      const workspaces = new Subject<WorkspaceInListDto[] | null>();
+      (mockBackendService.getWorkspacesOfGroup as jest.Mock).mockReturnValue(workspaces);
+      const open = closeConfirmationWith(false);
+
+      component.openDeleteDialog(group5);
+      component.openDeleteDialog(group5);
+      workspaces.next([]);
+
+      expect(mockBackendService.getWorkspacesOfGroup).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(mockAppService.dataLoading).toBe(false);
+      component.openDeleteDialog(group5);
+      expect(mockBackendService.getWorkspacesOfGroup).toHaveBeenCalledTimes(2);
+    });
+
+    it('should take the spinner down when the page is left before the workspaces arrive', () => {
+      (mockBackendService.getWorkspacesOfGroup as jest.Mock).mockReturnValue(new Subject());
+      component.openDeleteDialog(group5);
+
+      fixture.destroy();
+
+      expect(mockAppService.dataLoading).toBe(false);
+    });
   });
 
   it.each<[string, string, string[]]>([

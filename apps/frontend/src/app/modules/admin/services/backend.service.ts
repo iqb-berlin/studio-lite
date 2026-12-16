@@ -21,7 +21,8 @@ import {
   UnitItemInViewDto,
   ProfilesRegistryDto,
   UnitRichNoteTagDto,
-  WorkspaceReportDto
+  WorkspaceReportDto,
+  WorkspaceInListDto
 } from '@studio-lite-lib/api-dto';
 import { ResourcePackageChoice, ResourcePackageGroup } from '@studio-lite/shared-code';
 import { succeeded } from '../../../utils/succeeded.utils';
@@ -215,6 +216,16 @@ export class BackendService {
       .post<boolean>(`${this.serverUrl}workspace-groups`, workspaceGroupData)
       .pipe(
         catchError(() => of(false))
+      );
+  }
+
+  // A failure is answered with null, not with an empty list: an empty list says that nothing is deleted
+  // along with the group (#2532).
+  getWorkspacesOfGroup(workspaceGroupId: number): Observable<WorkspaceInListDto[] | null> {
+    return this.http
+      .get<WorkspaceInListDto[]>(`${this.serverUrl}workspace-groups/${workspaceGroupId}/workspaces`)
+      .pipe(
+        catchError(() => of(null))
       );
   }
 
