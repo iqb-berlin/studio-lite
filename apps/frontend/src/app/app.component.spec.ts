@@ -300,21 +300,37 @@ describe('AppComponent', () => {
     expect(helpWindow()).toBeNull();
   });
 
-  // As the band and the links, the help belongs to the studio: open in it, it is back once the studio is
-  it('should keep the help window off a review and a printout, and show it again in the studio (#2525)', async () => {
+  // A printout has no help: open in the studio, it is back once the studio is (#2525)
+  it('should keep the help window off a printout, and show it again in the studio (#2525)', async () => {
     TestBed.inject(HelpService).show('unit-lock.html');
     await helpLoaded();
     const helpWindow = (): HTMLElement | null => fixture.nativeElement.querySelector('studio-lite-help-window');
 
-    ['review', 'print'].forEach(path => {
-      fixture.componentInstance.currentRoutePath = path;
-      fixture.detectChanges();
-      expect(helpWindow()).toBeNull();
-    });
+    fixture.componentInstance.currentRoutePath = 'print';
+    fixture.detectChanges();
+    expect(helpWindow()).toBeNull();
+    expect(fixture.nativeElement.querySelector('header [data-cy="app-help"]')).toBeNull();
 
     fixture.componentInstance.currentRoutePath = 'a';
     fixture.detectChanges();
     expect(helpWindow()).not.toBeNull();
+  });
+
+  // Whoever reviews by the link of a review is not in the studio: of its help, only the chapter on reviewing (#2524)
+  it('should open the chapter on reviewing alone in a review, and the whole help outside it (#2524)', async () => {
+    const help = TestBed.inject(HelpService);
+    fixture.detectChanges();
+    await router.navigateByUrl('/review/3/u/1');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('header [data-cy="app-help"]') as HTMLElement).click();
+    await helpLoaded();
+    expect(help.request()).toEqual({ page: 'review.html' });
+    expect(help.alone()).toBe('review.html');
+    expect(fixture.nativeElement.querySelector('studio-lite-help-window')).not.toBeNull();
+
+    await router.navigateByUrl('/home');
+    expect(help.alone()).toBeNull();
   });
 
   // Like the links and the user menu, the band belongs to the studio, not to a review or a printout
@@ -460,10 +476,11 @@ describe('AppComponent', () => {
     expect(!!header.querySelector('[data-cy="goto-admin"]')).toBe(shown);
   }));
 
-  // The help explains the studio to whoever has not logged in yet as well (#2525)
+  // The help explains the studio to whoever has not logged in yet as well (#2525), and a review to whoever reviews by
+  // its link (#2524)
   it.each([
     ['/print?unitIds=1&workspaceId=2', false],
-    ['/review/3', false],
+    ['/review/3', true],
     ['/home', true]
   ])('should offer the help on %s, before the login as well: %s', fakeAsync((url: string, shown: boolean) => {
     fixture.detectChanges();

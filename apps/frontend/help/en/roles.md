@@ -52,8 +52,9 @@ settings of the group. On the home page, a cogwheel (*Workspace group administra
 the card of their workspace group.
 
 The right to manage a workspace group is not a role in its workspaces. To work in a workspace of the group themselves,
-the admins of the group need a role there too. They can give it to themselves in the workspace group administration. Where they have the Admin role, *More
-functions* also offers them *Settings*, the settings of the workspace.
+the admins of the group need a role there too. They can give it to themselves in the workspace group administration.
+Where they have the Admin role, *More functions* also offers them *Settings*, the settings of the workspace (see
+[Workspace settings](workspace-settings.html)).
 
 ## Administration {#administration}
 

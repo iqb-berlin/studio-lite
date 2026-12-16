@@ -1,6 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
-import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
+import { createGroupAdminBaseAPI, GroupAdminBase } from '../../../support/helpers/test-base';
 
 // The help window (#2525): the studio's help beside the page, opened from the header and from the band below it. What
 // the help pages say is not checked here (help-files.spec.ts), only that the window shows the page asked for.
@@ -11,6 +11,14 @@ describe('The help window', () => {
     expect(`${page.contentWindow?.location.pathname}${page.contentWindow?.location.hash}`).to.equal(path);
     expect(page.contentDocument?.querySelector('h1')?.textContent).to.equal(title);
   });
+  // the group with its workspaces, built for the first test that needs it: the reset before the spec, not before each
+  // test, empties the database, and the browser stays logged in from one test to the next
+  let built: GroupAdminBase | undefined;
+  const base = (): Cypress.Chainable<GroupAdminBase> => (built ? cy.wrap(built) :
+    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(created => {
+      built = created;
+      return created;
+    }));
 
   it('opens at the chapter on the login before the login, and is open again in another language', () => {
     cy.visit('/');
@@ -31,7 +39,7 @@ describe('The help window', () => {
   it('opens where the help tells more about the band, and stays open in the studio, which stays usable', () => {
     const unitIds: string[] = [];
     let workspace = '';
-    createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(({ wsId, token }) => {
+    base().then(({ wsId, token }) => {
       workspace = wsId;
       ['BRUCH01', 'BRUCH02'].forEach(shortname => {
         cy.createUnitAPI(wsId, { shortname, name: shortname, group: '' }, token).then(created => {
@@ -84,5 +92,49 @@ describe('The help window', () => {
     cy.get('[data-cy="unit-preview-iframe"]').should('exist');
     cy.get('[data-cy="app-help"]').click();
     shows('/help/de/modules.html#preview', 'Editor, Vorschau und Kodierung');
+    // the window stays open from one page to the next, and from one test to the next
+    cy.get('[data-cy="help-window-close"]').click();
+  });
+
+  // Whoever reviews by the link of a review is not in the studio: of its help, the window shows the chapter on
+  // reviewing alone, with an account as well, and offers no module (#2524). The button lies beside the review's own
+  // button for comments, which the review lays over the header (#2256).
+  it('shows in a review the chapter on reviewing alone, and the button beside the one for comments', () => {
+    base().then(({ secondaryWsId: wsId, token }) => {
+      cy.createUnitAPI(wsId, { shortname: 'BRUCH01', name: 'BRUCH01', group: '' }, token).then(unit => {
+        expect(unit.status, 'unit').to.equal(201);
+        cy.addReviewAPI(wsId, 'Brüche', token).then(review => {
+          expect(review.status, 'review').to.equal(201);
+          cy.requestWorkspaceAPI('PATCH', `${wsId}/reviews/${review.body}`, token, {
+            id: Number(review.body),
+            name: 'Brüche',
+            settings: { reviewConfig: { canComment: true }, bookletConfig: {} },
+            units: [Number(unit.body)]
+          }).its('status').should('equal', 200);
+          cy.visit(`/#/review/${review.body}`);
+        });
+      });
+    });
+    cy.get('.continue-button a').click();
+    cy.get('studio-lite-add-comment-button button').should('be.enabled');
+
+    // the comment button lies left of the help button, and the help button is free at its middle
+    cy.get('studio-lite-add-comment-button button').then(comment => {
+      cy.get('[data-cy="app-help"]').should(help => {
+        const box = help[0].getBoundingClientRect();
+        expect(comment[0].getBoundingClientRect().right, 'the comment button ends').to.be.at.most(box.left);
+        const middle = help[0].ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        expect(help[0].contains(middle), 'the help button at its middle').to.equal(true);
+      });
+    });
+    cy.get('[data-cy="app-help"]').click();
+    shows('/help/de/review.html', 'Eine Aufgabenfolge durchsehen');
+    cy.get('[data-cy="help-window-frame"]').should(frame => {
+      const page = (frame[0] as HTMLIFrameElement).contentDocument;
+      expect(page?.location.search, 'the address').to.equal('?alone');
+      expect(page?.querySelector('nav'), 'the list of chapters').to.equal(null);
+      expect(page?.querySelector('header a.home'), 'the link to the start page').to.equal(null);
+    });
+    cy.get('[data-cy="help-window-source"]').should('not.exist');
   });
 });

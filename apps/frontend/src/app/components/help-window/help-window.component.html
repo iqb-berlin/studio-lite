@@ -44,7 +44,7 @@
       <mat-icon>close</mat-icon>
     </button>
   </div>
-  @if (loggedIn()) {
+  @if (loggedIn() && !help.alone()) {
     <div class="help-window-source">
       <mat-button-toggle-group class="help-window-source-switch"
                                hideSingleSelectionIndicator

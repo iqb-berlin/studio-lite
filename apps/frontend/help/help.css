@@ -43,6 +43,9 @@ a { color: var(--accent); }
   padding: 20px;
 }
 
+/* a chapter shown alone, as in a review of the studio, has no list of chapters beside it */
+.alone .page { grid-template-columns: minmax(0, 1fr); }
+
 nav ul { list-style: none; margin: 0; padding: 0; position: sticky; top: 20px; }
 nav li { margin: 2px 0; }
 nav a { display: block; padding: 4px 10px; border-radius: 6px; text-decoration: none; color: var(--text); }

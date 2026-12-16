@@ -2,7 +2,8 @@
 
 Im Reiter *Begleitmaterial* steht, was zu einer Aufgabe gehört, ohne Teil von ihr zu sein: Erläuterungen,
 Kompetenzbeschreibungen, Quellen, Links auf Material. Es ist nach Kategorien geordnet. Neue Arbeitsbereiche blenden den
-Reiter aus; eingeblendet wird er in den Einstellungen des Arbeitsbereichs (siehe [Die Reiter](workspace.html#tabs)).
+Reiter aus; eingeblendet wird er in den Einstellungen des Arbeitsbereichs (siehe [Reiter ein- und
+ausblenden](workspace-settings.html#tabs)).
 
 ![Begleitmaterial](rich-notes.png "Begleitmaterial unter zwei von drei Kategorien; die dritte ist noch leer.")
 

@@ -64,8 +64,8 @@ units do not appear. A click on the name opens the review.
   already makes no difference.
 
 Whoever is logged in through the link of a review sees only that one review, without the name of the workspace group.
-The button *Log out* stands next to it. How a review is looked through is described in the chapter "Looking through a
-review".
+The button *Log out* stands next to it. How a review is looked through is described in
+[Looking through a review](review.html).
 
 ## Snowfall {#snowfall}
 

@@ -19,7 +19,7 @@ In the bar below the preview of a unit, *Print* opens the *Print options* on the
 print page with this unit (see [Editor, preview and coding](modules.html#preview)). Where something in the unit is
 unsaved, "Save the changes to the unit first" appears instead.
 
-A review can be printed in the same way, from its management; the chapter "Creating and sharing reviews" describes it.
+A review can be printed in the same way, from its management (see [Exporting and printing](reviews.html#export)).
 
 ## The print options {#options}
 

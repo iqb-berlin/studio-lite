@@ -59,8 +59,9 @@
         {{ appService.appConfig.pageTitle }}
       </div>
     }
-    @if (currentRoutePath !== 'review' && currentRoutePath !== 'print') {
-      <!-- before the login as well: the help explains the studio to whoever has not logged in yet (#2525) -->
+    <!-- before the login as well: the help explains the studio to whoever has not logged in yet (#2525); in a review
+         it explains the review alone (#2524); a printout has none -->
+    @if (currentRoutePath !== 'print') {
       <button mat-button
               [matTooltip]="'help.open' | translate"
               matTooltipPosition="above"
@@ -71,6 +72,8 @@
           [class.underlined-icon]="help.isOpen()"
           icon="help_outline"></studio-lite-wrapped-icon>
       </button>
+    }
+    @if (currentRoutePath !== 'review' && currentRoutePath !== 'print') {
       @if (appService.authData.userId) {
         <button mat-button
                 [routerLink]="currentRoutePath === 'about' ? ['/'] : ['/about']"
@@ -159,8 +162,7 @@
   }
 </header>
 <router-outlet></router-outlet>
-<!-- not in a review or a printout, as the button that opens it; open again there once the studio is back (#2525) -->
-@if (help.isOpen() && currentRoutePath !== 'review' && currentRoutePath !== 'print' && helpWindow();
-     as windowComponent) {
+<!-- not on a printout, as the button that opens it; open again once the studio is back (#2525) -->
+@if (help.isOpen() && currentRoutePath !== 'print' && helpWindow(); as windowComponent) {
   <ng-container [ngComponentOutlet]="windowComponent"></ng-container>
 }

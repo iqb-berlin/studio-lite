@@ -58,7 +58,7 @@ Zahnrad (*Bereichsgruppenverwaltung*).
 Das Recht, eine Bereichsgruppe zu verwalten, ist keine Rolle in ihren Arbeitsbereichen. Um selbst in einem
 Arbeitsbereich der Gruppe zu arbeiten, brauchen auch die Admins der Gruppe dort eine Rolle. Sie können sie sich in der
 Bereichsgruppenverwaltung selbst geben. Wo sie die Rolle Admin haben, steht für sie unter *Weitere Funktionen* auch
-*Einstellungen*, die Einstellungen des Arbeitsbereichs.
+*Einstellungen*, die Einstellungen des Arbeitsbereichs (siehe [Arbeitsbereichseinstellungen](workspace-settings.html)).
 
 ## Systemverwaltung {#administration}
 

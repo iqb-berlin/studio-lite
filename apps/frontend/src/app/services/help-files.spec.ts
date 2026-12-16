@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { DEFAULT_UI_LANGUAGE, UI_LANGUAGES } from '@studio-lite/shared-code';
-import { HELP_PAGES_OPENED } from '../models/help-sections';
+import { HELP_PAGE_BY_PLACE, HELP_PAGES_OPENED } from '../models/help-sections';
 
 /**
  * The sources of the help (#2524) against the language list: every language has the same chapters, each with the
@@ -65,6 +65,20 @@ describe('help files', () => {
       });
 
       expect(broken).toEqual([]);
+    });
+
+    // in a review the window shows this chapter alone (#2524): a link to another page would leave it, and one to a
+    // section that names its page would lose the address's `?alone`
+    it(`should link the chapter on reviewing in ${code} only to its own sections, by their ids alone`, () => {
+      const chapter = read(code, HELP_PAGE_BY_PLACE.review.replace(/\.html$/, ''));
+      // inline links, reference definitions and links written in HTML
+      const links = [
+        ...chapter.matchAll(/(?<!!)\[[^\]]*\]\(([^)\s]*)/g),
+        ...chapter.matchAll(/^\s*\[[^\]]+\]:\s*(\S+)/gm),
+        ...chapter.matchAll(/href="([^"]*)"/g)
+      ].map(match => match[1]);
+
+      expect(links.filter(href => !href.startsWith('#'))).toEqual([]);
     });
 
     // the studio opens the help at these, in every language (#2525)

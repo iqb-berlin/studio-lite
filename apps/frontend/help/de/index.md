@@ -8,7 +8,8 @@ Wer neu im Studio ist, beginnt am besten mit [Das Studio im Überblick](overview
 
 Im Studio öffnet das Fragezeichen in der Kopfzeile die Hilfe in einem Fenster neben der Arbeit. Das Fenster lässt sich
 an seiner Titelleiste verschieben und an seiner unteren rechten Ecke größer oder kleiner ziehen; die Seite dahinter
-bleibt bedienbar. Ein Bild, das in einem schmalen Fenster verkleinert ist, zeigt ein Klick in voller Größe.
+bleibt bedienbar. Ein Bild, das in einem schmalen Fenster verkleinert ist, zeigt ein Klick in voller Größe. In einer
+Aufgabenfolge zeigt das Fenster nur das Kapitel [Eine Aufgabenfolge durchsehen](review.html).
 
 ## Hilfe zu den Modulen {#module-help}
 
@@ -42,5 +43,8 @@ Systemverwaltung unter *Module* eingetragen. Fehlt sie, steht im Fenster ein Hin
 - [Export für das Testcenter](export.html): Format, zusätzliche Dateien, Logins, Testheft.
 - [Drucken](print.html): Druckoptionen und Druckseite.
 - [Berichte](reports.html): Metadaten-Bericht, Kodierbericht, Codebook.
+- [Aufgabenfolgen anlegen und teilen](reviews.html): Aufgaben, Kennwort und Link, was Reviewer:innen sehen.
+- [Eine Aufgabenfolge durchsehen](review.html): blättern, Zusatzinfos, kommentieren, mit Konto oder über Link.
+- [Arbeitsbereichseinstellungen](workspace-settings.html): voreingestellte Module, Metadatenprofile, Reiter.
 
 Weitere Kapitel folgen.

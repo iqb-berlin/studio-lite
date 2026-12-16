@@ -19,8 +19,8 @@ In der Leiste unter der Vorschau einer Aufgabe öffnet *Drucken* die *Druckoptio
 Druckseite mit dieser Aufgabe (siehe [Editor, Vorschau und Kodierung](modules.html#preview)). Ist in der Aufgabe etwas
 ungespeichert, steht stattdessen „Aufgaben Änderungen erst speichern“.
 
-Auch eine Aufgabenfolge lässt sich so drucken, aus ihrer Verwaltung heraus; das beschreibt das Kapitel „Aufgabenfolgen
-anlegen und teilen“.
+Auch eine Aufgabenfolge lässt sich so drucken, aus ihrer Verwaltung heraus (siehe [Exportieren und
+drucken](reviews.html#export)).
 
 ## Die Druckoptionen {#options}
 

@@ -19,7 +19,8 @@ Within a workspace there are three more ways of ordering:
 
 - **Unit groups** structure the list of units. A unit belongs to one group at most.
 - A **review** puts units together in an order, so that others look through them and comment on them. People with an
-  account open it from the home page, others through a link with a name and a password.
+  account open it from the home page, others through a link and a password (see [Creating and sharing
+  reviews](reviews.html)).
 - The **drop box** is another workspace that finished units are submitted to. Submitted units leave the workspace and
   can be returned from there. Which workspace that is, the admins of the workspace group decide.
 

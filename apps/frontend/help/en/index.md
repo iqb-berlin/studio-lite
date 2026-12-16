@@ -8,7 +8,8 @@ Whoever is new to the studio best begins with [The studio at a glance](overview.
 
 In the studio, the question mark in the header opens the help in a window beside the work. The window is moved by its
 title bar and made larger or smaller at its lower right corner; the page behind it stays usable. A click shows a
-picture shrunk in a narrow window at its full size.
+picture shrunk in a narrow window at its full size. In a review, the window shows only the chapter [Looking through
+a review](review.html).
 
 ## Help on the modules {#module-help}
 
@@ -42,5 +43,8 @@ system administration under *Modules*. Where it is missing, the window says so.
 - [Export for the testcenter](export.html): format, additional files, logins, booklet.
 - [Printing](print.html): print options and print page.
 - [Reports](reports.html): metadata report, coding report, codebook.
+- [Creating and sharing reviews](reviews.html): units, password and link, what reviewers see.
+- [Looking through a review](review.html): moving on, additional information, commenting, with an account or a link.
+- [Workspace settings](workspace-settings.html): default modules, metadata profiles, tabs.
 
 More chapters will follow.

@@ -19,7 +19,8 @@ Innerhalb eines Arbeitsbereichs gibt es drei weitere Ordnungen:
 
 - **Aufgabengruppen** gliedern die Liste der Aufgaben. Eine Aufgabe gehört zu höchstens einer Gruppe.
 - Eine **Aufgabenfolge** (Review) stellt Aufgaben in einer Reihenfolge zusammen, damit andere sie durchsehen und
-  kommentieren. Personen mit Konto öffnen sie von der Startseite aus, andere über einen Link mit Name und Kennwort.
+  kommentieren. Personen mit Konto öffnen sie von der Startseite aus, andere über einen Link und ein Kennwort (siehe
+  [Aufgabenfolgen anlegen und teilen](reviews.html)).
 - Der **Abgabebereich** ist ein anderer Arbeitsbereich, in den fertige Aufgaben abgegeben werden. Abgegebene Aufgaben
   verlassen den Arbeitsbereich und können von dort zurückgegeben werden. Welcher Arbeitsbereich das ist, legen die Admins
   der Bereichsgruppe fest.

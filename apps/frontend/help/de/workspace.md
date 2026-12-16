@@ -68,7 +68,8 @@ Eine geöffnete Aufgabe hat bis zu sieben Reiter:
 Der gewählte Reiter bleibt beim Wechsel zu einer anderen Aufgabe gewählt. Der Hilfe-Knopf in der Kopfzeile öffnet das
 Kapitel zum gewählten Reiter.
 
-Fehlt ein Reiter, ist er in den Einstellungen des Arbeitsbereichs unter *Arbeitsfläche* ausgeblendet. Die Eigenschaften
+Fehlt ein Reiter, ist er in den [Einstellungen des Arbeitsbereichs](workspace-settings.html#tabs) unter *Arbeitsfläche*
+ausgeblendet. Die Eigenschaften
 lassen sich nicht ausblenden. Neue Arbeitsbereiche blenden *Begleitmaterial* aus. Einstellen dürfen das die Admins der
 Bereichsgruppe.
 
@@ -107,8 +108,10 @@ Die Leiste über der Liste zeigt, was mit der geöffneten Aufgabe möglich ist:
 
 Das Menü enthält, je nach Rolle:
 
-- *Einstellungen*: die Einstellungen des Arbeitsbereichs, für Admins der Bereichsgruppe mit der Rolle Admin;
-- *Aufgabengruppen* (siehe [Aufgabengruppen](unit-groups.html)) und *Aufgabenfolgen*, für Admins;
+- *Einstellungen*: die Einstellungen des Arbeitsbereichs, für Admins der Bereichsgruppe mit der Rolle Admin (siehe
+  [Arbeitsbereichseinstellungen](workspace-settings.html));
+- *Aufgabengruppen* (siehe [Aufgabengruppen](unit-groups.html)) und *Aufgabenfolgen* (siehe [Aufgabenfolgen anlegen und
+  teilen](reviews.html)), für Admins;
 - *Nutzer:innen*: wer im Arbeitsbereich Zugang hat;
 - *Export*: Aufgaben als Datei herunterladen, etwa für das Testcenter (siehe [Export für das Testcenter](export.html));
 - *Berichte* mit *Metadaten*, *Kodierung* und *Codebook* (siehe [Berichte](reports.html));

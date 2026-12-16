@@ -57,11 +57,12 @@ h1 {
   color: white;
   height: 65px;
   padding-left: 130px;
-  padding-right: 60px;
+  // room for the comment button and the help button, 64px at the right edge of the app's header (#2524)
+  padding-right: 124px;
   pointer-events: none;
 }
 
-// room for the language menu as well, 64px at the right edge of the app's header (#2256)
+// room for the language menu as well, 64px more and the header's gap of 10px (#2256)
 .beside-language-menu .header {
-  padding-right: 124px;
+  padding-right: 198px;
 }

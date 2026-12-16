@@ -124,6 +124,21 @@ describe('HelpWindowComponent', () => {
     expect(help.isOpen()).toBe(false);
   });
 
+  // whoever reviews by the link of a review is not in the studio, and gets its chapter on reviewing alone (#2524)
+  it('should show a chapter alone without the choice of a module, and go home to the chapter', () => {
+    help.confine('review.html');
+    help.show('review.html#comment');
+    fixture.detectChanges();
+
+    expect(element('help-window-source')).toBeNull();
+    expect(frames()[0].getAttribute('src')).toBe(`${document.baseURI}help/de/review.html?alone#comment`);
+    expect(element('help-window-new-tab').getAttribute('href'))
+      .toBe(`${document.baseURI}help/de/review.html?alone#comment`);
+
+    element('help-window-home').click();
+    expect(help.request()).toEqual({ page: 'review.html' });
+  });
+
   it('should stand where it was left, but no further out of a smaller browser window than its title bar allows', () => {
     help.placeAt({
       left: window.innerWidth + 300, top: -40, width: 400, height: 500
