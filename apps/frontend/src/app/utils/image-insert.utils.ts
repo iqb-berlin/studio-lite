@@ -5,8 +5,8 @@
  */
 
 /**
- * The longest side an image keeps. A landscape image keeps twice the 500 px it is shown at, sharp on
- * high-resolution screens.
+ * The longest side a scaled image gets. A landscape image gets twice the 500 px it is shown at, sharp
+ * on high-resolution screens.
  */
 export const IMAGE_MAX_SIDE = 1000;
 
@@ -68,7 +68,9 @@ export async function fitImage(file: File): Promise<Blob | null> {
   }
   const scaled = await scaleImage(image, file.type);
   image.close();
-  return scaled && scaled.size <= IMAGE_MAX_BYTES ? scaled : null;
+  // Drawn anew, a well compressed PNG can come out larger than its file; the smaller of the two goes in.
+  const smaller = scaled && scaled.size < file.size ? scaled : file;
+  return smaller.size <= IMAGE_MAX_BYTES ? smaller : null;
 }
 
 export function readAsDataUrl(image: Blob): Promise<string> {
