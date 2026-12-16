@@ -160,12 +160,10 @@ describe('GroupManageComponent', () => {
     expect(rows.map(row => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Alpha 2', 'Beta 1', 'Gamma']);
   }));
 
-  // A group needs a name of two characters at least; a shorter one is refused before the backend (#1973).
+  // A group needs a name; an empty one is refused before the backend (#1973).
   it.each<[string, (manage: GroupManageComponent) => void, string]>([
     ["add ''", manage => manage.addGroup(''), 'workspace.new-group-not-saved'],
-    ["add 'a'", manage => manage.addGroup('a'), 'workspace.new-group-not-saved'],
-    ["rename to ''", manage => manage.renameGroup(''), 'workspace.group-not-renamed'],
-    ["rename to 'a'", manage => manage.renameGroup('a'), 'workspace.group-not-renamed']
+    ["rename to ''", manage => manage.renameGroup(''), 'workspace.group-not-renamed']
   ])('should refuse to %s', (_, act, message) => {
     act(component);
 
@@ -228,12 +226,17 @@ describe('GroupManageComponent', () => {
     });
   });
 
-  it('should pass a name of two characters to the backend', () => {
+  // A name of one character was refused with "could not save", although the backend takes it (#2534).
+  it('should pass a name of one character to the backend', () => {
     backendService.addUnitGroup.mockReturnValue(of(true));
+    backendService.renameUnitGroup.mockReturnValue(of(true));
 
-    component.addGroup('ab');
+    component.addGroup('A');
+    component.selectedGroup = 'A';
+    component.renameGroup('B');
 
-    expect(backendService.addUnitGroup).toHaveBeenCalledWith(1, 'ab');
+    expect(backendService.addUnitGroup).toHaveBeenCalledWith(1, 'A');
+    expect(backendService.renameUnitGroup).toHaveBeenCalledWith(1, 'A', 'B');
   });
 
   it('should select a renamed group with its units in the unit list', () => {
