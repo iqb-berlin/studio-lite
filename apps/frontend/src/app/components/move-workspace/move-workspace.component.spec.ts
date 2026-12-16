@@ -92,6 +92,17 @@ describe('MoveWorkspaceComponent', () => {
     expect(mockDialogRef.close).toHaveBeenCalledWith('2');
   });
 
+  // "Move" without a group chosen closed the dialog, and nothing was moved (#2533)
+  it('should keep the OK button disabled until a workspace group is chosen', () => {
+    const okButton = fixture.debugElement.query(By.css('button[type="submit"]')).nativeElement;
+    expect(okButton.disabled).toBe(true);
+
+    component.selectedValue = '2';
+    fixture.detectChanges();
+
+    expect(okButton.disabled).toBe(false);
+  });
+
   it('should close the dialog with false when Cancel button is clicked', () => {
     const buttons = fixture.debugElement.queryAll(By.css('button'));
     const cancelButton = buttons.find(btn => {
@@ -132,5 +143,7 @@ describe('MoveWorkspaceComponent', () => {
 
     const actions = fixture.debugElement.query(By.css('mat-dialog-actions'));
     expect(actions.nativeElement.classList.contains('center')).toBeTruthy();
+    // the hint's only button closes it, with nothing to choose (#2533)
+    expect(fixture.debugElement.query(By.css('button[type="submit"]')).nativeElement.disabled).toBe(false);
   });
 });

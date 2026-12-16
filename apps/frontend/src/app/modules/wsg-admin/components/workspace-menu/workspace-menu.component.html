@@ -20,6 +20,7 @@
   <button mat-button
           [disabled]="!selectedWorkspaceId"
           [matTooltip]="'wsg-admin.move-selected-workspaces' | translate"
+          data-cy="wsg-admin-workspace-menu-move"
           (click)="moveObject()">
     <studio-lite-wrapped-icon icon="subdirectory_arrow_right"></studio-lite-wrapped-icon>
   </button>
