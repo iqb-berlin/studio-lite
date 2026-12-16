@@ -145,7 +145,9 @@ export class AuthService {
       const accessToken = this.jwtService.sign(AuthService.getJwtPayload(user, sessionId));
       const password = await this.reviewService.passwordOf(user.reviewId);
       // `null`: the review was deleted since its password was checked.
-      const refreshToken = password === null ? '' : this.signReviewRefreshToken(user.reviewId, sessionId, password);
+      const refreshToken = password === null ?
+        '' :
+        await this.signReviewRefreshToken(user.reviewId, sessionId, password);
       return { accessToken, refreshToken };
     }
 
@@ -340,18 +342,23 @@ export class AuthService {
   }
 
   // The token is readable by whoever holds it; the passwords of reviews are stored as they are typed.
-  private passwordFingerprint(reviewId: number, password: string): string {
-    return crypto.createHmac('sha256', this.deriveKey('review-password'))
-      .update(`${reviewId}:${password}`)
-      .digest('hex');
+  // A key of the server salts the fingerprint, and scrypt, a hash made for passwords, keeps trying
+  // passwords against it slow even for someone who has that key.
+  private passwordFingerprint(reviewId: number, password: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      crypto.scrypt(`${reviewId}:${password}`, this.deriveKey('review-password'), 32, (error, fingerprint) => {
+        if (error) reject(error);
+        else resolve(fingerprint.toString('hex'));
+      });
+    });
   }
 
-  private signReviewRefreshToken(reviewId: number, sessionId: string, password: string): string {
+  private async signReviewRefreshToken(reviewId: number, sessionId: string, password: string): Promise<string> {
     const payload: ReviewRefreshPayload = {
       typ: REVIEW_REFRESH,
       rev: reviewId,
       sid: sessionId,
-      pwd: this.passwordFingerprint(reviewId, password)
+      pwd: await this.passwordFingerprint(reviewId, password)
     };
     return this.jwtService.sign(payload, {
       secret: this.deriveKey(REVIEW_REFRESH),
@@ -382,11 +389,11 @@ export class AuthService {
       return null;
     }
     const password = await this.reviewService.passwordOf(payload.rev);
-    if (password === null || this.passwordFingerprint(payload.rev, password) !== payload.pwd) return null;
+    if (password === null || await this.passwordFingerprint(payload.rev, password) !== payload.pwd) return null;
     const accessToken = this.jwtService.sign(
       AuthService.getJwtPayload({ id: 0, name: '', reviewId: payload.rev }, payload.sid)
     );
-    return { accessToken, refreshToken: this.signReviewRefreshToken(payload.rev, payload.sid, password) };
+    return { accessToken, refreshToken: await this.signReviewRefreshToken(payload.rev, payload.sid, password) };
   }
 
   async refreshAccessToken(token: string): Promise<{ accessToken: string, refreshToken: string } | null> {
