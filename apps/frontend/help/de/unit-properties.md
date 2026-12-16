@@ -75,8 +75,9 @@ beim Zeigen mit der Maus. Bis die Liste der Aufgaben geladen ist, sind sie grau.
 
 ![Aktionen](unit-actions.png "Die Karte Aktionen, wie sie die Rolle Admin sieht.")
 
-- **Aufgabe abgeben** gibt die Aufgabe in den Abgabebereich, den die Einstellungen des Arbeitsbereichs nennen; darunter
-  steht „Abgabebereich: …“ oder „Kein Abgabebereich definiert“. Nach der Frage verlässt die Aufgabe den Arbeitsbereich.
+- **Aufgabe abgeben** gibt die Aufgabe in den Abgabebereich, den die Admins der Bereichsgruppe für den Arbeitsbereich
+  festgelegt haben; darunter steht „Abgabebereich: …“ oder „Kein Abgabebereich definiert“. Nach der Frage verlässt die
+  Aufgabe den Arbeitsbereich.
 - **Aufgabe zurückgeben** gibt im Abgabebereich eine abgegebene Aufgabe an ihren Arbeitsbereich zurück; darunter steht
   „Abgegeben aus: …“. Der Knopf ist nur bei einer Aufgabe aktiv, die abgegeben und noch nicht zurückgegeben ist.
 - **Aufgabe kopieren** legt eine Kopie in einem anderen Arbeitsbereich an. Im Dialog wird der *Ziel-Arbeitsbereich*
@@ -90,7 +91,7 @@ beim Zeigen mit der Maus. Bis die Liste der Aufgaben geladen ist, sind sie grau.
 Welche Knöpfe erscheinen, hängt an der Rolle: Abgeben und Zurückgeben gibt es ab Kommentierer:in, Löschen nur für
 Admins. Kopieren erscheint für alle, die in einem anderen Arbeitsbereich die Rolle Admin haben, denn nur dorthin wird
 kopiert; Verschieben braucht dazu die Rolle Admin auch hier. Mehrere Aufgaben auf einmal werden über *Weitere Funktionen*
-abgegeben, kopiert und verschoben (siehe [Der Arbeitsbereich](workspace.html#buttons)).
+abgegeben, kopiert und verschoben (siehe [Verschieben, kopieren, abgeben, zurückgeben](move-copy-submit.html)).
 
 ## Wenn die Eigenschaften nicht laden {#not-loaded}
 

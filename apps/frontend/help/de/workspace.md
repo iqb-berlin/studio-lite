@@ -46,8 +46,9 @@ Vor dem Kurznamen stehen bis zu vier Zeichen. Was sie bedeuten, sagt auch der Hi
 - **Punkt ganz links** (*Neue Kommentare*): Jemand anderes hat kommentiert, seit man die Kommentare der Aufgabe
   zuletzt gesehen hat. Er verschwindet, sobald man sie ansieht. Bei einer Aufgabe, die man noch nie geöffnet hat,
   erscheint er nicht.
-- **Dreieck,** nur im Abgabebereich: Die Aufgabe wurde aus einem anderen Arbeitsbereich hierher abgegeben (Spitze oben,
-  *Abgegebene Aufgabe*) und ist schon zurückgegeben, wenn die Spitze nach unten zeigt (*Zurückgegebene Aufgabe*).
+- **Dreieck:** Mit der Spitze nach oben (*Abgegebene Aufgabe*) steht es im Abgabebereich: Die Aufgabe wurde aus einem
+  anderen Arbeitsbereich hierher abgegeben. Mit der Spitze nach unten (*Zurückgegebene Aufgabe*) steht es im
+  Arbeitsbereich, in den die Aufgabe aus dem Abgabebereich zurückgegeben wurde (siehe [Abgeben](move-copy-submit.html#submit)).
 - **Farbiges Kästchen:** der Status der Aufgabe. Welche Status es gibt und welche Farbe sie haben, legen die Admins
   der Bereichsgruppe fest.
 - **Schloss:** Jemand anderes bearbeitet die Aufgabe gerade, etwa „Mara Klein bearbeitet diese Aufgabe seit …“.
@@ -97,8 +98,9 @@ Die Leiste über der Liste zeigt, was mit der geöffneten Aufgabe möglich ist:
 ## Die Knöpfe unter der Liste {#buttons}
 
 - Das **Plus** fügt Aufgaben hinzu. Für Entwickler:innen legt es gleich eine neue Aufgabe an; für Admins öffnet es ein
-  Menü, das auch *Neu von vorhandener Aufgabe* und *Import von Aufgabe(n)* anbietet.
-- Der **Papierkorb** löscht Aufgaben. Er ist nur für Admins aktiv.
+  Menü, das auch *Neu von vorhandener Aufgabe* und *Import von Aufgabe(n)* anbietet (siehe [Aufgaben anlegen,
+  importieren, löschen](add-delete.html)).
+- Der **Papierkorb** löscht Aufgaben. Er ist nur für Admins aktiv (siehe [Löschen](add-delete.html#delete)).
 - **Weitere Funktionen** öffnet ein Menü mit allem, was mehrere Aufgaben oder den ganzen Arbeitsbereich betrifft.
 
 ![Weitere Funktionen](more-functions.png "Das Menü Weitere Funktionen, wie es die Rolle Admin sieht.")
@@ -106,13 +108,13 @@ Die Leiste über der Liste zeigt, was mit der geöffneten Aufgabe möglich ist:
 Das Menü enthält, je nach Rolle:
 
 - *Einstellungen*: die Einstellungen des Arbeitsbereichs, für Admins der Bereichsgruppe mit der Rolle Admin;
-- *Aufgabengruppen* und *Aufgabenfolgen*, für Admins;
+- *Aufgabengruppen* (siehe [Aufgabengruppen](unit-groups.html)) und *Aufgabenfolgen*, für Admins;
 - *Nutzer:innen*: wer im Arbeitsbereich Zugang hat;
-- *Export*: Aufgaben als Datei herunterladen, etwa für das Testcenter;
-- *Berichte* mit *Metadaten*, *Kodierung* und *Codebook*;
-- *Druckvorschau*;
-- *Verschieben* (für Admins) und *Kopieren* in andere Arbeitsbereiche;
-- *Abgeben* und *Zurückgeben* für den Abgabebereich.
+- *Export*: Aufgaben als Datei herunterladen, etwa für das Testcenter (siehe [Export für das Testcenter](export.html));
+- *Berichte* mit *Metadaten*, *Kodierung* und *Codebook* (siehe [Berichte](reports.html));
+- *Druckvorschau* (siehe [Drucken](print.html));
+- *Verschieben* (für Admins) und *Kopieren* in andere Arbeitsbereiche, *Abgeben* und *Zurückgeben* für den
+  Abgabebereich (siehe [Verschieben, kopieren, abgeben, zurückgeben](move-copy-submit.html)).
 
 Einträge, die die Rolle nicht nutzen darf, fehlen. *Abgeben* ist grau, wenn für den Arbeitsbereich kein Abgabebereich
 festgelegt ist, *Zurückgeben*, wenn keine abgegebene Aufgabe da ist.
@@ -131,7 +133,7 @@ Ein neuer Arbeitsbereich hat noch keine Aufgaben: Die Liste ist leer, und die Le
 
 Die erste Aufgabe entsteht mit dem Plus unter der Liste. Eine neue Aufgabe ist gleich in Bearbeitung (siehe
 [Bearbeitungssperre](unit-lock.html#new-unit)). Aufgaben aus einem anderen Studio werden mit *Import von Aufgabe(n)*
-übernommen, das Admins im Menü des Plus finden.
+übernommen, das Admins im Menü des Plus finden (siehe [Importieren](add-delete.html#import)).
 
 ## Lesen und kommentieren {#commenting}
 
