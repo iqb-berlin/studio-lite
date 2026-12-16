@@ -17,9 +17,12 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" [ngClass]="{'center': typedData.workspaceGroups && !typedData.workspaceGroups.length}">
+  <!-- With groups to choose from, nothing is moved until one is chosen; the hint's button only closes (#2533) -->
   <button mat-raised-button
     color="primary"
     type="submit"
+    data-cy="move-workspace-confirm"
+    [disabled]="!!typedData.workspaceGroups?.length && !selectedValue"
     [mat-dialog-close]="selectedValue">
     {{typedData.okButtonLabel}}
     </button >
