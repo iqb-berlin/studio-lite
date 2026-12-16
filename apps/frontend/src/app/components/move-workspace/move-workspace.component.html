@@ -2,7 +2,10 @@
 <mat-dialog-content>
   <form class="fx-column-start-stretch">
     <p>{{ typedData.content }}</p>
-    <p>{{ typedData.warning }}</p>
+    <!-- no warning beside the hint, where nothing can be moved (#2538) -->
+    @if (typedData.warning) {
+      <p>{{ typedData.warning }}</p>
+    }
     @if (typedData.workspaceGroups && typedData.workspaceGroups.length) {
       <mat-form-field>
         <mat-label>{{'wsg-admin.select-workspace-group' | translate}}</mat-label>

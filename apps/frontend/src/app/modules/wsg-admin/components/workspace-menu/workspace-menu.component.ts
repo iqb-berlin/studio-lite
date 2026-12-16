@@ -148,7 +148,6 @@ export class WorkspaceMenuComponent implements OnDestroy {
             data: {
               title: this.translateService.instant('wsg-admin.moving-of-workspaces'),
               content: this.translateService.instant('wsg-admin.move-workspaces-no-workspace-groups-hint'),
-              warning: this.translateService.instant('wsg-admin.move-workspaces-warning'),
               workspaceGroups: workspaceGroups,
               okButtonLabel: this.translateService.instant('close')
             }
