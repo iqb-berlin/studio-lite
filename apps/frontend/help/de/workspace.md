@@ -55,9 +55,17 @@ Vor dem Kurznamen stehen bis zu vier Zeichen. Was sie bedeuten, sagt auch der Hi
 
 ## Die Reiter {#tabs}
 
-Eine geöffnete Aufgabe hat bis zu sieben Reiter: *Eigenschaften*, *Metadaten*, *Editor*, *Vorschau*, *Kodierung* (hier
-arbeitet der Schemer), *Kommentare* und *Begleitmaterial*. Der gewählte Reiter bleibt beim Wechsel zu einer anderen
-Aufgabe gewählt.
+Eine geöffnete Aufgabe hat bis zu sieben Reiter:
+
+- *Eigenschaften* (siehe [Eigenschaften und Aktionen](unit-properties.html)), mit der
+  [Technischen Validierung](unit-check.html);
+- *Metadaten* (siehe [Metadaten und Items](metadata.html));
+- *Editor*, *Vorschau* und *Kodierung*, wo der Schemer arbeitet (siehe [Editor, Vorschau und Kodierung](modules.html));
+- *Kommentare* (siehe [Kommentare](comments.html));
+- *Begleitmaterial* (siehe [Begleitmaterial](rich-notes.html)).
+
+Der gewählte Reiter bleibt beim Wechsel zu einer anderen Aufgabe gewählt. Der Hilfe-Knopf in der Kopfzeile öffnet das
+Kapitel zum gewählten Reiter.
 
 Fehlt ein Reiter, ist er in den Einstellungen des Arbeitsbereichs unter *Arbeitsfläche* ausgeblendet. Die Eigenschaften
 lassen sich nicht ausblenden. Neue Arbeitsbereiche blenden *Begleitmaterial* aus. Einstellen dürfen das die Admins der
@@ -132,7 +140,7 @@ andere steht offen:
 
 - Jede Aufgabe lässt sich öffnen, und jeder Reiter lässt sich ansehen: Inhalt im Editor, Vorschau, Kodierung,
   Eigenschaften und Metadaten.
-- Kommentare werden im Reiter *Kommentare* geschrieben. Der Punkt *Neue Kommentare* in der Liste zeigt, wo andere
+- Kommentare werden im Reiter *Kommentare* geschrieben (siehe [Kommentare](comments.html)). Der Punkt *Neue Kommentare* in der Liste zeigt, wo andere
   seither kommentiert haben.
 - Unter *Weitere Funktionen* stehen *Nutzer:innen*, *Export*, *Berichte*, *Druckvorschau*, *Kopieren* sowie *Abgeben* und
   *Zurückgeben*.

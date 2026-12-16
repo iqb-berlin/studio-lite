@@ -77,5 +77,12 @@ describe('The help window', () => {
     cy.contains('studio-lite-unit-table mat-row', 'BRUCH01').should('be.visible');
     cy.get('[data-cy="app-help"]').click();
     shows('/help/de/workspace.html', 'Der Arbeitsbereich');
+
+    // with a unit open, its tab decides the chapter
+    cy.get('[data-cy="help-window-close"]').click();
+    cy.then(() => cy.visit(`/#/a/${workspace}/${unitIds[0]}/preview`));
+    cy.get('[data-cy="unit-preview-iframe"]').should('exist');
+    cy.get('[data-cy="app-help"]').click();
+    shows('/help/de/modules.html#preview', 'Editor, Vorschau und Kodierung');
   });
 });

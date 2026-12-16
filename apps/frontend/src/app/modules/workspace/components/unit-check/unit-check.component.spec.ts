@@ -21,6 +21,7 @@ import { UnitLastChanges } from '../../models/unit-last-changes.interface';
 import { ProfileNamesService } from '../../services/profile-names.service';
 import { LanguageService } from '../../../../services/language.service';
 import { MetadataProfileIds } from '../../utils/metadata-profiles.utils';
+import { HelpService } from '../../../../services/help.service';
 
 type UnitCheckSectionTab = unitCheckUtils.UnitCheckSection['tab'];
 
@@ -179,6 +180,16 @@ describe('UnitCheckComponent', () => {
       .toBe('unit-check.comments-present');
     expect(sectionOf('notes')?.querySelector('[data-cy="unit-check-info"]')?.textContent)
       .toBe('unit-check.notes-absent');
+  }));
+
+  it('opens the chapter of the help on the check with Mehr dazu (#2524)', fakeAsync(() => {
+    create();
+
+    (fixture.nativeElement.querySelector('[data-cy="unit-check-help"]') as HTMLElement).click();
+
+    expect(TestBed.inject(HelpService).request()).toEqual({ page: 'unit-check.html' });
+    // the window keeps its page for the next page load
+    sessionStorage.removeItem(HelpService.PAGE_KEY);
   }));
 
   describe('an information unit', () => {

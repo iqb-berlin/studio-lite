@@ -64,6 +64,11 @@ Wird trotzdem *Bearbeiten* gewählt, nennt eine Meldung, wer die Aufgabe bearbei
 Lesen, Vorschau, Kommentare, Kopieren, Exportieren und Drucken gehen weiter wie bisher. Bearbeitet werden kann die
 Aufgabe, sobald die Bearbeitung dort endet. Am schnellsten geht das mit einer Absprache.
 
+Bis dahin gilt an dieser Aufgabe für alle, was sonst für Kommentierer:innen gilt, auch für Admins: Editor und Kodierung
+zeigen sie nur, Eigenschaften und Metadaten sind grau, und Kommentare lassen sich schreiben, aber keinen Items zuordnen
+(*Mit Item verbinden: Aufgabe wird bearbeitet*). Was sonst noch auf die Bearbeitung wartet, steht unter
+[Was die Sperre schützt und was frei bleibt](#protected).
+
 ## Ein Browser bearbeitet eine Aufgabe {#one-browser}
 
 Alle Tabs eines Browsers gehören zu einer Anmeldung. Damit es keine zwei Stände derselben Aufgabe gibt, bearbeitet immer
@@ -131,9 +136,18 @@ zur nächsten Aufgabe endet die Bearbeitung wie gewohnt.
 
 ## Im Lesemodus wird nichts gespeichert {#not-saved}
 
-Manche Editoren lassen sich auch im Lesemodus bedienen. Was dort geändert wird, ändert nur die Anzeige, gespeichert wird
-nichts. Darauf weist das Band hin, sobald etwas geändert wird: „Änderungen werden nicht gespeichert“. Wer die Aufgabe
-bearbeiten darf, nimmt die Änderung nach *Bearbeiten* noch einmal vor.
+Manche Editoren und Schemer lassen sich auch im Lesemodus bedienen. Was dort geändert wird, ändert nur die Anzeige,
+gespeichert wird nichts. Darauf weist das Band hin, sobald etwas geändert wird, je nach Grund mit einem eigenen Text:
+
+- „… ist nur zum Lesen geöffnet. Änderungen werden nicht gespeichert. Zum Bearbeiten klicken Sie auf „Bearbeiten“.“:
+  Die Aufgabe ist frei, aber *Bearbeiten* wurde nicht gewählt.
+- „… ist nur zum Lesen geöffnet: Mara Klein bearbeitet sie seit … Änderungen hier werden nicht gespeichert.“
+- „… wird in einem anderen Tab bearbeitet. Änderungen hier werden nicht gespeichert.“
+- „… ist schreibgeschützt. Änderungen werden nicht gespeichert.“: Die eigene Rolle erlaubt keine Änderungen.
+
+Wird die Aufgabe danach verlassen, erinnert das Band noch einmal: „Änderungen an „…“ wurden nicht gespeichert: Die Aufgabe
+war nur zum Lesen geöffnet.“ Wer nach einer solchen Änderung *Bearbeiten* wählt, verliert sie: Der Editor startet für die
+Bearbeitung neu, mit dem gespeicherten Stand. Die Änderung wird danach noch einmal vorgenommen.
 
 ## Was die Sperre schützt und was frei bleibt {#protected}
 
@@ -183,6 +197,14 @@ nicht mehr speichern. So wird die Arbeit der anderen Person nicht überschrieben
 
 Wird in einem anderen Tab des Studios weitergearbeitet, gibt das Studio die Aufgabe nach etwa zwei Minuten frei. Sonst
 ist sie für andere frei, sobald es im Studio 30 Minuten lang keine Eingabe gab.
+
+### Was gilt in einem Studio ohne HTTPS? {#faq-without-https}
+
+Beginnt die Adresse des Studios mit `http://` statt `https://`, bietet der Browser den Tabs keine Absprache an. Die Tabs
+wissen dann nicht genau, welche Aufgabe ein anderer Tab bearbeitet. Verlässt ein Tab eine Aufgabe, die ein anderer Tab
+desselben Browsers bearbeitet, gibt er sie frei, und der bearbeitende Tab kann seine Änderungen nicht mehr speichern. In
+einem solchen Studio wird eine Aufgabe am besten nur in einem Tab geöffnet. HTTPS richten die ein, die das Studio
+betreiben.
 
 ### Zählt Lesen als Eingabe? {#faq-reading}
 

@@ -22,6 +22,18 @@ describe('helpPageFor', () => {
     ['the workspace group administration', 'wsg-admin', withAccount, START],
     ['the system administration', 'admin', withAccount, START]
   ])('should open for %s', (_, place, asker, page) => {
-    expect(helpPageFor(place, asker, START)).toBe(page);
+    expect(helpPageFor(place, '', asker, START)).toBe(page);
+  });
+
+  it('should open for a unit the chapter on the tab shown, with its section', () => {
+    expect(helpPageFor('a', 'preview', inWorkspace(AccessLevel.Developer), START)).toBe('modules.html#preview');
+  });
+
+  it('should open for a unit the chapter on its tab to a commenter as well', () => {
+    expect(helpPageFor('a', 'comments', inWorkspace(AccessLevel.Commenter), START)).toBe('comments.html');
+  });
+
+  it('should open the chapter on the workspace for its address without a unit, whatever its number', () => {
+    expect(helpPageFor('a', '5', inWorkspace(AccessLevel.Developer), START)).toBe('workspace.html');
   });
 });

@@ -30,5 +30,11 @@ Systemverwaltung unter *Module* eingetragen. Fehlt sie, steht im Fenster ein Hin
 - [Der Arbeitsbereich](workspace.html): Liste, Reiter, Leiste und Weitere Funktionen.
 - [Bearbeitungssperre](unit-lock.html): Eine Aufgabe wird immer nur von einer Person geändert.
 - [Speichern, Verwerfen, Verlassen](save.html): was mit Änderungen geschieht.
+- [Eigenschaften und Aktionen](unit-properties.html): Kurzname, Status, Gruppe, Module; abgeben, kopieren, löschen.
+- [Technische Validierung](unit-check.html): was die Prüfung meldet und wie es behoben wird.
+- [Metadaten und Items](metadata.html): Profile, Metadaten der Aufgabe, Items.
+- [Editor, Vorschau und Kodierung](modules.html): was das Studio um die Verona-Module herum tut.
+- [Kommentare](comments.html): schreiben, antworten, mit Items verbinden, abstimmen.
+- [Begleitmaterial](rich-notes.html): Material und Links zur Aufgabe, nach Kategorien.
 
 Weitere Kapitel folgen.

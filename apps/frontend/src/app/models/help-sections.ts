@@ -36,13 +36,32 @@ export const HELP_PAGE_BY_PLACE = {
   homeByReviewLink: 'start-page.html#reviews',
   /** imprint and privacy */
   about: 'overview.html',
-  /** a workspace, with or without a unit open, on any tab */
+  /** a workspace without a unit open */
   workspace: 'workspace.html',
   /** the same, to whoever may only read and comment there */
   workspaceToComment: 'workspace.html#commenting'
 } as const;
 
+/** The chapter, and its section, that the help button opens on a tab of a unit, by the tab's part of the address. */
+export const HELP_PAGE_BY_TAB: ReadonlyMap<string, string> = new Map([
+  ['properties', 'unit-properties.html'],
+  ['metadata', 'metadata.html'],
+  ['editor', 'modules.html#editor'],
+  ['preview', 'modules.html#preview'],
+  ['schemer', 'modules.html#coding'],
+  ['comments', 'comments.html'],
+  ['notes', 'rich-notes.html']
+]);
+
+/** The chapter that *Mehr dazu* on the card *Technische Validierung* opens. */
+export const UNIT_CHECK_HELP = 'unit-check.html';
+
 /** Every page of the help the studio opens, with its section. */
 export const HELP_PAGES_OPENED: readonly string[] = [
-  ...new Set([...Object.values(UNIT_LOCK_NOTICE_HELP), ...Object.values(HELP_PAGE_BY_PLACE)])
+  ...new Set([
+    ...Object.values(UNIT_LOCK_NOTICE_HELP),
+    ...Object.values(HELP_PAGE_BY_PLACE),
+    ...Array.from(HELP_PAGE_BY_TAB.values()),
+    UNIT_CHECK_HELP
+  ])
 ];
