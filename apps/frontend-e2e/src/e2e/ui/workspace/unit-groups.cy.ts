@@ -84,6 +84,17 @@ describe('Unit Groups and Group Management', () => {
     });
   });
 
+  // Enter in the name field saved nothing: only the button did (#2536)
+  it('saves a new unit group with Enter', () => {
+    cy.get('studio-lite-group-menu').find('mat-icon').contains('add').click();
+    cy.get('mat-dialog-container input[formControlName="text"]').type(`${groupTestNames.enterGroup}{enter}`);
+    cy.get('studio-lite-input-text').should('not.exist');
+    // compared whole, so that no other name containing it counts
+    cy.get('studio-lite-group-manage .group-row .group-name > :first-child').should($names => {
+      expect([...$names].map(name => name.innerText.trim())).to.include(groupTestNames.enterGroup);
+    });
+  });
+
   it('closes the group management dialog', () => {
     closeGroupManagementDialog();
   });
