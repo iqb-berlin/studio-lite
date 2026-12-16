@@ -116,20 +116,4 @@ describe('UsersController', () => {
       expect(authService.logout).not.toHaveBeenCalled();
     });
   });
-
-  describe('removeSession', () => {
-    it('should remove a specific orphaned user session', async () => {
-      authService.logoutOrphanedSession.mockResolvedValue(true);
-
-      await controller.removeSession(1, 'session-1');
-
-      expect(authService.logoutOrphanedSession).toHaveBeenCalledWith(1, 'session-1');
-    });
-
-    it('should reject non-orphaned session deletion', async () => {
-      authService.logoutOrphanedSession.mockResolvedValue(false);
-
-      await expect(controller.removeSession(1, 'session-1')).rejects.toThrow('Only orphaned sessions can be deleted.');
-    });
-  });
 });

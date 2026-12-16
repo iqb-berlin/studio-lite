@@ -18,6 +18,26 @@
   flex: 0 0 110px;
 }
 
+// Holds the active and the passive dot and opens the sessions of the account (#2508); looks like the dots alone.
+.sessions-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 2px 4px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--mat-sys-surface-container-high);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+  }
+}
+
 .active-dot, .inactive-dot, .passive-dot, .orphaned-dot {
   display: inline-block;
   flex-shrink: 0;

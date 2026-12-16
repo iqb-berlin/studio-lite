@@ -21,19 +21,18 @@ import { ACTIVE_THRESHOLD_MS } from '../app.constants';
  * direction -- a login writes its session row a moment before its first refresh token, and while
  * that write is fresh the row counts as active.
  *
- * @param scope Narrows the search to one user or one session; empty means every session there is.
+ * @param scope Narrows the search to one user; empty means every session there is.
  */
 export async function findOrphanedSessionIds(
   userSessionRepository: Repository<UserSession>,
   refreshTokenRepository: Repository<RefreshToken>,
-  scope: { userId?: number, sessionId?: string } = {}
+  scope: { userId?: number } = {}
 ): Promise<string[]> {
   const nowMs = Date.now();
   const now = new Date(nowMs);
   const candidates = await userSessionRepository.find({
     where: {
       ...(scope.userId ? { userId: scope.userId } : {}),
-      ...(scope.sessionId ? { sessionId: scope.sessionId } : {}),
       expiresAt: MoreThan(now),
       lastActivity: LessThan(new Date(nowMs - ACTIVE_THRESHOLD_MS))
     },

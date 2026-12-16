@@ -7,11 +7,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
-  Component, EventEmitter, Input, Output
+  Component, EventEmitter, Input, LOCALE_ID, Output
 } from '@angular/core';
+import { formatDate } from '@angular/common';
+import { ConfirmDialogComponent } from '@studio-lite-lib/iqb-components';
 import { MatTableModule } from '@angular/material/table';
 import { MatSort } from '@angular/material/sort';
-import { UserFullDto, WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
+import { UserFullDto, UserSessionInfoDto, WorkspaceGroupInListDto } from '@studio-lite-lib/api-dto';
 import { FormControl, FormGroup, UntypedFormGroup } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
@@ -22,6 +24,9 @@ import { ADMIN_USER_LIST_POLL_INTERVAL_MS } from '@studio-lite/shared-code';
 import { AppConfig } from '../../../../classes/app-config.class';
 import { WorkspaceGroupToCheckCollection } from '../../models/workspace-group-to-check-collection.class';
 import { UserWorkspacesComponent } from '../user-workspaces/user-workspaces.component';
+import { UserSessionsComponent, UserSessionsData } from '../user-sessions/user-sessions.component';
+import { DeleteDialogComponent } from '../../../../components/delete-dialog/delete-dialog.component';
+import { I18nService } from '../../../../services/i18n.service';
 import { environment } from '../../../../../environments/environment';
 import { UsersComponent } from './users.component';
 import { AppService } from '../../../../services/app.service';
@@ -336,7 +341,7 @@ describe('UsersComponent', () => {
       sessions: [{ sessionId: 's1', activityStatus: 'orphaned' }]
     } as UserFullDto;
 
-    component.deleteSession(user, { sessionId: 's1', activityStatus: 'orphaned' });
+    component.endSession(user, { sessionId: 's1', activityStatus: 'orphaned' });
 
     expect(mockBackendService.deleteUserSession).toHaveBeenCalledWith(1, 's1');
     expect(mockBackendService.getUsersFullWithActivity).toHaveBeenCalled();
@@ -351,22 +356,105 @@ describe('UsersComponent', () => {
       sessions: [{ sessionId: 's4', activityStatus: 'orphaned' }]
     } as UserFullDto;
 
-    component.deleteSession(user, { sessionId: 's4', activityStatus: 'orphaned' });
+    component.endSession(user, { sessionId: 's4', activityStatus: 'orphaned' });
 
     expect(component.tableSelectionRow.isEmpty()).toBe(true);
     expect(mockBackendService.deleteUserSession).toHaveBeenCalledWith(4, 's4');
   });
 
-  it('should not delete non-orphaned sessions', () => {
-    const user = {
-      id: 1,
-      name: 'user1',
-      sessions: [{ sessionId: 's1', activityStatus: 'active' }]
-    } as UserFullDto;
+  // Any session can be ended, not only an orphaned one; someone may be working in an active one (#2508)
+  describe('ending a session', () => {
+    const lastActivity = new Date('2026-12-15T14:32:00');
+    const user: UserFullDto = { id: 5, name: 'erna' };
 
-    component.deleteSession(user, { sessionId: 's1', activityStatus: 'active' });
+    // The outer setup has instant() answer with the key.
+    const shownTime = (): string => formatDate(
+      lastActivity, TestBed.inject(I18nService).shortDateTimeFormat, TestBed.inject(LOCALE_ID)
+    );
 
-    expect(mockBackendService.deleteUserSession).not.toHaveBeenCalled();
+    it.each<[UserSessionInfoDto['activityStatus'], unknown, string, () => Record<string, string | number>]>([
+      [
+        'active',
+        ConfirmDialogComponent,
+        'admin.end-active-session',
+        () => ({ minutes: 30, time: shownTime(), name: 'erna' })
+      ],
+      ['passive', ConfirmDialogComponent, 'admin.end-passive-session', () => ({ name: 'erna' })],
+      ['orphaned', DeleteDialogComponent, 'admin.delete-orphaned-session', () => ({ session: 's5', name: 'erna' })]
+    ])('should ask before ending a %s session, and end it once confirmed', (activityStatus, dialog, text, params) => {
+      component.endSession(user, { sessionId: 's5', activityStatus, lastActivity });
+
+      expect(TestBed.inject(TranslateService).instant).toHaveBeenCalledWith(text, params());
+      expect(mockDialog.open).toHaveBeenCalledWith(
+        dialog,
+        expect.objectContaining({ data: expect.objectContaining({ content: text }) })
+      );
+      expect(mockBackendService.deleteUserSession).toHaveBeenCalledWith(5, 's5');
+    });
+  });
+
+  describe('the sessions of an account', () => {
+    const sessionsOf = (id: number, ...statuses: UserSessionInfoDto['activityStatus'][]): UserFullDto => ({
+      id,
+      name: `user${id}`,
+      sessions: statuses.map((activityStatus, index) => ({ sessionId: `s${id}-${index}`, activityStatus }))
+    });
+
+    // A poll keeps the rows and the dialog open; a full load starts the list afresh.
+    const loadUsers = (users: UserFullDto[], poll = false): void => {
+      (mockBackendService.getUsersFullWithActivity as jest.Mock).mockReturnValue(of(users));
+      component.updateUserList(!poll, true);
+      fixture.detectChanges();
+    };
+
+    const buttonOf = (name: string): HTMLElement | null => {
+      const row = Array.from(fixture.nativeElement.querySelectorAll('mat-row') as NodeListOf<HTMLElement>)
+        .find(element => element.textContent?.includes(name));
+      return row?.querySelector('[data-cy="admin-users-sessions"]') ?? null;
+    };
+
+    const openedData = (): UserSessionsData => {
+      const call = (mockDialog.open as jest.Mock).mock.calls
+        .find(([dialog]) => dialog === UserSessionsComponent);
+      return call?.[1].data;
+    };
+
+    it('should open them from the dots of the row, without selecting the row', () => {
+      loadUsers([sessionsOf(3, 'active', 'passive')]);
+
+      buttonOf('user3')?.click();
+
+      expect(openedData().name).toBe('user3');
+      expect(openedData().sessions().map(session => session.sessionId)).toEqual(['s3-0', 's3-1']);
+      expect(component.tableSelectionRow.selected).toEqual([]);
+    });
+
+    it('should offer no sessions to open for an account with neither an active nor a passive one', () => {
+      loadUsers([sessionsOf(3), sessionsOf(4, 'orphaned')]);
+
+      expect(buttonOf('user3')).toBeNull();
+      expect(buttonOf('user4')).toBeNull();
+    });
+
+    // A state that changed or a session that went shows in the open dialog as in the list.
+    it('should hand the dialog the sessions of the last poll', () => {
+      loadUsers([sessionsOf(3, 'active', 'passive')]);
+      buttonOf('user3')?.click();
+
+      loadUsers([sessionsOf(3, 'passive')], true);
+
+      expect(openedData().sessions().map(session => session.activityStatus)).toEqual(['passive']);
+    });
+
+    it('should ask before ending the session the dialog hands back', () => {
+      loadUsers([sessionsOf(3, 'active')]);
+      buttonOf('user3')?.click();
+
+      openedData().end({ sessionId: 's3-0', activityStatus: 'active' });
+
+      expect(mockDialog.open).toHaveBeenCalledWith(ConfirmDialogComponent, expect.anything());
+      expect(mockBackendService.deleteUserSession).toHaveBeenCalledWith(3, 's3-0');
+    });
   });
 
   // What an administrator looks up before deleting an account (#942)
@@ -778,7 +866,7 @@ describe('UsersComponent', () => {
 
     const cell: HTMLElement = fixture.nativeElement.querySelector('mat-cell.mat-column-active');
     const marks = ['active-dot', 'passive-dot', 'passive-count', 'orphaned-dot'];
-    expect(Array.from(cell.children).map(child => marks.find(mark => child.classList.contains(mark))))
+    expect(Array.from(cell.querySelectorAll('span')).map(child => marks.find(mark => child.classList.contains(mark))))
       .toEqual(['active-dot', 'passive-dot', 'passive-count']);
     expect(cell.querySelector('.passive-count')?.textContent?.trim()).toBe('3');
   });
@@ -805,7 +893,7 @@ describe('UsersComponent', () => {
 
     const cell: HTMLElement = fixture.nativeElement.querySelector('mat-cell.mat-column-active');
     const marks = ['active-dot', 'active-count', 'passive-dot', 'passive-count', 'orphaned-dot'];
-    expect(Array.from(cell.children).map(child => marks.find(mark => child.classList.contains(mark))))
+    expect(Array.from(cell.querySelectorAll('span')).map(child => marks.find(mark => child.classList.contains(mark))))
       .toEqual(['active-dot', 'active-count', 'passive-dot', 'passive-count']);
     expect(cell.querySelector('.active-count')?.textContent?.trim()).toBe('2');
   });
@@ -902,7 +990,9 @@ describe('UsersComponent', () => {
 
     it.each<[string, (users: UsersComponent) => void, keyof BackendService]>([
       ['the user', users => users.deleteUsers([user]), 'deleteUsers'],
-      ['an orphaned session', users => users.deleteSession(user, user.sessions![0]), 'deleteUserSession'],
+      ['an orphaned session', users => users.endSession(user, user.sessions![0]), 'deleteUserSession'],
+      ['an active session', users => users.endSession(user, { sessionId: 's5', activityStatus: 'active' }),
+        'deleteUserSession'],
       ['all orphaned sessions', users => {
         users.tableSelectionRow.select(user);
         users.deleteOrphanedSessions();

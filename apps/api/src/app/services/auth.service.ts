@@ -258,10 +258,19 @@ export class AuthService {
   }
 
   /**
-   * Bulk counterpart to logoutOrphanedSession, for a user whose rows the hourly cleanup has not
-   * reached yet. Deletes exactly the ids that were found rather than re-evaluating the condition:
-   * between the two statements a session can acquire a fresh token, and a second predicate would
-   * spare its row after its tokens are already gone.
+   * Ends a session at an administrator's request, active ones included (#2508). Logged with who
+   * asked, since the person thrown out of it may ask afterwards why they were logged out.
+   */
+  async endSession(userId: number, sessionId: string, adminId: number): Promise<void> {
+    this.logger.log(`Ending session '${sessionId}' of user '${userId}' at the request of administrator '${adminId}'.`);
+    await this.logoutSession(userId, sessionId);
+  }
+
+  /**
+   * Clears every orphaned session of a user whose rows the hourly cleanup has not reached yet.
+   * Deletes exactly the ids that were found rather than re-evaluating the condition: between the
+   * two statements a session can acquire a fresh token, and a second predicate would spare its row
+   * after its tokens are already gone.
    */
   async deleteOrphanedSessions(userId: number): Promise<number> {
     const ids = await findOrphanedSessionIds(
@@ -279,20 +288,6 @@ export class AuthService {
       .execute();
     const result = await this.userSessionRepository.delete({ userId, sessionId: In(ids) });
     return result.affected || 0;
-  }
-
-  async logoutOrphanedSession(userId: number, sessionId: string): Promise<boolean> {
-    const orphanedIds = await findOrphanedSessionIds(
-      this.userSessionRepository,
-      this.refreshTokenRepository,
-      { userId, sessionId }
-    );
-    if (orphanedIds.length === 0) {
-      return false;
-    }
-
-    await this.logoutSession(userId, sessionId);
-    return true;
   }
 
   /**

@@ -223,8 +223,7 @@ Cypress.Commands.add('updateUserAPI',
     });
   });
 
-// 9a: deletes one session of a user -- but only an orphaned one. A session someone can still
-// return to answers 400, so an administrator cannot throw a colleague out of their work (#1615).
+// 9a: ends one session of a user, whatever its state (#2508).
 Cypress.Commands.add('deleteSessionAPI', (userId: string, sessionId: string, token: string) => {
   const authorization = `bearer ${token}`;
   cy.request({

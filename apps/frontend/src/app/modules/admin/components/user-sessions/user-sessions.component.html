@@ -1,0 +1,42 @@
+<h1 mat-dialog-title>{{ title }}</h1>
+<div mat-dialog-content>
+  @let list = sessions();
+  @if (list.length === 0) {
+    <p data-cy="user-sessions-none">{{ 'user.no-sessions' | translate }}</p>
+  } @else {
+    <table class="sessions-table" data-cy="user-sessions-table">
+      <thead>
+        <tr>
+          <th class="sessions-header">{{ 'user.session-status' | translate }}</th>
+          <th class="sessions-header">{{ 'user.session-last-activity' | translate }}</th>
+          <th class="sessions-header"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (session of list; track session.sessionId) {
+          <tr data-cy="user-sessions-row">
+            <td class="sessions-cell">
+              <span class="status-dot" [class]="session.activityStatus + '-dot'"></span>
+              {{ 'user.session-' + session.activityStatus | translate }}
+            </td>
+            <td class="sessions-cell">{{ session.lastActivity | date: dateFormat }}</td>
+            <td class="sessions-cell action-cell">
+              @if (session.sessionId === ownSessionId) {
+                <span class="own-session" data-cy="user-sessions-own">{{ 'user.own-session' | translate }}</span>
+              } @else {
+                <button mat-stroked-button
+                        (click)="end(session)"
+                        data-cy="user-sessions-end">
+                  {{ 'user.end-session' | translate }}
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>
+<div mat-dialog-actions align="end">
+  <button mat-raised-button mat-dialog-close cdkFocusInitial>{{ 'close' | translate }}</button>
+</div>

@@ -14,7 +14,7 @@ import { RefreshToken } from '../entities/refresh-token.entity';
 import { UsedRefreshToken } from '../entities/used-refresh-token.entity';
 import UserSession from '../entities/user-session.entity';
 import User from '../entities/user.entity';
-import { ACTIVE_THRESHOLD_MS, REFRESH_TOKEN_REUSE_GRACE_MS } from '../app.constants';
+import { REFRESH_TOKEN_REUSE_GRACE_MS } from '../app.constants';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -533,85 +533,6 @@ describe('AuthService', () => {
 
       expect(refreshTokenRepository.delete).toHaveBeenCalledWith({ userId: 7 });
       expect(userSessionRepository.delete).toHaveBeenCalledWith({ userId: 7 });
-    });
-  });
-
-  describe('logoutOrphanedSession', () => {
-    // Orphaned means "no key left": the last interaction is older than the active phase,
-    // so no access token can still be valid, and no unexpired refresh token remains. The
-    // candidate query answers the first half, the token query the second.
-    const candidateFound = (): void => {
-      userSessionRepository.find.mockResolvedValue([{ sessionId: 'sid-7' }] as UserSession[]);
-    };
-    const noLiveToken = (): void => {
-      refreshTokenRepository.find.mockResolvedValue([]);
-    };
-    const liveTokenFor = (sessionId: string): void => {
-      refreshTokenRepository.find.mockResolvedValue([{ sessionId }] as RefreshToken[]);
-    };
-
-    it('should delete a session that has no unexpired refresh token left', async () => {
-      candidateFound();
-      noLiveToken();
-
-      const result = await service.logoutOrphanedSession(7, 'sid-7');
-
-      expect(result).toBe(true);
-      expect(refreshTokenRepository.delete).toHaveBeenCalledWith({ userId: 7, sessionId: 'sid-7' });
-      expect(userSessionRepository.delete).toHaveBeenCalledWith({ userId: 7, sessionId: 'sid-7' });
-    });
-
-    // The ordinary closed browser: nobody is working in it, but the refresh token still
-    // opens it, so whoever comes back continues in this very session.
-    it('should not delete a session a refresh token can still resume', async () => {
-      candidateFound();
-      liveTokenFor('sid-7');
-
-      const result = await service.logoutOrphanedSession(7, 'sid-7');
-
-      expect(result).toBe(false);
-      expect(userSessionRepository.delete).not.toHaveBeenCalledWith({ userId: 7, sessionId: 'sid-7' });
-    });
-
-    // Someone interacted moments ago, so an access token issued for this session can still
-    // be valid -- whatever the token table says, this session is in use.
-    it('should not delete a session that is still within its active phase', async () => {
-      userSessionRepository.find.mockResolvedValue([]);
-      noLiveToken();
-
-      const result = await service.logoutOrphanedSession(7, 'sid-7');
-
-      expect(result).toBe(false);
-      expect(userSessionRepository.delete).not.toHaveBeenCalledWith({ userId: 7, sessionId: 'sid-7' });
-    });
-
-    it('should ask only about the given session, unexpired and past its active phase', async () => {
-      candidateFound();
-      noLiveToken();
-
-      await service.logoutOrphanedSession(7, 'sid-7');
-
-      const now = new Date(Date.now());
-      expect(userSessionRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            userId: 7,
-            sessionId: 'sid-7',
-            expiresAt: MoreThan(now),
-            lastActivity: LessThan(new Date(now.getTime() - ACTIVE_THRESHOLD_MS))
-          })
-        })
-      );
-      // The token query is keyed on the candidate ids alone: those are already this user's
-      // sessions, and a sessionId belongs to exactly one of them.
-      expect(refreshTokenRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            sessionId: In(['sid-7']),
-            expiresAt: MoreThan(now)
-          })
-        })
-      );
     });
   });
 
