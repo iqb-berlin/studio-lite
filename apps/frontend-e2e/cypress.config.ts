@@ -1,6 +1,6 @@
 import { defineConfig } from 'cypress';
 import { nxE2EPreset } from '@nx/cypress/plugins/cypress-preset';
-import { readFileSync } from 'fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'fs';
 import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import { join } from 'path';
@@ -147,6 +147,18 @@ function zipEntryText({ zip, name }: { zip: string; name: string }): string {
   return new AdmZip(Buffer.from(zip, 'binary')).readAsText(name);
 }
 
+/**
+ * Puts a screenshot of the help's scenes, named `help/<language>/<name>`, where the help's build takes it from
+ * (#2524). Only with `--env.helpScreenshots=1`, as `npm run help-screenshots` passes it.
+ */
+function keepHelpScreenshot(details: Cypress.ScreenshotDetails): void {
+  const [, language, name] = /^help\/([a-z]+)\/([a-z0-9-]+)$/.exec(details.name ?? '') ?? [];
+  if (!language) return;
+  const directory = join(__dirname, '../frontend/help/img', language);
+  mkdirSync(directory, { recursive: true });
+  copyFileSync(details.path, join(directory, `${name}.png`));
+}
+
 export default defineConfig({
   allowCypressEnv: false,
   env: {
@@ -183,14 +195,21 @@ export default defineConfig({
     setupNodeEvents(on, config) {
       config.env = config.env || {};
       coverageTask(on, config);
+      // destructured, as in connectDatabase (#1590)
+      const { helpScreenshots } = config.env;
       on('before:browser:launch', (browser, launchOptions) => {
         if (browser.family === 'chromium' && browser.name !== 'electron') {
           // /dev/shm is only 64MB in CI job containers; without this flag
           // Chrome places shared memory there and the renderer crashes.
           launchOptions.args.push('--disable-dev-shm-usage');
+          // Sharp on the screens the help is read on. The window is made large enough for the viewport and the
+          // runner's bar above it: in the 1280x720 of a headless browser the page would be cut off while the
+          // screenshot is taken, and a dialog would be centred in what is left of it.
+          if (helpScreenshots) launchOptions.args.push('--force-device-scale-factor=2', '--window-size=1920,1200');
         }
         return launchOptions;
       });
+      if (helpScreenshots) on('after:screenshot', keepHelpScreenshot);
       on('task', {
         resetDatabase, idleSession, zipEntryText, outsideHostAnswering
       });
