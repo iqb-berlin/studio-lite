@@ -80,7 +80,7 @@ If something goes wrong while loading or saving, a box with a red border appears
 - "You do not have permission for this action.": the role is not enough for it (see
   [Roles and rights](roles.html#no-access)).
 - "Please log in for this action." or "Login expired. Please log in again.": the login is no longer valid. The button
-  *Login* logs out without asking; after the new login, one returns to where one was.
+  *Log in* logs out without asking; after the new login, one returns to where one was.
 
 Identical messages stand there only once. The hint shown when the mouse points at a message gives the technical message.
 The ✕ (*Hide error message*) closes the box.
@@ -101,7 +101,7 @@ administration has entered them for it, otherwise in German.
 ## The menu of the account {#user-menu}
 
 The account icon in the header (*Profile*) opens the menu of one's own account. At the top stand the name, for accounts
-of the administration the note on their rights, and the version of the studio. Below: *Change password*, *Change user
+of the administration the note on their rights, and the version of the studio. Below: *Change password*, *Change my
 data* and *Log out*.
 
 ![Menu of the account](user-menu.png "The menu of the account.")
@@ -118,7 +118,7 @@ change fails, it only says "Could not change password."; mostly the old password
 
 ## Changing one's own data {#my-data}
 
-*Change user data* opens the dialogue *Change my data*: last name, first name, email address and a note. The login name
+*Change my data* opens the dialogue of the same name: last name, first name, email address and a note. The login name
 cannot be changed.
 
 - Others in the shared workspaces see the email address only with the tick at "I agree that my email address is visible

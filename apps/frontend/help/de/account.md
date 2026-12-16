@@ -85,7 +85,7 @@ Geht beim Laden oder Speichern etwas schief, erscheint oben auf der Seite ein Ka
 - „Für diese Aktion haben Sie keine Berechtigung.“: Die Rolle reicht dafür nicht (siehe
   [Rollen und Rechte](roles.html#no-access)).
 - „Bitte für diese Aktion anmelden!“ oder „Anmeldung abgelaufen. Bitte erneut anmelden!“: Die Anmeldung gilt nicht mehr.
-  Der Knopf *Login* meldet ab, ohne zu fragen; nach der neuen Anmeldung geht es dorthin zurück.
+  Der Knopf *Anmelden* meldet ab, ohne zu fragen; nach der neuen Anmeldung geht es dorthin zurück.
 
 Gleiche Meldungen stehen nur einmal da. Der Hinweis beim Zeigen mit der Maus nennt die technische Meldung. Das ✕
 (*Fehlermeldung ausblenden*) schließt den Kasten.
@@ -108,7 +108,7 @@ Systemverwaltung sie dafür eingetragen hat, sonst auf Deutsch.
 
 Das Kontosymbol in der Kopfzeile (*Profilverwaltung*) öffnet das Menü des eigenen Kontos. Oben stehen der Name, bei
 Konten der Systemverwaltung der Hinweis auf deren Rechte, und die Version des Studios. Darunter: *Kennwort ändern*,
-*Nutzer:innen-Daten ändern* und *Abmelden*.
+*Meine Daten ändern* und *Abmelden*.
 
 ![Menü des Kontos](user-menu.png "Das Menü des Kontos.")
 
@@ -125,8 +125,8 @@ falsch.
 
 ## Eigene Daten ändern {#my-data}
 
-*Nutzer:innen-Daten ändern* öffnet den Dialog *Meine Daten ändern*: Nachname, Vorname, E-Mail-Adresse und eine Notiz.
-Der Anmeldename lässt sich nicht ändern.
+*Meine Daten ändern* öffnet den gleichnamigen Dialog: Nachname, Vorname, E-Mail-Adresse und eine Notiz. Der Anmeldename
+lässt sich nicht ändern.
 
 - Die E-Mail-Adresse sehen andere in den gemeinsamen Arbeitsbereichen nur mit dem Häkchen bei „Ich stimme zu, dass die
   E-Mail-Adresse für andere in meinen Arbeitsbereichen sichtbar ist.“

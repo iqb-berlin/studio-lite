@@ -22,6 +22,10 @@ Jeder Kommentar zeigt das Kürzel und den Namen der Person und wann er geschrieb
 *Durchgestrichen*, *Textfarbe*, *Texthintergrund*, Aufzählungen und *Bild*. *Kommentar senden* ist grau, solange das Feld
 leer ist; das ✕ (*Abbrechen*) leert es.
 
+*Bild* fügt ein Bild aus einer Datei ein. Ist seine längere Seite größer als 1000 Pixel, wird es dabei verkleinert; GIF
+und SVG bleiben, wie sie sind. Ist das Bild danach noch größer als 2 MB, wird es nicht eingefügt, und eine Meldung sagt
+es.
+
 Gesendet ist der Kommentar für alle sichtbar, die die Aufgabe öffnen. In der Aufgabenliste erscheint bei ihnen der Punkt
 *Neue Kommentare* (siehe [Zeichen in der Liste](workspace.html#markers)).
 

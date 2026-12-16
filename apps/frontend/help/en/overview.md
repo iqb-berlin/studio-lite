@@ -82,7 +82,8 @@ needed, for instance when the unit is open for reading only (see [Edit lock](uni
 ## Dialogues and waiting {#dialogs}
 
 Many functions open a dialogue above the page. A dialogue is answered with its buttons. Esc or a click beside the
-dialogue closes it as if *Cancel* had been chosen: nothing happens.
+dialogue closes it as if *Cancel* had been chosen: nothing happens. Where a dialogue only asks for a name, such as for a
+new workspace or a new review, Enter in the field acts like the button below it, once that button is active.
 
 Exceptions:
 

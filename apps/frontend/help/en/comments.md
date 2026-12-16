@@ -22,6 +22,9 @@ Above the field is a toolbar: *Bold*, *Italic*, *Underline*, *Superscript*, *Sub
 colour*, *Text background*, lists and *Image*. *Send comment* is grey while the field is empty; the ✕ (*Cancel*) empties
 it.
 
+*Image* inserts an image from a file. If its longer side is more than 1000 pixels, it is scaled down; GIF and SVG stay
+as they are. If the image is then still larger than 2 MB, it is not inserted, and a message says so.
+
 Once sent, the comment is visible to everyone who opens the unit. In their list of units the dot *New comments* appears
 (see [Signs in the list](workspace.html#markers)).
 

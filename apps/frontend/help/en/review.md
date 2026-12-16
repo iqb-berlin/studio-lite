@@ -79,6 +79,7 @@ closing the tab.
 
 ## When the login ends {#logged-out}
 
-A login through the link has no bar below the header and is not extended by input. Once it has run out, the next step
-leads to the home page with the login. The link is then opened again and the password typed in again. Comments sent
-stay.
+A login through the link has no bar below the header. It lasts as long as one works in the review and runs out only
+after about seven days without a step. If the password of the review is changed or the review is deleted, it ends half
+an hour later at the latest. Once the login has ended, the next step leads to the home page with the login. The link is
+then opened again and the password typed in. Comments sent stay.

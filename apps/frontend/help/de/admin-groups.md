@@ -35,9 +35,9 @@ unter *Nutzer:innen* (siehe [Systemverwaltung: Konten und Sitzungen](admin-users
 ## Eine Gruppe löschen {#delete}
 
 Der Papierkorb am Ende einer Zeile löscht die Gruppe nach einer Frage. Mit ihr werden alle ihre Arbeitsbereiche
-gelöscht, mit deren Aufgaben, Aufgabenfolgen und Rollen. Zurückholen lässt sich nichts davon. Wer Arbeitsbereiche
-behalten will, verschiebt sie vorher in eine andere Gruppe (siehe
-[Arbeitsbereiche der Gruppe](group-workspaces.html#move)).
+gelöscht, mit deren Aufgaben, Aufgabenfolgen und Rollen; die Frage nennt, wie viele Arbeitsbereiche und Aufgaben das
+sind. Zurückholen lässt sich nichts davon. Wer Arbeitsbereiche behalten will, verschiebt sie vorher in eine andere
+Gruppe (siehe [Arbeitsbereiche der Gruppe](group-workspaces.html#move)).
 
 ## Alle Arbeitsbereiche {#workspaces}
 

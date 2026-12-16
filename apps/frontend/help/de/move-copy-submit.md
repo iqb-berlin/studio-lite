@@ -24,7 +24,7 @@ Die Aufgabe geht mit Inhalt, Kodierschema, Metadaten, Kommentaren und Begleitmat
 
 - Die **Aufgabengruppe** fällt weg; Gruppen gelten je Arbeitsbereich.
 - Die **Metadaten** folgen den Profilen des Ziels.
-- Was zum **Zurückgeben** nötig war, wird gelöscht. Darauf weist der Dialog hin: „Beim Verschieben von abgegebene
+- Was zum **Zurückgeben** nötig war, wird gelöscht. Darauf weist der Dialog hin: „Beim Verschieben von abgegebenen
   Aufgaben wird die Information zum Zurückgeben gelöscht.“
 
 ## Was in eine andere Bereichsgruppe nicht mitgeht {#other-group}

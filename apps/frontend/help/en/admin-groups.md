@@ -33,8 +33,9 @@ account, under *Users* (see [Administration: accounts and sessions](admin-users.
 ## Deleting a group {#delete}
 
 The bin at the end of a row deletes the group after a question. All its workspaces are deleted with it, with their
-units, reviews and roles. None of it can be brought back. Whoever wants to keep workspaces moves them to another group
-first (see [Workspaces of the group](group-workspaces.html#move)).
+units, reviews and roles; the question says how many workspaces and units that is. None of it can be brought back.
+Whoever wants to keep workspaces moves them to another group first (see [Workspaces of the
+group](group-workspaces.html#move)).
 
 ## All workspaces {#workspaces}
 
