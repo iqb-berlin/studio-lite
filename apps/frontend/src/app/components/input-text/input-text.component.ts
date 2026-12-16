@@ -1,5 +1,5 @@
 import {
-  MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
+  MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatDialogRef
 } from '@angular/material/dialog';
 import { Component, Inject } from '@angular/core';
 import {
@@ -37,10 +37,17 @@ export class InputTextComponent {
   typedData: InputTextData;
 
   constructor(private fb: UntypedFormBuilder,
+              private dialogRef: MatDialogRef<InputTextComponent>,
               @Inject(MAT_DIALOG_DATA) public data: unknown) {
     this.typedData = data as InputTextData;
     this.textInputForm = this.fb.group({
       text: this.fb.control(this.typedData.default, [Validators.required])
     });
+  }
+
+  /** Enter in the field: closes as the button does, and only when the button could be clicked (#2536). */
+  submit(): void {
+    if (this.textInputForm.invalid) return;
+    this.dialogRef.close(this.textInputForm.get('text')?.value);
   }
 }

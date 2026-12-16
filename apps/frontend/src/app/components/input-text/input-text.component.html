@@ -5,7 +5,9 @@
 }
 
 <mat-dialog-content>
+  <!-- Enter in the single field submits the form; the button stands outside it (#2536) -->
   <form [formGroup]="textInputForm"
+        (ngSubmit)="submit()"
         class="fx-column-start-stretch">
     <mat-form-field>
       <input matInput

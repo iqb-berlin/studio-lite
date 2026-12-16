@@ -201,7 +201,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
   }
 
   addGroup(group: string) {
-    if (!group || group.length < 2) {
+    if (!group) {
       this.snackBar.open(
         this.translateService.instant('workspace.new-group-not-saved'),
         this.translateService.instant('error'),
@@ -230,7 +230,7 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
   }
 
   renameGroup(group: string) {
-    if (!group || group.length < 2) {
+    if (!group) {
       this.snackBar.open(
         this.translateService.instant('workspace.group-not-renamed'),
         this.translateService.instant('error'),

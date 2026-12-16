@@ -141,7 +141,7 @@ export class AppLogoComponent implements OnInit, OnDestroy {
       if (fileInputEventTarget.files[0].size > maxSize) {
         this.imageError = this.translateService.instant(
           'logo.image-too-large',
-          { maxSize: maxSize / 1000 }
+          { maxSize: maxSize / (1024 * 1024) }
         );
         return;
       }

@@ -2,7 +2,10 @@
 <mat-dialog-content>
   <form class="fx-column-start-stretch">
     <p>{{ typedData.content }}</p>
-    <p>{{ typedData.warning }}</p>
+    <!-- no warning beside the hint, where nothing can be moved (#2538) -->
+    @if (typedData.warning) {
+      <p>{{ typedData.warning }}</p>
+    }
     @if (typedData.workspaceGroups && typedData.workspaceGroups.length) {
       <mat-form-field>
         <mat-label>{{'wsg-admin.select-workspace-group' | translate}}</mat-label>
@@ -17,9 +20,12 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" [ngClass]="{'center': typedData.workspaceGroups && !typedData.workspaceGroups.length}">
+  <!-- With groups to choose from, nothing is moved until one is chosen; the hint's button only closes (#2533) -->
   <button mat-raised-button
     color="primary"
     type="submit"
+    data-cy="move-workspace-confirm"
+    [disabled]="!!typedData.workspaceGroups?.length && !selectedValue"
     [mat-dialog-close]="selectedValue">
     {{typedData.okButtonLabel}}
     </button >

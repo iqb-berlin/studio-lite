@@ -92,7 +92,7 @@ export class WorkspaceSettingsComponent implements OnInit, OnDestroy {
     } else {
       this.settingsChangedState.set(true);
       this.snackBar.open(
-        this.translateService.instant('wsg-settings.changed'),
+        this.translateService.instant('wsg-settings.not-saved'),
         this.translateService.instant('error'),
         { duration: 3000 }
       );

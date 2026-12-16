@@ -1,3 +1,6 @@
+import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslateService } from '@ngx-translate/core';
 import { RichTextEditorDirective } from './rich-text-editor.directive';
 import { RichNoteEditorComponent } from '../modules/workspace/components/rich-note-editor/rich-note-editor.component';
 
@@ -8,8 +11,17 @@ class RealRichTextEditorDirective extends RichTextEditorDirective {
 describe('Studio rich text with the real Tiptap 3 editor', () => {
   let directive: RealRichTextEditorDirective;
 
+  // The editors take the snack bar and the translations by injection (#2537).
+  const inContext = <T>(create: () => T): T => TestBed.runInInjectionContext(create);
+
   beforeEach(() => {
-    directive = new RealRichTextEditorDirective();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MatSnackBar, useValue: { open: jest.fn() } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key } }
+      ]
+    });
+    directive = inContext(() => new RealRichTextEditorDirective());
     directive.initialHTML = '<p><strong><u>A B&nbsp;C</u></strong></p>';
     directive.ngOnInit();
   });
@@ -59,7 +71,7 @@ describe('Studio rich text with the real Tiptap 3 editor', () => {
 
   // As in comments, pasted labels become a list with their style and their first number (#2100)
   it('turns pasted numeric, lettered and roman labels into a list in the note editor', () => {
-    const note = new RichNoteEditorComponent();
+    const note = inContext(() => new RichNoteEditorComponent());
     note.ngOnInit();
     try {
       [
@@ -89,7 +101,7 @@ describe('Studio rich text with the real Tiptap 3 editor', () => {
   it('opens stored note lists unchanged and shows their style in the menu', () => {
     const stored = '<ol style="list-style: upper-roman;"><li><p>One</p></li></ol>' +
       '<ol style="list-style: lower-greek;"><li><p>Two</p></li></ol>';
-    const note = new RichNoteEditorComponent();
+    const note = inContext(() => new RichNoteEditorComponent());
     const changed = jest.fn();
     note.contentChange.subscribe(changed);
     note.initialHTML = stored;
@@ -111,7 +123,7 @@ describe('Studio rich text with the real Tiptap 3 editor', () => {
 
   // The list type ends up in the style of the note, so a pasted attribute brings no CSS of its own along (#2100)
   it('takes only list types from the type attribute of pasted HTML', () => {
-    const note = new RichNoteEditorComponent();
+    const note = inContext(() => new RichNoteEditorComponent());
     note.ngOnInit();
     try {
       note.editor.commands.setContent('<ol type="a"><li><p>A</p></li></ol>');
@@ -126,7 +138,7 @@ describe('Studio rich text with the real Tiptap 3 editor', () => {
 
   // The note dialog marks its text as touched once the editor is left
   it('tells the note editor when the editor loses the focus', () => {
-    const note = new RichNoteEditorComponent();
+    const note = inContext(() => new RichNoteEditorComponent());
     const blurred = jest.fn();
     note.editorBlur.subscribe(blurred);
     note.ngOnInit();
@@ -182,8 +194,8 @@ describe('Studio rich text with the real Tiptap 3 editor', () => {
   });
 
   [
-    { name: 'comment', create: () => new RealRichTextEditorDirective() },
-    { name: 'note', create: () => new RichNoteEditorComponent() }
+    { name: 'comment', create: () => inContext(() => new RealRichTextEditorDirective()) },
+    { name: 'note', create: () => inContext(() => new RichNoteEditorComponent()) }
   ].forEach(({ name, create }) => {
     [
       { ending: 'a list', html: '<ol><li><p>Stored instruction</p></li></ol>' },
