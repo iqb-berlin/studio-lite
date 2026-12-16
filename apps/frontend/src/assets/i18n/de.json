@@ -180,6 +180,13 @@
     "reviews-details-view": "Detailansicht",
     "reviews-list-view": "Listensicht"
   },
+  "help": {
+    "open": "Hilfe",
+    "title": "Hilfe",
+    "home": "Startseite der Hilfe",
+    "new-tab": "In neuem Tab öffnen",
+    "close": "Hilfe schließen"
+  },
   "dialogs": {
     "close": "Schließen",
     "cancel": "Abbrechen",
@@ -1758,6 +1765,7 @@
   "unit-lock": {
     "start": "Bearbeiten",
     "start-tooltip": "Die Aufgabe zum Bearbeiten sperren: solange kann sie niemand sonst ändern.",
+    "more": "Mehr dazu",
     "end": "Bearbeitung beenden",
     "end-tooltip": "Die Sperre freigeben: danach können andere die Aufgabe bearbeiten.",
     "read-only": "Nur lesen",

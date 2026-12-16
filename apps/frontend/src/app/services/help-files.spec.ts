@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { DEFAULT_UI_LANGUAGE, UI_LANGUAGES } from '@studio-lite/shared-code';
+import { HELP_PAGES_OPENED } from '../models/help-sections';
 
 /**
  * The sources of the help (#2524) against the language list: every language has the same chapters, each with the
@@ -64,6 +65,18 @@ describe('help files', () => {
       });
 
       expect(broken).toEqual([]);
+    });
+
+    // the studio opens the help at these, in every language (#2525)
+    it(`should have in ${code} every page and section the studio opens the help at`, () => {
+      const missing = HELP_PAGES_OPENED.filter(target => {
+        const [page, section] = target.replace(/\.html/, '').split('#');
+        return !pages(code).includes(page) ||
+          (section !== undefined && !sectionIds(read(code, page)).includes(section));
+      });
+
+      expect(HELP_PAGES_OPENED.length).toBeGreaterThan(0);
+      expect(missing).toEqual([]);
     });
 
     it(`should have every screenshot the chapters in ${code} show, and no other`, () => {

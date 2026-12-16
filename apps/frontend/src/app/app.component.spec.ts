@@ -6,6 +6,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter, Router, UrlSerializer } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
@@ -23,6 +24,7 @@ import { LanguageUrlSerializer } from './services/language-url-serializer';
 import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.service';
 import { UnitLockNotice, UnitLockNoticeService } from './services/unit-lock-notice.service';
 import { LoginChangeService } from './services/login-change.service';
+import { HelpService } from './services/help.service';
 
 @Component({ template: '', standalone: true })
 class EmptyComponent {}
@@ -92,6 +94,7 @@ describe('AppComponent', () => {
   afterEach(() => {
     Object.assign(standardLogo, standard);
     localStorage.removeItem('id_token');
+    sessionStorage.removeItem(HelpService.PAGE_KEY);
     document.documentElement.style.removeProperty('--st-body-background');
     document.documentElement.style.removeProperty('--st-box-background');
   });
@@ -232,6 +235,79 @@ describe('AppComponent', () => {
     (fixture.nativeElement.querySelector('[data-cy="unit-lock-notice-edit"]') as HTMLElement).click();
 
     expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  // The help window is loaded when the help is first opened (#2525)
+  const helpLoaded = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  // Each text of the band leads to the section of the help chapter on the edit lock that tells more about it (#2525)
+  const heldBy = {
+    unitId: 7, userId: 2, userName: 'kim', acquiredAt: new Date('2026-12-08T09:00:00Z'), ownSession: false
+  };
+  it.each<[string, UnitLockNotice, boolean, string]>([
+    ['read-only-open', { unitId: 7, unitKey: 'M7', opened: 'read-only' }, true, 'unit-lock.html#read-only'],
+    ['held-open', {
+      unitId: 7, unitKey: 'M7', opened: 'held', lock: heldBy
+    }, true, 'unit-lock.html#held'],
+    ['other-tab-open', { unitId: 7, unitKey: 'M7', opened: 'other-tab' }, true, 'unit-lock.html#one-browser'],
+    ['lost-notice', { unitId: 7, unitKey: 'M7' }, false, 'unit-lock.html#revoke'],
+    ['lost-notice-held', { unitId: 7, unitKey: 'M7', lock: heldBy }, false, 'unit-lock.html#taken'],
+    ['read-only-change-left', { unitId: 7, unitKey: 'M7', readOnly: 'read-only' }, false, 'unit-lock.html#not-saved']
+  ])('should open the help where it tells more about the band saying %s (#2525)', async (text, given, opened, page) => {
+    const notice = TestBed.inject(UnitLockNoticeService);
+    if (opened) {
+      notice.showForOpenUnit(signal<UnitLockNotice | null>(given));
+      notice.unitOpened(7);
+    } else {
+      notice.show(given);
+    }
+    fixture.detectChanges();
+    const band: HTMLElement = fixture.nativeElement.querySelector('[data-cy="unit-lock-notice"]');
+    expect(band.querySelector('.unit-lock-notice-text')?.textContent?.trim()).toBe(`unit-lock.${text}`);
+
+    (band.querySelector('[data-cy="unit-lock-notice-help"]') as HTMLElement).click();
+    await helpLoaded();
+
+    expect(TestBed.inject(HelpService).request()).toEqual({ page });
+    expect(fixture.nativeElement.querySelector('studio-lite-help-window')).not.toBeNull();
+  });
+
+  // A question a dialog asks while the help is open, such as the one after 30 minutes, needs no dialog open (#2505)
+  it('should open and close the help from the header, as a window that is no dialog (#2525)', async () => {
+    fixture.detectChanges();
+    const button = (): HTMLElement => fixture.nativeElement.querySelector('header [data-cy="app-help"]');
+    const helpWindow = (): HTMLElement | null => fixture.nativeElement.querySelector('studio-lite-help-window');
+
+    button().click();
+    await helpLoaded();
+    expect(helpWindow()).not.toBeNull();
+    expect(TestBed.inject(HelpService).request()).toEqual({ page: 'index.html' });
+    expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
+
+    button().click();
+    fixture.detectChanges();
+    expect(helpWindow()).toBeNull();
+  });
+
+  // As the band and the links, the help belongs to the studio: open in it, it is back once the studio is
+  it('should keep the help window off a review and a printout, and show it again in the studio (#2525)', async () => {
+    TestBed.inject(HelpService).show('unit-lock.html');
+    await helpLoaded();
+    const helpWindow = (): HTMLElement | null => fixture.nativeElement.querySelector('studio-lite-help-window');
+
+    ['review', 'print'].forEach(path => {
+      fixture.componentInstance.currentRoutePath = path;
+      fixture.detectChanges();
+      expect(helpWindow()).toBeNull();
+    });
+
+    fixture.componentInstance.currentRoutePath = 'a';
+    fixture.detectChanges();
+    expect(helpWindow()).not.toBeNull();
   });
 
   // Like the links and the user menu, the band belongs to the studio, not to a review or a printout
@@ -375,6 +451,23 @@ describe('AppComponent', () => {
     const header: HTMLElement = fixture.nativeElement.querySelector('header');
     expect(!!header.querySelector('[data-cy="app-info"]')).toBe(shown);
     expect(!!header.querySelector('[data-cy="goto-admin"]')).toBe(shown);
+  }));
+
+  // The help explains the studio to whoever has not logged in yet as well (#2525)
+  it.each([
+    ['/print?unitIds=1&workspaceId=2', false],
+    ['/review/3', false],
+    ['/home', true]
+  ])('should offer the help on %s, before the login as well: %s', fakeAsync((url: string, shown: boolean) => {
+    fixture.detectChanges();
+    tick();
+
+    router.navigateByUrl(url);
+    tick();
+    fixture.detectChanges();
+
+    expect(appService.authData.userId).toBeFalsy();
+    expect(!!fixture.nativeElement.querySelector('header [data-cy="app-help"]')).toBe(shown);
   }));
 
   // The language stands next to last, before the user's menu
