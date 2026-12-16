@@ -3,7 +3,7 @@ import {
   BehaviorSubject, defaultIfEmpty, forkJoin, lastValueFrom, Observable, Subject
 } from 'rxjs';
 import {
-  computed, EventEmitter, Injectable, Output, signal
+  computed, EventEmitter, inject, Injectable, Output, signal
 } from '@angular/core';
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { map } from 'rxjs/operators';
@@ -27,6 +27,7 @@ import { reconcileItemVariables } from '../utils/item-variables.utils';
 import { isUnitKeyTaken, UNIT_KEY_PATTERN } from '../utils/unit-key.utils';
 import { LastChange, UnitLastChanges } from '../models/unit-last-changes.interface';
 import { MetadataProfileIds } from '../utils/metadata-profiles.utils';
+import { WorkspaceAccessLevelService } from '../../../services/workspace-access-level.service';
 
 /** A workspace units are submitted to, and its name. */
 export interface DropBox {
@@ -82,6 +83,7 @@ export class WorkspaceService {
   private readonly unitListState = signal<{ [key: string]: UnitInListDto[] }>({});
   readonly units = this.unitListState.asReadonly();
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
+  private readonly accessLevelForAll = inject(WorkspaceAccessLevelService);
   private readonly userAccessLevelState = signal(AccessLevel.Guest);
   /**
    * The user's level in the workspace open last. Entering another one, or the same one as another user, sets it
@@ -173,6 +175,7 @@ export class WorkspaceService {
 
   setUserAccessLevel(level: AccessLevel): void {
     this.userAccessLevelState.set(level);
+    this.accessLevelForAll.note(level);
   }
 
   /** Counts a save of the workspace settings as under way, until `endSettingsSave` ends it. */

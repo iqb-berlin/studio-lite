@@ -1,0 +1,27 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+import { HelpAsker, helpPageFor } from './help-page.utils';
+
+describe('helpPageFor', () => {
+  const START = 'index.html';
+  const withAccount: HelpAsker = { userId: 7, reviewCount: 0, workspaceAccessLevel: AccessLevel.Guest };
+  const loggedOut: HelpAsker = { userId: 0, reviewCount: 0, workspaceAccessLevel: AccessLevel.Guest };
+  const byReviewLink: HelpAsker = { userId: 0, reviewCount: 1, workspaceAccessLevel: AccessLevel.Guest };
+  const inWorkspace = (level: AccessLevel): HelpAsker => ({ ...withAccount, workspaceAccessLevel: level });
+
+  it.each<[string, string, HelpAsker, string]>([
+    ['the start page before the login', 'home', loggedOut, 'account.html#login'],
+    ['the start page with an account', 'home', withAccount, 'start-page.html'],
+    ['the start page with an account that may open reviews', 'home', { ...withAccount, reviewCount: 2 },
+      'start-page.html'],
+    ['the start page by the link of a review', 'home', byReviewLink, 'start-page.html#reviews'],
+    ['imprint and privacy', 'about', withAccount, 'overview.html'],
+    ['a workspace to a developer', 'a', inWorkspace(AccessLevel.Developer), 'workspace.html'],
+    ['a workspace to an admin', 'a', inWorkspace(AccessLevel.Super), 'workspace.html'],
+    ['a workspace to a commenter', 'a', inWorkspace(AccessLevel.Commenter), 'workspace.html#commenting'],
+    ['a workspace whose rights are not loaded yet', 'a', inWorkspace(AccessLevel.Guest), 'workspace.html'],
+    ['the workspace group administration', 'wsg-admin', withAccount, START],
+    ['the system administration', 'admin', withAccount, START]
+  ])('should open for %s', (_, place, asker, page) => {
+    expect(helpPageFor(place, asker, START)).toBe(page);
+  });
+});

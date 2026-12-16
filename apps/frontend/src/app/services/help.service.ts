@@ -73,11 +73,12 @@ export class HelpService {
     return new URL(`${this.folder()}${page}`, this.document.baseURI).href;
   }
 
-  toggle(): void {
+  /** Opens the window at the page, by default the start page, or closes it. */
+  toggle(page: string = HelpService.START_PAGE): void {
     if (this.isOpen()) {
       this.close();
     } else {
-      this.show(HelpService.START_PAGE);
+      this.show(page);
     }
   }
 

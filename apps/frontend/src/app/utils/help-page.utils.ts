@@ -1,0 +1,37 @@
+import { AccessLevel } from '@studio-lite/shared-code';
+import { HELP_PAGE_BY_PLACE } from '../models/help-sections';
+
+/** Who asks for the help: logged in with an account, by the link of a review, or not at all. */
+export interface HelpAsker {
+  /** 0 before the login, and for a login by the link of a review */
+  userId: number;
+  /** the reviews the login may open */
+  reviewCount: number;
+  /** in the workspace open last; `Guest` while its rights are not loaded */
+  workspaceAccessLevel: AccessLevel;
+}
+
+/**
+ * The page of the help, with its section, that the help button opens (#2524). The place is the first part of the
+ * studio's address, without the language's prefix: `home`, `about`, `a` for a workspace, and so on.
+ *
+ * The page decides the chapter, and the role the section, where the same page is not the same for every role: to
+ * whoever may only comment in a workspace, its chapter opens at reading and commenting. The tabs of a unit open the
+ * chapter on the workspace, of whose page they are a part. Pages without a chapter of their own open the help's start
+ * page.
+ */
+export function helpPageFor(place: string, asker: HelpAsker, startPage: string): string {
+  switch (place) {
+    case 'home':
+      if (asker.userId) return HELP_PAGE_BY_PLACE.home;
+      return asker.reviewCount ? HELP_PAGE_BY_PLACE.homeByReviewLink : HELP_PAGE_BY_PLACE.loggedOut;
+    case 'about':
+      return HELP_PAGE_BY_PLACE.about;
+    case 'a':
+      // only the role that is assigned, not a level that stands for rights not loaded yet
+      return asker.workspaceAccessLevel === AccessLevel.Commenter ?
+        HELP_PAGE_BY_PLACE.workspaceToComment : HELP_PAGE_BY_PLACE.workspace;
+    default:
+      return startPage;
+  }
+}

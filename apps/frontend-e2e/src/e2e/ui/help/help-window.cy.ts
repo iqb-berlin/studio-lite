@@ -12,17 +12,17 @@ describe('The help window', () => {
     expect(page.contentDocument?.querySelector('h1')?.textContent).to.equal(title);
   });
 
-  it('opens at the start page of the help, before the login as well, and is open again in another language', () => {
+  it('opens at the chapter on the login before the login, and is open again in another language', () => {
     cy.visit('/');
     cy.get('[data-cy="app-help"]').click();
-    shows('/help/de/index.html', 'Hilfe zum Studio');
+    shows('/help/de/account.html#login', 'Anmelden, Sitzung und Konto');
 
     // a change of language reloads the studio, as the language menu does
     cy.window().then(win => {
       win.history.replaceState(null, '', '#/en/');
       win.location.reload();
     });
-    shows('/help/en/index.html', 'Studio help');
+    shows('/help/en/account.html#login', 'Logging in, session and account');
 
     cy.get('[data-cy="help-window-close"]').click();
     cy.get('[data-cy="help-window"]').should('not.exist');
@@ -30,7 +30,9 @@ describe('The help window', () => {
 
   it('opens where the help tells more about the band, and stays open in the studio, which stays usable', () => {
     const unitIds: string[] = [];
+    let workspace = '';
     createGroupAdminBaseAPI({ users: [], firstUserAccess: AccessLevel.Super }).then(({ wsId, token }) => {
+      workspace = wsId;
       ['BRUCH01', 'BRUCH02'].forEach(shortname => {
         cy.createUnitAPI(wsId, { shortname, name: shortname, group: '' }, token).then(created => {
           expect(created.status, shortname).to.equal(201);
@@ -66,5 +68,14 @@ describe('The help window', () => {
     cy.get('[data-cy="help-window"]').should('be.visible');
     cy.get('[data-cy="app-help"]').click();
     cy.get('[data-cy="help-window"]').should('not.exist');
+
+    // the header opens the chapter of the page it is on (#2524)
+    cy.get('[data-cy="app-help"]').click();
+    shows('/help/de/start-page.html', 'Startseite');
+    cy.get('[data-cy="help-window-close"]').click();
+    cy.then(() => cy.visit(`/#/a/${workspace}`));
+    cy.contains('studio-lite-unit-table mat-row', 'BRUCH01').should('be.visible');
+    cy.get('[data-cy="app-help"]').click();
+    shows('/help/de/workspace.html', 'Der Arbeitsbereich');
   });
 });

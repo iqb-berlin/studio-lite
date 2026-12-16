@@ -35,6 +35,8 @@ import { OpenedReadOnly, ReadOnlyReason, UnitLockNoticeService } from './service
 import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
 import { HelpService } from './services/help.service';
 import { UNIT_LOCK_NOTICE_HELP, UnitLockNoticeText } from './models/help-sections';
+import { helpPageFor } from './utils/help-page.utils';
+import { WorkspaceAccessLevelService } from './services/workspace-access-level.service';
 
 /**
  * The shell around everything: the bar with the session's remaining time and the user menu, the
@@ -69,6 +71,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private loginChange = inject(LoginChangeService);
   unitLockNotice = inject(UnitLockNoticeService);
   protected help = inject(HelpService);
+  private workspaceAccessLevel = inject(WorkspaceAccessLevelService);
   /** What the band says of a change made while a unit is only read, by why it is (#2443). */
   private readonly readOnlyChangeTexts: Record<ReadOnlyReason, UnitLockNoticeText> = {
     'no-access-level': 'unit-lock.no-access-level-change',
@@ -112,6 +115,16 @@ export class AppComponent implements OnInit, OnDestroy {
   });
 
   private ngUnsubscribe = new Subject<void>();
+
+  /** The chapter of the help on the page shown, with the section for the role (#2524). */
+  protected helpPageHere(): string {
+    const { userId, reviews } = this.appService.authData;
+    return helpPageFor(this.currentRoutePath, {
+      userId,
+      reviewCount: reviews.length,
+      workspaceAccessLevel: this.workspaceAccessLevel.accessLevel()
+    }, HelpService.START_PAGE);
+  }
 
   currentRoutePath = ''; // home, about, print, admin, a , wsg-admin, review
   activityStatus$ = this.heartbeatService.activityStatus$;
