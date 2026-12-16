@@ -172,6 +172,8 @@ describe('WorkspaceMenuComponent', () => {
     expect(mockMatDialog.open).toHaveBeenCalledWith(MoveWorkspaceComponent, expect.objectContaining({
       data: expect.objectContaining({ content: 'wsg-admin.move-workspaces-no-workspace-groups-hint' })
     }));
+    // nor warn of what a move would do, as none can be made (#2538)
+    expect(mockMatDialog.open.mock.calls[0][1].data).not.toHaveProperty('warning');
     expect(component.workspaceMoved.emit).not.toHaveBeenCalled();
   });
 
