@@ -25,6 +25,8 @@ Where it is missing, the window says so.
 
 ## Chapters
 
+### Basics {#basics}
+
 - [The studio at a glance](overview.html): workspace groups, workspaces, units, modules, header, dialogues.
 - [Home page](start-page.html): opening workspaces and reviews.
 - [Logging in, session and account](account.html): login, session, messages, language, password.
@@ -32,20 +34,32 @@ Where it is missing, the window says so.
 - [The workspace](workspace.html): list, tabs, bar and More functions.
 - [Edit lock](unit-lock.html): a unit is only ever changed by one person.
 - [Saving, discarding, leaving](save.html): what happens to changes.
+
+### The unit {#unit}
+
 - [Properties and actions](unit-properties.html): key, status, group, modules; submitting, copying, deleting.
 - [Technical validation](unit-check.html): what the check reports and how it is fixed.
 - [Metadata and items](metadata.html): profiles, metadata of the unit, items.
 - [Editor, preview and coding](modules.html): what the studio does around the Verona modules.
 - [Comments](comments.html): writing, replying, linking to items, voting.
 - [Supplementary material](rich-notes.html): material and links for the unit, by category.
+
+### Managing units {#manage-units}
+
 - [Adding, importing, deleting units](add-delete.html): new units, import, deleting, choosing the units.
 - [Moving, copying, submitting, returning](move-copy-submit.html): bringing units into other workspaces.
 - [Unit groups](unit-groups.html): creating, renaming and deleting groups and assigning units.
 - [Export for the testcenter](export.html): format, additional files, logins, booklet.
 - [Printing](print.html): print options and print page.
 - [Reports](reports.html): metadata report, coding report, codebook.
+
+### Reviews {#reviews}
+
 - [Creating and sharing reviews](reviews.html): units, password and link, what reviewers see.
 - [Looking through a review](review.html): moving on, additional information, commenting, with an account or a link.
+
+### Administration {#administration}
+
 - [Workspace settings](workspace-settings.html): default modules, metadata profiles, tabs.
 - [Workspace group administration: layout and rights](group-admin.html): giving roles per person and per workspace.
 - [Workspaces of the group](group-workspaces.html): creating, renaming, drop box, moving, deleting.
@@ -56,4 +70,7 @@ Where it is missing, the window says so.
 - [Modules, widgets and resource packages](admin-modules.html): uploading, deleting, versions, default of a package.
 - [Settings of the administration](admin-settings.html): texts, warning, email template, logo, export, profiles.
 
-More chapters will follow.
+### Looking things up {#reference}
+
+- [Workflows](workflows.html): from a new unit to the testcenter, assessment, new people, modules, a new studio.
+- [Glossary](glossary.html): the words of the studio, by topic, and words with several meanings.
