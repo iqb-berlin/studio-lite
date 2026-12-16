@@ -58,6 +58,22 @@ describe('UI Administration Management', () => {
     deleteResource();
   });
 
+  // Enter in the name field created nothing: only the button did (#2536)
+  it('creates a workspace group with Enter', () => {
+    const group = 'Gruppe mit Enter';
+    cy.visit('/');
+    cy.findAdminSettings().click();
+    clickIndexTabAdmin('workspace-groups');
+    cy.intercept('POST', '/api/workspace-groups').as('createWsGroupWithEnter');
+    cy.get('mat-icon').contains('add').click();
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get(`input[placeholder="${json.admin['group-name']}"]`).type(`${group}{enter}`);
+    });
+    cy.wait('@createWsGroupWithEnter').its('response.statusCode').should('equal', 201);
+    cy.get('studio-lite-edit-workspace-group').should('not.exist');
+    cy.contains('mat-row', group).should('exist');
+  });
+
   // The question named the group only, not the workspaces and units deleted with it (#2532)
   it('names the workspaces and units deleted with a workspace group', () => {
     const group = 'Gruppe zum Löschen';
