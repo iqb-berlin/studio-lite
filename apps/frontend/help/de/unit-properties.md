@@ -49,8 +49,8 @@ Studio wie im Testcenter, und den *Schemer (Kodierung)*, in dem ihr Kodierschema
 
 - Zur Wahl stehen die Module, die im Studio installiert sind, von jedem Modul die neuesten Versionen. Ältere bietet der
   Eintrag *Alle Versionen anzeigen* an.
-- *(Standard)* hinter einem Eintrag markiert das Modul, das die Einstellungen des Arbeitsbereichs für neue Aufgaben
-  vorsehen.
+- *(Standard)* hinter einem Eintrag markiert das Modul, das die [Einstellungen des
+  Arbeitsbereichs](workspace-settings.html#modules) für neue Aufgaben vorsehen.
 - Sehen die Einstellungen nur stabile Module vor, fehlen Beta-Versionen in der Liste. Das Modul, das die Aufgabe schon
   hat, bleibt immer wählbar.
 - Ist das Modul der Aufgabe nicht installiert, wohl aber eine neuere Version desselben Moduls, arbeitet das Studio mit

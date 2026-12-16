@@ -2,7 +2,7 @@
 
 The tab *Supplementary material* holds what belongs to a unit without being part of it: explanations, competence
 descriptions, sources, links to material. It is ordered by categories. New workspaces hide the tab; it is shown again in
-the settings of the workspace (see [The tabs](workspace.html#tabs)).
+the settings of the workspace (see [Showing and hiding tabs](workspace-settings.html#tabs)).
 
 ![Supplementary material](rich-notes.png "Supplementary material under two of three categories; the third is still empty.")
 

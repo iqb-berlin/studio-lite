@@ -65,7 +65,8 @@ An open unit has up to seven tabs:
 The tab chosen stays chosen when another unit is opened. The help button in the header opens the chapter on the tab
 chosen.
 
-If a tab is missing, it is hidden in the settings of the workspace under *Visible tabs*. The properties cannot be hidden.
+If a tab is missing, it is hidden in the [settings of the workspace](workspace-settings.html#tabs) under *Visible
+tabs*. The properties cannot be hidden.
 New workspaces hide *Supplementary material*. This is set by the admins of the workspace group.
 
 ## Pinning a tab {#pinned}
@@ -101,8 +102,10 @@ The bar above the list shows what can be done with the open unit:
 
 Depending on the role, the menu contains:
 
-- *Settings*: the settings of the workspace, for admins of the workspace group with the Admin role;
-- *Unit groups* (see [Unit groups](unit-groups.html)) and *Reviews*, for admins;
+- *Settings*: the settings of the workspace, for admins of the workspace group with the Admin role (see [Workspace
+  settings](workspace-settings.html));
+- *Unit groups* (see [Unit groups](unit-groups.html)) and *Reviews* (see [Creating and sharing reviews](reviews.html)),
+  for admins;
 - *Users*: who has access to the workspace;
 - *Export*: downloading units as a file, for the testcenter for instance (see [Export for the testcenter](export.html));
 - *Reports* with *Metadata*, *Coding* and *Codebook* (see [Reports](reports.html));

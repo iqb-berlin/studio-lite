@@ -15,6 +15,8 @@ describe('helpPageFor', () => {
       'start-page.html'],
     ['the start page by the link of a review', 'home', byReviewLink, 'start-page.html#reviews'],
     ['imprint and privacy', 'about', withAccount, 'overview.html'],
+    ['a review by its link', 'review', byReviewLink, 'review.html'],
+    ['a review with an account', 'review', withAccount, 'review.html'],
     ['a workspace to a developer', 'a', inWorkspace(AccessLevel.Developer), 'workspace.html'],
     ['a workspace to an admin', 'a', inWorkspace(AccessLevel.Super), 'workspace.html'],
     ['a workspace to a commenter', 'a', inWorkspace(AccessLevel.Commenter), 'workspace.html#commenting'],

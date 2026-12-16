@@ -69,4 +69,4 @@ in the tab like all others. In the review:
 - Without a studio account, nothing can be voted on or hidden.
 - After sending, the dialog closes.
 
-How reviews are created is described in the chapter "Creating and sharing reviews".
+How reviews are created is described in [Creating and sharing reviews](reviews.html).

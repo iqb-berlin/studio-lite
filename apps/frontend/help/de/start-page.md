@@ -67,8 +67,8 @@ Bereichsgruppe. Aufgabenfolgen ohne Aufgaben erscheinen nicht. Ein Klick auf den
   schon angesehen hat, spielt dafür keine Rolle.
 
 Wer über den Link einer Aufgabenfolge angemeldet ist, sieht nur diese eine Aufgabenfolge, ohne den Namen der
-Bereichsgruppe. Daneben steht der Knopf *Abmelden*. Wie eine Aufgabenfolge durchgesehen wird, beschreibt das Kapitel
-„Eine Aufgabenfolge durchsehen“.
+Bereichsgruppe. Daneben steht der Knopf *Abmelden*. Wie eine Aufgabenfolge durchgesehen wird, beschreibt
+[Eine Aufgabenfolge durchsehen](review.html).
 
 ## Schneefall {#snowfall}
 

@@ -35,6 +35,10 @@ export interface HelpModuleRequest {
  * Instead of the studio's help, the window can show the help of a Verona module (#2526): a page of someone else, at the
  * address set for the module. That it does, and which module's help, is kept for the tab as well; the module stays
  * the one chosen last when the window is closed.
+ *
+ * In a review the window shows one chapter alone (#2524), without the list of chapters and the start page of the help
+ * around it, and no help of a module: whoever reviews by the link of a review is not in the studio, and its other
+ * chapters are of no use there.
  */
 @Injectable({
   providedIn: 'root'
@@ -54,6 +58,7 @@ export class HelpService {
   private readonly placed = signal<HelpWindowPlace | null>(HelpService.storedPlace());
   private readonly moduleRequested = signal<HelpModuleRequest | null>(HelpService.storedModuleRequest());
   private readonly chosenModule = signal(sessionStorage.getItem(HelpService.MODULE_KEY));
+  private readonly confined = signal<string | null>(null);
 
   /** The page last asked for, while the window is open. */
   readonly request = this.requested.asReadonly();
@@ -67,10 +72,32 @@ export class HelpService {
   readonly source = computed<'studio' | 'module'>(() => (this.moduleRequested() ? 'module' : 'studio'));
   /** The key of the module whose help was chosen last in this tab, whatever the window shows now. */
   readonly lastModule = this.chosenModule.asReadonly();
+  /** The chapter the window shows alone, as in a review, or `null`. */
+  readonly alone = this.confined.asReadonly();
+  /** The page the window goes to from anywhere: the chapter shown alone, or the start page of the help. */
+  readonly home = computed(() => this.confined() ?? HelpService.START_PAGE);
 
-  /** The address of a page of the help in the language of the interface. */
+  /**
+   * The address of a page of the help in the language of the interface. A chapter shown alone is asked to leave out
+   * the help around it.
+   */
   href(page: string): string {
-    return new URL(`${this.folder()}${page}`, this.document.baseURI).href;
+    const url = new URL(`${this.folder()}${page}`, this.document.baseURI);
+    if (this.confined()) url.search = 'alone';
+    return url.href;
+  }
+
+  /**
+   * Shows the chapter alone from now on, or the whole help again with `null`. An open window goes to the chapter, or
+   * stays at the section of it that it shows, and leaves the help of a module. Back in the whole help, it shows its
+   * page again in a frame of its own: the same frame sent to another address would add a step to the browser's history.
+   */
+  confine(chapter: string | null): void {
+    if (this.confined() === chapter) return;
+    this.confined.set(chapter);
+    if (!this.isOpen()) return;
+    const shown = this.page();
+    this.show(chapter && !HelpService.isIn(shown, chapter) ? chapter : shown);
   }
 
   /** Opens the window at the page, by default the start page, or closes it. */
@@ -84,10 +111,11 @@ export class HelpService {
 
   /**
    * Opens the window at the page of the studio's help, or shows the page in it, also where it showed the help of a
-   * module. Anything that is no page of the help is its start page.
+   * module. Anything that is no page of the help, or none of the chapter shown alone, is the page `home` names.
    */
   show(page: string): void {
-    const valid = HelpService.PAGE.test(page) ? page : HelpService.START_PAGE;
+    const chapter = this.confined();
+    const valid = HelpService.PAGE.test(page) && (!chapter || HelpService.isIn(page, chapter)) ? page : this.home();
     this.moduleRequested.set(null);
     sessionStorage.removeItem(HelpService.SOURCE_KEY);
     this.requested.set({ page: valid });
@@ -99,9 +127,9 @@ export class HelpService {
     this.show(this.page());
   }
 
-  /** Shows the help of the module with the key, at its start address, in the open window. */
+  /** Shows the help of the module with the key, at its start address, in the open window; not with a chapter alone. */
   showModule(key: string): void {
-    if (!this.isOpen()) return;
+    if (!this.isOpen() || this.confined()) return;
     this.moduleRequested.set({ key });
     this.chosenModule.set(key);
     sessionStorage.setItem(HelpService.SOURCE_KEY, 'module');
@@ -150,6 +178,11 @@ export class HelpService {
   private remember(page: string): void {
     this.shown.set(page);
     sessionStorage.setItem(HelpService.PAGE_KEY, page);
+  }
+
+  /** Whether the page, with or without a section, is the chapter. */
+  private static isIn(page: string, chapter: string): boolean {
+    return page.split('#')[0] === chapter;
   }
 
   private static storedRequest(): HelpPageRequest | null {

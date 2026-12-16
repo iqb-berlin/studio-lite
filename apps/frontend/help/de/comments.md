@@ -70,4 +70,4 @@ und erscheinen hier im Reiter wie alle anderen. Im Review gilt dabei:
 - Ohne Studio-Konto lässt sich nicht abstimmen und nichts verbergen.
 - Nach dem Senden schließt der Dialog.
 
-Wie Aufgabenfolgen angelegt werden, beschreibt das Kapitel „Aufgabenfolgen anlegen und teilen“.
+Wie Aufgabenfolgen angelegt werden, beschreibt [Aufgabenfolgen anlegen und teilen](reviews.html).

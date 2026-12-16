@@ -43,7 +43,8 @@ type ModuleKinds = Record<'editors' | 'players' | 'schemers' | 'widgets', Verona
  * usable, and below the studio's dialogs, menus and tooltips; it is no dialog, so that a question a dialog asks (#2505)
  * still comes while it is open. It is moved by its title bar and sized at its corner.
  *
- * Logged in, the window shows the help of an installed Verona module instead, chosen below the title bar (#2526).
+ * Logged in, the window shows the help of an installed Verona module instead, chosen below the title bar (#2526); not
+ * where it shows a chapter alone, as in a review (#2524).
  */
 @Component({
   selector: 'studio-lite-help-window',
@@ -68,7 +69,6 @@ export class HelpWindowComponent {
   private readonly window = viewChild.required<ElementRef<HTMLElement>>('window');
   /** The window's size when it was pressed on itself, where its corner is, rather than on what it holds. */
   private pressedAt?: { width: number; height: number };
-  protected readonly startPage = HelpService.START_PAGE;
   protected readonly dragging = signal(false);
 
   /**
@@ -173,13 +173,13 @@ export class HelpWindowComponent {
     this.help.showModule(key);
   }
 
-  /** The start page of the help shown: the studio's, or the start address of the module's. */
+  /** The start page of the help shown: the studio's, the chapter shown alone, or the start address of the module's. */
   protected goHome(): void {
     const module = this.help.moduleRequest();
     if (module && !this.studioShown()) {
       this.help.showModule(module.key);
     } else {
-      this.help.show(this.startPage);
+      this.help.show(this.help.home());
     }
   }
 

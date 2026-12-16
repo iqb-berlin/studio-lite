@@ -13,7 +13,10 @@ import { UnitNavComponent } from '../unit-nav/unit-nav.component';
   imports: [UnitNavComponent, AddCommentButtonComponent, RouterOutlet]
 })
 export class ReviewComponent implements OnInit {
-  /** The app's header shows its language menu at the right edge, over which the review's header lies (#2256). */
+  /**
+   * The app's header shows at its right edge the help button (#2524) and, with more than one language, the language
+   * menu (#2256). The review's header lies over it and leaves them room.
+   */
   readonly besideLanguageMenu = inject(LanguageService).languages.length > 1;
 
   constructor(

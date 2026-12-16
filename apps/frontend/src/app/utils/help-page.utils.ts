@@ -28,6 +28,8 @@ export function helpPageFor(place: string, tab: string, asker: HelpAsker, startP
       return asker.reviewCount ? HELP_PAGE_BY_PLACE.homeByReviewLink : HELP_PAGE_BY_PLACE.loggedOut;
     case 'about':
       return HELP_PAGE_BY_PLACE.about;
+    case 'review':
+      return HELP_PAGE_BY_PLACE.review;
     case 'a': {
       const onTab = HELP_PAGE_BY_TAB.get(tab);
       if (onTab) return onTab;

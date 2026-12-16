@@ -22,6 +22,22 @@
   </main>
 </div>
 <script>
+  // In a review the studio shows the chapter on reviewing alone (?alone): whoever reviews by the link of a review is
+  // not in the studio, and its other chapters are of no use there. The list of chapters and the link to the start page
+  // are left out, and the links to the other languages keep the chapter alone.
+  if (new URLSearchParams(location.search).has('alone')) {
+    document.body.classList.add('alone');
+    document.querySelector('.page > nav')?.remove();
+    const home = document.querySelector('header .home');
+    if (home) {
+      const title = document.createElement('span');
+      title.className = 'home';
+      title.textContent = home.textContent;
+      home.replaceWith(title);
+    }
+    document.querySelectorAll('header .languages a').forEach(link => { link.search = 'alone'; });
+  }
+
   // In the studio the help is shown in a frame. Following a link there would add an entry to the browser's history,
   // and Back would then page through the help rather than step back in the studio: links replace the page instead,
   // and a jump within the page only scrolls. A page opened by its own address keeps the browser's ways. In the studio

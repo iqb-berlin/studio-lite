@@ -34,7 +34,7 @@ import { LoginChangeService } from './services/login-change.service';
 import { OpenedReadOnly, ReadOnlyReason, UnitLockNoticeService } from './services/unit-lock-notice.service';
 import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
 import { HelpService } from './services/help.service';
-import { UNIT_LOCK_NOTICE_HELP, UnitLockNoticeText } from './models/help-sections';
+import { HELP_PAGE_BY_PLACE, UNIT_LOCK_NOTICE_HELP, UnitLockNoticeText } from './models/help-sections';
 import { helpPageFor } from './utils/help-page.utils';
 import { shownTab } from './utils/help-module.utils';
 import { WorkspaceAccessLevelService } from './services/workspace-access-level.service';
@@ -158,6 +158,8 @@ export class AppComponent implements OnInit, OnDestroy {
         // Parsed, not split: the url starts with the language prefix in any language but German (#2175).
         const segments = this.router.parseUrl(event.urlAfterRedirects).root.children[PRIMARY_OUTLET]?.segments;
         this.currentRoutePath = segments?.[0]?.path ?? '';
+        // whoever reviews gets the chapter on reviewing alone (#2524)
+        this.help.confine(this.currentRoutePath === 'review' ? HELP_PAGE_BY_PLACE.review : null);
       }
     });
     setTimeout(() => {

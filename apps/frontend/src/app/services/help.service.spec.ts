@@ -110,6 +110,61 @@ describe('HelpService', () => {
     expect(service().place()).toBeNull();
   });
 
+  // whoever reviews by the link of a review is not in the studio (#2524)
+  describe('a chapter alone, as in a review (#2524)', () => {
+    it('should go to the chapter, or stay at its section, and ask for it without the help around it', () => {
+      service().show('unit-lock.html#held');
+      service().confine('review.html');
+      expect(service().request()).toEqual({ page: 'review.html' });
+      expect(service().href('review.html#comment')).toBe(`${document.baseURI}help/de/review.html?alone#comment`);
+
+      service().show('review.html#comment');
+      const atSection = service().request();
+      service().confine('review.html');
+      expect(service().request()).toBe(atSection);
+    });
+
+    it('should show no other page, and go home to the chapter', () => {
+      service().confine('review.html');
+      service().toggle('workspace.html');
+      expect(service().request()).toEqual({ page: 'review.html' });
+
+      service().show('index.html');
+      expect(service().request()).toEqual({ page: 'review.html' });
+      expect(service().home()).toBe('review.html');
+    });
+
+    it('should leave the help of a module, and show none beside the chapter', () => {
+      service().show('unit-lock.html');
+      service().showModule('editor@1.0');
+      service().confine('review.html');
+      expect(service().source()).toBe('studio');
+
+      service().showModule('editor@1.0');
+      expect(service().source()).toBe('studio');
+    });
+
+    // the frame asked for the chapter alone is not sent to another address, which would add a step to the history
+    it('should show the page it showed in a frame of its own when the whole help is back', () => {
+      service().confine('review.html');
+      service().show('review.html#comment');
+      const alone = service().request();
+
+      service().confine(null);
+
+      expect(service().request()).toEqual({ page: 'review.html#comment' });
+      expect(service().request()).not.toBe(alone);
+      expect(service().href('review.html')).toBe(`${document.baseURI}help/de/review.html`);
+      expect(service().home()).toBe('index.html');
+    });
+
+    it('should not open the window for the chapter', () => {
+      service().confine('review.html');
+
+      expect(service().isOpen()).toBe(false);
+    });
+  });
+
   describe('the help of a module (#2526)', () => {
     const reload = () => {
       TestBed.resetTestingModule();

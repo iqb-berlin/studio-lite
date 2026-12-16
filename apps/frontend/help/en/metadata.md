@@ -15,8 +15,8 @@ variables of the unit have loaded, a circle spins in the cards.
 ## Profiles {#profiles}
 
 A metadata profile is a list of fields, such as key idea, level of demand or time on task, often with a vocabulary the
-values are chosen from. Which profile applies to units and which to items is set in the settings of the workspace;
-without a profile it says "No profile assigned."
+values are chosen from. Which profile applies to units and which to items is set in the [settings of the
+workspace](workspace-settings.html#profiles); without a profile it says "No profile assigned."
 
 If the unit has values from a profile that is not (or no longer) assigned to the workspace, after the profile was
 changed or from another workspace, say, *Unused profiles* with their number stands above the form. A click opens the

@@ -39,7 +39,9 @@ export const HELP_PAGE_BY_PLACE = {
   /** a workspace without a unit open */
   workspace: 'workspace.html',
   /** the same, to whoever may only read and comment there */
-  workspaceToComment: 'workspace.html#commenting'
+  workspaceToComment: 'workspace.html#commenting',
+  /** a review, where the window shows this chapter alone */
+  review: 'review.html'
 } as const;
 
 /** The chapter, and its section, that the help button opens on a tab of a unit, by the tab's part of the address. */

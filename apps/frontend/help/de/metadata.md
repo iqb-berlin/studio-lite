@@ -18,7 +18,7 @@ den Karten ein Kreis.
 
 Ein Metadatenprofil ist eine Liste von Feldern, etwa Leitidee, Anforderungsbereich oder Bearbeitungszeit, oft mit einem
 Vokabular, aus dem die Werte gewählt werden. Welches Profil für Aufgaben und welches für Items gilt, steht in den
-Einstellungen des Arbeitsbereichs; ohne Profil steht dort „Kein Profil zugewiesen.“
+[Einstellungen des Arbeitsbereichs](workspace-settings.html#profiles); ohne Profil steht dort „Kein Profil zugewiesen.“
 
 Hat die Aufgabe Werte aus einem Profil, das dem Arbeitsbereich nicht (mehr) zugewiesen ist, etwa nach einem Wechsel des
 Profils oder aus einem anderen Arbeitsbereich, steht über dem Formular *Nicht genutzte Profile* mit ihrer Zahl. Ein Klick
