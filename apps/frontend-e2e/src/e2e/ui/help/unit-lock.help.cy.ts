@@ -163,6 +163,14 @@ describe('The help chapter on the edit lock', () => {
         shoot(cy.contains('studio-lite-unit-table', units[1].shortname), language, 'held-list');
 
         openUnit(scene, 1);
+        // the message names when the lock was taken, which the refusal (423) carries: a fixed time, so that the
+        // screenshot is the same in every run
+        cy.intercept('POST', '/api/workspaces/*/units/*/lock', req => {
+          req.continue(res => {
+            expect(res.statusCode, 'the lock refused').to.equal(423);
+            res.body.custom.acquiredAt = '2026-03-09T07:15:00.000Z';
+          });
+        });
         cy.get('[data-cy="workspace-unit-edit-button"]').click();
         cy.get('[data-cy="unit-lock-dialog-holder"]').should('contain.text', otherPerson.lastName);
         shoot(cy.get('mat-dialog-container'), language, 'held-dialog');

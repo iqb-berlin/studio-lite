@@ -24,8 +24,10 @@
 <script>
   // In the studio the help is shown in a frame. Following a link there would add an entry to the browser's history,
   // and Back would then page through the help rather than step back in the studio: links replace the page instead,
-  // and a jump within the page only scrolls. A page opened by its own address keeps the browser's ways.
+  // and a jump within the page only scrolls. A page opened by its own address keeps the browser's ways. In the studio
+  // the help is in the language of the interface: the links to its other languages are left out there.
   if (window.self !== window.top) {
+    document.querySelector('header .languages')?.remove();
     document.addEventListener('click', event => {
       const link = event.target.closest('a[href]');
       if (!link || event.defaultPrevented || event.button !== 0 ||

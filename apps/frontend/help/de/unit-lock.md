@@ -20,7 +20,8 @@ Das Wichtigste in Kürze:
 Wird eine Aufgabe in der Liste ausgewählt, ist alles zu sehen: Editor, Eigenschaften, Metadaten, Vorschau, Kodierung und
 Kommentare. Geändert werden kann noch nichts. Das zeigen zwei Stellen:
 
-- das Band unter der Kopfzeile: „Die Aufgabe … ist nur zum Lesen geöffnet“, mit dem Knopf *Bearbeiten*;
+- das Band unter der Kopfzeile: „Die Aufgabe … ist nur zum Lesen geöffnet“, mit dem Knopf *Bearbeiten*; *Mehr dazu*
+  öffnet diese Hilfe bei dem Abschnitt, der erklärt, was das Band sagt;
 - die Leiste über der Aufgabenliste mit *Nur lesen* und ebenfalls dem Knopf *Bearbeiten*.
 
 ![Band unter der Kopfzeile](read-only-band.png "Das Band unter der Kopfzeile, nachdem eine Aufgabe geöffnet wurde.")
@@ -131,8 +132,8 @@ zur nächsten Aufgabe endet die Bearbeitung wie gewohnt.
 ## Im Lesemodus wird nichts gespeichert {#not-saved}
 
 Manche Editoren lassen sich auch im Lesemodus bedienen. Was dort geändert wird, ändert nur die Anzeige, gespeichert wird
-nichts. Darauf weist das Band hin, sobald etwas geändert wird: „Änderungen werden nicht gespeichert“. Die Änderung wird
-dann nach *Bearbeiten* noch einmal vorgenommen.
+nichts. Darauf weist das Band hin, sobald etwas geändert wird: „Änderungen werden nicht gespeichert“. Wer die Aufgabe
+bearbeiten darf, nimmt die Änderung nach *Bearbeiten* noch einmal vor.
 
 ## Was die Sperre schützt und was frei bleibt {#protected}
 

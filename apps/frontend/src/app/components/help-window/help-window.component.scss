@@ -1,0 +1,73 @@
+// Above the header and the band below it (10, 20), below the overlays of dialogs, menus and tooltips (1000): a
+// question a dialog asks comes over the help, as in #2505. Until it is moved, it opens where the pages begin, below
+// the band, whose close button it would cover otherwise. It is as wide as a picture of 560 px needs to be shown at
+// its full size, with the page's margins and its scrollbar: the help of the studio and of aspect keep their pictures
+// within that, except for dialogs that do not get narrower and the band.
+.help-window {
+  position: fixed;
+  z-index: 100;
+  top: calc(var(--st-page-top) + 8px);
+  left: max(8px, calc(100vw - 636px));
+  box-sizing: border-box;
+  width: min(620px, calc(100vw - 16px));
+  height: min(640px, calc(100vh - var(--st-page-top) - 16px));
+  min-width: 280px;
+  min-height: 200px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  resize: both;
+  background-color: white;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+
+.help-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 44px;
+  padding: 0 4px 0 12px;
+  background-color: #006064;
+  color: white;
+  cursor: move;
+  user-select: none;
+}
+
+.help-window-bar-icon {
+  flex: none;
+}
+
+.help-window-title {
+  flex: 1 1 auto;
+  margin-left: 4px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.help-window-action {
+  flex: none;
+  color: white;
+  cursor: pointer;
+}
+
+.help-window-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  border: none;
+}
+
+// while the window is moved, the pointer stays with the page instead of being caught by the frame
+.dragging .help-window-frame {
+  pointer-events: none;
+}
+
+@media print {
+  .help-window {
+    display: none;
+  }
+}

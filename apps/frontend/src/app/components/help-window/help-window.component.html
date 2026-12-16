@@ -1,0 +1,55 @@
+<section #window
+         class="help-window"
+         role="complementary"
+         cdkDrag
+         [class.dragging]="dragging()"
+         [style.left.px]="place()?.left"
+         [style.top.px]="place()?.top"
+         [style.width.px]="place()?.width"
+         [style.height.px]="place()?.height"
+         [attr.aria-label]="'help.title' | translate"
+         (cdkDragStarted)="dragging.set(true)"
+         (cdkDragEnded)="dropped($event)"
+         (pointerdown)="pressed($event)"
+         data-cy="help-window">
+  <div class="help-window-bar" cdkDragHandle>
+    <mat-icon class="help-window-bar-icon">help_outline</mat-icon>
+    <span class="help-window-title">{{ 'help.title' | translate }}</span>
+    <button mat-icon-button
+            class="help-window-action"
+            [matTooltip]="'help.home' | translate"
+            [attr.aria-label]="'help.home' | translate"
+            (click)="help.show(startPage)"
+            data-cy="help-window-home">
+      <mat-icon>home</mat-icon>
+    </button>
+    <a mat-icon-button
+       class="help-window-action"
+       target="_blank"
+       rel="noopener"
+       [href]="newTabHref()"
+       [matTooltip]="'help.new-tab' | translate"
+       [attr.aria-label]="'help.new-tab' | translate"
+       data-cy="help-window-new-tab">
+      <mat-icon>open_in_new</mat-icon>
+    </a>
+    <button mat-icon-button
+            class="help-window-action"
+            [matTooltip]="'help.close' | translate"
+            [attr.aria-label]="'help.close' | translate"
+            (click)="help.close()"
+            data-cy="help-window-close">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+  @for (frame of frames(); track frame.request) {
+    <!-- input in the help is input in the studio, as the mouse anywhere else in it -->
+    <iframe #helpFrame
+            studioLiteTrackIframeActivity
+            class="help-window-frame"
+            [src]="frame.src"
+            [title]="'help.title' | translate"
+            (load)="loaded(helpFrame)"
+            data-cy="help-window-frame"></iframe>
+  }
+</section>

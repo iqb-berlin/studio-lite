@@ -180,6 +180,13 @@
     "reviews-details-view": "Detail view",
     "reviews-list-view": "List view"
   },
+  "help": {
+    "open": "Help",
+    "title": "Help",
+    "home": "Start page of the help",
+    "new-tab": "Open in a new tab",
+    "close": "Close help"
+  },
   "dialogs": {
     "close": "Close",
     "cancel": "Cancel",
@@ -1754,6 +1761,7 @@
   "unit-lock": {
     "start": "Edit",
     "start-tooltip": "Lock the unit for editing: meanwhile nobody else can change it.",
+    "more": "More about this",
     "end": "Stop editing",
     "end-tooltip": "Release the lock: others can edit the unit afterwards.",
     "read-only": "Read only",

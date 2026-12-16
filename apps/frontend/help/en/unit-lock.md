@@ -16,7 +16,8 @@ The essentials in brief:
 When a unit is selected in the list, everything can be seen: editor, properties, metadata, preview, coding and
 comments. Nothing can be changed yet. Two places show this:
 
-- the band below the header: "The unit … is open for reading only", with the *Edit* button;
+- the band below the header: "The unit … is open for reading only", with the *Edit* button; *More about this* opens
+  this help at the section that explains what the band says;
 - the bar above the unit list with *Read only* and an *Edit* button as well.
 
 ![Band below the header](read-only-band.png "The band below the header after a unit was opened.")
@@ -122,8 +123,8 @@ the editing ends as usual.
 ## Nothing is saved in read-only mode {#not-saved}
 
 Some editors can be operated in read-only mode as well. What is changed there only changes the display; nothing is
-saved. The band points this out as soon as something is changed: "Changes will not be saved". The change is then made
-again after *Edit*.
+saved. The band points this out as soon as something is changed: "Changes will not be saved". Whoever may edit the
+unit makes the change again after *Edit*.
 
 ## What the lock protects and what stays free {#protected}
 
