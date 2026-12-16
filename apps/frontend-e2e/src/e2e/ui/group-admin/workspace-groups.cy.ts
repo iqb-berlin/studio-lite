@@ -42,6 +42,26 @@ describe('Workspace Group Administration', () => {
     cy.get('[data-cy="wsg-admin-routes-settings"]').should('exist');
   });
 
+  // "Move" without a group chosen closed the dialog, and nothing was moved (#2533)
+  it('enables moving a workspace only once a target group is chosen', () => {
+    const targetGroup = 'Zielgruppe';
+    cy.window().then(win => {
+      cy.createGroupAPI({ id: '', name: targetGroup }, win.localStorage.getItem('id_token') || '')
+        .its('status').should('equal', 201);
+    });
+    clickIndexTabWsgAdmin('workspaces');
+    cy.contains('mat-cell.mat-column-name', primaryWorkspace).click();
+    cy.get('[data-cy="wsg-admin-workspace-menu-move"]').click();
+    cy.get('[data-cy="move-workspace-confirm"]').should('be.disabled');
+    cy.get('mat-dialog-container mat-select').click();
+    cy.contains('mat-option', targetGroup).click();
+    cy.get('[data-cy="move-workspace-confirm"]').should('be.enabled');
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.clickDialogButton(json.cancel);
+    });
+    cy.get('mat-dialog-container').should('not.exist');
+  });
+
   it('hides group admin settings for normal users', () => {
     logout();
     login(standardUser.username, standardUser.password);

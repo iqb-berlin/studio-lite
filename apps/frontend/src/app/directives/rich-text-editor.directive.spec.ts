@@ -1,5 +1,9 @@
+import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslateService } from '@ngx-translate/core';
 import { AnyExtension, Editor } from '@tiptap/core';
 import { RichTextEditorDirective } from './rich-text-editor.directive';
+import { IMAGE_MAX_BYTES } from '../utils/image-insert.utils';
 
 class TestRichTextEditorDirective extends RichTextEditorDirective {
   extensions(): AnyExtension[] {
@@ -46,9 +50,36 @@ jest.mock('@tiptap/core', () => {
 describe('RichTextEditorDirective', () => {
   let directive: TestRichTextEditorDirective;
 
+  const snackBar = { open: jest.fn() };
+
   beforeEach(() => {
     jest.clearAllMocks();
-    directive = new TestRichTextEditorDirective();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MatSnackBar, useValue: snackBar },
+        { provide: TranslateService, useValue: { instant: (key: string) => key } }
+      ]
+    });
+    directive = TestBed.runInInjectionContext(() => new TestRichTextEditorDirective());
+  });
+
+  // A picked image went into the text however large it was (#2537)
+  it('should leave out an image that stays too large, and say so', async () => {
+    const large = new File([new Uint8Array(IMAGE_MAX_BYTES + 1)], 'large.gif', { type: 'image/gif' });
+    const pick = jest.spyOn(HTMLInputElement.prototype, 'click')
+      .mockImplementation(function pickImage(this: HTMLInputElement) {
+        Object.defineProperty(this, 'files', { value: [large] });
+        this.dispatchEvent(new Event('change'));
+      });
+    directive.ngOnInit();
+    try {
+      await directive.addImage();
+
+      expect(snackBar.open).toHaveBeenCalledWith('comment-editor.image-too-large', 'error', { duration: 5000 });
+      expect(mockEditor.commands.setImage).not.toHaveBeenCalled();
+    } finally {
+      pick.mockRestore();
+    }
   });
 
   it('should register StarterKit before the formatting every editor shares', () => {

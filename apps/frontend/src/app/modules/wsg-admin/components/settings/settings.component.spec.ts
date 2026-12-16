@@ -212,7 +212,8 @@ describe('WorkspaceSettingsComponent', () => {
     mockWsgAdminService.setWorkspaceGroupSettings.mockReturnValue(of(false));
     await component.saveGroupSettings();
     expect(component.settingsChanged()).toBe(true);
-    expect(mockSnackBar.open).toHaveBeenCalledWith('wsg-settings.changed', 'error', { duration: 3000 });
+    // a failed save said "settings changed" beside "error" (#2538)
+    expect(mockSnackBar.open).toHaveBeenCalledWith('wsg-settings.not-saved', 'error', { duration: 3000 });
   });
 
   it('should update profiles settings', () => {

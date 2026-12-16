@@ -345,7 +345,9 @@ export const groupTestNames = {
   /** Group created from the group management dialog */
   dialogGroup: 'Dialog Testgruppe',
   /** Renamed version of dialogGroup */
-  dialogGroupRenamed: 'Dialog Testgruppe Umbenannt'
+  dialogGroupRenamed: 'Dialog Testgruppe Umbenannt',
+  /** Group of one character, saved with Enter in the name dialog (#2536, #2534) */
+  enterGroup: 'E'
 } as const;
 
 /**

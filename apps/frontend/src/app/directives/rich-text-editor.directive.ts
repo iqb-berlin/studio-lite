@@ -2,8 +2,11 @@ import {
   Directive,
   Input,
   OnDestroy,
-  OnInit
+  OnInit,
+  inject
 } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslateService } from '@ngx-translate/core';
 import { AnyExtension, Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Superscript } from '@tiptap/extension-superscript';
@@ -14,6 +17,7 @@ import { Highlight } from '@tiptap/extension-highlight';
 import { Image } from '@tiptap/extension-image';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { UnitItemDto } from '@studio-lite-lib/api-dto';
+import { fitImage, IMAGE_MAX_BYTES, readAsDataUrl } from '../utils/image-insert.utils';
 
 /**
  * What every rich-text editor in the studio shares -- the comment editor and the note editor: the
@@ -26,6 +30,9 @@ export abstract class RichTextEditorDirective implements OnInit, OnDestroy {
   @Input() placeholder = '';
   @Input() unitItems: UnitItemDto[] = [];
   @Input() selectedItems: string[] = [];
+
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly translateService = inject(TranslateService);
 
   editor!: Editor;
   selectedFontColor = 'black';
@@ -131,24 +138,28 @@ export abstract class RichTextEditorDirective implements OnInit, OnDestroy {
     this.highlightColorButtonStyle = `linear-gradient(135deg, white 60%, ${this.selectedHighlightColor} 60%)`;
   }
 
+  // An image is scaled down before it goes into the text, and one that stays too large stays out (#2537).
   async addImage(): Promise<void> {
-    const mediaSrc = await RichTextEditorDirective.loadImage(['image/*']);
-    this.editor.commands.setImage({ src: mediaSrc });
+    const image = await fitImage(await RichTextEditorDirective.pickFile(['image/*']));
+    if (!image) {
+      this.snackBar.open(
+        this.translateService.instant('comment-editor.image-too-large', { maxSize: IMAGE_MAX_BYTES / (1024 * 1024) }),
+        this.translateService.instant('error'),
+        { duration: 5000 }
+      );
+      return;
+    }
+    this.editor.commands.setImage({ src: await readAsDataUrl(image) });
   }
 
-  protected static async loadImage(fileTypes: string[] = []): Promise<string> {
-    return new Promise<string>((resolve, reject) => {
+  protected static pickFile(fileTypes: string[] = []): Promise<File> {
+    return new Promise<File>(resolve => {
       const fileUploadElement = document.createElement('input');
       fileUploadElement.type = 'file';
       fileUploadElement.accept = fileTypes.toString();
       fileUploadElement.addEventListener('change', event => {
         const uploadedFile = (event.target as HTMLInputElement).files?.[0];
-        const reader = new FileReader();
-        reader.onload = loadEvent => resolve(loadEvent.target?.result as string);
-        reader.onerror = errorEvent => reject(errorEvent);
-        if (uploadedFile) {
-          reader.readAsDataURL(uploadedFile);
-        }
+        if (uploadedFile) resolve(uploadedFile);
       });
       fileUploadElement.click();
     });

@@ -194,7 +194,8 @@ describe('AppLogoComponent', () => {
 
     component.imgFileChange(event);
     expect(component.imageError).toBeTruthy();
-    expect(translateSpy).toHaveBeenCalledWith('logo.image-too-large', expect.any(Object));
+    // the limit in MB, not 20971.52 (#2538)
+    expect(translateSpy).toHaveBeenCalledWith('logo.image-too-large', { maxSize: 20 });
   });
 
   it('should validate file type on imgFileChange', () => {

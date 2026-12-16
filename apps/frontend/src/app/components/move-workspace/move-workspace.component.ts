@@ -14,7 +14,7 @@ import { WsgAdminService } from '../../modules/wsg-admin/services/wsg-admin.serv
 
 export interface MoveComponentData {
   title: string,
-  warning: string,
+  warning?: string,
   content: string,
   default: string,
   okButtonLabel: string,
