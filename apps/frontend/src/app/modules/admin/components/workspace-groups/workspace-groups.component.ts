@@ -23,7 +23,8 @@ import { ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-
 import {
   CreateWorkspaceGroupDto,
   UserInListDto,
-  WorkspaceGroupInListDto
+  WorkspaceGroupInListDto,
+  WorkspaceInListDto
 } from '@studio-lite-lib/api-dto';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -40,6 +41,25 @@ import { Profile } from '../../../../models/profile.type';
 import { EntriesDividerComponent } from '../../../../components/entries-divider/entries-divider.component';
 import { ChangeResultService } from '../../../../services/change-result.service';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+
+// Whole sentences, by the number of workspaces and of units deleted with a group (#2532).
+const DELETE_GROUP_CONTENTS = {
+  one: {
+    none: 'admin.delete-group-one-workspace-no-units',
+    one: 'admin.delete-group-one-workspace-one-unit',
+    many: 'admin.delete-group-one-workspace-units'
+  },
+  many: {
+    none: 'admin.delete-group-workspaces-no-units',
+    one: 'admin.delete-group-workspaces-one-unit',
+    many: 'admin.delete-group-workspaces-units'
+  }
+} as const;
+
+const countWord = (count: number): 'none' | 'one' | 'many' => {
+  if (!count) return 'none';
+  return count === 1 ? 'one' : 'many';
+};
 
 /**
  * The workspace groups of the installation: creating, renaming and deleting them, appointing their
@@ -72,6 +92,7 @@ export class WorkspaceGroupsComponent implements OnInit, OnDestroy {
   readonly adminsLocked = computed(() => this.loadingAdmins() || this.adminsNotLoaded());
   private adminsRequest?: Subscription;
   private readonly ngUnsubscribe = new Subject<void>();
+  private readonly deleteQuestionLoading = signal(false);
 
   @ViewChild(MatSort) sort = new MatSort();
 
@@ -151,22 +172,49 @@ export class WorkspaceGroupsComponent implements OnInit, OnDestroy {
       );
   }
 
+  // The workspaces of the group and their units go with it, which the question used not to say (#2532).
+  // A second click while they load opens no second question.
   openDeleteDialog(group: WorkspaceGroupInListDto): void {
-    const dialogRef = this.deleteConfirmDialog.open(ConfirmDialogComponent, {
-      width: '400px',
-      data: <ConfirmDialogData>{
-        title: this.translateService.instant('admin.delete-groups-title'),
-        content: this.translateService.instant('admin.delete-group', { name: group.name }),
-        confirmButtonLabel: this.translateService.instant('delete'),
-        showCancel: true
-      }
-    });
+    if (this.deleteQuestionLoading()) return;
+    this.deleteQuestionLoading.set(true);
+    this.appService.dataLoading = true;
+    this.backendService.getWorkspacesOfGroup(group.id)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(workspaces => {
+        this.deleteQuestionLoading.set(false);
+        this.appService.dataLoading = false;
+        const dialogRef = this.deleteConfirmDialog.open(ConfirmDialogComponent, {
+          width: '400px',
+          data: <ConfirmDialogData>{
+            title: this.translateService.instant('admin.delete-groups-title'),
+            content: this.deleteGroupQuestion(group.name, workspaces),
+            confirmButtonLabel: this.translateService.instant('delete'),
+            showCancel: true
+          }
+        });
 
-    dialogRef.afterClosed().subscribe(result => {
-      if (result === true) {
-        this.deleteGroups([group]);
-      }
-    });
+        dialogRef.afterClosed()
+          .pipe(takeUntil(this.ngUnsubscribe))
+          .subscribe(result => {
+            if (result === true) {
+              this.deleteGroups([group]);
+            }
+          });
+      });
+  }
+
+  // `null`: the workspaces could not be loaded, so the question says what goes without counting it.
+  private deleteGroupQuestion(name: string, workspaces: WorkspaceInListDto[] | null): string {
+    const question = this.translateService.instant('admin.delete-group', { name });
+    if (workspaces && !workspaces.length) return question;
+    const irreversible = this.translateService.instant('admin.delete-group-irreversible');
+    if (!workspaces) {
+      return `${question} ${this.translateService.instant('admin.delete-group-contents-unknown')} ${irreversible}`;
+    }
+    const unitCount = workspaces.reduce((sum, workspace) => sum + (workspace.unitsCount || 0), 0);
+    const contents = DELETE_GROUP_CONTENTS[workspaces.length === 1 ? 'one' : 'many'][countWord(unitCount)];
+    const counted = this.translateService.instant(contents, { workspaces: workspaces.length, units: unitCount });
+    return `${question} ${counted} ${irreversible}`;
   }
 
   deleteGroups(groups: WorkspaceGroupInListDto[]): void {
@@ -276,7 +324,7 @@ export class WorkspaceGroupsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     // The cancelled answer cannot take the spinner down any more
-    if (this.loadingAdmins()) this.appService.dataLoading = false;
+    if (this.loadingAdmins() || this.deleteQuestionLoading()) this.appService.dataLoading = false;
     this.ngUnsubscribe.next();
     this.ngUnsubscribe.complete();
   }
