@@ -70,7 +70,7 @@ export class ShowMetadataComponent implements OnDestroy {
   readonly report = signal<MetadataReport | null>(null);
   /**
    * Open where there is no table yet to look at, and folded away for a table and for the diagram, which needs no
-   * choice first -- whichever way the view was changed: the tab "Berichte" leads back to the table as well.
+   * choice first -- whichever way the view was changed, by the address as well.
    */
   readonly choiceOpen = linkedSignal(() => this.view() === 'table' && !this.report());
   /** The units of the workspace once they are there, for the list to follow an import or a refresh. */
@@ -96,10 +96,11 @@ export class ShowMetadataComponent implements OnDestroy {
     });
   }
 
+  /** The table is named as well: an address without a view gets the one shown last (`lastReportView`). */
   showView(view: View): void {
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { view: view === 'diagram' ? view : null },
+      queryParams: { view },
       queryParamsHandling: 'merge',
       replaceUrl: true
     });

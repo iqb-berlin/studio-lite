@@ -18,6 +18,7 @@ import { GroupManageComponent } from './components/group-manage/group-manage.com
 import { WorkspaceSettingsComponent } from './components/workspace-settings/workspace-settings.component';
 import { ReviewsComponent } from './components/reviews/reviews.component';
 import { HiddenRouteGuard } from './guards/hidden-route.guard';
+import { lastReportView } from './guards/last-report-view.guard';
 import { UNIT_ROUTE_PATH } from './services/routing-helper.service';
 
 /**
@@ -46,7 +47,12 @@ export const WORKSPACE_ROUTES: Routes = [
           {
             path: '', redirectTo: 'metadata', pathMatch: 'full'
           },
-          { path: 'metadata', component: ShowMetadataComponent },
+          {
+            path: 'metadata',
+            component: ShowMetadataComponent,
+            canActivate: [lastReportView],
+            runGuardsAndResolvers: 'paramsOrQueryParamsChange'
+          },
           { path: 'coding', component: CodingReportComponent },
           { path: 'codebook', component: ExportCodingBookComponent }
         ]

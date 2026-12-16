@@ -207,7 +207,7 @@ describe('ShowMetadataComponent', () => {
     expect(component.choiceOpen()).toBe(true);
   }));
 
-  // The tab "Berichte" leads to the page without a view: folded, the choice left the page empty
+  // Folded, the choice left the page empty
   it('should open the choice when the address leads back to a table that is not there', () => {
     create({ view: 'diagram' });
 

@@ -1,5 +1,5 @@
 import { UnitData } from '../../../support/testData';
-import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
+import { FIRST_WORKSPACE_REQUEST_TIMEOUT, selectUnit } from '../../../support/helpers';
 import { createTestBaseAPI } from '../../../support/helpers/test-base';
 
 // The metadata report of a workspace draws how the chosen units or their items are spread over the values of one or
@@ -85,9 +85,8 @@ describe('Diagram of the metadata of a workspace', () => {
     cy.get('[data-cy="diagram-count"]').should('contain', '2 Aufgaben');
     cy.get('[data-cy="diagram-bubble"]').should('have.length', 2);
 
-    // the table, here by the tab, reports on the same units
-    cy.get('[data-cy="metadata-report-choice"]').click();
-    cy.get('[data-cy="workspace-routes-reports"]').click();
+    // the table reports on the same units
+    cy.get('[data-cy="metadata-report-view-table"]').click();
     cy.get('[data-cy="workspace-show-metadata-display"]').click();
     cy.get('[data-cy="metadata-table-view-count-units"]').should('contain', '2 von 2');
   });
@@ -117,6 +116,25 @@ describe('Diagram of the metadata of a workspace', () => {
       .and('not.contain', 'DIA2');
     cy.contains('mat-dialog-container a', 'DIA1').click();
     cy.location('hash').should('contain', `/a/${wsId}/`).and('contain', 'properties');
+  });
+
+  it('shows the fields chosen again after another tab and after a unit', () => {
+    open('show=units&x=unit.a1&y=none&type=bars');
+    cy.get('[data-cy="diagram-x"]').click();
+    cy.get('mat-option').contains('Aufgabenzeit').click();
+    const timesShown = () => labels('diagram-bar-part', ['01:00: 1', '02:00: 1', 'ohne Angabe: 1']);
+    timesShown();
+
+    cy.get('[data-cy="workspace-routes-users"]').click();
+    cy.get('[data-cy="workspace-user-list"]').should('be.visible');
+    cy.get('[data-cy="workspace-routes-reports"]').click();
+    timesShown();
+
+    selectUnit('DIA1');
+    cy.location('hash').should('contain', 'properties');
+    cy.get('[data-cy="workspace-overview-row"]').click();
+    cy.get('[data-cy="workspace-routes-reports"]').click();
+    timesShown();
   });
 
   it('changes to points, bars and a pie, and shows the same again after a reload', () => {
