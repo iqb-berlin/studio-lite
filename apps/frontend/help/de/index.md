@@ -3,6 +3,9 @@
 Im Studio werden Aufgaben für Testungen gebaut, kodiert, kommentiert und in Aufgabenfolgen begutachtet. Diese Hilfe
 beschreibt, wie das geht, aus Sicht derer, die damit arbeiten. Alle Beispiele und Bilder sind erfunden.
 
+Wer neu im Studio ist, beginnt am besten mit [Das Studio im Überblick](overview.html) und
+[Der Arbeitsbereich](workspace.html). Die übrigen Kapitel lassen sich nachschlagen, wenn die Frage kommt.
+
 Im Studio öffnet das Fragezeichen in der Kopfzeile die Hilfe in einem Fenster neben der Arbeit. Das Fenster lässt sich
 an seiner Titelleiste verschieben und an seiner unteren rechten Ecke größer oder kleiner ziehen; die Seite dahinter
 bleibt bedienbar. Ein Bild, das in einem schmalen Fenster verkleinert ist, zeigt ein Klick in voller Größe.
@@ -20,6 +23,12 @@ Systemverwaltung unter *Module* eingetragen. Fehlt sie, steht im Fenster ein Hin
 
 ## Kapitel
 
+- [Das Studio im Überblick](overview.html): Bereichsgruppen, Arbeitsbereiche, Aufgaben, Module, Kopfzeile, Dialoge.
+- [Startseite](start-page.html): Arbeitsbereiche und Aufgabenfolgen öffnen.
+- [Anmelden, Sitzung und Konto](account.html): Anmeldung, Sitzung, Meldungen, Sprache, Kennwort.
+- [Rollen und Rechte](roles.html): wer was darf und wie die eigene Rolle zu erkennen ist.
+- [Der Arbeitsbereich](workspace.html): Liste, Reiter, Leiste und Weitere Funktionen.
 - [Bearbeitungssperre](unit-lock.html): Eine Aufgabe wird immer nur von einer Person geändert.
+- [Speichern, Verwerfen, Verlassen](save.html): was mit Änderungen geschieht.
 
 Weitere Kapitel folgen.

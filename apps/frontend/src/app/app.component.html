@@ -64,7 +64,7 @@
       <button mat-button
               [matTooltip]="'help.open' | translate"
               matTooltipPosition="above"
-              (click)="help.toggle()"
+              (click)="help.toggle(helpPageHere())"
               data-cy="app-help">
         <studio-lite-wrapped-icon
           class="white-color"

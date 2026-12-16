@@ -2,10 +2,10 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { baseGroup, UnitData, UserData } from '../../../support/testData';
 import { clickIndexTabWsgAdmin, FIRST_WORKSPACE_REQUEST_TIMEOUT, startEditing } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
+import { answerWithoutDate, openIn, shoot } from '../../../support/helpers/help-scenes';
 
 // The scenes of the help chapter on the edit lock (#2524), in every language of the help: each takes a screenshot
-// the chapter shows. `npm run help-screenshots` copies them into apps/frontend/help/img; in any other run they only
-// check that the ways the chapter shows can still be taken. The people, workspaces and units are invented, one
+// the chapter shows (see support/helpers/help-scenes.ts). The people, workspaces and units are invented, one
 // workspace for each language. The browser is logged in as the first user, the group's admin; the other person
 // edits a unit through the API.
 describe('The help chapter on the edit lock', () => {
@@ -44,13 +44,6 @@ describe('The help chapter on the edit lock', () => {
   // of each language: the workspace, and the units in their order
   const ids: Record<string, { wsId: string; unitIds: string[] }> = {};
 
-  // The studio takes its language from the address when the page loads. A visit that changes only the part after the
-  // hash loads nothing, and the router writes the address back in the language of the page: it is replaced and loaded
-  // anew, as the language menu does (LanguageService.reloadAt).
-  const openIn = (prefix: string, path: string) => cy.window().then(win => {
-    win.history.replaceState(null, '', `#${prefix}${path}`);
-    win.location.reload();
-  });
   const openUnit = ({ language, prefix }: Scene, unit = 0) => {
     const { wsId, unitIds } = ids[language];
     cy.intercept('GET', `/api/workspaces/${wsId}/units/${unitIds[unit]}/properties`).as('loadProps');
@@ -58,36 +51,6 @@ describe('The help chapter on the edit lock', () => {
     cy.wait('@loadProps', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
   };
   const description = () => cy.get('textarea[formcontrolname="description"]');
-  // Every answer of the server sets the studio's clock to the server's, as in unit-edit-lock.cy.ts
-  const answerWithoutDate = () => cy.intercept('/api/**', req => {
-    req.on('response', res => {
-      Reflect.deleteProperty(res.headers, 'date');
-    });
-  });
-  // The part of the window the element covers, once a dialog has come to rest, and without the focus ring of the
-  // button clicked last. A screenshot of the element itself scrolls to it first, and misses the band, which hangs
-  // below the fixed header. Material ends its animations by taking their class away, which rejects `finished`.
-  const shoot = (
-    subject: Cypress.Chainable<JQuery<HTMLElement>>,
-    language: string,
-    name: string,
-    box: (element: HTMLElement) => Cypress.ScreenshotOptions['clip'] = element => {
-      const rect = element.getBoundingClientRect();
-      return {
-        x: rect.left, y: rect.top, width: rect.width, height: rect.height
-      };
-    }
-  ) => {
-    cy.document().then(doc => {
-      (doc.activeElement as HTMLElement | null)?.blur();
-      const overlay = doc.querySelector('.cdk-overlay-container');
-      return Promise.all((overlay?.getAnimations({ subtree: true }) ?? [])
-        .map(animation => animation.finished.catch(() => undefined)));
-    });
-    subject.then(element => {
-      cy.screenshot(`help/${language}/${name}`, { capture: 'viewport', overwrite: true, clip: box(element[0]) });
-    });
-  };
   // ends the editing of a unit with changes, discarding them
   const endEditingUnsaved = (language: string) => {
     cy.intercept('DELETE', '/api/workspaces/*/units/*/lock').as('unlock');

@@ -281,8 +281,10 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('studio-lite-help-window')).not.toBeNull();
   });
 
-  // A question a dialog asks while the help is open, such as the one after 30 minutes, needs no dialog open (#2505)
+  // A question a dialog asks while the help is open, such as the one after 30 minutes, needs no dialog open (#2505).
+  // It opens at the chapter of the page shown (#2524).
   it('should open and close the help from the header, as a window that is no dialog (#2525)', async () => {
+    fixture.componentInstance.currentRoutePath = 'a';
     fixture.detectChanges();
     const button = (): HTMLElement => fixture.nativeElement.querySelector('header [data-cy="app-help"]');
     const helpWindow = (): HTMLElement | null => fixture.nativeElement.querySelector('studio-lite-help-window');
@@ -290,7 +292,7 @@ describe('AppComponent', () => {
     button().click();
     await helpLoaded();
     expect(helpWindow()).not.toBeNull();
-    expect(TestBed.inject(HelpService).request()).toEqual({ page: 'index.html' });
+    expect(TestBed.inject(HelpService).request()).toEqual({ page: 'workspace.html' });
     expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
 
     button().click();
