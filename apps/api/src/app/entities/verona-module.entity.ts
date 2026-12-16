@@ -34,6 +34,14 @@ class VeronaModule {
     name: 'file_datetime'
   })
   fileDateTime: Date;
+
+  /** The address of the module's help, with `{version}` and `{lang}` in it (#2526); `null` without one. */
+  @Column({
+    type: 'text',
+    name: 'help_url',
+    nullable: true
+  })
+  helpUrl: string | null;
 }
 
 export default VeronaModule;

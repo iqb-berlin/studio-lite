@@ -25,6 +25,7 @@
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
 }
 
+// light: the studio's dark teal on a tint of it, as in the headings of the administration
 .help-window-bar {
   display: flex;
   align-items: center;
@@ -32,8 +33,9 @@
   flex: none;
   height: 44px;
   padding: 0 4px 0 12px;
-  background-color: #006064;
-  color: white;
+  background-color: #00606420;
+  border-bottom: 1px solid #00606430;
+  color: #006064;
   cursor: move;
   user-select: none;
 }
@@ -51,7 +53,7 @@
 
 .help-window-action {
   flex: none;
-  color: white;
+  color: inherit;
   cursor: pointer;
 }
 
@@ -59,6 +61,32 @@
   flex: 1 1 auto;
   width: 100%;
   border: none;
+}
+
+// what the window shows: the studio's help or a module's, and which module's (#2526)
+.help-window-source {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.help-window-source-switch {
+  flex: none;
+  --mat-button-toggle-height: 36px;
+}
+
+.help-window-module {
+  flex: 1 1 auto;
+  min-width: 0;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+}
+
+.help-window-note {
+  margin: 16px;
 }
 
 // while the window is moved, the pointer stays with the page instead of being caught by the frame

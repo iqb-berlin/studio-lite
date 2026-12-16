@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { VeronaModuleMetadataDto } from '@studio-lite-lib/api-dto';
 import { HelpService } from './help.service';
 import { LanguageService } from './language.service';
+import { VeronaModuleClass } from '../models/verona-module.class';
 
 describe('HelpService', () => {
   let code: string;
@@ -106,5 +108,71 @@ describe('HelpService', () => {
     localStorage.setItem(HelpService.PLACE_KEY, '{');
     TestBed.resetTestingModule();
     expect(service().place()).toBeNull();
+  });
+
+  describe('the help of a module (#2526)', () => {
+    const reload = () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [{ provide: LanguageService, useValue: { active: { code: 'en' } } }]
+      });
+    };
+
+    it('should be open again after a reload on the help of the module it showed', () => {
+      service().show('unit-lock.html');
+      service().showModule('editor@1.0');
+      expect(service().source()).toBe('module');
+
+      reload();
+
+      expect(service().moduleRequest()).toEqual({ key: 'editor@1.0' });
+      expect(service().page()).toBe('unit-lock.html');
+    });
+
+    it('should show the studio\'s help when a page of it is asked for, and the studio\'s help on opening again', () => {
+      service().show('index.html');
+      service().showModule('editor@1.0');
+
+      service().show('unit-lock.html#held');
+      expect(service().source()).toBe('studio');
+
+      service().showModule('editor@1.0');
+      service().close();
+      service().toggle();
+      reload();
+      expect(service().source()).toBe('studio');
+      expect(service().lastModule()).toBe('editor@1.0');
+    });
+
+    it('should go back to the page of the studio\'s help it showed last', () => {
+      service().show('index.html');
+      service().loaded(`${document.baseURI}help/de/unit-lock.html#taken`);
+      service().showModule('editor@1.0');
+
+      service().showStudio();
+
+      expect(service().request()).toEqual({ page: 'unit-lock.html#taken' });
+    });
+
+    it('should not open the window for a module', () => {
+      service().showModule('editor@1.0');
+
+      expect(service().isOpen()).toBe(false);
+      expect(service().moduleRequest()).toBeNull();
+    });
+
+    it('should give the address of a module\'s help for version and language, and none for an http: one', () => {
+      const module = (helpUrl: string | null) => new VeronaModuleClass({
+        key: 'editor@1.0',
+        sortKey: 'editor@1.0',
+        metadata: { version: '1.0.3' } as VeronaModuleMetadataDto,
+        helpUrl
+      });
+
+      expect(service().moduleAddress(module('https://example.org/{version}/{lang}/')))
+        .toBe('https://example.org/1.0.3/de/');
+      expect(service().moduleAddress(module('http://example.org/'))).toBeNull();
+      expect(service().moduleAddress(module(null))).toBeNull();
+    });
   });
 });

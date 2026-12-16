@@ -25,6 +25,8 @@ import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.servi
 import { UnitLockNotice, UnitLockNoticeService } from './services/unit-lock-notice.service';
 import { LoginChangeService } from './services/login-change.service';
 import { HelpService } from './services/help.service';
+import { ModuleService } from './services/module.service';
+import { WorkspaceService } from './modules/workspace/services/workspace.service';
 
 @Component({ template: '', standalone: true })
 class EmptyComponent {}
@@ -76,7 +78,10 @@ describe('AppComponent', () => {
           useValue: createMock<I18nService>({ dateTimeFormat: 'dd.MM.yyyy HH:mm', timeZone: 'UTC' })
         },
         { provide: ForgottenUnitLocksService, useValue: { watch: () => forgottenUnitLocks } },
-        { provide: LoginChangeService, useValue: { watch: () => loginChange } }
+        { provide: LoginChangeService, useValue: { watch: () => loginChange } },
+        // the help window offers the helps of the modules after the login (#2526)
+        { provide: ModuleService, useValue: createMock<ModuleService>() },
+        { provide: WorkspaceService, useValue: createMock<WorkspaceService>() }
       ]
     }).overrideComponent(AppComponent, {
       remove: { imports: [UserMenuComponent, LanguageMenuComponent] },

@@ -185,7 +185,18 @@
     "title": "Hilfe",
     "home": "Startseite der Hilfe",
     "new-tab": "In neuem Tab öffnen",
-    "close": "Hilfe schließen"
+    "close": "Hilfe schließen",
+    "source": "Angezeigte Hilfe",
+    "studio": "Studio",
+    "module": "Modul",
+    "module-select": "Modul, dessen Hilfe angezeigt wird",
+    "editors": "Editoren",
+    "players": "Player",
+    "schemers": "Schemer",
+    "widgets": "Widgets",
+    "module-title": "Hilfe des Moduls",
+    "module-no-help": "Für dieses Modul ist keine Hilfe hinterlegt. Hinterlegt wird sie in der Systemverwaltung unter „Module“.",
+    "module-none": "Es ist kein installiertes Modul gewählt."
   },
   "dialogs": {
     "close": "Schließen",
@@ -723,7 +734,13 @@
     "is-default": "(Standard)",
     "calc": "Rechner",
     "periodic-table": "Periodensystem",
-    "molecule-editor": "Moleküleditor"
+    "molecule-editor": "Moleküleditor",
+    "help": "Hilfe",
+    "help-not-set": "Keine Hilfe hinterlegt",
+    "help-edit": "Adresse der Hilfe ändern",
+    "help-address": "Adresse der Hilfe",
+    "help-address-hint": "{version} wird durch die Version des Moduls ersetzt, {lang} durch die Sprache der Oberfläche. Leer entfernt die Adresse.",
+    "help-address-invalid": "Nur https:-Adressen sind möglich."
   },
   "files-upload": {
     "unauthorized": "Fehler: Zugriff verweigert - bitte (neu) anmelden!",

@@ -19,20 +19,22 @@
             class="help-window-action"
             [matTooltip]="'help.home' | translate"
             [attr.aria-label]="'help.home' | translate"
-            (click)="help.show(startPage)"
+            (click)="goHome()"
             data-cy="help-window-home">
       <mat-icon>home</mat-icon>
     </button>
-    <a mat-icon-button
-       class="help-window-action"
-       target="_blank"
-       rel="noopener"
-       [href]="newTabHref()"
-       [matTooltip]="'help.new-tab' | translate"
-       [attr.aria-label]="'help.new-tab' | translate"
-       data-cy="help-window-new-tab">
-      <mat-icon>open_in_new</mat-icon>
-    </a>
+    @if (newTabHref(); as href) {
+      <a mat-icon-button
+         class="help-window-action"
+         target="_blank"
+         rel="noopener noreferrer"
+         [href]="href"
+         [matTooltip]="'help.new-tab' | translate"
+         [attr.aria-label]="'help.new-tab' | translate"
+         data-cy="help-window-new-tab">
+        <mat-icon>open_in_new</mat-icon>
+      </a>
+    }
     <button mat-icon-button
             class="help-window-action"
             [matTooltip]="'help.close' | translate"
@@ -42,14 +44,71 @@
       <mat-icon>close</mat-icon>
     </button>
   </div>
-  @for (frame of frames(); track frame.request) {
-    <!-- input in the help is input in the studio, as the mouse anywhere else in it -->
-    <iframe #helpFrame
-            studioLiteTrackIframeActivity
-            class="help-window-frame"
-            [src]="frame.src"
-            [title]="'help.title' | translate"
-            (load)="loaded(helpFrame)"
-            data-cy="help-window-frame"></iframe>
+  @if (loggedIn()) {
+    <div class="help-window-source">
+      <mat-button-toggle-group class="help-window-source-switch"
+                               hideSingleSelectionIndicator
+                               [attr.aria-label]="'help.source' | translate"
+                               [value]="help.source()"
+                               (change)="chooseSource($event.value)"
+                               data-cy="help-window-source">
+        <mat-button-toggle value="studio" data-cy="help-window-source-studio">
+          {{ 'help.studio' | translate }}
+        </mat-button-toggle>
+        <mat-button-toggle value="module" data-cy="help-window-source-module">
+          {{ 'help.module' | translate }}
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+      @if (!studioShown()) {
+        <mat-form-field class="help-window-module" subscriptSizing="dynamic">
+          <mat-select panelWidth=""
+                      [value]="help.moduleRequest()?.key"
+                      [aria-label]="'help.module-select' | translate"
+                      (selectionChange)="chooseModule($event.value)"
+                      data-cy="help-window-module">
+            @for (group of moduleGroups(); track group.label) {
+              <mat-optgroup [label]="group.label | translate">
+                @for (module of group.modules; track module.key) {
+                  <mat-option [value]="module.key">{{ module.label }}</mat-option>
+                }
+              </mat-optgroup>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+    </div>
+  }
+  @if (studioShown()) {
+    @for (frame of frames(); track frame.request) {
+      <!-- input in the help is input in the studio, as the mouse anywhere else in it -->
+      <iframe #helpFrame
+              studioLiteTrackIframeActivity
+              class="help-window-frame"
+              [src]="frame.src"
+              [title]="'help.title' | translate"
+              (load)="loaded(helpFrame)"
+              data-cy="help-window-frame"></iframe>
+    }
+  } @else {
+    @switch (moduleState()) {
+      @case ('help') {
+        @for (frame of moduleFrames(); track frame.request) {
+          <!-- someone else's page: no access to the studio, its storage or its login, no popups, forms or navigation of
+               the studio; what is typed in it is not seen by the studio and does not count as activity in it -->
+          <iframe class="help-window-frame"
+                  sandbox="allow-scripts"
+                  referrerpolicy="no-referrer"
+                  [src]="frame.src"
+                  [title]="'help.module-title' | translate"
+                  data-cy="help-window-module-frame"></iframe>
+        }
+      }
+      @case ('no-help') {
+        <p class="help-window-note" data-cy="help-window-no-module-help">{{ 'help.module-no-help' | translate }}</p>
+      }
+      @case ('missing') {
+        <p class="help-window-note" data-cy="help-window-no-module">{{ 'help.module-none' | translate }}</p>
+      }
+    }
   }
 </section>

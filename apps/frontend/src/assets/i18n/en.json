@@ -185,7 +185,18 @@
     "title": "Help",
     "home": "Start page of the help",
     "new-tab": "Open in a new tab",
-    "close": "Close help"
+    "close": "Close help",
+    "source": "Help shown",
+    "studio": "Studio",
+    "module": "Module",
+    "module-select": "Module whose help is shown",
+    "editors": "Editors",
+    "players": "Players",
+    "schemers": "Schemers",
+    "widgets": "Widgets",
+    "module-title": "Help of the module",
+    "module-no-help": "No help is set for this module. It is set in the system administration under \"Modules\".",
+    "module-none": "No installed module is chosen."
   },
   "dialogs": {
     "close": "Close",
@@ -723,7 +734,13 @@
     "is-default": "(default)",
     "calc": "Calculator",
     "periodic-table": "Periodic table",
-    "molecule-editor": "Molecule editor"
+    "molecule-editor": "Molecule editor",
+    "help": "Help",
+    "help-not-set": "No help set",
+    "help-edit": "Change the address of the help",
+    "help-address": "Address of the help",
+    "help-address-hint": "{version} is replaced by the version of the module, {lang} by the language of the interface. Empty removes the address.",
+    "help-address-invalid": "Only https: addresses are possible."
   },
   "files-upload": {
     "unauthorized": "Error: access denied - please log in (again).",

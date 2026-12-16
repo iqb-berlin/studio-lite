@@ -541,6 +541,20 @@ Cypress.Commands.add('getModuleAPI', (module:string, token:string) => {
   });
 });
 
+// 24a: the address of a module's help (#2526)
+Cypress.Commands.add('setModuleHelpUrlAPI', (key: string, helpUrl: string | null, token: string) => {
+  cy.request({
+    method: 'PATCH',
+    url: `/api/verona-modules/${encodeURIComponent(key)}`,
+    headers: {
+      'app-version': Cypress.expose('version'),
+      authorization: `bearer ${token}`
+    },
+    body: { helpUrl },
+    failOnStatusCode: false
+  });
+});
+
 // 25
 Cypress.Commands.add('createUnitAPI', (wsId:string, unit: UnitData, token:string) => {
   const authorization = `bearer ${token}`;
