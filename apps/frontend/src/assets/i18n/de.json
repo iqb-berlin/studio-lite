@@ -1347,6 +1347,7 @@
     "list-style-upper-roman": "Römische Zahlen (groß)",
     "list-style-lower-greek": "Griechische Buchstaben",
     "image": "Bild",
+    "image-too-large": "Das Bild ist zu groß (mehr als {{maxSize}} MB) und wurde nicht eingefügt.",
     "link-to-item": "Mit Item verbinden",
     "items-locked": "Mit Item verbinden: Aufgabe wird bearbeitet"
   },

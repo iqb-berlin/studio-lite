@@ -1344,6 +1344,7 @@
     "list-style-upper-roman": "Roman numerals (upper case)",
     "list-style-lower-greek": "Greek letters",
     "image": "Image",
+    "image-too-large": "The image is too large (more than {{maxSize}} MB) and was not inserted.",
     "link-to-item": "Link to item",
     "items-locked": "Link to item: unit being edited"
   },
