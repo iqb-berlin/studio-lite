@@ -89,10 +89,20 @@ describe('image-insert utils', () => {
 
       it('should leave out a photo that stays too large once scaled', async () => {
         readAs(createMock<ImageBitmap>({ width: 3840, height: 2160 }));
+        const largePhoto = new File([new Uint8Array(megabytes(5))], 'photo.jpg', { type: 'image/jpeg' });
         const tooLarge = new Blob([new Uint8Array(IMAGE_MAX_BYTES + 1)]);
         toBlob.mockImplementation((callback: BlobCallback) => callback(tooLarge));
 
-        expect(await fitImage(photo)).toBeNull();
+        expect(await fitImage(largePhoto)).toBeNull();
+      });
+
+      it('should put in a PNG that would come out larger drawn anew as it is, if it is small enough', async () => {
+        readAs(createMock<ImageBitmap>({ width: 1200, height: 900 }));
+        const png = new File([new Uint8Array(megabytes(1.5))], 'chart.png', { type: 'image/png' });
+        const larger = new Blob([new Uint8Array(megabytes(2.5))]);
+        toBlob.mockImplementation((callback: BlobCallback) => callback(larger));
+
+        expect(await fitImage(png)).toBe(png);
       });
 
       it('should put in an image the browser cannot read as it is, if it is small enough', async () => {
