@@ -21,10 +21,30 @@ describe('helpPageFor', () => {
     ['a workspace to an admin', 'a', inWorkspace(AccessLevel.Super), 'workspace.html'],
     ['a workspace to a commenter', 'a', inWorkspace(AccessLevel.Commenter), 'workspace.html#commenting'],
     ['a workspace whose rights are not loaded yet', 'a', inWorkspace(AccessLevel.Guest), 'workspace.html'],
-    ['the workspace group administration', 'wsg-admin', withAccount, START],
-    ['the system administration', 'admin', withAccount, START]
+    ['a page without a chapter of its own', 'print', withAccount, START]
   ])('should open for %s', (_, place, asker, page) => {
     expect(helpPageFor(place, '', asker, START)).toBe(page);
+  });
+
+  it.each<[string, string, string]>([
+    ['users', 'wsg-admin', 'group-admin.html'],
+    ['workspaces', 'wsg-admin', 'group-workspaces.html'],
+    ['units', 'wsg-admin', 'group-units.html'],
+    ['unit-items', 'wsg-admin', 'group-units.html#items'],
+    ['settings', 'wsg-admin', 'group-settings.html'],
+    ['an address it does not know', 'wsg-admin', 'group-admin.html'],
+    ['users', 'admin', 'admin-users.html'],
+    ['workspace-groups', 'admin', 'admin-groups.html'],
+    ['workspaces', 'admin', 'admin-groups.html#workspaces'],
+    ['units', 'admin', 'admin-groups.html#units'],
+    ['unit-items', 'admin', 'admin-groups.html#items'],
+    ['v-modules', 'admin', 'admin-modules.html'],
+    ['widgets', 'admin', 'admin-modules.html#widgets'],
+    ['packages', 'admin', 'admin-modules.html#packages'],
+    ['settings', 'admin', 'admin-settings.html'],
+    ['an address it does not know', 'admin', 'admin-users.html']
+  ])('should open for the tab %s of the administration %s its chapter, with its section', (tab, place, page) => {
+    expect(helpPageFor(place, tab, withAccount, START)).toBe(page);
   });
 
   it('should open for a unit the chapter on the tab shown, with its section', () => {

@@ -58,7 +58,8 @@ etwa im Bericht *Aufgaben verschieben - unvollständig*.
 ## Abgeben {#submit}
 
 Ein Abgabebereich ist ein Arbeitsbereich derselben Bereichsgruppe, in dem Aufgaben gesammelt werden, etwa zur
-Durchsicht. Die Admins der Bereichsgruppe legen ihn je Arbeitsbereich fest (*Abgabebereich auswählen*). Ohne
+Durchsicht. Die Admins der Bereichsgruppe legen ihn je Arbeitsbereich fest (*Abgabebereich auswählen*, siehe
+[Arbeitsbereiche der Gruppe](group-workspaces.html#drop-box)). Ohne
 Abgabebereich ist *Abgeben* grau.
 
 Der Dialog *Aufgabe(n) abgeben* wählt die Aufgaben; *Abgeben* schiebt sie in den Abgabebereich: „Aufgabe(n)

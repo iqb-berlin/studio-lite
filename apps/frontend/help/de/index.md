@@ -19,8 +19,9 @@ eines installierten Moduls angezeigt, das im Auswahlfeld daneben gewählt wird. 
 vorgewählt, das seine Einstellungen für den offenen Reiter vorsehen: unter *Kodierung* der Schemer, unter *Vorschau*
 der Player, sonst der Editor. Außerhalb eines Arbeitsbereichs ist das zuletzt gewählte Modul vorgewählt.
 
-Die Hilfe eines Moduls ist eine Seite derer, die es entwickeln, und liegt außerhalb des Studios. Ihre Adresse wird in der
-Systemverwaltung unter *Module* eingetragen. Fehlt sie, steht im Fenster ein Hinweis darauf.
+Die Hilfe eines Moduls ist eine Seite derer, die es entwickeln, und liegt außerhalb des Studios. Ihre Adresse wird in
+der Systemverwaltung unter *Module* eingetragen (siehe [Module, Widgets und Pakete](admin-modules.html#modules)). Fehlt
+sie, steht im Fenster ein Hinweis darauf.
 
 ## Kapitel
 
@@ -46,5 +47,13 @@ Systemverwaltung unter *Module* eingetragen. Fehlt sie, steht im Fenster ein Hin
 - [Aufgabenfolgen anlegen und teilen](reviews.html): Aufgaben, Kennwort und Link, was Reviewer:innen sehen.
 - [Eine Aufgabenfolge durchsehen](review.html): blättern, Zusatzinfos, kommentieren, mit Konto oder über Link.
 - [Arbeitsbereichseinstellungen](workspace-settings.html): voreingestellte Module, Metadatenprofile, Reiter.
+- [Bereichsgruppenverwaltung: Aufbau und Rechte](group-admin.html): Rollen je Person und je Arbeitsbereich vergeben.
+- [Arbeitsbereiche der Gruppe](group-workspaces.html): anlegen, umbenennen, Abgabebereich, verschieben, löschen.
+- [Aufgaben und Items der Gruppe](group-units.html): wer bearbeitet, Bearbeitung entziehen, löschen.
+- [Einstellungen der Bereichsgruppe](group-settings.html): Metadatenprofile, Status, Kategorien, Pakete.
+- [Systemverwaltung: Konten und Sitzungen](admin-users.html): erstes Konto, Konten, Sitzungen, Admins der Gruppen.
+- [Bereichsgruppen und Übersichten](admin-groups.html): Gruppen und ihre Admins; alle Arbeitsbereiche, Aufgaben, Items.
+- [Module, Widgets und Pakete](admin-modules.html): hochladen, löschen, Versionen, Standard eines Pakets.
+- [Einstellungen der Systemverwaltung](admin-settings.html): Texte, Warnung, E-Mail-Vorlage, Logo, Export, Profile.
 
 Weitere Kapitel folgen.

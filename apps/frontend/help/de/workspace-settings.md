@@ -10,7 +10,7 @@ Geändert werden die Einstellungen von den Admins der Bereichsgruppe, auf zwei W
 - im Arbeitsbereich unter *Weitere Funktionen* mit *Einstellungen*. Der Eintrag ist nur da, wo man zugleich Admin der
   Bereichsgruppe ist und im Arbeitsbereich die Rolle Admin hat (siehe [Rollen und Rechte](roles.html)).
 - in der Bereichsgruppenverwaltung mit *Arbeitsbereichseinstellungen ändern* für den gewählten Arbeitsbereich. Das
-  geht auch ohne Rolle im Arbeitsbereich.
+  geht auch ohne Rolle im Arbeitsbereich (siehe [Arbeitsbereiche der Gruppe](group-workspaces.html#settings)).
 
 Beide Wege öffnen denselben Dialog *Arbeitsbereichseinstellungen*. Links stehen die *Verona Module*, rechts die
 *Metadaten* und die *Arbeitsfläche*.
@@ -43,8 +43,8 @@ Arbeitsbereich ist es gesetzt.
 werden (siehe [Metadaten und Items](metadata.html)).
 
 - Zur Wahl stehen die Profile der Bereichsgruppe. Welche das sind, legen die Admins der Bereichsgruppe in deren
-  Einstellungen fest. Hat die Gruppe keine, steht „Bereichsgruppe enthält keine Aufgaben Profile!“ bzw. „Bereichsgruppe
-  enthält keine Item Profile!“.
+  Einstellungen fest (siehe [Einstellungen der Bereichsgruppe](group-settings.html#profiles)). Hat die Gruppe keine,
+  steht „Bereichsgruppe enthält keine Aufgaben Profile!“ bzw. „Bereichsgruppe enthält keine Item Profile!“.
 - Der leere Eintrag heißt: kein Profil.
 - In Klammern hinter einem Profil stehen die Sprachen, in denen es vollständig vorliegt.
 - Ein gespeichertes Profil, das die Bereichsgruppe nicht mehr anbietet, ist mit „(nicht in der Bereichsgruppe)“

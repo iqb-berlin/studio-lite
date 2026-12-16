@@ -59,10 +59,12 @@ Under *Editor* stands what belongs to the content of the unit:
 
 - *The unit has no content yet.* is a warning.
 - **Size of the unit**, for instance "Size of the unit: … (large)", unsaved changes included. From which size on a unit
-  counts as large is set by the system administration. The size is no finding: a large unit runs all the same.
+  counts as large is set by the system administration (see [Settings of the
+  administration](admin-settings.html#unit-validation)). The size is no finding: a large unit runs all the same.
 - **Dependencies for playing and for editing:** resource packages, widgets, files and services the content says it
   needs, each with what the studio has of it. Something missing for playing is an error, something missing for editing a
-  warning. Packages and widgets are installed by the system administration.
+  warning. Packages and widgets are installed by the system administration (see
+  [Modules, widgets and resource packages](admin-modules.html)).
 
 ## Coding scheme {#coding}
 

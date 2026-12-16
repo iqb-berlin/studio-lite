@@ -13,12 +13,13 @@ as both fields are filled in. Enter in the name field moves on to the password f
 If the login fails, "Login failed" appears briefly, without a reason. Mostly the name or the password is misspelt.
 
 In a studio without any account, the box is called "Create the first user account". Whoever logs in there creates the
-first account with it, with the rights of the administration.
+first account with it, with the rights of the administration (see
+[The first account](admin-users.html#first-account)).
 
 ## Forgotten password {#forgotten-password}
 
 The login has no way to reset a forgotten password or to request an account. A new password is set by the
-administration.
+administration (see [Changing account data](admin-users.html#edit)).
 
 ## Logging in through a link {#direct-link}
 

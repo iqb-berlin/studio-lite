@@ -12,8 +12,8 @@ In every workspace, a person has one of three roles. Each role may do everything
 - **Admin:** also move, delete and import units, create a unit from an existing one, create and delete reviews, manage
   unit groups.
 
-The roles are given by the admins of the workspace group. There, the table *Access rights of the roles* shows exactly
-which role may do what:
+The roles are given by the admins of the workspace group (see [Workspace group administration: layout and
+rights](group-admin.html#roles)). There, the table *Access rights of the roles* shows exactly which role may do what:
 
 ![Access rights of the roles](roles-table.png "The table Access rights of the roles from the workspace group administration.")
 
@@ -49,17 +49,20 @@ to ask for another role.
 
 The admins of a workspace group manage it: they give the roles in its workspaces, create workspaces and change the
 settings of the group. On the home page, a cogwheel (*Workspace group administration*) stands for this in the head of
-the card of their workspace group.
+the card of their workspace group; its layout is described in
+[Workspace group administration: layout and rights](group-admin.html).
 
 The right to manage a workspace group is not a role in its workspaces. To work in a workspace of the group themselves,
-the admins of the group need a role there too. They can give it to themselves in the workspace group administration.
+the admins of the group need a role there too. They can give it to themselves in the workspace group administration (see
+[Working in a workspace oneself](group-admin.html#own-role)).
 Where they have the Admin role, *More functions* also offers them *Settings*, the settings of the workspace (see
 [Workspace settings](workspace-settings.html)).
 
 ## Administration {#administration}
 
 Accounts with the rights of the administration (system administrators) manage the whole studio: accounts, workspace
-groups and their admins, modules and the settings. They see the tool *Administration* in the header, all workspace
+groups and their admins, modules and the settings (see [Administration: accounts and sessions](admin-users.html)).
+They see the tool *Administration* in the header, all workspace
 groups on the home page and, in the information on the login, "Permission to change user rights and workspaces".
 
 They may manage every workspace group. In a workspace in which they have no role, they work with the rights of

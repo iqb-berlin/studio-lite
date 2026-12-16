@@ -33,8 +33,8 @@ vorhanden“, und *Speichern* bleibt grau.
 
 - **Name:** der Titel der Aufgabe, höchstens 100 Zeichen. Er steht in der Liste neben dem Kurznamen.
 - **Status:** wie weit die Aufgabe ist. Welche Status es gibt und welche Farbe sie haben, legen die Admins der
-  Bereichsgruppe fest. Die Farbe erscheint als Kästchen in der Liste (siehe
-  [Zeichen in der Liste](workspace.html#markers)). Die leere Auswahl bedeutet: kein Status.
+  Bereichsgruppe fest (siehe [Einstellungen der Bereichsgruppe](group-settings.html#states)). Die Farbe erscheint als
+  Kästchen in der Liste (siehe [Zeichen in der Liste](workspace.html#markers)). Die leere Auswahl bedeutet: kein Status.
 - **Gruppe:** die Aufgabengruppe, in der die Aufgabe in der Liste steht. Das Plus daneben (*Neue Gruppe anlegen*) fragt
   nach dem Namen einer neuen Gruppe. Die Gruppe wird sofort gespeichert und steht dann allen zur Wahl; der Aufgabe
   zugeordnet ist sie erst nach *Speichern*.

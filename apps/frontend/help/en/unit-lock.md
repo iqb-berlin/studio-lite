@@ -112,7 +112,8 @@ That is why work is saved before leaving one's desk. What is saved is never lost
 
 Sometimes a unit has to become free although the person editing it cannot be reached. For that, the workspace group
 administration shows a lock under *Units* at every unit that is being edited. A click on it asks for confirmation, and
-only *Revoke* ends the editing. For the person who was editing, the band "… was revoked" appears within a minute.
+only *Revoke* ends the editing. For the person who was editing, the band "… was revoked" appears within a minute (see
+[Units and items of the group](group-units.html#locks)).
 
 ![Workspace group administration with a lock](group-admin-locks.png "In the workspace group administration: the lock at a unit that is being edited.")
 

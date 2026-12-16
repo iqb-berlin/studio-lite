@@ -1,5 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
+import { baseGroup, primaryWorkspace } from '../../../support/testData';
 import { createGroupAdminBaseAPI, GroupAdminBase } from '../../../support/helpers/test-base';
 
 // The help window (#2525): the studio's help beside the page, opened from the header and from the band below it. What
@@ -93,6 +94,28 @@ describe('The help window', () => {
     cy.get('[data-cy="app-help"]').click();
     shows('/help/de/modules.html#preview', 'Editor, Vorschau und Kodierung');
     // the window stays open from one page to the next, and from one test to the next
+    cy.get('[data-cy="help-window-close"]').click();
+  });
+
+  // In the administrations the tab decides the chapter, and its section (#2524).
+  it('opens in the workspace group administration the chapter on the tab shown', () => {
+    base().then(({ token }) => {
+      cy.getWsGroupsAPI(token).then(groups => {
+        expect(groups.status, 'groups').to.equal(200);
+        const group = (groups.body as { id: number; name: string }[]).find(({ name }) => name === baseGroup);
+        expect(group, baseGroup).to.not.equal(undefined);
+        cy.visit(`/#/wsg-admin/${group?.id}/workspaces`);
+      });
+    });
+    cy.contains('mat-row', primaryWorkspace).should('be.visible');
+    cy.get('[data-cy="app-help"]').click();
+    shows('/help/de/group-workspaces.html', 'Arbeitsbereiche der Gruppe');
+    cy.get('[data-cy="help-window-close"]').click();
+
+    cy.get('[data-cy="wsg-admin-routes-unit-items"]').click();
+    cy.location('hash').should('match', /\/unit-items$/);
+    cy.get('[data-cy="app-help"]').click();
+    shows('/help/de/group-units.html#items', 'Aufgaben und Items der Gruppe');
     cy.get('[data-cy="help-window-close"]').click();
   });
 

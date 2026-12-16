@@ -33,7 +33,8 @@ After returning from a workspace, the page scrolls to the workspace just left if
 ## The workspace group administration {#group-admin}
 
 Admins of a workspace group see a cogwheel (*Workspace group administration*) in the head of its card. It opens the
-administration of the group. A workspace group in which they have no workspace themselves is still listed for them,
+administration of the group (see [Workspace group administration: layout and rights](group-admin.html)). A
+workspace group in which they have no workspace themselves is still listed for them,
 with its name and the cogwheel only.
 
 System administrators see every workspace group with the cogwheel, but only the workspaces in which they have a role.
@@ -42,7 +43,7 @@ System administrators see every workspace group with the cogwheel, but only the 
 
 The administration can set a notice for everyone, an announced maintenance for instance. It stands with a bell at the
 top of the login and of *Select workspace*, in the language of the interface. If an end is set for the notice, it
-disappears by itself afterwards.
+disappears by itself afterwards (see [Settings of the administration](admin-settings.html#warning)).
 
 ## Information about the studio {#app-info}
 
@@ -69,5 +70,6 @@ The button *Log out* stands next to it. How a review is looked through is descri
 
 ## Snowfall {#snowfall}
 
-The administration can let snow fall on the home page. It can only be switched off there. If the operating system is
+The administration can let snow fall on the home page. It can only be switched off there (see
+[Settings of the administration](admin-settings.html#effects)). If the operating system is
 set to reduce motion, no snow falls.

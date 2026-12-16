@@ -62,10 +62,12 @@ Unter *Editor* steht, was zum Inhalt der Aufgabe gehört:
 
 - *Die Aufgabe hat noch keinen Inhalt.* ist eine Warnung.
 - **Größe der Aufgabe**, etwa „Größe der Aufgabe: … (groß)“, auch mit ungespeicherten Änderungen. Ab welcher Größe eine
-  Aufgabe als groß gilt, legt die Systemverwaltung fest. Die Größe ist kein Befund: Eine große Aufgabe läuft trotzdem.
+  Aufgabe als groß gilt, legt die Systemverwaltung fest (siehe [Einstellungen der
+  Systemverwaltung](admin-settings.html#unit-validation)). Die Größe ist kein Befund: Eine große Aufgabe läuft trotzdem.
 - **Abhängigkeiten zum Abspielen und zum Bearbeiten:** Pakete, Widgets, Dateien und Dienste, die der Inhalt nach eigener
   Angabe braucht, je mit dem, was das Studio davon hat. Fehlt etwas zum Abspielen, ist das ein Fehler, fehlt etwas
-  zum Bearbeiten, eine Warnung. Pakete und Widgets installiert die Systemverwaltung.
+  zum Bearbeiten, eine Warnung. Pakete und Widgets installiert die Systemverwaltung (siehe
+  [Module, Widgets und Pakete](admin-modules.html)).
 
 ## Kodierschema {#coding}
 

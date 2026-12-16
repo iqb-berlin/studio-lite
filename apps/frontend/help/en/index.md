@@ -20,7 +20,8 @@ tab is chosen in advance: under *Coding* the schemer, under *Preview* the player
 workspace, the module chosen last is chosen in advance.
 
 The help of a module is a page of those who develop it and lies outside the studio. Its address is entered in the
-system administration under *Modules*. Where it is missing, the window says so.
+system administration under *Modules* (see [Modules, widgets and resource packages](admin-modules.html#modules)).
+Where it is missing, the window says so.
 
 ## Chapters
 
@@ -46,5 +47,13 @@ system administration under *Modules*. Where it is missing, the window says so.
 - [Creating and sharing reviews](reviews.html): units, password and link, what reviewers see.
 - [Looking through a review](review.html): moving on, additional information, commenting, with an account or a link.
 - [Workspace settings](workspace-settings.html): default modules, metadata profiles, tabs.
+- [Workspace group administration: layout and rights](group-admin.html): giving roles per person and per workspace.
+- [Workspaces of the group](group-workspaces.html): creating, renaming, drop box, moving, deleting.
+- [Units and items of the group](group-units.html): who is editing, revoking an editing, deleting.
+- [Settings of the workspace group](group-settings.html): metadata profiles, states, categories, resource packages.
+- [Administration: accounts and sessions](admin-users.html): first account, accounts, sessions, admins of the groups.
+- [Workspace groups and overviews](admin-groups.html): groups and their admins; all workspaces, units, items.
+- [Modules, widgets and resource packages](admin-modules.html): uploading, deleting, versions, default of a package.
+- [Settings of the administration](admin-settings.html): texts, warning, email template, logo, export, profiles.
 
 More chapters will follow.

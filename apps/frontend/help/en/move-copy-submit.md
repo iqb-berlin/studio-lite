@@ -57,7 +57,8 @@ What went through all the same and what did not, the studio reports as described
 ## Submitting {#submit}
 
 A drop box is a workspace of the same workspace group in which units are collected, for a review, for instance. The
-admins of the workspace group set it per workspace (*Select drop box*). Without a drop box, *Submit* is grey.
+admins of the workspace group set it per workspace (*Select drop box*, see
+[Workspaces of the group](group-workspaces.html#drop-box)). Without a drop box, *Submit* is grey.
 
 The dialogue *Submit unit(s)* chooses the units; *Submit* moves them into the drop box: "Unit(s) submitted". They
 disappear from the list and go with everything that belongs to them. No role is needed in the drop box itself: every

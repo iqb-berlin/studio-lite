@@ -185,9 +185,10 @@ export function createGroupAdminBaseAPI(
 /**
  * Removes what of the base the reset before the next spec does not take: its modules, and any
  * other a spec installed. Users, groups, workspaces, units and reviews go with the reset (#2028).
+ * @param firstUser - the first user, where a spec created it under another name than the test bases
  */
-export function deleteTestBaseAPI(): void {
-  const { username, password } = admin();
+export function deleteTestBaseAPI(firstUser: { username: string; password: string } = admin()): void {
+  const { username, password } = firstUser;
   cy.loginAPI(username, password).then(session => {
     expect(session.status, 'login for the teardown').to.equal(201);
     const token: string = session.body.accessToken;

@@ -59,7 +59,8 @@ Below the player is a bar of icons; what they do is said by the hint shown when 
 
 - **Widgets:** if the player calls a tool, a widget, it opens above the preview. The result goes back to the player only
   through the button in the widget; the ✕ closes it without a result. If there is no matching widget, the studio says
-  so. Widgets are installed by the system administration.
+  so. Widgets are installed by the system administration (see
+  [Modules, widgets and resource packages](admin-modules.html#widgets)).
 - **Runtime errors:** if the player reports an error, the dialog *Player runtime error* appears with *Error code* and
   *Session ID*. For known codes, such as an image that does not load, it also states the cause and what to do. Several
   errors are collected in one dialog.
@@ -72,8 +73,9 @@ Below the player is a bar of icons; what they do is said by the hint shown when 
 - "The player "…" states that it does not read the format "…" of this unit.": the content comes from an editor whose
   format the player says it does not know. Below it stands which installed players read it; the player is changed in the
   properties.
-- "To be played, this unit needs resource packages that are not installed in the studio: …", and likewise for widgets and
-  files: the unit may then be shown incorrectly. Packages and widgets are installed by the system administration.
+- "To be played, this unit needs resource packages that are not installed in the studio: …", and likewise for widgets
+  and files: the unit may then be shown incorrectly. Packages and widgets are installed by the system administration
+  (see [Modules, widgets and resource packages](admin-modules.html#packages)).
 
 ## Coding {#coding}
 

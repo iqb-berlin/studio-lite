@@ -58,9 +58,10 @@ Unter dem Player steht eine Leiste aus Symbolen; was sie tun, sagt der Hinweis b
 
 ## Widgets und Laufzeitfehler {#widgets}
 
-- **Widgets:** Ruft der Player ein Hilfsmittel auf, ein Widget, öffnet es sich über der Vorschau. Das Ergebnis
-  geht nur über den Knopf im Widget an den Player zurück; das ✕ schließt es ohne Ergebnis. Gibt es kein passendes Widget,
-  sagt das Studio es. Widgets installiert die Systemverwaltung.
+- **Widgets:** Ruft der Player ein Hilfsmittel auf, ein Widget, öffnet es sich über der Vorschau. Das Ergebnis geht nur
+  über den Knopf im Widget an den Player zurück; das ✕ schließt es ohne Ergebnis. Gibt es kein passendes Widget, sagt
+  das Studio es. Widgets installiert die Systemverwaltung (siehe [Module, Widgets und
+  Pakete](admin-modules.html#widgets)).
 - **Laufzeitfehler:** Meldet der Player einen Fehler, erscheint der Dialog *Player-Laufzeitfehler* mit *Fehlercode* und
   *Session-ID*. Für bekannte Codes, etwa ein Bild, das nicht lädt, steht dort auch die Ursache und was zu tun ist.
   Mehrere Fehler sammeln sich in einem Dialog.
@@ -74,7 +75,8 @@ Unter dem Player steht eine Leiste aus Symbolen; was sie tun, sagt der Hinweis b
   Format der Player nach eigener Angabe nicht kennt. Darunter steht, welche installierten Player es lesen; gewechselt wird
   in den Eigenschaften.
 - „Zum Abspielen braucht diese Aufgabe Pakete, die im Studio nicht installiert sind: …“, ebenso für Widgets und Dateien:
-  Die Darstellung kann dann fehlerhaft sein. Pakete und Widgets installiert die Systemverwaltung.
+  Die Darstellung kann dann fehlerhaft sein. Pakete und Widgets installiert die Systemverwaltung (siehe
+  [Module, Widgets und Pakete](admin-modules.html#packages)).
 
 ## Kodierung {#coding}
 
