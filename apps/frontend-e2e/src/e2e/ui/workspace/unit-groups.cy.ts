@@ -84,8 +84,9 @@ describe('Unit Groups and Group Management', () => {
     });
   });
 
-  // Enter in the name field saved nothing: only the button did (#2536)
-  it('saves a new unit group with Enter', () => {
+  // Enter in the name field saved nothing: only the button did (#2536). A name of one character was refused
+  // with "could not save" (#2534).
+  it('saves a new unit group of one character with Enter', () => {
     cy.get('studio-lite-group-menu').find('mat-icon').contains('add').click();
     cy.get('mat-dialog-container input[formControlName="text"]').type(`${groupTestNames.enterGroup}{enter}`);
     cy.get('studio-lite-input-text').should('not.exist');
