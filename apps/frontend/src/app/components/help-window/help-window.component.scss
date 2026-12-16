@@ -25,6 +25,7 @@
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
 }
 
+// light: the studio's dark teal on a tint of it, as in the headings of the administration
 .help-window-bar {
   display: flex;
   align-items: center;
@@ -32,8 +33,9 @@
   flex: none;
   height: 44px;
   padding: 0 4px 0 12px;
-  background-color: #006064;
-  color: white;
+  background-color: #00606420;
+  border-bottom: 1px solid #00606430;
+  color: #006064;
   cursor: move;
   user-select: none;
 }
@@ -51,7 +53,7 @@
 
 .help-window-action {
   flex: none;
-  color: white;
+  color: inherit;
   cursor: pointer;
 }
 
