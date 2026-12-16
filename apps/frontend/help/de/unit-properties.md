@@ -53,9 +53,10 @@ Studio wie im Testcenter, und den *Schemer (Kodierung)*, in dem ihr Kodierschema
   Arbeitsbereichs](workspace-settings.html#modules) für neue Aufgaben vorsehen.
 - Sehen die Einstellungen nur stabile Module vor, fehlen Beta-Versionen in der Liste. Das Modul, das die Aufgabe schon
   hat, bleibt immer wählbar.
-- Ist das Modul der Aufgabe nicht installiert, wohl aber eine neuere Version desselben Moduls, arbeitet das Studio mit
-  dieser und sagt es: „Das Modul mit der Kennung … ist nicht in diesem System verfügbar. Es wird statt dessen …
-  benutzt.“ An der Aufgabe bleibt das ursprüngliche Modul eingetragen, bis ein anderes gewählt und gespeichert wird.
+- Ist das Modul der Aufgabe nicht installiert, wohl aber eine spätere Minor-Version desselben Moduls, etwa 2.6 statt
+  2.5, arbeitet das Studio mit dieser und sagt es: „Das Modul mit der Kennung … ist nicht in diesem System verfügbar. Es
+  wird statt dessen … benutzt.“ An der Aufgabe bleibt das ursprüngliche Modul eingetragen, bis ein anderes gewählt und
+  gespeichert wird.
 - Gibt es keine solche Version, steht dort etwa „Player (Vorschau) ist nicht gültig“; fehlt die Angabe ganz, „… ist
   nicht definiert“. Ohne Player bleibt die Vorschau leer, und das Testcenter kann die Aufgabe nicht abspielen.
 

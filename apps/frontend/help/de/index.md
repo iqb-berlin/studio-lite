@@ -25,6 +25,8 @@ sie, steht im Fenster ein Hinweis darauf.
 
 ## Kapitel
 
+### Grundlagen {#basics}
+
 - [Das Studio im Überblick](overview.html): Bereichsgruppen, Arbeitsbereiche, Aufgaben, Module, Kopfzeile, Dialoge.
 - [Startseite](start-page.html): Arbeitsbereiche und Aufgabenfolgen öffnen.
 - [Anmelden, Sitzung und Konto](account.html): Anmeldung, Sitzung, Meldungen, Sprache, Kennwort.
@@ -32,20 +34,32 @@ sie, steht im Fenster ein Hinweis darauf.
 - [Der Arbeitsbereich](workspace.html): Liste, Reiter, Leiste und Weitere Funktionen.
 - [Bearbeitungssperre](unit-lock.html): Eine Aufgabe wird immer nur von einer Person geändert.
 - [Speichern, Verwerfen, Verlassen](save.html): was mit Änderungen geschieht.
+
+### Die Aufgabe {#unit}
+
 - [Eigenschaften und Aktionen](unit-properties.html): Kurzname, Status, Gruppe, Module; abgeben, kopieren, löschen.
 - [Technische Validierung](unit-check.html): was die Prüfung meldet und wie es behoben wird.
 - [Metadaten und Items](metadata.html): Profile, Metadaten der Aufgabe, Items.
 - [Editor, Vorschau und Kodierung](modules.html): was das Studio um die Verona-Module herum tut.
 - [Kommentare](comments.html): schreiben, antworten, mit Items verbinden, abstimmen.
 - [Begleitmaterial](rich-notes.html): Material und Links zur Aufgabe, nach Kategorien.
+
+### Aufgaben verwalten {#manage-units}
+
 - [Aufgaben anlegen, importieren, löschen](add-delete.html): neue Aufgaben, Import, Löschen, die Auswahl der Aufgaben.
 - [Verschieben, kopieren, abgeben, zurückgeben](move-copy-submit.html): Aufgaben in andere Arbeitsbereiche bringen.
 - [Aufgabengruppen](unit-groups.html): Gruppen anlegen, umbenennen, löschen und Aufgaben zuordnen.
 - [Export für das Testcenter](export.html): Format, zusätzliche Dateien, Logins, Testheft.
 - [Drucken](print.html): Druckoptionen und Druckseite.
 - [Berichte](reports.html): Metadaten-Bericht, Kodierbericht, Codebook.
+
+### Aufgabenfolgen {#reviews}
+
 - [Aufgabenfolgen anlegen und teilen](reviews.html): Aufgaben, Kennwort und Link, was Reviewer:innen sehen.
 - [Eine Aufgabenfolge durchsehen](review.html): blättern, Zusatzinfos, kommentieren, mit Konto oder über Link.
+
+### Verwaltung {#administration}
+
 - [Arbeitsbereichseinstellungen](workspace-settings.html): voreingestellte Module, Metadatenprofile, Reiter.
 - [Bereichsgruppenverwaltung: Aufbau und Rechte](group-admin.html): Rollen je Person und je Arbeitsbereich vergeben.
 - [Arbeitsbereiche der Gruppe](group-workspaces.html): anlegen, umbenennen, Abgabebereich, verschieben, löschen.
@@ -56,4 +70,7 @@ sie, steht im Fenster ein Hinweis darauf.
 - [Module, Widgets und Pakete](admin-modules.html): hochladen, löschen, Versionen, Standard eines Pakets.
 - [Einstellungen der Systemverwaltung](admin-settings.html): Texte, Warnung, E-Mail-Vorlage, Logo, Export, Profile.
 
-Weitere Kapitel folgen.
+### Nachschlagen {#reference}
+
+- [Abläufe](workflows.html): von der neuen Aufgabe zum Testcenter, Begutachtung, neue Personen, Module, neues Studio.
+- [Begriffe](glossary.html): die Wörter des Studios, nach Themen, und Wörter mit mehreren Bedeutungen.

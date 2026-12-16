@@ -2,7 +2,8 @@
 
 Im Studio entstehen die Aufgaben für Testungen: Sie werden gestaltet, kodiert, kommentiert, begutachtet und am Ende für
 das Testcenter exportiert. Dieses Kapitel erklärt, wie das Studio aufgebaut ist, welche Programme darin mitarbeiten und
-wie die Kopfzeile und die Dialoge bedient werden.
+wie die Kopfzeile und die Dialoge bedient werden. Die Wörter des Studios erklärt [Begriffe](glossary.html); was durch
+mehrere Kapitel führt, steht Schritt für Schritt in [Abläufe](workflows.html).
 
 ## Bereichsgruppen, Arbeitsbereiche, Aufgaben {#structure}
 

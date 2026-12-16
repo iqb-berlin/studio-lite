@@ -26,9 +26,9 @@ The columns are *Name*, *ID*, *Model*, *Version*, *API version* (the version of 
 
 ## Which version a unit gets {#versions}
 
-A unit names its modules with their version. If exactly this version is not installed, but a newer one of the same
-module is, the studio works with that one and says so in the properties of the unit (see
-[Properties and actions](unit-properties.html#modules)). Which modules a new unit is created with is set by each
+A unit names its modules with their version. If exactly this version is not installed, but a later minor version of the
+same module is, such as 2.6 instead of 2.5, the studio works with that one and says so in the properties of the unit
+(see [Properties and actions](unit-properties.html#modules)). Which modules a new unit is created with is set by each
 workspace in its settings (see [Workspace settings](workspace-settings.html#modules)). There is no default for the whole
 studio for modules.
 

@@ -2,7 +2,8 @@
 
 The units for tests are made in the studio: they are designed, coded, commented on, reviewed and in the end exported
 for the testcenter. This chapter explains how the studio is structured, which programs work in it and how the header
-and the dialogues are used.
+and the dialogues are used. The words of the studio are explained in [Glossary](glossary.html); what leads through
+several chapters stands step by step in [Workflows](workflows.html).
 
 ## Workspace groups, workspaces, units {#structure}
 

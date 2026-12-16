@@ -52,9 +52,9 @@ and in the testcenter, and the *Schemer (coding)* its coding scheme is made in (
   for new units.
 - If the settings allow stable modules only, beta versions are missing from the list. The module the unit already has
   can always be chosen.
-- If the unit's module is not installed but a newer version of the same module is, the studio works with that one and
-  says so: "The module with the ID … is not available in this system. … is used instead." The original module stays
-  entered at the unit until another one is chosen and saved.
+- If the unit's module is not installed but a later minor version of the same module is, such as 2.6 instead of 2.5, the
+  studio works with that one and says so: "The module with the ID … is not available in this system. … is used instead."
+  The original module stays entered at the unit until another one is chosen and saved.
 - If there is no such version, it says, for instance, "Player (preview) is not valid"; if nothing is entered at all,
   "… is not defined". Without a player the preview stays empty, and the testcenter cannot play the unit.
 

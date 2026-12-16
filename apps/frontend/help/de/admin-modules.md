@@ -26,11 +26,12 @@ Die Spalten sind *Name*, *ID*, *Model*, *Version*, *API-Version* (die Version de
 
 ## Welche Version eine Aufgabe bekommt {#versions}
 
-Eine Aufgabe nennt ihre Module mit Version. Ist genau diese Version nicht installiert, wohl aber eine neuere desselben
-Moduls, arbeitet das Studio mit dieser und sagt es in den Eigenschaften der Aufgabe (siehe [Eigenschaften und
-Aktionen](unit-properties.html#modules)). Mit welchen Modulen eine neue Aufgabe angelegt wird, legt jeder Arbeitsbereich
-in seinen Einstellungen fest (siehe [Arbeitsbereichseinstellungen](workspace-settings.html#modules)). Einen Standard für
-das ganze Studio gibt es bei Modulen nicht.
+Eine Aufgabe nennt ihre Module mit Version. Ist genau diese Version nicht installiert, wohl aber eine spätere
+Minor-Version desselben Moduls, etwa 2.6 statt 2.5, arbeitet das Studio mit dieser und sagt es in den Eigenschaften der
+Aufgabe (siehe [Eigenschaften und Aktionen](unit-properties.html#modules)). Mit welchen Modulen eine neue Aufgabe
+angelegt wird, legt jeder Arbeitsbereich in seinen Einstellungen fest (siehe
+[Arbeitsbereichseinstellungen](workspace-settings.html#modules)). Einen Standard für das ganze Studio gibt es bei
+Modulen nicht.
 
 Wird ein Modul gelöscht, das Aufgaben oder Arbeitsbereiche nutzen, zeigen deren Einstellungen danach einen Hinweis. Die
 Technische Validierung nennt die Aufgaben, deren Module fehlen (siehe [Technische
