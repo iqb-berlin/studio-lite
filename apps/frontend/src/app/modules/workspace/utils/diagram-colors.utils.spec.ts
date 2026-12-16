@@ -22,6 +22,19 @@ describe('categoryColors', () => {
       .toEqual(fills(categoryColors(axis('vocabulary', ['a', 'b']))));
   });
 
+  it('should keep the colour a value has among those of all units', () => {
+    const all = categoryColors(axis('vocabulary', ['a', 'b', 'c']));
+
+    expect(fills(categoryColors(axis('vocabulary', ['c', NO_VALUE]), axis('vocabulary', ['a', 'b', 'c']))))
+      .toEqual([all[2].fill, '#d0d0d0']);
+  });
+
+  it('should give each value a colour where all units have more values than there are colours', () => {
+    const colors = fills(categoryColors(axis('vocabulary', ['i', 'j']), axis('vocabulary', [...eight, 'i', 'j'])));
+
+    expect(colors).toEqual(fills(categoryColors(axis('vocabulary', ['a', 'b']))));
+  });
+
   it('should show ranges of numbers from light to dark', () => {
     const colors = fills(categoryColors(axis('number', ['1', '2', '3', NO_VALUE])));
 

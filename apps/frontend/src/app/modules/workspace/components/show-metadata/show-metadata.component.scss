@@ -33,3 +33,7 @@
 .report {
   min-height: 400px;
 }
+
+.report.report-hidden {
+  display: none;
+}

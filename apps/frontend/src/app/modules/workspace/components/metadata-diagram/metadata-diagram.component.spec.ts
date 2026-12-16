@@ -48,9 +48,15 @@ describe('MetadataDiagramComponent', () => {
     fixture.detectChanges();
     return Array.from(fixture.nativeElement.querySelectorAll(`[data-cy="${dataCy}"]`));
   };
-  const open = (query: Record<string, string> = {}) => {
+  const choose = (unitIds: number[] | null) => {
+    fixture.componentRef.setInput('unitIds', unitIds);
+    fixture.detectChanges();
+  };
+  const bubbles = () => find('diagram-bubble').map(bubble => bubble.getAttribute('aria-label'));
+  const open = (query: Record<string, string> = {}, unitIds: number[] | null = [1, 2]) => {
     params.next(convertToParamMap(query));
     fixture = TestBed.createComponent(MetadataDiagramComponent);
+    fixture.componentRef.setInput('unitIds', unitIds);
     fixture.detectChanges();
     tick();
     fixture.detectChanges();
@@ -109,6 +115,49 @@ describe('MetadataDiagramComponent', () => {
     expect(axes()).toEqual(['unit.a', 'unit.b']);
     expect(find('diagram-bubble').map(bubble => bubble.getAttribute('aria-label')))
       .toEqual(['ja, nein: 1', 'ja, metadata-diagram.no-value: 1']);
+  }));
+
+  // the axes are those of all units: U2 has no value for the second field, and alone would not have it chosen
+  it('should draw the chosen units only, by the same fields and without asking again', fakeAsync(() => {
+    open();
+
+    choose([2]);
+    expect(bubbles()).toEqual(['ja, metadata-diagram.no-value: 1']);
+    expect(axes()).toEqual(['unit.a', 'unit.b']);
+
+    choose([1]);
+    expect(bubbles()).toEqual(['ja, nein: 1']);
+    expect(metadataService.createMetadataReport).toHaveBeenCalledTimes(1);
+  }));
+
+  it('should keep the colour of a value when the units with another one are no longer chosen', fakeAsync(() => {
+    const unit = (id: number, raw: string) => ({
+      id, key: `U${id}`, metadata: { profiles: [{ order: 0, entries: [answer('a', raw)] }] }
+    });
+    metadataService.createMetadataReport.mockReturnValue(of([unit(1, 'true'), unit(2, 'false')]));
+    open({ x: 'unit.a', y: 'none' });
+    const ofNo = () => fixture.componentInstance.diagram()?.colors.find(({ id }) => id === 'false')?.fill;
+    const before = ofNo();
+
+    choose([2]);
+
+    expect(fixture.componentInstance.diagram()?.colors).toHaveLength(1);
+    expect(ofNo()).toBe(before);
+  }));
+
+  it('should say that no unit is chosen, or that those chosen have no items', fakeAsync(() => {
+    open({ show: 'items' }, []);
+    expect(find('diagram-nothing')[0].textContent).toContain('metadata-diagram.no-chosen-units');
+
+    choose([2]);
+    expect(find('diagram-nothing')[0].textContent).toContain('metadata-diagram.no-chosen-items');
+  }));
+
+  it('should not take a choice that is still loading for none', fakeAsync(() => {
+    open({}, null);
+
+    expect(find('diagram-nothing')).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('metadata-diagram.loading');
   }));
 
   it('should ask for nothing until the settings name the profiles', fakeAsync(() => {

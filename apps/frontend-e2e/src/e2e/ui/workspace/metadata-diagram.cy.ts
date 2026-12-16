@@ -2,8 +2,9 @@ import { UnitData } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
 import { createTestBaseAPI } from '../../../support/helpers/test-base';
 
-// A tab of the workspace draws how its units or items are spread over the values of one or two fields of their
-// metadata profiles, as bubbles, points, bars or a pie. What it shows stands in the address (#2530).
+// The metadata report of a workspace draws how the chosen units or their items are spread over the values of one or
+// two fields of their metadata profiles, as bubbles, points, bars or a pie. What it shows stands in the address
+// (#2530).
 describe('Diagram of the metadata of a workspace', () => {
   const units: UnitData[] = [
     { shortname: 'DIA1', name: 'Würfel', group: '' },
@@ -28,7 +29,7 @@ describe('Diagram of the metadata of a workspace', () => {
 
   const open = (query: string) => {
     cy.intercept('POST', `/api/workspaces/${wsId}/units/metadata`).as('loadMetadata');
-    cy.visit(`/#/a/${wsId}/diagram?${query}`);
+    cy.visit(`/#/a/${wsId}/reports/metadata?view=diagram&${query}`);
     // a new page: a visit that only changes the hash would keep the diagram of the test before
     cy.reload();
     cy.wait('@loadMetadata', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
@@ -71,12 +72,24 @@ describe('Diagram of the metadata of a workspace', () => {
     });
   });
 
-  it('is reached by its tab and shows the units at once', () => {
+  it('shows all units of the report at once, and then only those still chosen', () => {
     cy.visit(`/#/a/${wsId}`);
-    cy.get('[data-cy="workspace-routes-diagram"]', { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT }).click();
+    cy.get('[data-cy="workspace-routes-reports"]', { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT }).click();
+    cy.get('[data-cy="metadata-report-view-diagram"]').click();
 
     cy.get('[data-cy="diagram-count"]').should('contain', '3 Aufgaben');
     cy.get('[data-cy="diagram-bubble"]').should('have.length', 3);
+
+    cy.get('[data-cy="metadata-report-choice"]').click();
+    cy.get('[data-cy="workspace-select-unit-list-checkbox-DIA1"]').click();
+    cy.get('[data-cy="diagram-count"]').should('contain', '2 Aufgaben');
+    cy.get('[data-cy="diagram-bubble"]').should('have.length', 2);
+
+    // the table, here by the tab, reports on the same units
+    cy.get('[data-cy="metadata-report-choice"]').click();
+    cy.get('[data-cy="workspace-routes-reports"]').click();
+    cy.get('[data-cy="workspace-show-metadata-display"]').click();
+    cy.get('[data-cy="metadata-table-view-count-units"]').should('contain', '2 von 2');
   });
 
   it('counts the items by a field of theirs and one of their unit, by area and by term', () => {

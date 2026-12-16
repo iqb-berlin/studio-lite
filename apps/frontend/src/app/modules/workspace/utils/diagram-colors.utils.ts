@@ -55,15 +55,18 @@ export function rampColors(count: number): DiagramColor[] {
 
 /**
  * The colours of the values of an axis, in its order. Ranges of numbers go from light to dark; those without a value
- * and the values put together are grey, as they are no value of their own.
+ * and the values put together are grey, as they are no value of their own. Where only some units are shown,
+ * `allUnits` is the axis of all of them: a value keeps its colour when another one is no longer shown.
  */
-export function categoryColors(axis: DiagramAxis): DiagramLegendEntry[] {
-  const isGrey = ({ id }: DiagramCategory) => id === NO_VALUE || id === OTHERS;
-  const colored = axis.categories.filter(category => !isGrey(category));
+export function categoryColors(axis: DiagramAxis, allUnits = axis): DiagramLegendEntry[] {
+  const valuesOf = ({ categories }: DiagramAxis) => categories.filter(({ id }) => id !== NO_VALUE && id !== OTHERS);
+  const all = valuesOf(allUnits);
+  // ranges of numbers are others for other units, and there may be more values than colours in all
+  const colored = isNumberField(axis.field) || all.length > SERIES.length ? valuesOf(axis) : all;
   const colors = isNumberField(axis.field) && colored.length <= MAX_RANGES ? rampColors(colored.length) : SERIES;
   const colorOf = (category: DiagramCategory): DiagramColor => {
     if (category.id === NO_VALUE) return NO_VALUE_COLOR;
-    return category.id === OTHERS ? OTHERS_COLOR : colors[colored.indexOf(category)];
+    return category.id === OTHERS ? OTHERS_COLOR : colors[colored.findIndex(({ id }) => id === category.id)];
   };
   return axis.categories.map(category => ({ ...category, ...colorOf(category) }));
 }

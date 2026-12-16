@@ -1,6 +1,21 @@
 <studio-lite-workspace-page [heading]="'workspace.show-metadata' | translate"
                             [fullHeight]="true"
                             data-cy="metadata-report">
+  @if (!inDialog) {
+    <mat-button-toggle-group pageTitle
+                             hideSingleSelectionIndicator
+                             data-cy="metadata-report-view"
+                             [value]="view()"
+                             (change)="showView($event.value)"
+                             [attr.aria-label]="'metadata-diagram.view' | translate">
+      <mat-button-toggle value="table" data-cy="metadata-report-view-table">
+        {{ 'metadata-diagram.view-table' | translate }}
+      </mat-button-toggle>
+      <mat-button-toggle value="diagram" data-cy="metadata-report-view-diagram">
+        {{ 'metadata-diagram.view-diagram' | translate }}
+      </mat-button-toggle>
+    </mat-button-toggle-group>
+  }
   <div class="metadata-report">
     <mat-expansion-panel class="unit-choice"
                          [expanded]="choiceOpen()"
@@ -8,26 +23,43 @@
                          (closed)="choiceOpen.set(false)">
       <mat-expansion-panel-header data-cy="metadata-report-choice">
         <mat-panel-title>{{ 'workspace.choose-units' | translate }}</mat-panel-title>
+        <!-- folded away, the choice would not show that the diagram leaves units out -->
+        @if (view() === 'diagram' && selectedUnits(); as chosen) {
+          <mat-panel-description data-cy="metadata-report-chosen">
+            {{ (chosen.length === 1 ? 'metadata-diagram.count-units-one' : 'metadata-diagram.count-units')
+              | translate: { count: chosen.length } }}
+          </mat-panel-description>
+        }
       </mat-expansion-panel-header>
       <div class="unit-list">
         <studio-lite-select-unit-list class="full-width"
                                       [workspace]="workspaceService.selectedWorkspaceId"
+                                      [initially-all]="!inDialog"
+                                      [current-units]="currentUnits()"
                                       [selectedUnitId]="chosenUnit"
                                       (selectionChanged)="selectedUnits.set($event)">
         </studio-lite-select-unit-list>
       </div>
-      <div class="choice-actions">
-        <button mat-raised-button color="primary"
-                type="button"
-                [disabled]="!selectedUnits().length || loading()"
-                (click)="show()"
-                data-cy="workspace-show-metadata-display">
-          {{ 'display' | translate }}
-        </button>
-      </div>
+      @if (view() === 'table') {
+        <div class="choice-actions">
+          <button mat-raised-button color="primary"
+                  type="button"
+                  [disabled]="!selectedUnits()?.length || loading()"
+                  (click)="show()"
+                  data-cy="workspace-show-metadata-display">
+            {{ 'display' | translate }}
+          </button>
+        </div>
+      }
     </mat-expansion-panel>
+    @if (view() === 'diagram') {
+      <studio-lite-metadata-diagram [unitIds]="selectedUnits()" data-cy="metadata-diagram">
+      </studio-lite-metadata-diagram>
+    }
+    <!-- hidden rather than taken away behind the diagram, so that the table keeps its filters -->
     @if (report(); as shown) {
-      <studio-lite-table-view class="report" [report]="shown"></studio-lite-table-view>
+      <studio-lite-table-view class="report" [class.report-hidden]="view() === 'diagram'" [report]="shown">
+      </studio-lite-table-view>
     }
   </div>
 </studio-lite-workspace-page>

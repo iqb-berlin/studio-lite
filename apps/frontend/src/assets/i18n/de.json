@@ -944,7 +944,9 @@
     "notes-absent": "Kein Begleitmaterial"
   },
   "metadata-diagram": {
-    "title": "Diagramm der Metadaten",
+    "view": "Darstellung",
+    "view-table": "Tabelle",
+    "view-diagram": "Diagramm",
     "level": "Dargestellt werden",
     "units": "Aufgaben",
     "items": "Items",
@@ -966,6 +968,8 @@
     "no-fields": "Dem Arbeitsbereich ist dafür kein Metadatenprofil zugewiesen, dessen Felder sich darstellen lassen.",
     "no-units": "Es gibt keine Aufgaben.",
     "no-items": "Es gibt keine Items.",
+    "no-chosen-units": "Es sind keine Aufgaben ausgewählt.",
+    "no-chosen-items": "Die ausgewählten Aufgaben haben keine Items.",
     "type": "Art des Diagramms",
     "type-bubbles": "Blasen",
     "type-points": "Punkte",
@@ -1034,7 +1038,6 @@
       "groups": "Aufgabengruppen",
       "users": "Nutzer:innen",
       "reports": "Berichte",
-      "diagram": "Diagramm",
       "settings": "Einstellungen"
     },
     "title": "Arbeitsbereich",

@@ -85,6 +85,58 @@ describe('SelectUnitListComponent', () => {
     expect(emitSpy).toHaveBeenCalledWith([2]);
   });
 
+  it.each([
+    ['all units', createUnits(), [1, 2, 3]],
+    ['that there are none', [], []]
+  ])('should choose all from the start where asked to, and report %s', (_, units, chosen) => {
+    backendServiceMock.getUnitList.mockReturnValue(of(units));
+    component.initiallyAll = true;
+    const emitSpy = jest.spyOn(component.selectionChanged, 'emit');
+
+    component.updateUnitList(10);
+
+    expect(component.selectedUnitIds).toEqual(chosen);
+    expect(emitSpy.mock.calls).toEqual([[chosen]]);
+  });
+
+  describe('when the units of the workspace change while the list is shown', () => {
+    const imported = { id: 4, key: 'U4' } as UnitInListDto;
+    const change = (units: UnitInListDto[]) => {
+      fixture.componentRef.setInput('current-units', units);
+      fixture.detectChanges();
+    };
+    let emitSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('initially-all', true);
+      fixture.componentRef.setInput('workspace', 10);
+      fixture.detectChanges();
+      emitSpy = jest.spyOn(component.selectionChanged, 'emit');
+    });
+
+    it('should choose the new ones as well where all were chosen', () => {
+      change([...createUnits(), imported]);
+
+      expect(emitSpy.mock.calls).toEqual([[[1, 2, 3, 4]]]);
+      expect(backendServiceMock.getUnitList).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep the choice of some, without those that are gone', () => {
+      component.selectedUnitIds = [1, 2];
+
+      change([...createUnits().slice(1), imported]);
+
+      expect(component.objectsDatasource.data.map(unit => unit.id)).toEqual([2, 3, 4]);
+      expect(emitSpy.mock.calls).toEqual([[[2]]]);
+    });
+
+    it('should report nothing where the same units are chosen', () => {
+      change(createUnits());
+
+      expect(emitSpy).not.toHaveBeenCalled();
+    });
+  });
+
   // The group or review chosen as its tab opens can be there before the units
   it('ticks a selection set before the units have arrived once they are there', () => {
     const units = new Subject<UnitInListDto[]>();

@@ -78,6 +78,14 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
 
   @Input() filter!: number[];
   @Input() initialSelection!: number[];
+  /** Ticks all units once the list is loaded, instead of an initial selection. */
+  @Input({ alias: 'initially-all', transform: booleanAttribute }) initiallyAll = false;
+  /**
+   * The units of the workspace open, for a list that stays while they change, by an import or a refresh: it takes
+   * them over then, with what is chosen. Without them, the list keeps the units it was loaded with.
+   */
+  @Input({ alias: 'current-units' }) currentUnits: UnitInListDto[] | null = null;
+  private loaded = false;
   @Input() selectedUnitId!: number;
   @Input() queryParams!: HttpParams;
   @Input() workspace!: number;
@@ -101,9 +109,14 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
 
   updateUnitList(value: number) {
     this.tableSelectionCheckboxes.clear();
+    this.loaded = false;
     this.backendService.getUnitList(value, this.queryParams)
       .subscribe(units => {
+        this.loaded = true;
         this.setObjectsDatasource(units);
+        this.objectsDatasource.data.forEach(row => {
+          if (row.id === this.selectedUnitId && this.selectable(row)) this.tableSelectionCheckboxes.select(row);
+        });
         if (this.pendingUnitIds) this.selectedUnitIds = this.pendingUnitIds;
         this.setInitialSelection();
       });
@@ -129,13 +142,22 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
     this.applyFilter();
 
     this.objectsDatasource.sort = this.sort;
-    this.objectsDatasource.data.forEach(row => {
-      if (row.id === this.selectedUnitId && this.selectable(row)) this.tableSelectionCheckboxes.select(row);
-    });
+  }
+
+  /** Shows other units and keeps what is chosen; where all were, and were to be from the start, all are again. */
+  private takeOver(units: UnitInListDto[]): void {
+    const chosen = this.selectedUnitIds;
+    const all = this.initiallyAll && chosen.length === this.objectsDatasource.data.length;
+    this.setObjectsDatasource(units);
+    this.selectedUnitIds = all ? units.map(unit => unit.id) : chosen;
+    if (!sameUnits(chosen, this.selectedUnitIds)) this.selectionChanged.emit(this.selectedUnitIds);
   }
 
   private setInitialSelection(): void {
-    if (this.initialSelection && this.initialSelection.length) {
+    if (this.initiallyAll) {
+      this.selectedUnitIds = this.objectsDatasource.data.map(unit => unit.id);
+      this.selectionChanged.emit(this.selectedUnitIds);
+    } else if (this.initialSelection && this.initialSelection.length) {
       this.selectedUnitIds = this.initialSelection;
       this.selectionChanged.emit(this.selectedUnitIds);
     }
@@ -245,8 +267,9 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    const { workspace, locks } = changes;
+    const { workspace, locks, currentUnits } = changes;
     if (locks) this.setUnselectableUnits();
     if (workspace && workspace.currentValue) this.updateUnitList(workspace.currentValue);
+    if (currentUnits && this.currentUnits && this.loaded) this.takeOver(this.currentUnits);
   }
 }

@@ -1,5 +1,5 @@
 import {
-  Component, computed, inject, OnDestroy, signal
+  Component, computed, inject, input, OnDestroy, signal
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
@@ -31,7 +31,6 @@ import { DiagramBarsComponent } from '../diagram-bars/diagram-bars.component';
 import { DiagramBubblesComponent } from '../diagram-bubbles/diagram-bubbles.component';
 import { DiagramPieComponent } from '../diagram-pie/diagram-pie.component';
 import { DiagramPointsComponent } from '../diagram-points/diagram-points.component';
-import { WorkspacePageComponent } from '../workspace-page/workspace-page.component';
 import { WorkspaceUnitListComponent } from '../workspace-unit-list/workspace-unit-list.component';
 
 type DiagramType = 'bubbles' | 'points' | 'bars' | 'pie';
@@ -49,23 +48,25 @@ interface DiagramSource {
 }
 
 /**
- * How the units or the items of the workspace are spread over the values of one or two fields of their metadata
- * profiles, as a diagram: a tab of the workspace. What it shows is chosen here and kept in the address, so that a
- * link shows the same diagram; what the address names and the workspace does not have gives way to a default.
- * The metadata of all units are asked for once, as the metadata report asks for them, and again when the unit list
- * changes; choosing another field asks for nothing.
+ * How the chosen units or their items are spread over the values of one or two fields of their metadata profiles, as
+ * a diagram: a view of the metadata report. What it shows is chosen here and kept in the address, so that a link
+ * shows the same diagram; what the address names and the workspace does not have gives way to a default.
+ * The metadata of all units of the workspace are asked for once, and again when its unit list changes; choosing other
+ * units or another field asks for nothing.
  */
 @Component({
   selector: 'studio-lite-metadata-diagram',
   templateUrl: './metadata-diagram.component.html',
   styleUrls: ['./metadata-diagram.component.scss'],
   imports: [
-    WorkspacePageComponent, DiagramBubblesComponent, DiagramPointsComponent, DiagramBarsComponent,
-    DiagramPieComponent, MatButtonToggleGroup, MatButtonToggle, MatFormField, MatLabel, MatSelect, MatOptgroup,
+    DiagramBubblesComponent, DiagramPointsComponent, DiagramBarsComponent, DiagramPieComponent,
+    MatButtonToggleGroup, MatButtonToggle, MatFormField, MatLabel, MatSelect, MatOptgroup,
     MatOption, MatCheckbox, MatIconButton, MatIcon, MatTooltip, TranslateModule
   ]
 })
 export class MetadataDiagramComponent implements OnDestroy {
+  /** The units to show; null until the choice of them is loaded. */
+  readonly unitIds = input.required<number[] | null>();
   readonly workspaceService = inject(WorkspaceService);
   private readonly metadataService = inject(MetadataService);
   private readonly translateService = inject(TranslateService);
@@ -118,21 +119,27 @@ export class MetadataDiagramComponent implements OnDestroy {
     { name: 'metadata-diagram.unit-fields', fields: this.fields().filter(field => field.key.startsWith('unit.')) }
   ].filter(group => group.fields.length > 0));
 
-  private readonly subjects = computed(() => diagramSubjects(
+  private readonly allSubjects = computed(() => diagramSubjects(
     this.level(),
     this.source()?.report ?? [],
     new Map(Object.values(this.workspaceService.units()).flat().map(unit => [unit.id, unit.name]))
   ));
 
+  private readonly subjects = computed(() => {
+    const chosen = new Set(this.unitIds());
+    return this.allSubjects().filter(subject => chosen.has(subject.unitId));
+  });
+
+  // A field not named is a default by all units, so that the axes stay the same whichever are chosen
   readonly x = computed(() => {
     const yNamed = this.fields().find(field => field.key === this.params().get('y'));
-    return chosenField(this.fields(), this.params().get('x'), this.subjects(), yNamed);
+    return chosenField(this.fields(), this.params().get('x'), this.allSubjects(), yNamed);
   });
 
   /** missing where only one field is to be shown */
   readonly y = computed(() => (this.params().get('y') === NO_FIELD ?
     undefined :
-    chosenField(this.fields(), this.params().get('y'), this.subjects(), this.x())));
+    chosenField(this.fields(), this.params().get('y'), this.allSubjects(), this.x())));
 
   /** A pie shows one field, bubbles and points two, bars either: the fields chosen decide over the type named. */
   readonly type = computed<DiagramType>(() => {
@@ -152,7 +159,7 @@ export class MetadataDiagramComponent implements OnDestroy {
   readonly diagram = computed(() => {
     const [x, y, subjects, type] = [this.x(), this.y(), this.subjects(), this.type()];
     if (!x || !subjects.length) return null;
-    const axis = (field: DiagramField, terms: boolean) => diagramAxis(field, subjects, {
+    const axis = (field: DiagramField, terms: boolean, shown = subjects) => diagramAxis(field, shown, {
       terms, language: this.language, noValue: this.translateService.instant('metadata-diagram.no-value')
     });
     const xAxis = axis(x, this.xTerms());
@@ -168,6 +175,10 @@ export class MetadataDiagramComponent implements OnDestroy {
       return diagramGrid(subjects, xAxis, type === 'bars' ? colored : yAxis);
     };
     const grid = gridOf();
+    const colors = () => {
+      const [field, terms] = type === 'pie' || !y ? [x, this.xTerms()] : [y, this.yTerms()];
+      return categoryColors(colored, axis(field, terms, this.allSubjects()));
+    };
     const several = grid.several ? {
       key: type === 'pie' ? 'metadata-diagram.several-in-pie' : 'metadata-diagram.several',
       params: {
@@ -182,7 +193,7 @@ export class MetadataDiagramComponent implements OnDestroy {
       grid,
       several,
       points: type === 'points' ? diagramPoints(subjects, xAxis, yAxis, this.language) : null,
-      colors: type === 'pie' || y ? categoryColors(colored) : [],
+      colors: type === 'pie' || y ? colors() : [],
       count: subjects.length,
       countText: `metadata-diagram.count-${this.level()}${subjects.length === 1 ? '-one' : ''}`
     };
@@ -191,7 +202,12 @@ export class MetadataDiagramComponent implements OnDestroy {
   /** Why there is no diagram, once everything is loaded. */
   readonly nothingToShow = computed(() => {
     if (!this.fields().length) return 'metadata-diagram.no-fields';
-    return this.subjects().length ? null : `metadata-diagram.no-${this.level()}`;
+    if (!this.allSubjects().length) return `metadata-diagram.no-${this.level()}`;
+    if (this.subjects().length) return null;
+    const chosen = new Set(this.unitIds());
+    return this.source()?.report.some(unit => chosen.has(unit.id)) ?
+      'metadata-diagram.no-chosen-items' :
+      'metadata-diagram.no-chosen-units';
   });
 
   constructor() {
@@ -224,7 +240,7 @@ export class MetadataDiagramComponent implements OnDestroy {
       });
   }
 
-  /** Takes a choice into the address. "Back" leaves the tab at once rather than undoing each choice. */
+  /** Takes a choice into the address. "Back" leaves the report at once rather than undoing each choice. */
   choose(params: Params): void {
     this.router.navigate([], {
       relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge', replaceUrl: true

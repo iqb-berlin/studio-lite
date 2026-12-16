@@ -942,7 +942,9 @@
     "notes-absent": "No supplementary material"
   },
   "metadata-diagram": {
-    "title": "Metadata diagram",
+    "view": "View",
+    "view-table": "Table",
+    "view-diagram": "Diagram",
     "level": "Shown are",
     "units": "Units",
     "items": "Items",
@@ -964,6 +966,8 @@
     "no-fields": "No metadata profile with fields that can be shown here is assigned to the workspace.",
     "no-units": "There are no units.",
     "no-items": "There are no items.",
+    "no-chosen-units": "No units are selected.",
+    "no-chosen-items": "The selected units have no items.",
     "type": "Type of diagram",
     "type-bubbles": "Bubbles",
     "type-points": "Points",
@@ -1032,7 +1036,6 @@
       "groups": "Unit groups",
       "users": "Users",
       "reports": "Reports",
-      "diagram": "Diagram",
       "settings": "Settings"
     },
     "title": "Workspace",

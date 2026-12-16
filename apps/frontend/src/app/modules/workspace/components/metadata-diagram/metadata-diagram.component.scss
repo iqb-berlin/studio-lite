@@ -1,3 +1,10 @@
+// As high as the diagram is: the page scrolls it together with the choice of units above it, and the headings of a
+// diagram stick to the edges of the page. A scroll area of its own would cut off the diagram on a low screen.
+:host {
+  display: block;
+  flex: 0 0 auto;
+}
+
 .diagram-message {
   margin: 8px 0;
 }
@@ -26,11 +33,4 @@
   flex-shrink: 0;
   margin: 8px 0;
   color: #666;
-}
-
-// a diagram of many values scrolls below what is chosen for it
-.diagram-area {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
 }
