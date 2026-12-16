@@ -161,6 +161,21 @@ describe('InputTextComponent', () => {
     expect(mockDialogRef.close).toHaveBeenCalledWith('New Value');
   });
 
+  // #2536: Enter in the single field submits the form, whose button stands outside it.
+  it('should close the dialog with the text when the form is submitted', () => {
+    component.textInputForm.get('text')?.setValue('New Value');
+    fixture.debugElement.query(By.css('form')).triggerEventHandler('submit', new Event('submit'));
+
+    expect(mockDialogRef.close).toHaveBeenCalledWith('New Value');
+  });
+
+  it('should stay open when the form is submitted empty', () => {
+    component.textInputForm.get('text')?.setValue('');
+    fixture.debugElement.query(By.css('form')).triggerEventHandler('submit', new Event('submit'));
+
+    expect(mockDialogRef.close).not.toHaveBeenCalled();
+  });
+
   it('should close the dialog with false when Cancel button is clicked', () => {
     const buttons = fixture.debugElement.queryAll(By.css('button'));
     const cancelButton = buttons.find(btn => {
