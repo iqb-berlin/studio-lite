@@ -14,7 +14,7 @@ import { RefreshToken } from '../entities/refresh-token.entity';
 import { UsedRefreshToken } from '../entities/used-refresh-token.entity';
 import UserSession from '../entities/user-session.entity';
 import User from '../entities/user.entity';
-import { REFRESH_TOKEN_REUSE_GRACE_MS } from '../app.constants';
+import { PASSIVE_THRESHOLD_MS, REFRESH_TOKEN_REUSE_GRACE_MS } from '../app.constants';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -235,21 +235,6 @@ describe('AuthService', () => {
       expect(refreshTokenRepository.save).not.toHaveBeenCalled();
     });
 
-    // A review link is no account: nothing is left behind that could be resumed. It does not take the
-    // id for a new session either; the browser keeps that id for its next account login (#2151).
-    it('should give a review login neither a session nor a refresh token', async () => {
-      const chosenSid = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
-      jwtService.sign.mockReturnValue('review-token');
-
-      const result = await service.login({ id: 0, name: '', reviewId: 5 }, undefined, chosenSid);
-
-      expect(result).toEqual({ accessToken: 'review-token', refreshToken: '' });
-      expect(jwtService.sign).toHaveBeenCalledWith(expect.objectContaining({ sub: 0, sub2: 5 }));
-      expect(jwtService.sign).not.toHaveBeenCalledWith(expect.objectContaining({ sid: chosenSid }));
-      expect(userSessionRepository.upsert).not.toHaveBeenCalled();
-      expect(refreshTokenRepository.save).not.toHaveBeenCalled();
-    });
-
     describe('on a fresh login', () => {
       // Their refresh tokens go with them through the cascade. Deleted by the ids found first, the
       // token another login has just written under a reused id would go as well (#2151).
@@ -262,6 +247,95 @@ describe('AuthService', () => {
         expect(refreshTokenRepository.delete).not.toHaveBeenCalled();
         expect(refreshTokenRepository.createQueryBuilder).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  // A review link is no account: it gets no session row and no stored refresh token. Its refresh
+  // token is a signed token of its own (#2535). Real tokens here, as the point is the key they are
+  // signed with.
+  describe('review logins', () => {
+    const accessKey = 'key-of-the-access-tokens';
+    const accessTokens = new JwtService({ secret: accessKey, signOptions: { expiresIn: 1800 } });
+    let reviewService: DeepMocked<ReviewService>;
+    let reviewAuth: AuthService;
+
+    beforeEach(() => {
+      reviewService = createMock<ReviewService>();
+      reviewService.passwordOf.mockResolvedValue('geheim');
+      const configService = createMock<ConfigService>();
+      (configService.get as jest.Mock).mockReturnValue(accessKey);
+      reviewAuth = new AuthService(
+        usersService,
+        reviewService,
+        accessTokens,
+        refreshTokenRepository,
+        userSessionRepository,
+        usedRefreshTokenRepository,
+        configService
+      );
+    });
+
+    const logIn = () => reviewAuth.login({ id: 0, name: '', reviewId: 5 });
+
+    // It does not take the id for a new session either; the browser keeps that id for its next
+    // account login (#2151).
+    it('should give a review login a refresh token, but neither a session nor a stored token', async () => {
+      const chosenSid = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+      const result = await reviewAuth.login({ id: 0, name: '', reviewId: 5 }, undefined, chosenSid);
+
+      expect(result.refreshToken).not.toBe('');
+      expect(accessTokens.verify(result.accessToken)).toEqual(expect.objectContaining({ sub: 0, sub2: 5 }));
+      expect(accessTokens.verify(result.accessToken).sid).not.toBe(chosenSid);
+      expect(userSessionRepository.upsert).not.toHaveBeenCalled();
+      expect(refreshTokenRepository.save).not.toHaveBeenCalled();
+    });
+
+    // Each renewal comes just before the token before it would expire: long past the 30 minutes of an
+    // access token, and past the inactivity window counted from the login.
+    it('should renew a review login under the same session, again and again', async () => {
+      const login = await logIn();
+
+      Date.now = jest.fn(() => 1000000 + PASSIVE_THRESHOLD_MS - 1000);
+      const renewed = await reviewAuth.refreshAccessToken(login.refreshToken);
+      Date.now = jest.fn(() => 1000000 + 2 * PASSIVE_THRESHOLD_MS - 2000);
+      const renewedAgain = await reviewAuth.refreshAccessToken(renewed.refreshToken);
+
+      expect(accessTokens.verify(renewedAgain.accessToken)).toEqual(expect.objectContaining({
+        sub: 0, sub2: 5, sid: accessTokens.decode(login.accessToken).sid
+      }));
+    });
+
+    it.each([
+      ['the review is gone', null],
+      ['its password was changed', 'anders']
+    ])('should refuse the renewal when %s', async (_, password) => {
+      const login = await logIn();
+      reviewService.passwordOf.mockResolvedValue(password);
+
+      expect(await reviewAuth.refreshAccessToken(login.refreshToken)).toBeNull();
+    });
+
+    it('should refuse a token whose payload is no JSON rather than fail', async () => {
+      refreshTokenRepository.findOne.mockResolvedValue(null);
+      const notJson = `${Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url')}.bm90IGpzb24.c2ln`;
+
+      expect(await reviewAuth.refreshAccessToken(notJson)).toBeNull();
+    });
+
+    it('should refuse the renewal once the login was left alone for the inactivity window', async () => {
+      const login = await logIn();
+      Date.now = jest.fn(() => 1000000 + PASSIVE_THRESHOLD_MS + 1000);
+
+      expect(await reviewAuth.refreshAccessToken(login.refreshToken)).toBeNull();
+    });
+
+    // Signed with the key of the access tokens, the refresh token would pass the check of access
+    // tokens (JwtStrategy) for its whole lifetime.
+    it('should keep the refresh token of a review apart from its access token', async () => {
+      const login = await logIn();
+
+      expect(() => accessTokens.verify(login.refreshToken)).toThrow();
     });
   });
 

@@ -2,6 +2,7 @@ import {
   ForbiddenException, Inject, Injectable, Logger, UnauthorizedException, forwardRef
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
   In, LessThan, MoreThan, QueryFailedError, Repository
@@ -14,6 +15,17 @@ import { UsedRefreshToken } from '../entities/used-refresh-token.entity';
 import UserSession from '../entities/user-session.entity';
 import { findOrphanedSessionIds } from '../utils/orphaned-sessions';
 import { PASSIVE_THRESHOLD_MS, REFRESH_TOKEN_REUSE_GRACE_MS } from '../app.constants';
+
+const REVIEW_REFRESH = 'review-refresh';
+
+// What the refresh token of a review login carries: the review, the session id of its access tokens
+// and a fingerprint of the password it was logged in with.
+interface ReviewRefreshPayload {
+  typ: typeof REVIEW_REFRESH;
+  rev: number;
+  sid: string;
+  pwd: string;
+}
 
 /**
  * Everything about being logged in: checking credentials, issuing the token pair, renewing it, and
@@ -28,6 +40,9 @@ import { PASSIVE_THRESHOLD_MS, REFRESH_TOKEN_REUSE_GRACE_MS } from '../app.const
  * two browsers of the same person independent while a reload continues where it left off. The
  * client may also choose the id of the session a login opens, so that a login whose answer it never
  * received leaves nothing behind (see {@link resumeOrOpenSession}).
+ *
+ * A review login has no session row. Its refresh token is a signed token of its own, good while the
+ * review exists with the password it was logged in with (see {@link refreshReviewAccess}).
  */
 @Injectable()
 export class AuthService {
@@ -47,7 +62,8 @@ export class AuthService {
     @Inject(getRepositoryToken(UserSession))
     private userSessionRepository: Repository<UserSession>,
     @Inject(getRepositoryToken(UsedRefreshToken))
-    private usedRefreshTokenRepository: Repository<UsedRefreshToken>
+    private usedRefreshTokenRepository: Repository<UsedRefreshToken>,
+    private configService: ConfigService
   ) {
   }
 
@@ -123,11 +139,14 @@ export class AuthService {
   ): Promise<{ accessToken: string; refreshToken: string }> {
     this.logger.log(AuthService.getLoginMessage(user));
 
-    // Reviews do not keep long-lived user sessions.
+    // A review login keeps no session row; its refresh token stands on its own (#2535).
     if (!user.id) {
       const sessionId = AuthService.isSessionId(existingSessionId) ? existingSessionId : crypto.randomUUID();
       const accessToken = this.jwtService.sign(AuthService.getJwtPayload(user, sessionId));
-      return { accessToken, refreshToken: '' };
+      const password = await this.reviewService.passwordOf(user.reviewId);
+      // `null`: the review was deleted since its password was checked.
+      const refreshToken = password === null ? '' : this.signReviewRefreshToken(user.reviewId, sessionId, password);
+      return { accessToken, refreshToken };
     }
 
     const sessionId = await this.resumeOrOpenSession(user.id, existingSessionId, newSessionId);
@@ -311,7 +330,67 @@ export class AuthService {
     await this.logoutSession(usedToken.userId, usedToken.sessionId);
   }
 
+  // A key of its own for each purpose, derived from the key of the access tokens. Signed with that
+  // key itself, the refresh token of a review would pass the check of access tokens for its whole
+  // lifetime.
+  private deriveKey(purpose: string): string {
+    return crypto.createHmac('sha256', this.configService.get<string>('JWT_SECRET'))
+      .update(purpose)
+      .digest('hex');
+  }
+
+  // The token is readable by whoever holds it; the passwords of reviews are stored as they are typed.
+  private passwordFingerprint(reviewId: number, password: string): string {
+    return crypto.createHmac('sha256', this.deriveKey('review-password'))
+      .update(`${reviewId}:${password}`)
+      .digest('hex');
+  }
+
+  private signReviewRefreshToken(reviewId: number, sessionId: string, password: string): string {
+    const payload: ReviewRefreshPayload = {
+      typ: REVIEW_REFRESH,
+      rev: reviewId,
+      sid: sessionId,
+      pwd: this.passwordFingerprint(reviewId, password)
+    };
+    return this.jwtService.sign(payload, {
+      secret: this.deriveKey(REVIEW_REFRESH),
+      expiresIn: Math.floor(PASSIVE_THRESHOLD_MS / 1000)
+    });
+  }
+
+  // A token that only looks like one fails to decode with an error; it is no review token either.
+  private isReviewRefreshToken(token: string): boolean {
+    if (typeof token !== 'string') return false;
+    try {
+      return this.jwtService.decode<{ typ?: unknown } | null>(token)?.typ === REVIEW_REFRESH;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Renews the tokens of a review login, sliding like those of an account: a review sends nothing in
+   * the background, so only someone working in it keeps it going. A deleted review or a changed
+   * password ends every login of the review at its next renewal (#2535).
+   */
+  private async refreshReviewAccess(token: string): Promise<{ accessToken: string, refreshToken: string } | null> {
+    let payload: ReviewRefreshPayload;
+    try {
+      payload = this.jwtService.verify<ReviewRefreshPayload>(token, { secret: this.deriveKey(REVIEW_REFRESH) });
+    } catch {
+      return null;
+    }
+    const password = await this.reviewService.passwordOf(payload.rev);
+    if (password === null || this.passwordFingerprint(payload.rev, password) !== payload.pwd) return null;
+    const accessToken = this.jwtService.sign(
+      AuthService.getJwtPayload({ id: 0, name: '', reviewId: payload.rev }, payload.sid)
+    );
+    return { accessToken, refreshToken: this.signReviewRefreshToken(payload.rev, payload.sid, password) };
+  }
+
   async refreshAccessToken(token: string): Promise<{ accessToken: string, refreshToken: string } | null> {
+    if (this.isReviewRefreshToken(token)) return this.refreshReviewAccess(token);
     const refreshToken = await this.findRefreshTokenByToken(token);
 
     if (!refreshToken) {

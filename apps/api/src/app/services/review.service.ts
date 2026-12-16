@@ -154,6 +154,12 @@ export class ReviewService {
     return review?.workspaceId ?? null;
   }
 
+  /** The password of the review, or `null` for a review that does not exist. */
+  async passwordOf(reviewId: number): Promise<string | null> {
+    const review = await this.reviewRepository.findOne({ where: { id: reviewId }, select: { password: true } });
+    return review?.password ?? null;
+  }
+
   async findOneForAuth(reviewId: number): Promise<ReviewDto> {
     this.logger.log(`Returning data for review for auth: ${reviewId}`);
     const review = await this.reviewRepository.findOne({ where: { id: reviewId } });
