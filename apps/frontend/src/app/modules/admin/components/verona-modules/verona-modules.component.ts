@@ -90,6 +90,10 @@ export class VeronaModulesComponent extends ModulesDirective {
       .flatMap(modules => Object.values(modules));
   }
 
+  protected pageListLoaded(): boolean {
+    return this.moduleService.listLoaded();
+  }
+
   /**
    * Shows the table of one kind of module, or all three. What was marked is let go, in a table that
    * stays in sight as well: deleting the marked modules must never take one that is out of sight.

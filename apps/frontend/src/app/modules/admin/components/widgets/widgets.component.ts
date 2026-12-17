@@ -63,6 +63,10 @@ export class WidgetsComponent extends ModulesDirective {
     return Object.values(this.moduleService.widgets || {});
   }
 
+  protected pageListLoaded(): boolean {
+    return this.moduleService.widgetVersion() > 0;
+  }
+
   changeSelectedModules(selection: ModuleSelectionChange): void {
     const newSelection: VeronaModuleClass[] = [];
     const selectionKey = selection.type || '';

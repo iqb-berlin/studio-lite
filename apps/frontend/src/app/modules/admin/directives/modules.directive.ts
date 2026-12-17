@@ -76,8 +76,9 @@ export abstract class ModulesDirective implements OnInit, OnDestroy {
   protected abstract readonly pageTitleKey: string;
   protected abstract readonly uploadPath: string;
 
-  // when the page's modules were stored, as it last listed them: an upload is what changed since (#2526)
-  private listedDates: ModuleDates = new Map();
+  // when the page's modules were stored, as it last listed them from the server: an upload is what changed since;
+  // unknown while no list has arrived (#2526)
+  private listedDates: ModuleDates | undefined;
   // one upload after the other, so that a second one is compared with the list the first left
   private uploadsSeen: Promise<void> = Promise.resolve();
   private destroyed = false;
@@ -97,6 +98,8 @@ export abstract class ModulesDirective implements OnInit, OnDestroy {
   abstract changeSelectedModules(selection: ModuleSelectionChange): void;
   /** The modules the page lists, of the types it uploads. */
   protected abstract pageModules(): VeronaModuleClass[];
+  /** Whether the modules the page lists came from the server, by the last load or an earlier one. */
+  protected abstract pageListLoaded(): boolean;
 
   protected setUpdateUploadUrl(): void {
     this.uploadUrl = `${this.serverUrl}${this.uploadPath}`;
@@ -105,9 +108,7 @@ export abstract class ModulesDirective implements OnInit, OnDestroy {
   ngOnInit(): void {
     setTimeout(() => {
       const token = localStorage.getItem('t');
-      this.uploadsSeen = this.loadModuleList().then(() => {
-        this.listedDates = moduleDates(this.pageModules());
-      });
+      this.uploadsSeen = this.loadModuleList().then(() => this.noteListed());
       this.token = token || '';
     });
   }
@@ -125,12 +126,17 @@ export abstract class ModulesDirective implements OnInit, OnDestroy {
     return this.uploadsSeen;
   }
 
-  private async askForHelpOfUploaded(): Promise<void> {
-    await this.loadModuleList();
-    const uploaded = uploadedModules(this.listedDates, this.pageModules());
-    this.listedDates = moduleDates(this.pageModules());
-    // not on the page left in the meantime
-    if (!uploaded.length || this.destroyed) return;
+  private askForHelpOfUploaded(): Promise<void> {
+    return this.loadModuleList().then(() => this.askForHelpOf(this.listedDates));
+  }
+
+  private askForHelpOf(before: ModuleDates | undefined): void {
+    this.noteListed();
+    // Without a list from before the upload, as after a first load that failed, every module of the page would pass
+    // for one it brought; nor on the page left in the meantime.
+    if (!before || !this.pageListLoaded() || this.destroyed) return;
+    const uploaded = uploadedModules(before, this.pageModules());
+    if (!uploaded.length) return;
     this.dialog
       .open<ModuleHelpDialogComponent, ModuleHelpDialogData, ModuleHelpChange[] | false>(ModuleHelpDialogComponent, {
         data: {
@@ -152,6 +158,11 @@ export abstract class ModulesDirective implements OnInit, OnDestroy {
         takeUntil(this.ngUnsubscribe)
       )
       .subscribe(() => this.loadModuleList());
+  }
+
+  /** Notes when the page's modules were stored, once they came from the server. */
+  private noteListed(): void {
+    if (this.pageListLoaded()) this.listedDates = moduleDates(this.pageModules());
   }
 
   deleteFiles(): void {
