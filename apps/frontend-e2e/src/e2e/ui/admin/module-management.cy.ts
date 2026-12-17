@@ -161,6 +161,27 @@ describe('Verona Module Management', () => {
     cy.contains('mat-row', 'Schemer').find('[data-cy="module-help-not-set"]').should('exist');
   });
 
+  // After an upload the studio asks for the address of the module's help: what the module has, else the address it
+  // knows for the aspect editor (#2526)
+  it('asks for the address of the help after an upload, with the address it knows for the aspect editor', () => {
+    cy.visit('/');
+    cy.findAdminSettings().click();
+    clickIndexTabAdmin('v-modules');
+    cy.intercept('POST', '**/api/verona-modules*').as('uploadModule');
+    cy.intercept('PATCH', '**/api/verona-modules/*').as('setHelpUrl');
+    cy.contains('mat-row', 'iqb-editor-aspect').find('[data-cy="module-help-not-set"]').should('exist');
+
+    cy.loadModule('iqb-editor-aspect-3.1.0.html');
+
+    cy.wait('@uploadModule');
+    cy.get('[data-cy="module-help-address"]')
+      .should('have.length', 1)
+      .and('have.value', 'https://iqb-berlin.github.io/verona-modules-aspect/help/{version}/{lang}/');
+    cy.get('[data-cy="module-help-save"]').click();
+    cy.wait('@setHelpUrl').its('response.statusCode').should('equal', 200);
+    cy.contains('mat-row', 'iqb-editor-aspect').find('[data-cy="module-help-set"]').should('exist');
+  });
+
   it('deletes modules successfully', () => {
     deleteAllModules();
 

@@ -71,18 +71,23 @@ export class VeronaModulesComponent extends ModulesDirective {
                                     appService: AppService,
                                     moduleService: ModuleService,
                                     backendService: BackendService,
-                                    deleteConfirmDialog: MatDialog,
+                                    dialog: MatDialog,
                                     snackBar: MatSnackBar,
                                     translateService: TranslateService) {
-    super(serverUrl, appService, moduleService, backendService, deleteConfirmDialog, snackBar, translateService);
+    super(serverUrl, appService, moduleService, backendService, dialog, snackBar, translateService);
     this.setUpdateUploadUrl();
   }
 
-  loadModuleList() {
+  loadModuleList(): Promise<void> {
     this.appService.dataLoading = true;
-    this.moduleService.loadList().then(() => {
+    return this.moduleService.loadList().then(() => {
       this.appService.dataLoading = false;
     });
+  }
+
+  protected pageModules(): VeronaModuleClass[] {
+    return [this.moduleService.editors, this.moduleService.players, this.moduleService.schemers]
+      .flatMap(modules => Object.values(modules));
   }
 
   /**

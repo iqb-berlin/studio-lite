@@ -60,7 +60,7 @@
                               [token]="token"
                               [folderName]="'i'"
                               [folder]="'y'"
-                              (uploadCompleteEvent)="loadModuleList()">
+                              (uploadCompleteEvent)="uploadDone()">
       </iqb-files-upload-queue>
       @if (shownType() === 'ALL' || shownType() === 'PLAYER') {
         <div class="fx-column-start-stretch">

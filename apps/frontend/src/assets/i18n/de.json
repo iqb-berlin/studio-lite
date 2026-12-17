@@ -749,7 +749,10 @@
     "help-edit": "Adresse der Hilfe ändern",
     "help-address": "Adresse der Hilfe",
     "help-address-hint": "{version} wird durch die Version des Moduls ersetzt, {lang} durch die Sprache der Oberfläche. Leer entfernt die Adresse.",
-    "help-address-invalid": "Nur https:-Adressen sind möglich."
+    "help-address-invalid": "Nur https:-Adressen sind möglich.",
+    "help-address-after-upload": "Die Adresse der Hilfe lässt sich jetzt für jedes hochgeladene Modul eintragen und später in der Spalte „Hilfe“ ändern. Vorgeschlagen ist die Adresse, die das Modul schon hat, oder eine, die das Studio kennt.",
+    "help-address-check": "Prüfen",
+    "help-address-check-title": "Öffnet die Adresse für die Version des Moduls und die Sprache der Oberfläche in einem neuen Tab"
   },
   "files-upload": {
     "unauthorized": "Fehler: Zugriff verweigert - bitte (neu) anmelden!",

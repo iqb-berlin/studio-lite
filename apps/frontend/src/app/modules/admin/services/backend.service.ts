@@ -1,7 +1,7 @@
 import { Injectable, Inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { concat, Observable, of } from 'rxjs';
+import { catchError, map, toArray } from 'rxjs/operators';
 import {
   MissingsProfilesDto,
   ConfigDto,
@@ -208,6 +208,17 @@ export class BackendService {
     return this.http
       .patch(`${this.serverUrl}verona-modules/${moduleKey}`, { helpUrl })
       .pipe(succeeded());
+  }
+
+  /**
+   * Sets or removes the addresses of the help of several modules, one after the other: an upload may bring 90 (#2268).
+   * Answers whether any was stored, so that the list is loaded again; each failure is shown on its own.
+   */
+  setModuleHelpUrls(changes: { key: string; helpUrl: string | null }[]): Observable<boolean> {
+    return concat(...changes.map(change => this.setModuleHelpUrl(change.key, change.helpUrl))).pipe(
+      toArray(),
+      map(stored => stored.some(Boolean))
+    );
   }
 
   getWorkspaceGroupList(): Observable<WorkspaceGroupInListDto[]> {

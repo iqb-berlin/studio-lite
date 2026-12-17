@@ -44,19 +44,23 @@ export class WidgetsComponent extends ModulesDirective {
                                     appService: AppService,
                                     moduleService: ModuleService,
                                     backendService: BackendService,
-                                    deleteConfirmDialog: MatDialog,
+                                    dialog: MatDialog,
                                     snackBar: MatSnackBar,
                                     translateService: TranslateService) {
-    super(serverUrl, appService, moduleService, backendService, deleteConfirmDialog, snackBar, translateService);
+    super(serverUrl, appService, moduleService, backendService, dialog, snackBar, translateService);
     this.setUpdateUploadUrl();
   }
 
-  loadModuleList() {
+  loadModuleList(): Promise<void> {
     this.appService.dataLoading = true;
-    this.moduleService.loadWidgets().then(() => {
+    return this.moduleService.loadWidgets().then(() => {
       this.buildWidgetGroups();
       this.appService.dataLoading = false;
     });
+  }
+
+  protected pageModules(): VeronaModuleClass[] {
+    return Object.values(this.moduleService.widgets || {});
   }
 
   changeSelectedModules(selection: ModuleSelectionChange): void {

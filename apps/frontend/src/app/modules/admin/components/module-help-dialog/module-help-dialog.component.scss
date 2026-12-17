@@ -1,8 +1,24 @@
-.module-name {
+.dialog-note {
+  max-width: 640px;
   margin-top: 0;
+}
+
+.module-name {
+  margin: 8px 0 4px;
+  font-weight: 500;
+}
+
+.address-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .address-field {
   width: 560px;
   max-width: 100%;
+}
+
+.check-link {
+  flex: none;
 }

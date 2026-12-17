@@ -29,7 +29,7 @@ import { I18nService } from '../../../../services/i18n.service';
 import { ModuleSelectionChange } from '../../models/module-selection-change.interface';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import {
-  ModuleHelpDialogComponent, ModuleHelpDialogData
+  ModuleHelpChange, ModuleHelpDialogComponent, ModuleHelpDialogData
 } from '../module-help-dialog/module-help-dialog.component';
 
 /**
@@ -129,13 +129,17 @@ export class VeronaModulesTableComponent implements OnInit, OnDestroy {
   /** Asks for the address of the module's help and stores it; an emptied field removes it (#2526). */
   editHelpUrl(module: FlattenedVeronaModuleClass): void {
     this.dialog
-      .open<ModuleHelpDialogComponent, ModuleHelpDialogData, string | false>(ModuleHelpDialogComponent, {
-        data: { name: module.name, version: module.version, helpUrl: module.helpUrl }
+      .open<ModuleHelpDialogComponent, ModuleHelpDialogData, ModuleHelpChange[] | false>(ModuleHelpDialogComponent, {
+        data: {
+          modules: [{
+            key: module.key, name: module.name, version: module.version, helpUrl: module.helpUrl
+          }]
+        }
       })
       .afterClosed()
       .pipe(
-        filter((address): address is string => typeof address === 'string'),
-        switchMap(address => this.backendService.setModuleHelpUrl(module.key, address || null)),
+        filter((changes): changes is ModuleHelpChange[] => Array.isArray(changes) && changes.length > 0),
+        switchMap(changes => this.backendService.setModuleHelpUrls(changes)),
         takeUntil(this.ngUnsubscribe)
       )
       .subscribe(saved => {

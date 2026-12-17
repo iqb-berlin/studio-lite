@@ -34,7 +34,7 @@
                               [token]="token"
                               [folderName]="'i'"
                               [folder]="'y'"
-                              (uploadCompleteEvent)="loadModuleList()">
+                              (uploadCompleteEvent)="uploadDone()">
       </iqb-files-upload-queue>
       <div class="fx-column-start-stretch">
         @for (group of widgetGroups; track group.model) {
