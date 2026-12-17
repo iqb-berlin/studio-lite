@@ -11,7 +11,8 @@ import { compareText } from '@studio-lite/shared-code';
 import { finalize } from 'rxjs';
 import { InputTextComponent } from '../../../../components/input-text/input-text.component';
 import { WorkspaceService } from '../../services/workspace.service';
-import { BackendService as AppBackendService } from '../../../../services/backend.service';
+import { WorkspaceBackendService } from '../../services/workspace-backend.service';
+import { unitGroupAsWritten } from '../../utils/unit-group.utils';
 
 @Component({
   selector: 'studio-lite-new-group-button',
@@ -23,7 +24,7 @@ export class NewGroupButtonComponent {
   constructor(
     private inputTextDialog: MatDialog,
     public workspaceService: WorkspaceService,
-    private appBackendService: AppBackendService,
+    private backendService: WorkspaceBackendService,
     private snackBar: MatSnackBar,
     private translateService: TranslateService
   ) {}
@@ -46,15 +47,16 @@ export class NewGroupButtonComponent {
     dialogRef.afterClosed().subscribe(result => {
       if (typeof result === 'string') {
         const unitGroups = this.workspaceService.workspaceSettings.unitGroups || [];
-        if (unitGroups.indexOf(result) < 0) {
-          // the group select lists them as the API sorts them (#1872)
-          const withNewGroup = [...unitGroups, result].sort(compareText);
-          // a workspace built meanwhile asks for the settings only once these are saved (#2243)
+        // A group there is, also typed in another case, is chosen as it is written: the server would add nothing,
+        // and the dialog closed without a word (#2566)
+        const group = unitGroupAsWritten(unitGroups, result);
+        if (unitGroups.includes(group)) {
+          this.groupNameChange.emit(group);
+        } else {
+          // A workspace built meanwhile asks for the settings only once these are saved (#2243). The group alone,
+          // as "Gruppen verwalten" adds one: with all the settings it was for the group admin only (#2566).
           this.workspaceService.beginSettingsSave();
-          this.appBackendService.setWorkspaceSettings(
-            this.workspaceService.selectedWorkspaceId,
-            { ...this.workspaceService.workspaceSettings, unitGroups: withNewGroup }
-          ).pipe(
+          this.backendService.addUnitGroup(this.workspaceService.selectedWorkspaceId, result).pipe(
             finalize(() => this.workspaceService.endSettingsSave())
           ).subscribe(isOK => {
             if (!isOK) {

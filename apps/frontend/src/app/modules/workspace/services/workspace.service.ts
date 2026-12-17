@@ -5,6 +5,7 @@ import {
 import {
   computed, EventEmitter, inject, Injectable, Output, signal
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { map } from 'rxjs/operators';
 import {
@@ -106,6 +107,15 @@ export class WorkspaceService {
   get isWorkspaceGroupAdmin$(): Observable<boolean> {
     return this._isWorkspaceGroupAdmin.asObservable();
   }
+
+  private readonly isWorkspaceGroupAdminNow = toSignal(this._isWorkspaceGroupAdmin, { requireSync: true });
+  /**
+   * Whether the user may make new unit groups: whoever manages the workspace and the admin of its group, as the
+   * API has it (#2566). Everyone else who may change a unit picks one of the groups there are.
+   */
+  readonly mayManageUnitGroups = computed(
+    () => this.userAccessLevel() >= AccessLevel.Maintainer || this.isWorkspaceGroupAdminNow()
+  );
 
   private readonly lastChangesState = signal<UnitLastChanges>({});
   /** Who changed which part of the open unit when: as loaded, and as saved since. */

@@ -20,7 +20,6 @@ import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { CreateUnitDto, RequestReportDto, UnitInListDto } from '@studio-lite-lib/api-dto';
 import { AddUnitButtonComponent } from './add-unit-button.component';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
-import { BackendService as AppBackendService } from '../../../../services/backend.service';
 import { AppService } from '../../../../services/app.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UnitLockService } from '../../services/unit-lock.service';
@@ -34,9 +33,7 @@ describe('AddUnitButtonComponent', () => {
   let backendService: {
     addUnit: jest.Mock<Observable<number | boolean>, [number, CreateUnitDto]>;
     uploadUnits: jest.Mock<Observable<number | RequestReportDto>, [number, FileList]>;
-  };
-  let appBackendService: {
-    setWorkspaceSettings: jest.Mock<Observable<boolean>, [number, unknown]>;
+    addUnitGroup: jest.Mock<Observable<boolean>, [number, string]>;
   };
   let workspaceService: {
     userAccessLevel: Signal<AccessLevel>;
@@ -61,12 +58,10 @@ describe('AddUnitButtonComponent', () => {
   beforeEach(async () => {
     backendService = {
       addUnit: jest.fn<Observable<number | boolean>, [number, CreateUnitDto]>(() => of(123)),
-      uploadUnits: jest.fn<Observable<number | RequestReportDto>, [number, FileList]>(() => NEVER)
+      uploadUnits: jest.fn<Observable<number | RequestReportDto>, [number, FileList]>(() => NEVER),
+      addUnitGroup: jest.fn<Observable<boolean>, [number, string]>(() => of(true))
     };
     dialog = createMock<MatDialog>();
-    appBackendService = {
-      setWorkspaceSettings: jest.fn<Observable<boolean>, [number, unknown]>(() => of(true))
-    };
     workspaceService = {
       // what the template compares the user's level against: none of these specs is about a level (#2379)
       userAccessLevel: signal(AccessLevel.Guest),
@@ -95,7 +90,6 @@ describe('AddUnitButtonComponent', () => {
       ],
       providers: [
         { provide: WorkspaceBackendService, useValue: backendService },
-        { provide: AppBackendService, useValue: appBackendService },
         { provide: WorkspaceService, useValue: workspaceService },
         { provide: AppService, useValue: appService },
         { provide: UnitLockService, useValue: unitLock },
@@ -176,7 +170,8 @@ describe('AddUnitButtonComponent', () => {
     expect(appService.dataLoading).toBe(false);
   }));
 
-  it('shows the saved new group for one second', fakeAsync(() => {
+  // Saved with all the settings, the group was for the group admin only: the admin of the workspace got a 403 (#2566)
+  it('saves the new group of a unit alone and shows it saved for one second (#2566)', fakeAsync(() => {
     const createUnit: CreateUnitDto = {
       key: 'U3',
       name: 'Unit 3',
@@ -192,7 +187,7 @@ describe('AddUnitButtonComponent', () => {
     component.addUnit();
     flushMicrotasks();
 
-    expect(appBackendService.setWorkspaceSettings).toHaveBeenCalledWith(5, workspaceService.workspaceSettings);
+    expect(backendService.addUnitGroup).toHaveBeenCalledWith(5, 'G2');
     expect(snackBar.open).toHaveBeenCalledWith('workspace.group-saved', '', { duration: 1000 });
   }));
 
@@ -200,7 +195,7 @@ describe('AddUnitButtonComponent', () => {
   // meanwhile and could get the ones without the group (#2243)
   it('counts the save of the new group as a save of the settings until it has ended', fakeAsync(() => {
     const answer = new Subject<boolean>();
-    appBackendService.setWorkspaceSettings.mockReturnValue(answer);
+    backendService.addUnitGroup.mockReturnValue(answer);
     jest.spyOn(
       component as unknown as { addUnitDialog: (data: unknown) => Promise<CreateUnitDto | boolean> },
       'addUnitDialog'
@@ -311,6 +306,18 @@ describe('AddUnitButtonComponent', () => {
       }));
     });
 
+    // The server took the name for the group it has in another case and stored none: the unit stood in a second
+    // group beside it, which the settings did not keep (#2566)
+    it('should file a group typed in another case under the group there is, and save no new one', async () => {
+      dialog.open.mockReturnValue(newUnitDialogClosingWith(newUnitForm('g1', '')));
+
+      component.addUnit();
+      await settle();
+
+      expect(backendService.addUnit).toHaveBeenCalledWith(5, expect.objectContaining({ groupName: 'G1' }));
+      expect(backendService.addUnitGroup).not.toHaveBeenCalled();
+    });
+
     it.each<[string, boolean, UntypedFormGroup | boolean | undefined]>([
       ['the open unit cannot be left', false, newUnitForm('', 'G1')],
       ['the dialog is dismissed', true, undefined],
@@ -393,7 +400,7 @@ describe('AddUnitButtonComponent', () => {
       await settle();
 
       expect(snackBar.open).toHaveBeenCalledWith('workspace.unit-not-added', 'workspace.error', { duration: 3000 });
-      expect(appBackendService.setWorkspaceSettings).not.toHaveBeenCalled();
+      expect(backendService.addUnitGroup).not.toHaveBeenCalled();
       expect(component.updateUnitList).not.toHaveBeenCalled();
       expect(unitLock.editWhenOpened).not.toHaveBeenCalled();
     });

@@ -30,7 +30,8 @@ The *Warning on the home page* is a hint for everybody, for instance about maint
 login and in *Select workspace* (see [Home page](start-page.html#warning)). An empty field shows no hint.
 
 With *Show warning until*, a date and an *Hour* from 0 to 23, the hint disappears by itself afterwards. This time
-applies to every language. If it lies in the past, the card says so.
+applies to every language. If it lies in the past, the card says so. Without a date, the hint stays until its text is
+deleted.
 
 ## Email template {#email-template}
 

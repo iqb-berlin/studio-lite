@@ -50,6 +50,6 @@ A name needs at least one character: *Save* stays grey while the field is empty.
 ## A group for one unit {#unit}
 
 A single unit is also given its group in its properties, in the field *Group* (see [Name, status, group,
-description](unit-properties.html#settings)). Everyone who may edit the unit can do so; there too, the plus creates a
-new group. In the dialogue *New unit* a group can be selected right away as well (see [A new
-unit](add-delete.html#new)).
+description](unit-properties.html#settings)). There, everyone who may edit the unit selects one of the groups there
+are. A new group is created there by the plus, which is shown only to admins and admins of the workspace group. In the
+dialogue *New unit* a group can be selected right away as well (see [A new unit](add-delete.html#new)).

@@ -52,6 +52,6 @@ Ein Name braucht mindestens ein Zeichen: Solange das Feld leer ist, bleibt *Spei
 ## Eine Gruppe für eine Aufgabe {#unit}
 
 Einer einzelnen Aufgabe wird die Gruppe auch in ihren Eigenschaften gegeben, im Feld *Gruppe* (siehe [Name, Status,
-Gruppe, Beschreibung](unit-properties.html#settings)). Das geht für alle, die die Aufgabe bearbeiten dürfen; auch dort
-legt das Plus eine neue Gruppe an. Ebenso wählt der Dialog *Neue Aufgabe* gleich eine Gruppe (siehe [Eine neue
-Aufgabe](add-delete.html#new)).
+Gruppe, Beschreibung](unit-properties.html#settings)). Dort wählen alle, die die Aufgabe bearbeiten dürfen, unter den
+vorhandenen Gruppen. Eine neue Gruppe legt dort das Plus an; es steht nur für Admins und Admins der Bereichsgruppe da.
+Ebenso wählt der Dialog *Neue Aufgabe* gleich eine Gruppe (siehe [Eine neue Aufgabe](add-delete.html#new)).

@@ -42,6 +42,8 @@ import { WorkspaceAccessGuard } from '../guards/workspace-access.guard';
 import { UnitLockService } from '../services/unit-lock.service';
 import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
 import { UnitLockFreeGuard } from '../guards/unit-lock-free.guard';
+import { UnitGroupNameGuard } from '../guards/unit-group-name.guard';
+import { ManageOrGroupAdminAccessGuard } from '../guards/manage-or-group-admin-access.guard';
 
 describe('WorkspaceUnitController', () => {
   let controller: WorkspaceUnitController;
@@ -98,6 +100,11 @@ describe('WorkspaceUnitController', () => {
         {
           provide: UnitLockService,
           useValue: createMock<UnitLockService>()
+        },
+        // asked by UnitGroupNameGuard (#2566)
+        {
+          provide: ManageOrGroupAdminAccessGuard,
+          useValue: createMock<ManageOrGroupAdminAccessGuard>()
         }
       ]
     }).compile();
@@ -144,13 +151,20 @@ describe('WorkspaceUnitController', () => {
 
   // whoever may write the properties may write the metadata, which were saved with them until #2200;
   // and only the session that holds the lock of the unit, asked last: whoever may not write gets a 403 (#2384)
-  it.each(['patchUnitProperties', 'patchOnesMetadata', 'patchDefinition', 'patchScheme'] as const)(
+  it.each(['patchOnesMetadata', 'patchDefinition', 'patchScheme'] as const)(
     'should let only who may write and holds the lock of the unit reach %s',
     method => {
       expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype[method]))
         .toEqual([JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard]);
     }
   );
+
+  // a group name the workspace does not have yet makes a new group, which is for who manages the groups (#2566)
+  it('should let only who may write, holds the lock and may make the group named reach patchUnitProperties', () => {
+    expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype.patchUnitProperties)).toEqual([
+      JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard, UnitGroupNameGuard
+    ]);
+  });
 
   // a unit another session is editing is not deleted from under it (#2384)
   it('should hold the unit of removeUnit to the workspace in its path, after the group admin, and to no lock', () => {
@@ -167,11 +181,12 @@ describe('WorkspaceUnitController', () => {
     }
   );
 
-  // Where units cross into another workspace, that one is asked about too, after the path (#1779, #1780)
+  // Where units cross into another workspace, that one is asked about too, after the path (#1779, #1780);
+  // a new unit's group the workspace does not have yet is for who manages the groups (#2566)
   it.each([
     ['moveUnits', [UnitsInWorkspaceGuard, DeleteAccessGuard, MoveTargetAccessGuard]],
     ['patchDropBoxHistory', [UnitsInWorkspaceGuard, CommentAccessGuard, DropBoxTargetGuard]],
-    ['create', [WriteAccessGuard, CopySourcesAccessibleGuard]]
+    ['create', [WriteAccessGuard, CopySourcesAccessibleGuard, UnitGroupNameGuard]]
   ] as const)('should hold the other workspace of %s to the user', (method, guards) => {
     expect(Reflect.getMetadata('__guards__', WorkspaceUnitController.prototype[method]))
       .toEqual([JwtAuthGuard, WorkspaceGuard, ...guards]);

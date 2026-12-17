@@ -15,9 +15,11 @@ Aufgabe*, *Neu von vorhandener Aufgabe* und *Import von Aufgabe(n)*; Kommentiere
   Er darf im Arbeitsbereich noch nicht vergeben sein, auch nicht in anderer Groß- und Kleinschreibung. Sonst steht rot
   „Ungültige Länge, ungültige Zeichen oder schon vorhanden“, und *Speichern* bleibt grau.
 - **Name** ist frei, bis 100 Zeichen.
-- **Gruppe** ordnet die Aufgabe einer Aufgabengruppe zu. Das Plus daneben (*Neue Gruppe anlegen*) macht daraus das Feld
-  *Neue Gruppe*; das Kreuz *Abbrechen - zurück zur Auswahl* führt zur Liste zurück. Gibt es noch keine Gruppe, steht
-  gleich das Feld da. Eine neue Gruppe wird auch in die Einstellungen des Arbeitsbereichs geschrieben (siehe
+- **Gruppe** ordnet die Aufgabe einer der Aufgabengruppen zu. Für Admins und Admins der Bereichsgruppe steht daneben ein
+  Plus (*Neue Gruppe anlegen*), das daraus das Feld *Neue Gruppe* macht; das Kreuz *Abbrechen - zurück zur Auswahl*
+  führt zur Liste zurück. Gibt es noch keine Gruppe, steht für sie gleich das Feld da, für alle anderen fehlt dann die
+  Zeile *Gruppe*. Ein Name, den es schon gibt, auch in anderer Groß- und Kleinschreibung, ordnet die Aufgabe der
+  vorhandenen Gruppe zu. Eine neue Gruppe wird auch in die Einstellungen des Arbeitsbereichs geschrieben (siehe
   [Aufgabengruppen](unit-groups.html)).
 
 Mit *Speichern* entsteht die Aufgabe: „Aufgabe hinzugefügt“. Sie bekommt die voreingestellten Module des

@@ -78,6 +78,7 @@ import { MoveTargetAccessGuard } from '../guards/move-target-access.guard';
 import { DropBoxTargetGuard } from '../guards/drop-box-target.guard';
 import { UnitLockHeldGuard } from '../guards/unit-lock-held.guard';
 import { UnitLockFreeGuard } from '../guards/unit-lock-free.guard';
+import { UnitGroupNameGuard } from '../guards/unit-group-name.guard';
 import { isCopyBody, isSubmissionBody } from '../utils/unit-request-body';
 import { unitIdsOfList } from '../utils/unit-ids';
 import { codingBookSettingsOf } from '../utils/coding-book-settings';
@@ -107,6 +108,9 @@ import { codingBookSettingsOf } from '../utils/coding-book-settings';
  * Where units cross into another workspace, that one is asked about as well: the target of a move
  * ({@link MoveTargetAccessGuard}, #1780), and the sources a copy takes its units from -- its path
  * names the target ({@link CopySourcesAccessibleGuard}, #1779).
+ *
+ * Creating a unit and writing its properties take write access, but a group name the workspace does not
+ * have yet makes a new group, and that takes what grouping takes ({@link UnitGroupNameGuard}, #2566).
  */
 @Controller('workspaces/:workspace_id/units')
 export class WorkspaceUnitController {
@@ -437,10 +441,17 @@ export class WorkspaceUnitController {
    * changed by" -- the unit keeps the name, not the id.
    */
   @Patch(':unit_id/properties')
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, UnitInWorkspaceGuard, WriteAccessGuard, UnitLockHeldGuard)
+  @UseGuards(
+    JwtAuthGuard,
+    WorkspaceGuard,
+    UnitInWorkspaceGuard,
+    WriteAccessGuard,
+    UnitLockHeldGuard,
+    UnitGroupNameGuard
+  )
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
-  @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace, or a new group without managing them.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error. ' })
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiTags('workspace unit')
@@ -554,11 +565,11 @@ export class WorkspaceUnitController {
    * says whether to take the comments along is a copy.
    */
   @Post()
-  @UseGuards(JwtAuthGuard, WorkspaceGuard, WriteAccessGuard, CopySourcesAccessibleGuard)
+  @UseGuards(JwtAuthGuard, WorkspaceGuard, WriteAccessGuard, CopySourcesAccessibleGuard, UnitGroupNameGuard)
   @ApiBearerAuth()
   @ApiParam({ name: 'workspace_id', type: Number })
   @ApiCreatedResponse({ description: 'Unit created' })
-  @ApiForbiddenResponse({ description: 'No privileges in the workspace.' })
+  @ApiForbiddenResponse({ description: 'No privileges in the workspace, or a new group without managing them.' })
   @ApiNotFoundResponse({ description: 'A unit to copy from is not found in a workspace the user can enter.' })
   @ApiInternalServerErrorResponse({ description: 'Internal error.' })
   @ApiTags('workspace unit')

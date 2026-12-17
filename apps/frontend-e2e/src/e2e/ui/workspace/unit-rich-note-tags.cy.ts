@@ -174,6 +174,37 @@ describe('Unit Rich Notes', () => {
     });
   });
 
+  // Short words, so that the first line runs to the right edge, where the edit and delete buttons stand (#2547)
+  it('wraps the first line of a note before its buttons', () => {
+    const longText = 'Brüche mit gleichen Nennern werden verglichen und der Größe nach geordnet. '.repeat(4).trim();
+    cy.intercept('POST', '/api/workspaces/*/units/*/rich-notes').as('addLongNote');
+    cy.visitWs(primaryWorkspace);
+    selectUnit(lightUnit.shortname);
+    startEditing();
+    clickIndexTabWorkspace('notes');
+    cy.wait('@getRichNotes');
+    createRichNote(longText);
+    waitForSuccess('@addLongNote');
+
+    cy.contains('.note-item', longText).should($item => {
+      const textNodes = (node: Node): Node[] => (node.nodeType === Node.TEXT_NODE ?
+        [node] :
+        Array.from(node.childNodes).flatMap(textNodes));
+      const range = $item[0].ownerDocument.createRange();
+      const lines = textNodes($item.find('.note-content')[0]).flatMap(node => {
+        range.selectNodeContents(node);
+        return Array.from(range.getClientRects());
+      });
+      const buttons = $item.find('.note-item-actions button').toArray().map(button => button.getBoundingClientRect());
+      const covered = lines.filter(line => buttons.some(button => line.left < button.right &&
+        line.right > button.left && line.top < button.bottom && line.bottom > button.top));
+      expect(buttons, 'edit and delete').to.have.length(2);
+      expect(lines.length, 'lines of the note').to.be.greaterThan(1);
+      expect(lines[0].top, 'first line beside the buttons').to.be.lessThan(buttons[0].bottom);
+      expect(covered, 'lines under the buttons').to.have.length(0);
+    });
+  });
+
   describe('Block configures personalised rich note tags', () => {
     // A group of its own, as the tag config belongs to the group, with a workspace and units in it.
     // The base's teardown deletes it with every other group.

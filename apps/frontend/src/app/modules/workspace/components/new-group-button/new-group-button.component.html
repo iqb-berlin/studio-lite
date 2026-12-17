@@ -1,7 +1,10 @@
-<!-- a group added while settings are saved went with the settings before that save (#2502) -->
-<button mat-icon-button
-        [disabled]="disabled || workspaceService.settingsSaving()"
-        [matTooltip]="'workspace.add-new-group' | translate"
-        (click)="newGroup()">
-  <mat-icon color="primary">add_circle</mat-icon>
-</button>
+<!-- only for who may make groups; everyone else picks one of those there are (#2566) -->
+@if (workspaceService.mayManageUnitGroups()) {
+  <!-- a group added while settings are saved went with the settings before that save (#2502) -->
+  <button mat-icon-button
+          [disabled]="disabled || workspaceService.settingsSaving()"
+          [matTooltip]="'workspace.add-new-group' | translate"
+          (click)="newGroup()">
+    <mat-icon color="primary">add_circle</mat-icon>
+  </button>
+}
