@@ -20,9 +20,14 @@ The columns are *Name*, *ID*, *Model*, *Version*, *API version* (the version of 
   taken stands with its reason in the list of files, for instance "Not installed: the newer version … is already
   installed." or "Not installed: the file is not a Verona module."
 - **Deleting:** the ticks in front of the rows select modules; *Delete selected* deletes them after a question.
-- **Help:** the pencil in the column *Help* enters the address of the help of the module. It appears in the help window
-  under *Module* (see [Studio help](index.html#module-help)). In the address, `{version}` is replaced by the version of
-  the module and `{lang}` by the language of the interface. Only `https:` addresses are possible.
+- **Help:** once all files are processed, *Address of the help* asks for the address of the help of every module
+  uploaded, with a field for each. The field holds the address the module already has or takes over from the highest
+  installed version of the same module, else one the studio knows (so far that of the aspect editor), else nothing.
+  *Check* opens the address for the version of the module and the language of the interface in a new tab. *Save* keeps
+  the addresses, *Cancel* leaves everything as it is. Later, the pencil in the column *Help* changes the address. It
+  appears in the help window under *Module* (see [Studio help](index.html#module-help)). In the address, `{version}` is
+  replaced by the version of the module and `{lang}` by the language of the interface. Only `https:` addresses are
+  possible.
 
 ## Which version a unit gets {#versions}
 
@@ -38,8 +43,8 @@ names the units whose modules are missing (see [Technical validation](unit-check
 ## Widgets {#widgets}
 
 Widgets are tools a unit can open while it is being worked on, for instance a calculator, a periodic table or a
-molecule editor. *Widgets* lists them in a table for each kind. They are uploaded, downloaded and deleted like modules;
-the tab takes no files other than widgets.
+molecule editor. *Widgets* lists them in a table for each kind. They are uploaded, downloaded, deleted and given the
+address of their help like modules; the tab takes no files other than widgets.
 
 If a widget a unit needs is missing, the technical validation reports "widget, not installed", and the preview says so
 (see [Editor, preview and coding](modules.html#widgets)).

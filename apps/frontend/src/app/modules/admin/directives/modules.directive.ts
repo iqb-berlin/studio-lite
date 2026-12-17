@@ -1,6 +1,7 @@
 import {
   Directive,
   Inject,
+  OnDestroy,
   OnInit,
   QueryList,
   ViewChildren
@@ -11,6 +12,9 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
+import {
+  filter, Subject, switchMap, takeUntil
+} from 'rxjs';
 import { ConfirmDialogComponent, ConfirmDialogData } from '@studio-lite-lib/iqb-components';
 import { UploadRejection } from '@studio-lite/shared-code';
 import { AppService } from '../../../services/app.service';
@@ -20,6 +24,11 @@ import { VeronaModulesTableComponent } from '../components/verona-modules-table/
 import { VeronaModuleClass } from '../../../models/verona-module.class';
 import { ModuleSelectionChange } from '../models/module-selection-change.interface';
 import { ERRORS_SHOWN_BY_CALLER } from '../../../interceptors/request-classification';
+import {
+  ModuleHelpChange, ModuleHelpDialogComponent, ModuleHelpDialogData
+} from '../components/module-help-dialog/module-help-dialog.component';
+import { ModuleDates, moduleDates, uploadedModules } from '../utils/uploaded-modules.utils';
+import { suggestedHelpUrl } from '../utils/module-help-suggestion.utils';
 
 /** The texts for the reasons the API gives for turning a module away (#2318); a reason without one does not compile. */
 const UPLOAD_REJECTION_KEYS = new Map<string, string>(Object.entries({
@@ -28,12 +37,12 @@ const UPLOAD_REJECTION_KEYS = new Map<string, string>(Object.entries({
 } satisfies Record<Extract<UploadRejection, `module-${string}`>, string>));
 
 /**
- * What the two module pages share: the upload, the selection over the tables, and deleting what is
- * selected. Only two things differ between them and both are left abstract -- the page's title and
- * the path an upload goes to, which carries the types the module is installed under.
+ * What the two module pages share: the upload with the question for the address of the help that follows it, the
+ * selection over the tables, and deleting what is selected. What differs between them is left abstract -- the page's
+ * title, the path an upload goes to, which carries the types the module is installed under, and the modules it lists.
  */
 @Directive()
-export abstract class ModulesDirective implements OnInit {
+export abstract class ModulesDirective implements OnInit, OnDestroy {
   @ViewChildren(VeronaModulesTableComponent) moduleTables!: QueryList<VeronaModulesTableComponent>;
   selectedModules: VeronaModuleClass[] = [];
   uploadUrl = '';
@@ -67,18 +76,30 @@ export abstract class ModulesDirective implements OnInit {
   protected abstract readonly pageTitleKey: string;
   protected abstract readonly uploadPath: string;
 
+  // when the page's modules were stored, as it last listed them from the server: an upload is what changed since;
+  // unknown while no list has arrived (#2526)
+  private listedDates: ModuleDates | undefined;
+  // one upload after the other, so that a second one is compared with the list the first left
+  private uploadsSeen: Promise<void> = Promise.resolve();
+  private destroyed = false;
+  private ngUnsubscribe = new Subject<void>();
+
   protected constructor(
     @Inject('SERVER_URL') protected serverUrl: string,
     protected appService: AppService,
     public moduleService: ModuleService,
     protected backendService: BackendService,
-    protected deleteConfirmDialog: MatDialog,
+    protected dialog: MatDialog,
     protected snackBar: MatSnackBar,
     protected translateService: TranslateService
   ) {}
 
-  abstract loadModuleList(): void;
+  abstract loadModuleList(): Promise<void>;
   abstract changeSelectedModules(selection: ModuleSelectionChange): void;
+  /** The modules the page lists, of the types it uploads. */
+  protected abstract pageModules(): VeronaModuleClass[];
+  /** Whether the modules the page lists came from the server, by the last load or an earlier one. */
+  protected abstract pageListLoaded(): boolean;
 
   protected setUpdateUploadUrl(): void {
     this.uploadUrl = `${this.serverUrl}${this.uploadPath}`;
@@ -87,9 +108,61 @@ export abstract class ModulesDirective implements OnInit {
   ngOnInit(): void {
     setTimeout(() => {
       const token = localStorage.getItem('t');
-      this.loadModuleList();
+      this.uploadsSeen = this.loadModuleList().then(() => this.noteListed());
       this.token = token || '';
     });
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
+  }
+
+  /** Lists the modules again once the files of an upload are through, and asks for the help of those it brought. */
+  uploadDone(): Promise<void> {
+    // a step that failed does not hold up the uploads after it
+    this.uploadsSeen = this.uploadsSeen.catch(() => undefined).then(() => this.askForHelpOfUploaded());
+    return this.uploadsSeen;
+  }
+
+  private askForHelpOfUploaded(): Promise<void> {
+    return this.loadModuleList().then(() => this.askForHelpOf(this.listedDates));
+  }
+
+  private askForHelpOf(before: ModuleDates | undefined): void {
+    this.noteListed();
+    // Without a list from before the upload, as after a first load that failed, every module of the page would pass
+    // for one it brought; nor on the page left in the meantime.
+    if (!before || !this.pageListLoaded() || this.destroyed) return;
+    const uploaded = uploadedModules(before, this.pageModules());
+    if (!uploaded.length) return;
+    this.dialog
+      .open<ModuleHelpDialogComponent, ModuleHelpDialogData, ModuleHelpChange[] | false>(ModuleHelpDialogComponent, {
+        data: {
+          afterUpload: true,
+          modules: uploaded.map(module => ({
+            key: module.key,
+            name: module.metadata.name,
+            version: module.metadata.version,
+            helpUrl: module.helpUrl,
+            suggested: suggestedHelpUrl(module)
+          }))
+        }
+      })
+      .afterClosed()
+      .pipe(
+        filter((changes): changes is ModuleHelpChange[] => Array.isArray(changes) && changes.length > 0),
+        switchMap(changes => this.backendService.setModuleHelpUrls(changes)),
+        filter(Boolean),
+        takeUntil(this.ngUnsubscribe)
+      )
+      .subscribe(() => this.loadModuleList());
+  }
+
+  /** Notes when the page's modules were stored, once they came from the server. */
+  private noteListed(): void {
+    if (this.pageListLoaded()) this.listedDates = moduleDates(this.pageModules());
   }
 
   deleteFiles(): void {
@@ -98,7 +171,7 @@ export abstract class ModulesDirective implements OnInit {
         .instant('modules.delete-modules', { count: this.selectedModules.length }) :
       this.translateService
         .instant('modules.delete-module');
-    const dialogRef = this.deleteConfirmDialog.open(ConfirmDialogComponent, {
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '400px',
       data: <ConfirmDialogData>{
         title: this.translateService.instant('modules.delete-title'),

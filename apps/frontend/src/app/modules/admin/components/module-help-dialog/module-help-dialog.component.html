@@ -1,21 +1,41 @@
 <h1 mat-dialog-title>{{ 'modules.help-address' | translate }}</h1>
 <mat-dialog-content>
-  <p class="module-name">{{ data.name }} {{ data.version }}</p>
+  @if (data.afterUpload) {
+    <p class="dialog-note">{{ 'modules.help-address-after-upload' | translate }}</p>
+  }
+  <p class="dialog-note">{{ 'modules.help-address-hint' | translate }}</p>
   <form id="module-help-form"
         [formGroup]="form"
         (ngSubmit)="save()">
-    <mat-form-field class="address-field">
-      <mat-label>{{ 'modules.help-address' | translate }}</mat-label>
-      <input matInput
-             formControlName="helpUrl"
-             type="url"
-             [maxlength]="maxLength"
-             data-cy="module-help-address">
-      <mat-hint>{{ 'modules.help-address-hint' | translate }}</mat-hint>
-      @if (form.controls.helpUrl.invalid) {
-        <mat-error>{{ 'modules.help-address-invalid' | translate }}</mat-error>
+    <div formArrayName="addresses">
+      @for (module of data.modules; track module.key; let index = $index) {
+        <p class="module-name">{{ module.name }} {{ module.version }}</p>
+        <div class="address-row">
+          <mat-form-field class="address-field">
+            <mat-label>{{ 'modules.help-address' | translate }}</mat-label>
+            <input matInput
+                   [formControlName]="index"
+                   type="url"
+                   [maxlength]="maxLength"
+                   data-cy="module-help-address">
+            @if (addresses.controls[index].invalid) {
+              <mat-error>{{ 'modules.help-address-invalid' | translate }}</mat-error>
+            }
+          </mat-form-field>
+          @if (checkAddresses()[index]; as address) {
+            <a mat-button
+               class="check-link"
+               [href]="address"
+               target="_blank"
+               rel="noopener noreferrer"
+               [title]="'modules.help-address-check-title' | translate"
+               data-cy="module-help-check">
+              {{ 'modules.help-address-check' | translate }}
+            </a>
+          }
+        </div>
       }
-    </mat-form-field>
+    </div>
   </form>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
@@ -29,7 +49,8 @@
   </button>
   <button mat-raised-button
           type="button"
-          [mat-dialog-close]="false">
+          [mat-dialog-close]="false"
+          data-cy="module-help-cancel">
     {{ 'cancel' | translate }}
   </button>
 </mat-dialog-actions>

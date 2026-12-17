@@ -749,7 +749,10 @@
     "help-edit": "Change the address of the help",
     "help-address": "Address of the help",
     "help-address-hint": "{version} is replaced by the version of the module, {lang} by the language of the interface. Empty removes the address.",
-    "help-address-invalid": "Only https: addresses are possible."
+    "help-address-invalid": "Only https: addresses are possible.",
+    "help-address-after-upload": "You can now enter the address of the help for each module just uploaded, and change it later in the column \"Help\". The suggestion is the address the module already has, or one the studio knows.",
+    "help-address-check": "Check",
+    "help-address-check-title": "Opens the address for the version of the module and the language of the interface in a new tab"
   },
   "files-upload": {
     "unauthorized": "Error: access denied - please log in (again).",

@@ -54,7 +54,7 @@ describe('VeronaModulesTableComponent', () => {
   beforeEach(async () => {
     mockBackendService = {
       downloadModule: jest.fn().mockReturnValue(of(new Blob(['content']))),
-      setModuleHelpUrl: jest.fn().mockReturnValue(of(true))
+      setModuleHelpUrls: jest.fn().mockReturnValue(of(true))
     };
     mockI18nService = {
       // Mock any properties used by component or template if any.
@@ -160,7 +160,7 @@ describe('VeronaModulesTableComponent', () => {
     const module = {
       key: 'mod@1.0', name: 'Editor', version: '1.0.3', helpUrl: 'https://example.org/help/'
     } as FlattenedVeronaModuleClass;
-    const closeWith = (result: string | false | undefined) => {
+    const closeWith = (result: { key: string; helpUrl: string | null }[] | false | undefined) => {
       mockDialog.open.mockReturnValue({ afterClosed: () => of(result) });
     };
 
@@ -174,26 +174,34 @@ describe('VeronaModulesTableComponent', () => {
 
         component.editHelpUrl(module);
 
-        expect(mockBackendService.setModuleHelpUrl).not.toHaveBeenCalled();
+        expect(mockBackendService.setModuleHelpUrls).not.toHaveBeenCalled();
         expect(component.helpUrlChanged.emit).not.toHaveBeenCalled();
       });
 
-    it('should store the address and have the list loaded again', () => {
-      closeWith('https://example.org/help/{lang}/');
+    it('should ask for the address the module has, store a changed one and have the list loaded again', () => {
+      const changes = [{ key: 'mod@1.0', helpUrl: 'https://example.org/help/{lang}/' }];
+      closeWith(changes);
       jest.spyOn(component.helpUrlChanged, 'emit');
 
       component.editHelpUrl(module);
 
-      expect(mockBackendService.setModuleHelpUrl).toHaveBeenCalledWith('mod@1.0', 'https://example.org/help/{lang}/');
+      expect(mockDialog.open).toHaveBeenCalledWith(expect.anything(), {
+        data: {
+          modules: [{
+            key: 'mod@1.0', name: 'Editor', version: '1.0.3', helpUrl: 'https://example.org/help/'
+          }]
+        }
+      });
+      expect(mockBackendService.setModuleHelpUrls).toHaveBeenCalledWith(changes);
       expect(component.helpUrlChanged.emit).toHaveBeenCalled();
     });
 
-    it('should remove the address when the field was emptied', () => {
-      closeWith('');
+    it('should store nothing when the address stayed', () => {
+      closeWith([]);
 
       component.editHelpUrl(module);
 
-      expect(mockBackendService.setModuleHelpUrl).toHaveBeenCalledWith('mod@1.0', null);
+      expect(mockBackendService.setModuleHelpUrls).not.toHaveBeenCalled();
     });
   });
 });

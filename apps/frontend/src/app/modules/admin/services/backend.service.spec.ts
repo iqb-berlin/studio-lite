@@ -45,6 +45,26 @@ describe('Admin BackendService', () => {
     });
   });
 
+  describe('setModuleHelpUrls (#2526)', () => {
+    it('should send the addresses one after the other and answer true when one was stored', done => {
+      service.setModuleHelpUrls([
+        { key: 'editor@1.0', helpUrl: 'https://example.org/{lang}/' },
+        { key: 'player@2.0', helpUrl: null }
+      ]).subscribe(result => {
+        expect(result).toBe(true);
+        done();
+      });
+
+      const first = httpMock.expectOne(`${baseUrl}verona-modules/editor@1.0`);
+      expect(first.request.body).toEqual({ helpUrl: 'https://example.org/{lang}/' });
+      httpMock.expectNone(`${baseUrl}verona-modules/player@2.0`);
+      first.flush(null, { status: 500, statusText: 'Server Error' });
+      const second = httpMock.expectOne(`${baseUrl}verona-modules/player@2.0`);
+      expect(second.request.body).toEqual({ helpUrl: null });
+      second.flush(null);
+    });
+  });
+
   describe('getMissingsProfiles', () => {
     // Without a value the missings form never watches for changes and cannot be saved (#1943).
     it('should answer a failed request with an empty list', done => {

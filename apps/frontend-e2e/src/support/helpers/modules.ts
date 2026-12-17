@@ -24,6 +24,8 @@ export function addModules(filenames: string[]): void {
   filenames.forEach(filename => {
     cy.loadModule(filename);
     cy.wait('@uploadModule');
+    // the question for the address of its help, which follows every upload of a module (#2526), left without one
+    cy.get('[data-cy="module-help-cancel"]').click();
   });
 }
 
