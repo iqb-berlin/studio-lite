@@ -1,5 +1,5 @@
 import type {
-  RequestReportDto, UnitInListDto, UnitMetadataValues, UnitRichNotesDto
+  ProfileMetadataValues, ProfileValues, RequestReportDto, UnitInListDto, UnitMetadataValues, UnitRichNotesDto
 } from '@studio-lite-lib/api-dto';
 import { AccessLevel } from '@studio-lite/shared-code';
 import { buildDownloadQuery } from '../../support/api';
@@ -260,6 +260,71 @@ describe('The unit import', () => {
         expect(entries.map(entry => entry.id), 'imported').to.deep.equal(['iqb_phones']);
         expect(entries[0].value, 'the concept chosen, with its empty annotation').to.deep.equal(phones.value);
       });
+    });
+  });
+
+  // #2484: an older studio wrote yes/no and numbers as plain strings, their only text beside them in valueAsText.
+  // Such a download comes in with every text, though valueAsText itself is no longer stored.
+  describe('a unit downloaded from an older studio', () => {
+    const key = 'V2484';
+    const german = (value: string) => [{ lang: 'de', value }];
+    const texts = {
+      unit: {
+        iqb_spf: german('ja'),
+        iqb_time_unit: german('01:02'),
+        iqb_author: german('Ana'),
+        iqb_phones: german('optional')
+      },
+      item: { iqb_time_item: german('01:02'), iqb_spf: german('nein') }
+    };
+    const metadataOf = (unitId: string) => cy.getUnitMetadataAPI(wsId, unitId, token).then(read => {
+      expect(read.status, 'metadata of the unit').to.equal(200);
+      return read.body as UnitMetadataValues;
+    });
+    const textsOf = (holder?: ProfileMetadataValues) => Object.fromEntries((holder?.profiles || [])
+      .flatMap(profile => (profile.entries || []).map(entry => [entry.id, entry.valueAsText])));
+    const showsEveryText = () => idOf(key).then(metadataOf).then(metadata => {
+      expect(textsOf(metadata), 'texts of the unit').to.deep.equal(texts.unit);
+      expect(textsOf(metadata.items?.[0]), 'texts of the item').to.deep.equal(texts.item);
+    });
+    // the item's profiles as they are stored: this endpoint adds no valueAsText
+    const storedWithOwnTexts = () => idOf(key).then(unitId => metadataOf(unitId).then(metadata => cy
+      .requestWorkspaceAPI('GET', `${wsId}/units/${unitId}/items/${metadata.items?.[0].uuid}/metadata`, token)
+      .then(stored => {
+        expect(stored.status, 'stored profiles of the item').to.equal(200);
+        expect((stored.body as ProfileValues[]).flatMap(profile => profile.entries), 'stored entries').to.deep.equal([
+          { id: 'iqb_time_item', label: german('Itemzeit'), value: { raw: '62', asText: german('01:02') } },
+          { id: 'iqb_spf', label: german('Für SPF geeignet'), value: { raw: 'false', asText: german('nein') } }
+        ]);
+      })));
+    const comesBackFrom = (format: 'xml' | 'json') => {
+      exportAndDelete(key, format).then(zip => {
+        cy.importUnitsAPI(wsId, zip, token).its('body.messages').should('deep.equal', []);
+      });
+      showsEveryText();
+    };
+
+    it('is imported with every text, stored in the values', () => {
+      cy.uploadUnitFilesAPI(wsId, ['unit-import/V2484.xml', 'unit-import/V2484.vomd'], token).then(imported => {
+        expect(imported.status).to.equal(201);
+        expect(imported.body.messages).to.deep.equal([]);
+      });
+      showsEveryText();
+      storedWithOwnTexts();
+    });
+
+    it('stores them the same way when its metadata are sent back as they were read', () => {
+      idOf(key).then(unitId => metadataOf(unitId).then(metadata => {
+        cy.requestWorkspaceAPI('PATCH', `${wsId}/units/${unitId}/metadata`, token, metadata)
+          .its('status').should('equal', 200);
+      }));
+      storedWithOwnTexts();
+      showsEveryText();
+    });
+
+    it('comes back with every text from its XML and its JSON export', () => {
+      comesBackFrom('xml');
+      comesBackFrom('json');
     });
   });
 
