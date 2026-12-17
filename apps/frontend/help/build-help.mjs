@@ -133,6 +133,7 @@ function build() {
         .join(' ');
       const replacements = {
         LANG: language,
+        PAGE: escapeHtml(page.name),
         STYLE_SHEET: styleSheet,
         // the start page bears the help's own title
         TITLE: escapeHtml(page.name === 'index' ? labels[language].help : `${page.title} – ${labels[language].help}`),
