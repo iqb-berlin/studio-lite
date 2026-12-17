@@ -1,7 +1,7 @@
 import {
   ComponentFixture, fakeAsync, TestBed, tick
 } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import {
   ActivatedRoute, convertToParamMap, ParamMap, Router
@@ -29,6 +29,7 @@ describe('MetadataDiagramComponent', () => {
   const units = signal<Record<string, UnitInListDto[]>>({});
   const settingsLoaded = signal(false);
   const unitListLoaded = signal(false);
+  const unitListFailed = signal(false);
 
   const de = (value: string) => [{ lang: 'de', value }];
   const yesNo = (id: string) => ({
@@ -70,6 +71,7 @@ describe('MetadataDiagramComponent', () => {
     units.set({ '': [{ id: 1, key: 'U1', name: 'Eins' }, { id: 2, key: 'U2' }] as UnitInListDto[] });
     settingsLoaded.set(true);
     unitListLoaded.set(true);
+    unitListFailed.set(false);
     metadataService = {
       loadProfileColumns: jest.fn().mockResolvedValue([]),
       createMetadataReport: jest.fn(() => of(report as UnitMetadataReportDto[])),
@@ -89,6 +91,8 @@ describe('MetadataDiagramComponent', () => {
             units,
             settingsLoaded,
             unitListLoaded,
+            unitListFailed,
+            currentUnits: computed(() => (unitListLoaded() ? Object.values(units()).flat() : null)),
             metadataProfileIds: signal({ unit: 'unit-profile', item: 'item-profile' })
           }
         },
@@ -316,6 +320,41 @@ describe('MetadataDiagramComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('metadata-diagram.not-loaded');
     expect(find('diagram-bubble')).toEqual([]);
+  }));
+
+  // the same units are wanted as before, so nothing was asked for and the failure stayed
+  it.each([
+    ['the same units', [1, 2]],
+    ['other units', [1, 2, 3]]
+  ])('should try again after a failure when the unit list is loaded anew with %s, and ask once', fakeAsync((
+    _: string, ids: number[]
+  ) => {
+    metadataService.createMetadataReport.mockReturnValueOnce(of(false));
+    open();
+
+    units.set({ '': ids.map(id => ({ id, key: `U${id}` } as UnitInListDto)) });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.state()).toBe('loading');
+    tick();
+
+    expect(find('diagram-bubble').length).toBeGreaterThan(0);
+    expect(metadataService.createMetadataReport.mock.calls).toEqual([[[1, 2]], [ids]]);
+  }));
+
+  // it would have been loading for good
+  it('should say so as well where the units could not be loaded, until they are', fakeAsync(() => {
+    unitListLoaded.set(false);
+    unitListFailed.set(true);
+    open();
+    expect(fixture.nativeElement.textContent).toContain('metadata-diagram.not-loaded');
+
+    unitListFailed.set(false);
+    unitListLoaded.set(true);
+    fixture.detectChanges();
+    tick();
+
+    expect(find('diagram-bubble').length).toBeGreaterThan(0);
+    expect(metadataService.createMetadataReport).toHaveBeenCalledTimes(1);
   }));
 
   it('should name a profile that could not be loaded, as its fields are missing', fakeAsync(() => {

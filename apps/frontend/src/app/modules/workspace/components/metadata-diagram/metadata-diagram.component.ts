@@ -15,7 +15,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MDProfileEntry } from '@iqbspecs/metadata-profile';
 import { TopConcept, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import {
-  filter, from, map, of, Subject, switchMap, takeUntil
+  filter, from, map, merge, of, Subject, switchMap, takeUntil, tap
 } from 'rxjs';
 import { LanguageService } from '../../../../services/language.service';
 import { MetadataService } from '../../../metadata/services/metadata.service';
@@ -27,6 +27,7 @@ import { diagramAxis, ONE_PLACE, withoutRareValues } from '../../utils/diagram-a
 import { categoryColors } from '../../utils/diagram-colors.utils';
 import { DiagramCell, diagramGrid, unitLinksOf } from '../../utils/diagram-grid.utils';
 import { diagramPoints } from '../../utils/diagram-points.utils';
+import { unitListChanges } from '../../utils/unit-list-changes.utils';
 import { DiagramBarsComponent } from '../diagram-bars/diagram-bars.component';
 import { DiagramBubblesComponent } from '../diagram-bubbles/diagram-bubbles.component';
 import { DiagramPieComponent } from '../diagram-pie/diagram-pie.component';
@@ -88,7 +89,11 @@ export class MetadataDiagramComponent implements OnDestroy {
   private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   /** what the diagrams are drawn from; null until it is loaded */
   private readonly source = signal<DiagramSource | null>(null);
-  readonly state = signal<'loading' | 'loaded' | 'failed'>('loading');
+  private readonly requestState = signal<'loading' | 'loaded' | 'failed'>('loading');
+  /** Without the units of the workspace, nothing can be asked for. */
+  readonly state = computed(() => (
+    this.requestState() === 'loading' && this.workspaceService.unitListFailed() ? 'failed' : this.requestState()
+  ));
 
   // Compared by what is asked for: the unit list is a new one with every change of a name or a state as well
   private readonly wanted = computed(() => {
@@ -211,9 +216,16 @@ export class MetadataDiagramComponent implements OnDestroy {
   });
 
   constructor() {
-    toObservable(this.wanted)
+    // Loading the unit list anew is also how to try again what failed: the units wanted may be the same as before
+    const wantedAgain = unitListChanges(this.workspaceService).pipe(
+      filter(() => this.requestState() === 'failed'),
+      map(() => this.wanted())
+    );
+    merge(toObservable(this.wanted), wantedAgain)
       .pipe(
         filter(wanted => !!wanted),
+        // other units wanted after a failure are asked for once: by then, nothing has failed any more
+        tap(() => { if (this.requestState() === 'failed') this.requestState.set('loading'); }),
         switchMap(({ unitIds, profiles }) => from(
           this.metadataService.loadProfileColumns(profiles.unit, profiles.item)
         ).pipe(
@@ -225,7 +237,7 @@ export class MetadataDiagramComponent implements OnDestroy {
       .subscribe(({ failedProfiles, report }) => {
         // a failed request is false; the interceptor reports the failure (#1994)
         if (!Array.isArray(report)) {
-          this.state.set('failed');
+          this.requestState.set('failed');
           return;
         }
         this.source.set({
@@ -236,7 +248,7 @@ export class MetadataDiagramComponent implements OnDestroy {
           },
           failedProfiles
         });
-        this.state.set('loaded');
+        this.requestState.set('loaded');
       });
   }
 
