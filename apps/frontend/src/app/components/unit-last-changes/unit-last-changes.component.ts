@@ -1,6 +1,7 @@
-import { Component, Input } from '@angular/core';
+import { Component, inject, Input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { DatePipe } from '@angular/common';
+import { I18nService } from '../../services/i18n.service';
 
 @Component({
   selector: 'studio-lite-unit-last-changes',
@@ -9,6 +10,8 @@ import { DatePipe } from '@angular/common';
   imports: [DatePipe, TranslateModule]
 })
 export class UnitLastChangesComponent {
+  // the dates in the format of the interface language, as beside them in comments and lists (#2552)
+  readonly i18nService = inject(I18nService);
   @Input() lastChangedDefinition!: Date | undefined | null;
   @Input() lastChangedMetadata!: Date | undefined | null;
   @Input() lastChangedScheme!: Date | undefined | null;
