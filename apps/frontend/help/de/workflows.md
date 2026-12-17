@@ -27,7 +27,8 @@ Schritt; was ein Schritt im Einzelnen verlangt, sagt das verlinkte Kapitel. Die 
 
 1. Admins des Arbeitsbereichs öffnen unter *Weitere Funktionen* mit *Aufgabenfolgen* den Dialog *Aufgabenfolgen
    verwalten* und legen eine Aufgabenfolge an (siehe [Anlegen](reviews.html#add)).
-2. Die Aufgaben werden gewählt und in die gewünschte Reihenfolge gebracht (siehe [Die Aufgaben](reviews.html#units)).
+2. Die Aufgaben werden angehakt; neu angehakte kommen ans Ende der Aufgabenfolge (siehe
+   [Die Aufgaben](reviews.html#units)).
 3. Name und Kennwort werden eingetragen, dazu, was die Durchsehenden sehen und ob sie kommentieren können; dann wird
    gespeichert (siehe [Name, Kennwort und was zu sehen ist](reviews.html#settings)).
 4. Wer im Arbeitsbereich eine Rolle hat, findet die Aufgabenfolge auf der Startseite. Allen anderen wird der Link

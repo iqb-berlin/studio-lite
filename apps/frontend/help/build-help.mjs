@@ -107,9 +107,17 @@ function build() {
   languages.forEach(language => {
     const pages = readPages(language);
     const usedImages = new Set();
+    // the studio's order of texts (rules.md, Sorting): as compareText in libs/shared-code orders, which node cannot
+    // import here, without TypeScript
+    const collator = new Intl.Collator('de', { numeric: true });
+    const compareText = (a, b) => {
+      const collated = collator.compare(a, b);
+      if (collated !== 0 || a === b) return collated;
+      return a < b ? -1 : 1;
+    };
     const chapters = pages
       .filter(page => page.name !== 'index')
-      .sort((a, b) => a.title.localeCompare(b.title, language));
+      .sort((a, b) => compareText(a.title, b.title));
     fs.mkdirSync(path.join(outDir, language), { recursive: true });
     pages.forEach(page => {
       const nav = chapters

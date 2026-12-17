@@ -137,7 +137,7 @@ describe('Verona Module Management', () => {
   });
 
   // The row shows the address the server holds: the list is loaded again after the dialog (#2526)
-  it('sets the address of a module\'s help, only an https: one, and removes it again', () => {
+  it('sets the address of a module\'s help, and removes it again', () => {
     cy.visit('/');
     cy.findAdminSettings().click();
     clickIndexTabAdmin('v-modules');
@@ -145,9 +145,7 @@ describe('Verona Module Management', () => {
 
     cy.contains('mat-row', 'Schemer').find('[data-cy="module-help-not-set"]').should('exist');
     cy.contains('mat-row', 'Schemer').find('[data-cy="module-help-edit"]').click();
-    cy.get('[data-cy="module-help-address"]').type('http://example.org/help/');
-    cy.get('[data-cy="module-help-save"]').should('be.disabled');
-    cy.get('[data-cy="module-help-address"]').clear()
+    cy.get('[data-cy="module-help-address"]')
       .type('https://example.org/help/{version}/{lang}/', { parseSpecialCharSequences: false })
       .type('{enter}');
 

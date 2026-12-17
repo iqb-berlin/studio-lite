@@ -1,8 +1,8 @@
-// Above the header and the band below it (10, 20), below the overlays of dialogs, menus and tooltips (1000): a
-// question a dialog asks comes over the help, as in #2505. Until it is moved, it opens where the pages begin, below
-// the band, whose close button it would cover otherwise. It is as wide as a picture of 560 px needs to be shown at
-// its full size, with the page's margins and its scrollbar: the help of the studio and of aspect keep their pictures
-// within that, except for dialogs that do not get narrower and the band.
+// Above the header and the band below it (10, 20) and above the page, which is one layer (styles.scss); below the
+// overlays of dialogs, menus and tooltips (1000): a question a dialog asks comes over the help, as in #2505. Until it
+// is moved, it opens where the pages begin, below the band, whose close button it would cover otherwise. It is as wide
+// as a picture of 560 px needs to be shown at its full size, with the page's margins and its scrollbar: the help of the
+// studio and of aspect keep their pictures within that, except for dialogs that do not get narrower and the band.
 .help-window {
   position: fixed;
   z-index: 100;

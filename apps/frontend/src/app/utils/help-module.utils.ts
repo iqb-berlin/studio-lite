@@ -1,4 +1,4 @@
-import { PRIMARY_OUTLET, UrlTree } from '@angular/router';
+import { PRIMARY_OUTLET, UrlSegmentGroup, UrlTree } from '@angular/router';
 import { VeronaModuleFactory } from '@studio-lite/shared-code';
 
 /** The keys of the installed modules, by kind. */
@@ -21,8 +21,10 @@ export interface WorkspaceModules {
  * with a second tab open beside it (`/a/5/12/(editor//secondary:preview)`).
  */
 export function shownTab(url: UrlTree): string {
-  let group = url.root.children[PRIMARY_OUTLET];
-  while (group?.children[PRIMARY_OUTLET]) group = group.children[PRIMARY_OUTLET];
+  const innermost = (group?: UrlSegmentGroup): UrlSegmentGroup | undefined => (
+    group?.children[PRIMARY_OUTLET] ? innermost(group.children[PRIMARY_OUTLET]) : group
+  );
+  const group = innermost(url.root.children[PRIMARY_OUTLET]);
   return group?.segments[group.segments.length - 1]?.path ?? '';
 }
 

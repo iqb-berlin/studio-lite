@@ -1,13 +1,13 @@
 # Printing
 
-The studio prints units through a print page of its own. It opens in a new tab and shows each chosen unit with
+The studio prints units through a print page of its own. It opens in a new tab and shows each selected unit with
 properties, metadata, comments, coding and preview, depending on the print options. The page is printed with the print
 function of the browser, with Ctrl+P for instance; each unit begins on a new page. All roles may print.
 
 ## Several units {#units}
 
 *Print preview* under *More functions* opens the dialogue *Create a print preview of units*: on the left the selection
-of units (see [Choosing units](add-delete.html#select)), with the open one preselected, on the right the *Print
+of units (see [Selecting units](add-delete.html#select)), with the open one preselected, on the right the *Print
 options*. *Create* opens the print page. The saved state is printed (see [Saving, discarding,
 leaving](save.html#other-functions)).
 

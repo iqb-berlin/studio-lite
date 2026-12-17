@@ -19,8 +19,8 @@ is reloaded. In a very narrow list, the buttons of the bar lose their labels.
 
 ## Opening a unit {#open-unit}
 
-A click on a row of the list opens the unit, in the tab chosen last; if that tab is hidden, the properties open. The row
-is highlighted.
+A click on a row of the list opens the unit, in the tab selected last; if that tab is hidden, the properties open. The
+row is highlighted.
 
 A unit opens for reading. Changes are made only after *Edit* (see [Edit lock](unit-lock.html)). If changes to the unit
 open so far are unsaved, the studio asks first (see [Saving, discarding, leaving](save.html#leave)).
@@ -62,8 +62,8 @@ An open unit has up to seven tabs:
 - *Comments* (see [Comments](comments.html));
 - *Supplementary material* (see [Supplementary material](rich-notes.html)).
 
-The tab chosen stays chosen when another unit is opened. The help button in the header opens the chapter on the tab
-chosen.
+The selected tab stays selected when another unit is opened. The help button in the header opens the chapter on the
+selected tab.
 
 If a tab is missing, it is hidden in the [settings of the workspace](workspace-settings.html#tabs) under *Visible
 tabs*. The properties cannot be hidden.
@@ -87,7 +87,8 @@ The bar above the list shows what can be done with the open unit:
 - *Read only* with the button *Edit*: the unit is open for reading.
 - *Read-only*: one's own role allows no changes (see [Reading and commenting](#commenting)).
 - *In another tab*: the unit is being edited in another tab of this browser.
-- *Discard*, *Save* and the lock *Stop editing*: the unit is being edited (see [Saving, discarding, leaving](save.html)).
+- *Discard*, *Save* and the lock *Stop editing*: the unit is being edited (see [Saving, discarding,
+  leaving](save.html)).
 - "… being edited" without an open unit: a unit is still being edited by oneself, after closing a tab for instance. A
   click opens it.
 
@@ -118,7 +119,7 @@ submitted unit is there.
 
 ## A unit through a link {#link}
 
-The address in the browser leads exactly to the open unit and the tab chosen. It can be copied and passed on; there is
+The address in the browser leads exactly to the open unit and the selected tab. It can be copied and passed on; there is
 no button of its own for this. Whoever opens the link needs a role in the workspace (see
 [Roles and rights](roles.html#no-access)). If the tab is hidden there, the properties open.
 
@@ -138,8 +139,8 @@ Whoever has the Commenter role in the workspace changes no unit; the bar shows *
 
 - Every unit can be opened, and every tab can be looked at: the content in the editor, the preview, the coding, the
   properties and the metadata.
-- Comments are written in the tab *Comments* (see [Comments](comments.html)). The dot *New comments* in the list shows where others have commented
-  since.
+- Comments are written in the tab *Comments* (see [Comments](comments.html)). The dot *New comments* in the list shows
+  where others have commented since.
 - *More functions* offers *Users*, *Export*, *Reports*, *Print preview*, *Copy*, and *Submit* and *Return*.
 
 What else commenters may do is described in [Roles and rights](roles.html#roles).

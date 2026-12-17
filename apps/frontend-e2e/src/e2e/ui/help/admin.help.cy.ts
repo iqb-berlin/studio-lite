@@ -3,7 +3,9 @@ import { deleteTestBaseAPI } from '../../../support/helpers/test-base';
 import {
   ADMIN_SCENE_FIRST_USER, ADMIN_SCENES, AdminSceneIds, createAdminScene, removeAdminScene, startAdminScenes
 } from '../../../support/helpers/help-admin-scenes';
-import { openIn, shoot } from '../../../support/helpers/help-scenes';
+import {
+  answering, openIn, SCENE_TIME, shoot
+} from '../../../support/helpers/help-scenes';
 
 // The scenes of the help chapters on the administration (#2524), in every language of the help: each takes a
 // screenshot a chapter shows (see support/helpers/help-scenes.ts). The people, groups, workspaces and units are
@@ -14,21 +16,9 @@ import { openIn, shoot } from '../../../support/helpers/help-scenes';
 describe('The help chapters on the administration', () => {
   // without the player whose name has an umlaut: uploaded through the API, it arrives garbled
   const installed = modules.filter(module => !module.startsWith('iqb-player-stars'));
-  // the studio shows when a module or a resource package was uploaded: a fixed time, so that the screenshots are the
-  // same in every run
-  const uploadedAt = '2026-03-02T09:30:00.000Z';
-  // changes what the server answers, in full: not "not modified" to the browser that has it already
-  const answering = (url: RegExp, change: (body: unknown) => unknown) => {
-    cy.intercept('GET', url, req => {
-      Reflect.deleteProperty(req.headers, 'if-none-match');
-      Reflect.deleteProperty(req.headers, 'if-modified-since');
-      req.continue(res => {
-        res.body = change(res.body);
-      });
-    });
-  };
+  // the studio shows when a module or a resource package was uploaded
   const atUploadTime = (url: RegExp, field: 'fileDateTime' | 'createdAt') => answering(url, body => (
-    (body as Record<string, unknown>[]).map(entry => ({ ...entry, [field]: uploadedAt }))
+    (body as Record<string, unknown>[]).map(entry => ({ ...entry, [field]: SCENE_TIME }))
   ));
   let token = '';
   const warning: Record<string, string> = {

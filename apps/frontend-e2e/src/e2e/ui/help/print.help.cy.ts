@@ -2,7 +2,9 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitData } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT, goToWsMenu, selectListUnits } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
-import { nameFirstUser, openIn, shoot } from '../../../support/helpers/help-scenes';
+import {
+  atSceneTime, nameFirstUser, openIn, shoot
+} from '../../../support/helpers/help-scenes';
 
 // The scenes of the help chapter "Drucken" (#2524), in every language of the help (see
 // support/helpers/help-scenes.ts): the dialog Druckvorschau von Aufgaben erstellen with two units chosen, and the
@@ -153,6 +155,7 @@ describe('The help chapter on printing', () => {
       it('shows the dialog for printing units, and the print page', () => {
         const { wsId, unitIds } = ids[language];
         cy.viewport(1280, 800);
+        atSceneTime();
         cy.intercept('GET', `/api/workspaces/${wsId}/units/${unitIds[0]}/properties`).as('loadProps');
         openIn(prefix, `/a/${wsId}/${unitIds[0]}/properties`);
         cy.wait('@loadProps', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });

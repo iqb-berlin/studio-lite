@@ -92,10 +92,10 @@ application.". Reloading in the browser fetches the new version. Whatever was no
 
 ## Language {#language}
 
-The language icon in the header (*Select language*) opens the list of languages; the one chosen bears a tick. On a
+The language icon in the header (*Select language*) opens the list of languages; the selected one bears a tick. On a
 change, the page reloads in the new language and with its date format. If a unit is unsaved, the studio asks first.
 
-Texts of the administration, such as the legal notice or the introduction, appear in the language chosen if the
+Texts of the administration, such as the legal notice or the introduction, appear in the selected language if the
 administration has entered them for it, otherwise in German.
 
 ## The menu of the account {#user-menu}

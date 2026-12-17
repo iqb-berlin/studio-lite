@@ -56,9 +56,9 @@ package only by its **package name**, not by its file name. *Resource packages* 
   package name is suggested from the file name and can be changed: 1 to 100 characters, without "/". The first
   resource package of a package name becomes its default.
 - **Replacing:** if the file has the same name as an installed resource package, the button is called *Overwrite*; the
-  dialog names the workspace groups that get the resource package in its new form at once.
+  dialogue names the workspace groups that get the resource package in its new form at once.
 - **Changing the package name:** the pencil beside the package name changes it. While the resource package is in use,
-  as the default or chosen by a workspace group, this is locked, and the dialog says what has to be changed first.
+  as the default or selected by a workspace group, this is locked, and the dialogue says what has to be changed first.
 - **Default:** a filled star marks the default of a package name. A click on the empty star of another resource package
   makes it the default after a question. Every workspace group that follows the default gets it at once; groups with a
   fixed version keep theirs (see [Settings of the workspace group](group-settings.html#packages)).

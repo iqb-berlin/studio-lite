@@ -7,7 +7,7 @@ which version of a resource package the units get.
 ## Saving {#save}
 
 The settings stand on cards side by side: *Assign metadata profiles*, *Status configurations*,
-*Categories for supplementary material* and, if there is something to choose for it, *Resource packages*. All cards
+*Categories for supplementary material* and, if there is something to select for it, *Resource packages*. All cards
 are saved together with the round button at the bottom right. It becomes active as soon as something has changed and
 is locked while saving. Afterwards, "Settings changed" appears at the bottom of the page.
 
@@ -33,7 +33,7 @@ of the unit.
 ![States of the workspace group](group-settings.png "The card Status configurations with three states.")
 
 - *Add status* adds a new row, yellow and without a name.
-- The colour is chosen with the field on the left, the name in the text field beside it. After saving, a change
+- The colour is set with the field on the left, the name in the text field beside it. After saving, a change
   applies to every unit with this status.
 - The bin asks in *Delete status*. Units with this status need a new one afterwards. Deleting, too, is taken over only
   with saving.

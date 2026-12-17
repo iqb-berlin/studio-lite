@@ -1,7 +1,7 @@
 # Moving, copying, submitting, returning
 
-Units change to another workspace in four ways. All four stand under *More functions* and choose the units in the
-list that [Choosing units](add-delete.html#select) describes.
+Units change to another workspace in four ways. All four stand under *More functions* and select the units in the
+list that [Selecting units](add-delete.html#select) describes.
 
 | Function | Where to | Who | The unit |
 |---|---|---|---|
@@ -13,11 +13,11 @@ list that [Choosing units](add-delete.html#select) describes.
 ## Moving {#move}
 
 The dialogue *Move unit(s)* shows the *Target workspace* at the top, as "workspace group: workspace". The other
-workspaces in which one has the Admin role can be chosen. Below it, the units are chosen; the open one is preselected.
-*Move* stays grey until a target and at least one unit are chosen.
+workspaces in which one has the Admin role can be selected. Below it, the units are selected; the open one is
+preselected. *Move* stays grey until a target and at least one unit are selected.
 
 Before moving, the open unit is closed; where something in it is unsaved, the studio asks (see [Saving, discarding,
-leaving](save.html#other-functions)). Units someone else is editing cannot be chosen.
+leaving](save.html#other-functions)). Units someone else is editing cannot be selected.
 
 The unit goes with its content, coding scheme, metadata, comments and supplementary material. On the way:
 
@@ -28,8 +28,9 @@ The unit goes with its content, coding scheme, metadata, comments and supplement
 
 ## What does not go into another workspace group {#other-group}
 
-Each workspace group sets its own statuses and categories of supplementary material. Where the target lies in another
-workspace group, this applies as well:
+Each workspace group sets its own statuses. The categories of supplementary material are set by the system
+administration, and a workspace group can set its own (see [Categories](rich-notes.html#categories)). Where the target
+lies in another workspace group, this applies as well:
 
 - The **status** of the unit is dropped.
 - The **supplementary material** stays, with the name of its category. Where the new workspace group does not know the
@@ -60,9 +61,9 @@ A drop box is a workspace of the same workspace group in which units are collect
 admins of the workspace group set it per workspace (*Select drop box*, see
 [Workspaces of the group](group-workspaces.html#drop-box)). Without a drop box, *Submit* is grey.
 
-The dialogue *Submit unit(s)* chooses the units; *Submit* moves them into the drop box: "Unit(s) submitted". They
-disappear from the list and go with everything that belongs to them. No role is needed in the drop box itself: every
-role of one's own workspace may submit.
+In the dialogue *Submit unit(s)* the units are selected; *Submit* moves them into the drop box: "Unit(s) submitted".
+They disappear from the list and go with everything that belongs to them. No role is needed in the drop box itself:
+every role of one's own workspace may submit.
 
 ## Returning {#return}
 

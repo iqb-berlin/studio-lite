@@ -6,7 +6,7 @@ exported (see [Saving, discarding, leaving](save.html#other-functions)).
 
 ## Layout {#layout}
 
-The dialogue *Download unit(s) as a file* has two halves: on the left the selection of units (see [Choosing
+The dialogue *Download unit(s) as a file* has two halves: on the left the selection of units (see [Selecting
 units](add-delete.html#select)), with the open one preselected; on the right what goes into the file.
 
 ![Export](export.png "The dialogue Download unit(s) as a file.")
@@ -26,12 +26,12 @@ meanwhile.
 - **Export format:** *XML* is the format the testcenter reads. *JSON (experimental)* is a newer format that the studio
   itself imports again.
 - **Additional files:** one file each for metadata and items (together in XML, separate in JSON), the coding scheme,
-  the comments and the supplementary material. A box becomes active and ticked as soon as a chosen unit has something
+  the comments and the supplementary material. A box becomes active and ticked as soon as a selected unit has something
   for it; the tick can be removed. Where none has anything, it is grey, and below it stands, for instance, "None of the
   selected units has comments". With the comments stands "Note: votes (thumbs up/down) are not included in the export."
-- **Add player** adds the players of the units. A unit without a valid player then cannot be chosen: "Only units with
+- **Add player** adds the players of the units. A unit without a valid player then cannot be selected: "Only units with
   a valid player can be selected". Where no unit of the workspace has one, the box is grey.
-- **Add widgets** adds the widgets the chosen units need; otherwise it is grey ("None of the selected units needs a
+- **Add widgets** adds the widgets the selected units need; otherwise it is grey ("None of the selected units needs a
   widget").
 
 ## Logins {#logins}
@@ -47,7 +47,7 @@ the login names and passwords. *Without password (login name only)* leaves out t
 longer instead.
 
 Below stand the *Label of the group in the testtakers file (optional)* and the *Visibility of the booklet for
-monitors*, which can only be chosen with logins for monitors. Without *Add player*, "The export contains no players.
+monitors*, which can only be selected with logins for monitors. Without *Add player*, "The export contains no players.
 They must already be present in the testcenter." stands there.
 
 ## Booklet and procedure {#booklet}
@@ -63,7 +63,7 @@ The *Booklet settings* apply to the booklet created with the logins:
 
 ## Problems before export {#problems}
 
-Before the file is created, the studio checks the chosen units. Where it finds something, *Problems before export*
+Before the file is created, the studio checks the selected units. Where it finds something, *Problems before export*
 appears with the units concerned, depending on the case:
 
 - Two variables have the same ID. In XML, the testcenter does not accept such units from version 19 onwards; in JSON,

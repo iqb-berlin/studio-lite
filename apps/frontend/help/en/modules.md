@@ -6,13 +6,13 @@ own help. This chapter describes what the studio does around the modules.
 
 ## The help of the modules {#module-help}
 
-The help window shows the help of the modules as well: *Module* below its title bar switches to it. Chosen in advance is
-the module the settings of the workspace provide for the tab chosen: on *Preview* the player, on *Coding* the schemer,
+The help window shows the help of the modules as well: *Module* below its title bar switches to it. Preselected is
+the module the settings of the workspace provide for the selected tab: on *Preview* the player, on *Coding* the schemer,
 otherwise the editor (see [Help on the modules](index.html#module-help)).
 
 ## Editor {#editor}
 
-The tab *Editor* shows the editor chosen in the properties (see [Verona modules](unit-properties.html#modules)).
+The tab *Editor* shows the editor selected in the properties (see [Verona modules](unit-properties.html#modules)).
 
 - **Editing:** the content is changed only after *Edit*; until then the editor only shows it. When editing begins or
   ends, the editor loads anew (see [Edit lock](unit-lock.html)).
@@ -23,7 +23,7 @@ The tab *Editor* shows the editor chosen in the properties (see [Verona modules]
 
 If no editor appears, the tab says why:
 
-- "No valid editor assigned. Please go to "Properties".": no editor is chosen in the properties, or it is not
+- "No valid editor assigned. Please go to "Properties".": no editor is selected in the properties, or it is not
   installed.
 - "The editor "…" could not be loaded.": the editor is entered but could not be loaded.
 - "Could not load the unit definition": the content did not arrive from the server.
@@ -46,12 +46,12 @@ Below the player is a bar of icons; what they do is said by the hint shown when 
   is grey.
 - **Check coding** codes the responses given so far with the current coding scheme, an unsaved one too, and shows the
   *Coding result* per variable. Without responses the variables appear without a value. If the unit has no coding
-  scheme, the dialog only shows the response data; without responses and scheme it says "Create the coding scheme
+  scheme, the dialogue only shows the response data; without responses and scheme it says "Create the coding scheme
   first.".
 - **Print** opens the *Print options* and then the print view in a new tab. With unsaved changes it says "Save the
   changes to the unit first" instead. The options are described in [Printing](print.html#options).
 - **Page display** sets how the player shows several pages: *Page by page*, *Buttons* (default), *Scrolling* or *Snap
-  scrolling*. The choice applies to all units until the page is reloaded.
+  scrolling*. The setting applies to all units until the page is reloaded.
 - **Pages:** if the unit has more than one page, the page selection ‹ 1 2 3 › is shown (*Select page*).
 - At the end of the bar stands the name of the player.
 
@@ -61,13 +61,13 @@ Below the player is a bar of icons; what they do is said by the hint shown when 
   through the button in the widget; the ✕ closes it without a result. If there is no matching widget, the studio says
   so. Widgets are installed by the system administration (see
   [Modules, widgets and resource packages](admin-modules.html#widgets)).
-- **Runtime errors:** if the player reports an error, the dialog *Player runtime error* appears with *Error code* and
+- **Runtime errors:** if the player reports an error, the dialogue *Player runtime error* appears with *Error code* and
   *Session ID*. For known codes, such as an image that does not load, it also states the cause and what to do. Several
-  errors are collected in one dialog.
+  errors are collected in one dialogue.
 
 ## When the preview stays empty {#preview-problems}
 
-- "No valid player assigned. Please go to "Properties".": no player is chosen in the properties, or it is not
+- "No valid player assigned. Please go to "Properties".": no player is selected in the properties, or it is not
   installed.
 - "The player "…" could not be loaded.": the player is entered but could not be loaded.
 - "The player "…" states that it does not read the format "…" of this unit.": the content comes from an editor whose

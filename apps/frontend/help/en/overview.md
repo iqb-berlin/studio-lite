@@ -37,7 +37,7 @@ of their own, built to the Verona specifications and shown in the studio:
 - **Widgets** are tools that a player calls up during a unit.
 
 Every module brings its own interface. How it is used is described by the help of the module; in the help window it is
-chosen with *Module* (see [Help on the modules](index.html#module-help)).
+selected with *Module* (see [Help on the modules](index.html#module-help)).
 
 The modules are installed by the administration (see [Modules, widgets and resource packages](admin-modules.html)).
 Several versions of a module can be installed. A version with an
@@ -82,8 +82,8 @@ needed, for instance when the unit is open for reading only (see [Edit lock](uni
 ## Dialogues and waiting {#dialogs}
 
 Many functions open a dialogue above the page. A dialogue is answered with its buttons. Esc or a click beside the
-dialogue closes it as if *Cancel* had been chosen: nothing happens. Where a dialogue only asks for a name, such as for a
-new workspace or a new review, Enter in the field acts like the button below it, once that button is active.
+dialogue closes it as if *Cancel* had been clicked: nothing happens. Where a dialogue only asks for a name, such as for
+a new workspace or a new review, Enter in the field acts like the button below it, once that button is active.
 
 Exceptions:
 

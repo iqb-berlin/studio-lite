@@ -5,7 +5,7 @@ roles may create them. They read the saved state (see [Saving, discarding, leavi
 
 ## Metadata {#metadata}
 
-*Metadata* first opens *Show metadata of units*, a selection of units (see [Choosing
+*Metadata* first opens *Show metadata of units*, a selection of units (see [Selecting
 units](add-delete.html#select)). *Show* then opens a table with two tabs:
 
 - **Unit metadata:** one row per unit, one column per field of the unit profile;
@@ -53,7 +53,7 @@ coding report could not be loaded." stands there with *Load again*.
 
 *Codebook* opens *Export codebook*: on the left the selection of units, on the right what goes into the codebook.
 
-- **Choice of variables:** *Only variables with codes*, *Closed-coded variables*, *Manually coded variables*,
+- **Selection of variables:** *Only variables with codes*, *Closed-coded variables*, *Manually coded variables*,
   *Derived variables* and *General instructions for each variable*. Pointed at, each option says what it does.
 - **Formatting:** *Show score*, *Code labels in capitals* and *Hide item–variable relation*.
 - **Export format:** a Word document (DOCX) or JSON.

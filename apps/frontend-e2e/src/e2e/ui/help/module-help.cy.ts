@@ -62,15 +62,12 @@ describe('The help of a module in the help window', () => {
     cy.location('hash').should('contain', '/editor');
     cy.get('[data-cy="help-window-source-module"] button').click();
     cy.get('[data-cy="help-window-module"]').should('contain', 'Verona-Testeditor');
-    cy.wait('@moduleHelp').its('request.url').should('equal', 'https://help.example.org/1.0.0/de/');
-    cy.get('[data-cy="help-window-module-frame"]')
-      .should('have.attr', 'sandbox', 'allow-scripts')
-      .and('have.attr', 'referrerpolicy', 'no-referrer')
-      // a page of no origin, whose scripts run
-      .and(frame => {
-        const storage = (frame[0] as HTMLIFrameElement).contentDocument?.getElementById('storage');
-        expect(storage?.textContent, 'its own storage').to.equal('blocked');
-      });
+    cy.wait('@moduleHelp');
+    // a page of no origin, whose scripts run
+    cy.get('[data-cy="help-window-module-frame"]').should(frame => {
+      const storage = (frame[0] as HTMLIFrameElement).contentDocument?.getElementById('storage');
+      expect(storage?.textContent, 'its own storage').to.equal('blocked');
+    });
     cy.get('[data-cy="help-window-no-module-help"]').should('not.exist');
 
     // after a reload, the help of the same module

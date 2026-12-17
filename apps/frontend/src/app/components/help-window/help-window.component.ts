@@ -56,7 +56,8 @@ type ModuleKinds = Record<'editors' | 'players' | 'schemers' | 'widgets', Verona
   ],
   host: {
     '(document:pointerup)': 'released()',
-    '(document:pointercancel)': 'released()'
+    '(document:pointercancel)': 'released()',
+    '(window:resize)': 'resized()'
   }
 })
 export class HelpWindowComponent {
@@ -70,6 +71,8 @@ export class HelpWindowComponent {
   /** The window's size when it was pressed on itself, where its corner is, rather than on what it holds. */
   private pressedAt?: { width: number; height: number };
   protected readonly dragging = signal(false);
+  /** The size of the browser window, which a smaller window or zooming in changes. */
+  private readonly view = signal(HelpWindowComponent.viewSize());
 
   /**
    * One frame per request: a page asked for is loaded in a frame of its own. A frame sent to another page would add a
@@ -205,11 +208,15 @@ export class HelpWindowComponent {
     return this.modulesLoading;
   }
 
-  /** Where the window was left, kept within a browser window that may have become smaller since. */
+  /** Where the window was left, kept within the browser window, also while that becomes smaller. */
   protected readonly place = computed<HelpWindowPlace | null>(() => {
     const place = this.help.place();
-    return place && HelpWindowComponent.withinView(place);
+    return place && HelpWindowComponent.withinView(place, this.view());
   });
+
+  protected resized(): void {
+    this.view.set(HelpWindowComponent.viewSize());
+  }
 
   /**
    * A size is kept when it was dragged to at the window's corner, which belongs to the window itself. The browser sizes
@@ -231,7 +238,8 @@ export class HelpWindowComponent {
 
   protected dropped(event: CdkDragEnd): void {
     this.dragging.set(false);
-    this.keepPlace();
+    // moved, not sized: a size kept stays, also where a smaller browser window shows the window smaller for now
+    this.keepPlace(this.help.place());
     // the place goes into the window's position, not into the transform the dragging left
     event.source.reset();
   }
@@ -244,22 +252,31 @@ export class HelpWindowComponent {
     }
   }
 
-  private keepPlace(): void {
+  private keepPlace(size?: { width: number; height: number } | null): void {
     const {
       left, top, width, height
     } = this.window().nativeElement.getBoundingClientRect();
     this.help.placeAt(HelpWindowComponent.withinView({
-      left, top, width, height
-    }));
+      left, top, width: size?.width ?? width, height: size?.height ?? height
+    }, HelpWindowComponent.viewSize()));
   }
 
-  /** The place moved so far into the browser window that the title bar can still be reached. */
-  private static withinView(place: HelpWindowPlace): HelpWindowPlace {
+  private static viewSize(): { width: number; height: number } {
+    return { width: window.innerWidth, height: window.innerHeight };
+  }
+
+  /**
+   * The place moved so far into the browser window that the title bar can still be reached. The window is shown no
+   * wider than the browser window leaves room for, and no narrower than 280 px (help-window.component.scss): the part
+   * of the title bar left in view is reckoned from the width shown, not from the one kept.
+   */
+  private static withinView(place: HelpWindowPlace, view: { width: number; height: number }): HelpWindowPlace {
     const reachable = 120;
+    const shownWidth = Math.max(280, Math.min(place.width, view.width - 16));
     return {
       ...place,
-      left: Math.round(Math.min(Math.max(place.left, reachable - place.width), window.innerWidth - reachable)),
-      top: Math.round(Math.min(Math.max(place.top, 0), window.innerHeight - 48))
+      left: Math.round(Math.min(Math.max(place.left, reachable - shownWidth), view.width - reachable)),
+      top: Math.round(Math.min(Math.max(place.top, 0), view.height - 48))
     };
   }
 }

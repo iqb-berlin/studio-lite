@@ -32,14 +32,14 @@ Except for the plus and the report, the symbols act on the selected workspace; w
 
 ## Creating a workspace {#add}
 
-The plus asks for the name in the dialog *New workspace*, at most 50 characters; a counter below shows how many there
+The plus asks for the name in the dialogue *New workspace*, at most 50 characters; a counter below shows how many there
 are. *Create* creates it.
 
 A new workspace is empty, and nobody has a role there, not even whoever created it. The roles are given afterwards
 ([below](#roles)). In its settings, the tab *Supplementary material* is hidden.
 
 In a workspace group whose name contains "backup", in whatever case, at most five workspaces can be created. After that,
-the plus opens the hint "The maximum number of workspaces has been reached." instead of the dialog.
+the plus opens the hint "The maximum number of workspaces has been reached." instead of the dialogue.
 
 ## Renaming {#rename}
 
@@ -51,17 +51,17 @@ The pencil opens the name of the selected workspace for changing, again with at 
 A workspace can have a drop box: another workspace of the same group into which finished units are submitted and from
 which they are returned (see [Moving, copying, submitting, returning](move-copy-submit.html#submit)).
 
-The folder with a star opens "Select drop box for …". The choice is *No drop box* or one of the other workspaces of the
-group. After saving, the name stands in the column *Drop box*. Several workspaces can have the same drop box.
+The folder with a star opens "Select drop box for …". The options are *No drop box* or one of the other workspaces of
+the group. After saving, the name stands in the column *Drop box*. Several workspaces can have the same drop box.
 
 ## Moving to another workspace group {#move}
 
 The arrow moves the selected workspace with all its units to another workspace group. In the dialogue *Move workspace*,
-the group is chosen under *Select workspace group*; only then does *Move* become active. The choice is the groups one
-also manages oneself; system administrators see all of them. Whoever manages only this one group gets the hint "There is
-no other workspace group to move the workspace into." instead of the choice, and *Close* closes the dialogue.
+the group is selected under *Select workspace group*; only then does *Move* become active. The options are the groups
+one also manages oneself; system administrators see all of them. Whoever manages only this one group gets the hint
+"There is no other workspace group to move the workspace into." instead of the list, and *Close* closes the dialogue.
 
-Moving changes more than the group; where a group can be chosen, the dialogue warns of it:
+Moving changes more than the group; where a group can be selected, the dialogue warns of it:
 
 - All units lose their status. The states belong to the settings of a workspace group (see
   [Settings of the workspace group](group-settings.html#states)).
@@ -73,7 +73,7 @@ Roles and units go along.
 ## Settings {#settings}
 
 The cogwheel opens the *Workspace settings* of the selected workspace: default modules, metadata profiles and the tabs
-of the unit. The dialog is the same as in the workspace, only here it works without a role of one's own there (see
+of the unit. The dialogue is the same as in the workspace, only here it works without a role of one's own there (see
 [Workspace settings](workspace-settings.html)).
 
 ## Deleting {#delete}

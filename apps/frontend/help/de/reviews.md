@@ -55,7 +55,7 @@ Im Bereich *Review-Einstellungen* stehen:
 | *Zeige bereits vergebene Kommentare* | die Kommentare anderer, rechts neben der Aufgabe und im Dialog zum Kommentieren |
 
 Ist keines der Häkchen *Zeige Metadaten*, *Zeige Kodierung* und *Zeige bereits vergebene Kommentare* gesetzt, gibt es
-rechts neben der Aufgabe keinen Bereich für Zusatzinfos.
+rechts neben der Aufgabe keinen Bereich für weitere Informationen.
 
 ## Darstellung {#display}
 

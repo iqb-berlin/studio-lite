@@ -11,7 +11,7 @@ table stand three symbols:
 - The plus (*New workspace group*) asks for the name in *New workspace group*, with at least three and at most 50
   characters. A new group has no admins, no workspaces and no metadata profiles yet.
 - The pencil (*Change name*) renames the selected group. Its workspaces and settings remain.
-- The cogwheel (*Settings*) opens *Assign metadata profiles* for the selected group: the same choice of metadata
+- The cogwheel (*Settings*) opens *Assign metadata profiles* for the selected group: the same selection of metadata
   profiles as in the settings of the group (see [Settings of the workspace group](group-settings.html#profiles)). All
   other settings of the group are changed by its admins in the workspace group administration.
 

@@ -55,7 +55,7 @@ Words that stand for different things in the studio are put together at the end.
 ## Modules and resource packages {#modules}
 
 - **Default, fixed version:** One of the versions of a resource package is the default. A workspace group follows the
-  default or chooses a fixed version (see [Settings of the workspace group](group-settings.html#packages)).
+  default or selects a fixed version (see [Settings of the workspace group](group-settings.html#packages)).
 - **Editor:** the Verona module the content of a unit is designed with, in the *Editor* tab (see
   [Editor, preview and coding](modules.html#editor)).
 - **Player:** the Verona module that plays a unit as test takers see it: in the *Preview*, in a review and in the
@@ -87,7 +87,7 @@ Words that stand for different things in the studio are put together at the end.
 
 ## Roles and administration {#roles}
 
-- **Admin, developer, commenter:** the three roles in a workspace. Each may do everything the role before it may, and
+- **Commenter, developer, admin:** the three roles in a workspace. Each may do everything the role before it may, and
   more (see [The roles in a workspace](roles.html#roles)).
 - **Administration:** manages the whole studio: accounts, workspace groups, modules, resource packages and settings
   (see [Administration](roles.html#administration)).
@@ -107,7 +107,7 @@ Words that stand for different things in the studio are put together at the end.
 - **Looking through a review:** the page on which a review is looked through (see
   [Looking through a review](review.html)).
 - **More information:** in a review, the area beside the unit, with its key and name and, depending on the review,
-  its description and metadata, for instance (see [Additional information](review.html#info)).
+  its description and metadata, for instance (see [More information](review.html#info)).
 - **Vote:** agreeing or disagreeing with a comment, with the thumbs. *Controversial* means there are both (see
   [Agreeing and disagreeing](comments.html#votes)).
 
@@ -115,7 +115,7 @@ Words that stand for different things in the studio are put together at the end.
 
 - **Booklet:** sets in the testcenter which units are shown in which order and display. The export creates it with the
   logins; its settings are called *Booklet settings* (see [Booklet and procedure](export.html#booklet)).
-- **Codebook:** a document with the variables and codes of the chosen units (see [Codebook](reports.html#codebook)).
+- **Codebook:** a document with the variables and codes of the selected units (see [Codebook](reports.html#codebook)).
 - **Coding box:** a program of the IQB in which the responses from the testcenter are coded by the coding scheme. The
   studio does not name it anywhere (see [Testcenter and coding box](overview.html#testcenter)).
 - **Coding report:** an overview of the coding of all units of a workspace, under *Reports* with *Coding* (see

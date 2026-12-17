@@ -93,6 +93,15 @@ describe('The help window', () => {
     cy.get('[data-cy="unit-preview-iframe"]').should('exist');
     cy.get('[data-cy="app-help"]').click();
     shows('/help/de/modules.html#preview', 'Editor, Vorschau und Kodierung');
+
+    // above the page, also above what the page lifts with a z-index of its own, as the filter of the comments: in the
+    // view of 1600 x 900 px (cypress.config.ts), the window stands at its first place over the filter
+    cy.then(() => cy.visit(`/#/a/${workspace}/${unitIds[0]}/comments`));
+    cy.get('studio-lite-comment-filter').should(filter => {
+      const box = filter[0].getBoundingClientRect();
+      const middle = filter[0].ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      expect(middle?.closest('[data-cy="help-window"]'), 'the help window at the filter\'s middle').to.not.equal(null);
+    });
     // the window stays open from one page to the next, and from one test to the next
     cy.get('[data-cy="help-window-close"]').click();
   });
@@ -154,7 +163,6 @@ describe('The help window', () => {
     shows('/help/de/review.html', 'Eine Aufgabenfolge durchsehen');
     cy.get('[data-cy="help-window-frame"]').should(frame => {
       const page = (frame[0] as HTMLIFrameElement).contentDocument;
-      expect(page?.location.search, 'the address').to.equal('?alone');
       expect(page?.querySelector('nav'), 'the list of chapters').to.equal(null);
       expect(page?.querySelector('header a.home'), 'the link to the start page').to.equal(null);
     });

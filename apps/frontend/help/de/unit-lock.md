@@ -157,10 +157,12 @@ Bearbeitung neu, mit dem gespeicherten Stand. Die Änderung wird danach noch ein
 - Kodierung ändern
 - Eigenschaften ändern
 - Metadaten der Aufgabe und ihrer Items ändern
+- Begleitmaterial anlegen, ändern und löschen
 
 ### Nur, solange niemand anderes bearbeitet {#protected-free}
 
-- Begleitmaterial anlegen, ändern und löschen
+- Begleitmaterial anlegen, ändern und löschen, als Admin der Bereichsgruppe ohne eigene Rolle zum Bearbeiten (siehe
+  [Wer Begleitmaterial ändert](rich-notes.html#who))
 - Kommentare Items zuordnen
 - Aufgabe verschieben, abgeben und zurückgeben
 - Aufgabe löschen

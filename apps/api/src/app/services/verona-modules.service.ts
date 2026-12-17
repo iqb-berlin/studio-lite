@@ -2,9 +2,7 @@ import {
   Injectable, Logger, NotAcceptableException, StreamableFile
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  EntityManager, IsNull, Not, Repository
-} from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import {
   VeronaModuleFileDto, VeronaModuleInListDto, VeronaModuleMetadataDto, VeronaModuleType
 } from '@studio-lite-lib/api-dto';
@@ -170,14 +168,16 @@ export class VeronaModulesService {
     });
   }
 
-  /** The address of the help that the highest installed version of a module has, if any has one. */
+  /**
+   * The address of the help that the highest installed version of a module has, if it has one: an address removed from
+   * it on purpose does not come back from a lower version.
+   */
   private static async helpUrlOfModule(manager: EntityManager, id: string): Promise<string | undefined> {
     if (!id) return undefined;
-    const withHelp = await manager.find(VeronaModule, {
-      where: { helpUrl: Not(IsNull()) },
+    const installed = await manager.find(VeronaModule, {
       select: { key: true, metadata: true, helpUrl: true }
     });
-    return withHelp
+    return installed
       .filter(module => module.metadata?.id === id)
       .reduce<VeronaModule | undefined>((highest, module) => (
         !highest || isLowerVersion(highest.metadata.version, module.metadata.version) ? module : highest

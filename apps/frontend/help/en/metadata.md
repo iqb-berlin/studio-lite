@@ -15,7 +15,7 @@ variables of the unit have loaded, a circle spins in the cards.
 ## Profiles {#profiles}
 
 A metadata profile is a list of fields, such as key idea, level of demand or time on task, often with a vocabulary the
-values are chosen from. Which profile applies to units and which to items is set in the [settings of the
+values are selected from. Which profile applies to units and which to items is set in the [settings of the
 workspace](workspace-settings.html#profiles); without a profile it says "No profile assigned."
 
 If the unit has values from a profile that is not (or no longer) assigned to the workspace, after the profile was
@@ -35,7 +35,7 @@ An item is the part of a unit that is evaluated on its own, mostly a response to
 unit with metadata of its own.
 
 - *Add item* below the list adds an item.
-- If there are items already, the dialog *Create item* asks whether the new item is to take over the profile values of
+- If there are items already, the dialogue *Create item* asks whether the new item is to take over the profile values of
   an existing one (*Copy content from*). ID, variable and note are not taken over. *Item without profile metadata*
   starts empty.
 

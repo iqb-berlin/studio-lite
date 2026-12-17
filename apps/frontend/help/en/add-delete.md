@@ -29,7 +29,7 @@ first (see [Saving, discarding, leaving](save.html#other-functions)).
 For admins: a new unit is created as a copy of an existing one, from another workspace as well.
 
 1. The first dialogue shows the *Workspace* at the top, as "workspace group: workspace". Every workspace in which one
-   has a role can be chosen. Below it, a unit is chosen, then *Continue*.
+   has a role can be selected. Below it, a unit is selected, then *Continue*.
 2. The second dialogue *New from an existing unit* names the original ("Copy of …") and is built like *New unit*. The
    key of the original is filled in; in the same workspace it is taken and has to be changed.
 
@@ -40,7 +40,7 @@ here.
 
 ## Importing {#import}
 
-For admins: *Import unit(s)* opens the file selection of the browser. Several files can be chosen at once:
+For admins: *Import unit(s)* opens the file selection of the browser. Several files can be selected at once:
 
 - a ZIP file as the [export](export.html) creates it, with one or many units;
 - or the files of a unit one by one: the unit XML (or JSON) together with the files it refers to, such as the content
@@ -68,29 +68,29 @@ The report *Import units - result* names, per file or unit, what did not go as e
 ## Deleting {#delete}
 
 The wastebasket is active for admins only. It opens the selection dialogue *Delete unit(s)*; the open unit is
-preselected. Units someone else is editing cannot be chosen. After *Delete*, the studio asks once more: "Delete the
+preselected. Units someone else is editing cannot be selected. After *Delete*, the studio asks once more: "Delete the
 unit?" or "Delete … units?".
 
 Deleted is deleted: there is no wastebasket to restore from, and the comments and supplementary material of the unit
 are gone with it. Whoever only wants a unit out of the way moves it into another workspace (see [Moving, copying,
 submitting](move-copy-submit.html)).
 
-## Choosing units {#select}
+## Selecting units {#select}
 
 Deleting, moving, copying, submitting, returning, export, print preview, the report *Metadata*, unit groups and
-reviews choose the units in the same list.
+reviews select the units in the same list.
 
-![Choosing units](select-units.png "The selection in the dialogue Delete unit(s), with a search.")
+![Selecting units](select-units.png "The selection in the dialogue Delete unit(s), with a search.")
 
 - The columns *Key*, *Name* and *Group* sort by a click on their heading.
 - *Search units* filters by key, name and group.
-- Above the list stands how many are chosen: "Please select units.", "One unit selected" or "… units selected".
+- Above the list stands how many are selected: "Please select units.", "One unit selected" or "… units selected".
 - The tick in the header selects or deselects all entries, also those the search hides at the moment. With the switch
   *The tick in the header only affects the entries shown*, it affects only those shown.
-- Chosen units the search hides stay chosen and are dealt with as well, deleted along with the others, for instance.
+- Selected units the search hides stay selected and are dealt with as well, deleted along with the others, for instance.
   The counter then says "…, … of them hidden"; *deselect hidden ones* takes them out.
 - When deleting, moving, submitting and returning, a lock stands in front of a unit someone else is editing; its hint
-  names who. It cannot be chosen there.
+  names who. It cannot be selected there.
 
 ## Feedback {#feedback}
 

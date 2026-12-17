@@ -2,7 +2,9 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitData } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
-import { nameFirstUser, openIn, shoot } from '../../../support/helpers/help-scenes';
+import {
+  atSceneTime, nameFirstUser, openIn, shoot
+} from '../../../support/helpers/help-scenes';
 
 // The scene of the help chapter "Technische Validierung" (#2524), in every language of the help (see
 // support/helpers/help-scenes.ts): the card of a new unit, which has no modules and no content yet, so that it shows an
@@ -32,6 +34,7 @@ describe('The help chapter on the technical validation', () => {
 
   beforeEach(() => {
     cy.viewport(1280, 1000);
+    atSceneTime();
   });
 
   before(() => {

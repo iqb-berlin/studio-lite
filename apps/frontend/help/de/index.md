@@ -56,7 +56,7 @@ sie, steht im Fenster ein Hinweis darauf.
 ### Aufgabenfolgen {#reviews}
 
 - [Aufgabenfolgen anlegen und teilen](reviews.html): Aufgaben, Kennwort und Link, was Reviewer:innen sehen.
-- [Eine Aufgabenfolge durchsehen](review.html): blättern, Zusatzinfos, kommentieren, mit Konto oder über Link.
+- [Eine Aufgabenfolge durchsehen](review.html): blättern, weitere Informationen, kommentieren, mit Konto oder über Link.
 
 ### Verwaltung {#administration}
 

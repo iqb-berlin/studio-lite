@@ -151,6 +151,37 @@ describe('HelpWindowComponent', () => {
     expect(style.width).toBe('400px');
   });
 
+  // a browser window made smaller or zoomed into while the help window stands near its edge
+  it('should follow a browser window that becomes smaller, reckoned from the width it shows', () => {
+    const innerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    const narrowTo = (width: number): void => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+      window.dispatchEvent(new Event('resize'));
+      fixture.detectChanges();
+    };
+    try {
+      narrowTo(1920);
+      help.placeAt({
+        left: 1290, top: 100, width: 620, height: 500
+      });
+      fixture.detectChanges();
+      expect(element('help-window').style.left).toBe('1290px');
+
+      narrowTo(960);
+      expect(element('help-window').style.left).toBe('840px');
+
+      // shown 384 px wide, of which 120 px stay in view
+      help.placeAt({
+        left: -600, top: 100, width: 620, height: 500
+      });
+      narrowTo(400);
+      expect(element('help-window').style.left).toBe('-264px');
+    } finally {
+      if (innerWidth) Object.defineProperty(window, 'innerWidth', innerWidth);
+      else Reflect.deleteProperty(window, 'innerWidth');
+    }
+  });
+
   it('should keep the place it is moved to in its position, not in the transform of the dragging', () => {
     placeOf({
       left: 30, top: 60, width: 440, height: 600
@@ -164,6 +195,16 @@ describe('HelpWindowComponent', () => {
       left: 30, top: 60, width: 440, height: 600
     });
     expect(reset).toHaveBeenCalled();
+
+    // moved while a smaller browser window shows it smaller: the size kept stays
+    placeOf({
+      left: 50, top: 80, width: 300, height: 400
+    });
+    fixture.debugElement.query(By.css('[data-cy="help-window"]'))
+      .triggerEventHandler('cdkDragEnded', { source: { reset } });
+    expect(help.place()).toEqual({
+      left: 50, top: 80, width: 440, height: 600
+    });
   });
 
   // the corner the window is sized at belongs to the window itself; the browser sizes it as well, below the band

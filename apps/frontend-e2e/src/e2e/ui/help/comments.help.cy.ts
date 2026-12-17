@@ -2,7 +2,9 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitData, UserData } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
-import { nameFirstUser, openIn, shoot } from '../../../support/helpers/help-scenes';
+import {
+  atSceneTime, nameFirstUser, openIn, shoot
+} from '../../../support/helpers/help-scenes';
 
 // The scene of the help chapter "Kommentare" (#2524), in every language of the help (see
 // support/helpers/help-scenes.ts): a thread in which another person asks, the first user answers and agrees. The
@@ -42,6 +44,7 @@ describe('The help chapter on comments', () => {
 
   beforeEach(() => {
     cy.viewport(1000, 720);
+    atSceneTime();
   });
 
   before(() => {
