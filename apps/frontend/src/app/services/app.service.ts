@@ -20,7 +20,6 @@ export const defaultAppConfig = <ConfigDto>{
   imprintHtml: {},
   globalWarningText: {},
   globalWarningExpiredHour: 0,
-  globalWarningExpiredDay: new Date(),
   hasUsers: true
 };
 

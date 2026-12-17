@@ -118,7 +118,8 @@ describe('AppConfigComponent', () => {
     expect(stringComponent.configForm.get('globalWarningExpiredDay')?.value).toBeInstanceOf(Date);
   });
 
-  it('should offer the default expiry day for a config without one', () => {
+  // #2557: a day filled in for a warning without an end was saved with the next text and ended it
+  it('should leave a warning without an end without one, also when another text is saved', () => {
     backendService.getAppConfig.mockReturnValue(of({
       appTitle: { de: 'Test App' },
       introHtml: { de: '' },
@@ -126,11 +127,37 @@ describe('AppConfigComponent', () => {
       globalWarningText: { de: 'Test Warning' },
       hasUsers: true
     }));
-
+    backendService.setAppConfig.mockReturnValue(of(true));
     fixture.detectChanges();
 
-    expect(component.configForm.get('globalWarningExpiredDay')?.value)
-      .toEqual(defaultAppConfig.globalWarningExpiredDay);
+    expect(component.configForm.get('globalWarningExpiredDay')?.value).toBeNull();
+    expect(component.warningIsExpired).toBe(false);
+
+    component.configForm.get('texts.de.appTitle')?.setValue('Neuer Name');
+    component.saveData();
+
+    const saved = backendService.setAppConfig.mock.calls[0][0];
+    expect(saved.appTitle).toEqual(expect.objectContaining({ de: 'Neuer Name' }));
+    expect(saved.globalWarningExpiredDay ?? null).toBeNull();
+  });
+
+  // #2557: an hour alone was saved and ended nothing, so it is offered only with a day
+  it('should offer the hour of the end only once a day is chosen', () => {
+    backendService.getAppConfig.mockReturnValue(of({ ...defaultAppConfig, globalWarningText: { de: 'Wartung' } }));
+    fixture.detectChanges();
+    const hour = component.configForm.get('globalWarningExpiredHour');
+    expect(hour?.enabled).toBe(false);
+
+    component.configForm.get('globalWarningExpiredDay')?.setValue(new Date('2099-01-01'));
+    expect(hour?.enabled).toBe(true);
+
+    component.configForm.get('globalWarningExpiredDay')?.setValue(null);
+    expect(hour?.enabled).toBe(false);
+  });
+
+  it('should offer the hour of a stored end', () => {
+    fixture.detectChanges();
+    expect(component.configForm.get('globalWarningExpiredHour')?.enabled).toBe(true);
   });
 
   describe('the shared default config (#1964)', () => {

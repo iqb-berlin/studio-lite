@@ -66,15 +66,29 @@ export class AppConfigComponent implements OnInit, OnDestroy {
   ) {
     this.configForm = this.fb.group({
       texts: localizedTextsForm(this.fb, this.languages, LOCALIZED_CONFIG_TEXTS),
-      globalWarningExpiredDay: this.fb.control(new Date()),
+      // Empty without a stored end: such a warning stands until it is removed or given an end. A day
+      // filled in here would be saved with any other text and end the warning at once (#2557).
+      globalWarningExpiredDay: this.fb.control(null),
       globalWarningExpiredHour: this.fb.control('')
     });
+    this.offerHourWithDay();
     this.createExpiredHours();
   }
 
   private createExpiredHours(): void {
     for (let i = 0; i < 24; i++) {
       this.expiredHours.push(i);
+    }
+  }
+
+  // An hour ends a warning only on a day. Offered without one, an hour alone would be saved and end nothing,
+  // while the day the card used to fill in made it end today (#2557).
+  private offerHourWithDay(): void {
+    const hour = this.configForm.get('globalWarningExpiredHour');
+    if (this.configForm.get('globalWarningExpiredDay')?.value) {
+      hour?.enable({ emitEvent: false });
+    } else {
+      hour?.disable({ emitEvent: false });
     }
   }
 
@@ -96,14 +110,15 @@ export class AppConfigComponent implements OnInit, OnDestroy {
           ...defaultAppConfig,
           ...appConfig,
           globalWarningExpiredDay: appConfig.globalWarningExpiredDay ?
-            new Date(appConfig.globalWarningExpiredDay) : defaultAppConfig.globalWarningExpiredDay
+            new Date(appConfig.globalWarningExpiredDay) : undefined
         };
         if (this.configForm) {
           this.configForm.setValue({
             texts: localizedFormValue(this.appConfig, this.languages, LOCALIZED_CONFIG_TEXTS),
-            globalWarningExpiredDay: this.appConfig.globalWarningExpiredDay,
+            globalWarningExpiredDay: this.appConfig.globalWarningExpiredDay ?? null,
             globalWarningExpiredHour: this.appConfig.globalWarningExpiredHour
           }, { emitEvent: false });
+          this.offerHourWithDay();
         }
       }
       this.warningIsExpired = AppConfig.isExpired(
@@ -113,6 +128,7 @@ export class AppConfigComponent implements OnInit, OnDestroy {
       if (this.configForm) {
         this.configDataChangedSubscription = this.configForm.valueChanges.subscribe(() => {
           if (this.configForm && this.appConfig) {
+            this.offerHourWithDay();
             this.appConfig.globalWarningExpiredDay = this.configForm.get('globalWarningExpiredDay')?.value;
             this.appConfig.globalWarningExpiredHour = this.configForm.get('globalWarningExpiredHour')?.value;
             this.warningIsExpired = AppConfig.isExpired(
