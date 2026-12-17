@@ -62,7 +62,7 @@ describe('The help of a module in the help window', () => {
     cy.location('hash').should('contain', '/editor');
     cy.get('[data-cy="help-window-source-module"] button').click();
     cy.get('[data-cy="help-window-module"]').should('contain', 'Verona-Testeditor');
-    cy.wait('@moduleHelp');
+    cy.wait('@moduleHelp').its('request.url').should('equal', 'https://help.example.org/1.0.0/de/');
     // a page of no origin, whose scripts run
     cy.get('[data-cy="help-window-module-frame"]').should(frame => {
       const storage = (frame[0] as HTMLIFrameElement).contentDocument?.getElementById('storage');
