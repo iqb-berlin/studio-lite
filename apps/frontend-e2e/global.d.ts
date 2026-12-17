@@ -66,6 +66,7 @@ declare namespace Cypress {
     addModuleVersionsAtOnceAPI(module: string, versions: string[], token: string): Chainable<number[]>; // 22b
     getModulesAPI(token: string): Chainable<Response>; // 23
     getModuleAPI(module: string, token: string): Chainable<Response>; // 24
+    setModuleHelpUrlAPI(key: string, helpUrl: string | null, token: string): Chainable<Response>; // 24a
     createUnitAPI(wsId: string, unit: UnitData, token: string): Chainable<Response>; // 25
     updateWsSettingsAPI(wsId: string, settings: WsSettings, token: string): Chainable<Response>; // 27
     getWsNormalAPI(wsId: string, token: string): Chainable<Response>; // 28

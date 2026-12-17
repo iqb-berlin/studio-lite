@@ -173,6 +173,8 @@ describe('ModuleService', () => {
       mockBackendService.getModuleList.mockReturnValue(of(null));
       expect(await service.loadWidgets()).toBe(false);
       expect(Object.keys(service.widgets)).toEqual(['w1']);
+      // what is computed from the widgets is told of the load that arrived, not of the one that failed (#2526)
+      expect(service.widgetVersion()).toBe(1);
     });
   });
 

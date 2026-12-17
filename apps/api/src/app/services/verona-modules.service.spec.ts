@@ -1,9 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ConflictException, NotAcceptableException, StreamableFile } from '@nestjs/common';
+import {
+  ConflictException, NotAcceptableException, NotFoundException, StreamableFile
+} from '@nestjs/common';
 import { Response } from 'express';
 import { VeronaModulesService } from './verona-modules.service';
 import VeronaModule from '../entities/verona-module.entity';
+
+// put together, so that ESLint does not take it for a script URL of the test itself
+const SCRIPT_ADDRESS = ['javascript', 'alert(1)'].join(':');
 
 describe('VeronaModulesService', () => {
   let service: VeronaModulesService;
@@ -11,6 +16,7 @@ describe('VeronaModulesService', () => {
   const mockManager = {
     query: jest.fn(),
     findOne: jest.fn(),
+    find: jest.fn(),
     upsert: jest.fn()
   };
 
@@ -18,6 +24,7 @@ describe('VeronaModulesService', () => {
     find: jest.fn(),
     findOne: jest.fn(),
     delete: jest.fn(),
+    update: jest.fn(),
     manager: {
       transaction: jest.fn(work => work(mockManager))
     }
@@ -35,6 +42,7 @@ describe('VeronaModulesService', () => {
     }).compile();
 
     service = module.get<VeronaModulesService>(VeronaModulesService);
+    mockManager.find.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -191,6 +199,41 @@ describe('VeronaModulesService', () => {
       expect(mockManager.upsert).toHaveBeenCalled();
     });
 
+    // The address of the help belongs to the module, not to one file of it (#2526)
+    it('should leave the address of the help as it is when the key is installed again', async () => {
+      mockManager.findOne.mockResolvedValue(installed('1.0.2'));
+
+      await service.upload(buildModuleBuffer('EDITOR'), ['EDITOR']);
+
+      expect(mockManager.upsert.mock.calls[0][1]).not.toHaveProperty('helpUrl');
+    });
+
+    it('should give a new key the address of the highest version of the same module (#2526)', async () => {
+      mockManager.findOne.mockResolvedValue(null);
+      mockManager.find.mockResolvedValue([
+        { key: 'mod@0.9', metadata: { id: 'mod', version: '0.9.4' }, helpUrl: 'https://example.org/old/' },
+        { key: 'mod@0.10', metadata: { id: 'mod', version: '0.10.1' }, helpUrl: 'https://example.org/new/' },
+        { key: 'other@2.0', metadata: { id: 'other', version: '2.0.0' }, helpUrl: 'https://example.org/other/' }
+      ]);
+
+      await service.upload(buildModuleBuffer('EDITOR'), ['EDITOR']);
+
+      expect(mockManager.upsert.mock.calls[0][1]).toEqual(
+        expect.objectContaining({ key: 'mod@1.0', helpUrl: 'https://example.org/new/' })
+      );
+    });
+
+    it('should give a new key no address when only another module has one (#2526)', async () => {
+      mockManager.findOne.mockResolvedValue(null);
+      mockManager.find.mockResolvedValue([
+        { key: 'other@2.0', metadata: { id: 'other', version: '2.0.0' }, helpUrl: 'https://example.org/other/' }
+      ]);
+
+      await service.upload(buildModuleBuffer('EDITOR'), ['EDITOR']);
+
+      expect(mockManager.upsert.mock.calls[0][1]).not.toHaveProperty('helpUrl');
+    });
+
     it('should keep a higher installed version and name it in the answer (#2268)', async () => {
       mockManager.findOne.mockResolvedValue(installed('1.0.10'));
 
@@ -227,6 +270,43 @@ describe('VeronaModulesService', () => {
         response: { reason: 'module-metadata-invalid' }
       });
       expect(mockManager.upsert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setHelpUrl (#2526)', () => {
+    it('should store an https: address without the spaces around it', async () => {
+      mockRepository.update.mockResolvedValue({ affected: 1 });
+
+      await service.setHelpUrl('mod@1.0', ' https://example.org/help/{version}/{lang}/ ');
+
+      expect(mockRepository.update).toHaveBeenCalledWith(
+        { key: 'mod@1.0' },
+        { helpUrl: 'https://example.org/help/{version}/{lang}/' }
+      );
+    });
+
+    it.each([['an empty address', '  '], ['null', null]])('should remove the address for %s', async (_, address) => {
+      mockRepository.update.mockResolvedValue({ affected: 1 });
+
+      await service.setHelpUrl('mod@1.0', address);
+
+      expect(mockRepository.update).toHaveBeenCalledWith({ key: 'mod@1.0' }, { helpUrl: null });
+    });
+
+    it.each([
+      ['an http: address', 'http://example.org/help/'],
+      ['a javascript: address', SCRIPT_ADDRESS],
+      ['no text', 42],
+      ['nothing at all', undefined]
+    ])('should refuse %s with 406', async (_, address) => {
+      await expect(service.setHelpUrl('mod@1.0', address)).rejects.toThrow(NotAcceptableException);
+      expect(mockRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('should answer 404 for a key that is not installed', async () => {
+      mockRepository.update.mockResolvedValue({ affected: 0 });
+
+      await expect(service.setHelpUrl('none@1.0', 'https://example.org/')).rejects.toThrow(NotFoundException);
     });
   });
 });

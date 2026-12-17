@@ -2,12 +2,14 @@ import {
   Injectable, Logger, NotAcceptableException, StreamableFile
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import {
   VeronaModuleFileDto, VeronaModuleInListDto, VeronaModuleMetadataDto, VeronaModuleType
 } from '@studio-lite-lib/api-dto';
 import * as cheerio from 'cheerio';
-import { VeronaModuleKeyCollection, compareText, veronaModuleTypesMatch } from '@studio-lite/shared-code';
+import {
+  VeronaModuleKeyCollection, compareText, isModuleHelpAddress, veronaModuleTypesMatch
+} from '@studio-lite/shared-code';
 import type { Response } from 'express';
 import VeronaModule from '../entities/verona-module.entity';
 import { AdminVeronaModulesNotFoundException } from '../exceptions/admin-verona-modules-not-found.exception';
@@ -70,7 +72,7 @@ export class VeronaModulesService {
     this.logger.log('Returning verona modules.');
     const veronaModules = (await this.veronaModulesRepository.find({
       select: {
-        key: true, metadata: true, fileSize: true, fileDateTime: true
+        key: true, metadata: true, fileSize: true, fileDateTime: true, helpUrl: true
       }
     })) ?? [];
     return veronaModules
@@ -80,7 +82,8 @@ export class VeronaModulesService {
         sortKey: VeronaModuleKeyCollection.getSortKey(vm.key),
         metadata: vm.metadata,
         fileSize: vm.fileSize,
-        fileDateTime: vm.fileDateTime as unknown
+        fileDateTime: vm.fileDateTime as unknown,
+        helpUrl: vm.helpUrl
       })
       // By name, then by version. Compared as one joined string, a name that begins another one
       // could land behind it, and the module table would move on the first click on "Name" (#1872).
@@ -152,14 +155,50 @@ export class VeronaModulesService {
       if (isLowerVersion(metadata.version, installedVersion)) {
         throw new VeronaModuleNewerInstalledException(key, metadata.version, installedVersion);
       }
+      // the address of the help stays with its key; a new key takes it from the same module (#2526)
+      const helpUrl = installed ? undefined : await VeronaModulesService.helpUrlOfModule(manager, metadata.id);
       await manager.upsert(VeronaModule, {
         key,
         metadata,
         file: fileData as unknown as Uint8Array,
         fileSize,
-        fileDateTime: new Date()
+        fileDateTime: new Date(),
+        ...(helpUrl && { helpUrl })
       }, ['key']);
     });
+  }
+
+  /**
+   * The address of the help that the highest installed version of a module has, if it has one: an address removed from
+   * it on purpose does not come back from a lower version.
+   */
+  private static async helpUrlOfModule(manager: EntityManager, id: string): Promise<string | undefined> {
+    if (!id) return undefined;
+    const installed = await manager.find(VeronaModule, {
+      select: { key: true, metadata: true, helpUrl: true }
+    });
+    return installed
+      .filter(module => module.metadata?.id === id)
+      .reduce<VeronaModule | undefined>((highest, module) => (
+        !highest || isLowerVersion(highest.metadata.version, module.metadata.version) ? module : highest
+      ), undefined)
+      ?.helpUrl ?? undefined;
+  }
+
+  /**
+   * Sets the address of a module's help (#2526), or removes it when the address is empty. Only an `https:` address
+   * is taken (`isModuleHelpAddress`): the frontend shows the page in a sandboxed frame of the studio.
+   */
+  async setHelpUrl(key: string, helpUrl: unknown): Promise<void> {
+    if (helpUrl !== null && typeof helpUrl !== 'string') {
+      throw new NotAcceptableException('The address of a module\'s help is a text or null.');
+    }
+    const address = typeof helpUrl === 'string' ? helpUrl.trim() || null : null;
+    if (address && !isModuleHelpAddress(address)) {
+      throw new NotAcceptableException('The address of a module\'s help has to be an https: address.');
+    }
+    const result = await this.veronaModulesRepository.update({ key }, { helpUrl: address });
+    if (!result.affected) throw new AdminVeronaModulesNotFoundException(key, 'PATCH');
   }
 
   private static parseJson(text: string): unknown {

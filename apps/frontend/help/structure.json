@@ -1,0 +1,17 @@
+{
+  "languages": ["de", "en"],
+  "labels": {
+    "de": {
+      "help": "Hilfe zum Studio",
+      "chapters": "Kapitel",
+      "zoom": "In voller Größe zeigen",
+      "language": "Deutsch"
+    },
+    "en": {
+      "help": "Studio help",
+      "chapters": "Chapters",
+      "zoom": "Show at full size",
+      "language": "English"
+    }
+  }
+}

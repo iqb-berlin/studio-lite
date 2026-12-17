@@ -1,5 +1,11 @@
 .unit-check-header {
+  align-items: baseline;
+  justify-content: space-between;
   margin-bottom: 8px;
+}
+
+.unit-check-help {
+  flex-shrink: 0;
 }
 
 .hint {

@@ -1,4 +1,5 @@
-import { profileIdTransformer } from './metadata.entity';
+import { MetadataValuesEntry } from '@studio-lite-lib/api-dto';
+import { entriesTransformer, profileIdTransformer } from './metadata.entity';
 
 describe('profileIdTransformer', () => {
   const github = 'https://raw.githubusercontent.com/iqb-vocabs/p11/master/unit.json';
@@ -51,5 +52,28 @@ describe('profileIdTransformer', () => {
       expect(profileIdTransformer.from(undefined)).toBeUndefined();
       expect(profileIdTransformer.from(null)).toBeNull();
     });
+  });
+});
+
+// #2484: what the studio sends back as the API gave it, a copy and an import carry valueAsText
+describe('entriesTransformer', () => {
+  const read = [{
+    id: 'spf', label: [], value: 'true', valueAsText: { lang: 'de', value: 'ja' }
+  }] as MetadataValuesEntry[];
+
+  it('stores the text of an entry in its value', () => {
+    expect(entriesTransformer.to(read)).toEqual([
+      { id: 'spf', label: [], value: { raw: 'true', asText: [{ lang: 'de', value: 'ja' }] } }
+    ]);
+  });
+
+  it('passes what is no list through without throwing', () => {
+    expect(entriesTransformer.to(undefined)).toBeUndefined();
+    expect(entriesTransformer.to(null)).toBeNull();
+    expect(entriesTransformer.to({})).toEqual({});
+  });
+
+  it('reads the entries as they are stored', () => {
+    expect(entriesTransformer.from(read)).toBe(read);
   });
 });

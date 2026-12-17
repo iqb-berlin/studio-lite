@@ -12,8 +12,8 @@ import {
   AuthDataDto
 } from '@studio-lite-lib/api-dto';
 import { AbstractControl } from '@angular/forms';
-import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import { AccessLevel } from '@studio-lite/shared-code';
+import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import { WorkspaceService } from './workspace.service';
 import { WorkspaceBackendService } from './workspace-backend.service';
 import { AppService } from '../../../services/app.service';
@@ -24,6 +24,7 @@ import { UnitMetadataStore } from '../classes/unit-metadata-store';
 import { UnitDefinitionStore } from '../classes/unit-definition-store';
 import { UnitSchemeStore } from '../classes/unit-scheme-store';
 import { AliasId } from '../../metadata/models/alias-id.interface';
+import { WorkspaceAccessLevelService } from '../../../services/workspace-access-level.service';
 
 describe('WorkspaceService', () => {
   let service: WorkspaceService;
@@ -163,6 +164,12 @@ describe('WorkspaceService', () => {
       const result = validator(control);
       expect(result).not.toBeNull();
     });
+  });
+
+  // the help button in the header opens the workspace's chapter at the section for the role (#2524)
+  it('should note the level in the workspace for what is on every page', () => {
+    service.setUserAccessLevel(AccessLevel.Commenter);
+    expect(TestBed.inject(WorkspaceAccessLevelService).accessLevel()).toBe(AccessLevel.Commenter);
   });
 
   // the settings arrive from the server after the workspace is entered; what derives from the hidden

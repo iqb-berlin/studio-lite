@@ -8,11 +8,15 @@ import {
 } from '@angular/material/table';
 import { SelectionModel } from '@angular/cdk/collections';
 import { MatSort, MatSortHeader } from '@angular/material/sort';
-import { Subscription } from 'rxjs';
+import {
+  filter, Subject, Subscription, switchMap, takeUntil
+} from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
 import { saveAs } from 'file-saver-es';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatAnchor, MatButton } from '@angular/material/button';
+import { MatAnchor, MatButton, MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { DatePipe } from '@angular/common';
 import { BytesPipe } from '@studio-lite-lib/iqb-components';
@@ -24,10 +28,14 @@ import { IsSelectedPipe } from '../../../../pipes/is-selected.pipe';
 import { I18nService } from '../../../../services/i18n.service';
 import { ModuleSelectionChange } from '../../models/module-selection-change.interface';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import {
+  ModuleHelpDialogComponent, ModuleHelpDialogData
+} from '../module-help-dialog/module-help-dialog.component';
 
 /**
- * The installed modules as a table: name, version, size and date, with a download link per module
- * and a selection for deleting them. Used for both the editors/players/schemers and the widgets.
+ * The installed modules as a table: name, version, size and date, with a download link per module,
+ * whether it has a help, which can be changed there, and a selection for deleting them. Used for both
+ * the editors/players/schemers and the widgets.
  */
 @Component({
   selector: 'studio-lite-verona-modules-table',
@@ -37,7 +45,7 @@ import { TextSortTableDataSource } from '../../../../models/text-sort-table-data
   imports: [
     MatButton, MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCheckbox, MatCellDef, MatCell,
     MatSortHeader, MatAnchor, MatTooltip, MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, DatePipe, BytesPipe,
-    TranslateModule, IsSelectedPipe, IsAllSelectedPipe, HasSelectionValuePipe
+    TranslateModule, IsSelectedPipe, IsAllSelectedPipe, HasSelectionValuePipe, MatIcon, MatIconButton
   ]
 })
 export class VeronaModulesTableComponent implements OnInit, OnDestroy {
@@ -54,17 +62,21 @@ export class VeronaModulesTableComponent implements OnInit, OnDestroy {
   }
 
   @Output() selectionChanged = new EventEmitter<ModuleSelectionChange>();
+  // the address of a module's help was changed: the list of modules is to be loaded again (#2526)
+  @Output() helpUrlChanged = new EventEmitter<void>();
   @ViewChild(MatSort) sort = new MatSort();
 
   objectsDatasource = new TextSortTableDataSource<FlattenedVeronaModuleClass>();
   tableSelectionCheckboxes = new SelectionModel<FlattenedVeronaModuleClass>(true, []);
   displayedColumns = ['selectCheckbox', 'name', 'id', 'model', 'version',
-    'veronaVersion', 'fileDateTime', 'filesize'];
+    'veronaVersion', 'fileDateTime', 'filesize', 'help'];
 
   private selectionChangedSubscription: Subscription | undefined;
+  private ngUnsubscribe = new Subject<void>();
 
   constructor(
     private backendService: BackendService,
+    private dialog: MatDialog,
     public i18nService: I18nService
   ) {}
 
@@ -99,10 +111,10 @@ export class VeronaModulesTableComponent implements OnInit, OnDestroy {
   private static toVeronaModuleClasses(modules: FlattenedVeronaModuleClass[]): VeronaModuleClass[] {
     return modules.map(module => {
       const {
-        key, sortKey, fileSize, fileDateTime, html, ...rest
+        key, sortKey, fileSize, fileDateTime, helpUrl, html, ...rest
       } = module;
       return new VeronaModuleClass({
-        key, sortKey, fileSize, fileDateTime, metadata: { ...rest }
+        key, sortKey, fileSize, fileDateTime, helpUrl, metadata: { ...rest }
       });
     });
   }
@@ -114,9 +126,28 @@ export class VeronaModulesTableComponent implements OnInit, OnDestroy {
       });
   }
 
+  /** Asks for the address of the module's help and stores it; an emptied field removes it (#2526). */
+  editHelpUrl(module: FlattenedVeronaModuleClass): void {
+    this.dialog
+      .open<ModuleHelpDialogComponent, ModuleHelpDialogData, string | false>(ModuleHelpDialogComponent, {
+        data: { name: module.name, version: module.version, helpUrl: module.helpUrl }
+      })
+      .afterClosed()
+      .pipe(
+        filter((address): address is string => typeof address === 'string'),
+        switchMap(address => this.backendService.setModuleHelpUrl(module.key, address || null)),
+        takeUntil(this.ngUnsubscribe)
+      )
+      .subscribe(saved => {
+        if (saved) this.helpUrlChanged.emit();
+      });
+  }
+
   ngOnDestroy(): void {
     if (this.selectionChangedSubscription) {
       this.selectionChangedSubscription.unsubscribe();
     }
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
   }
 }
