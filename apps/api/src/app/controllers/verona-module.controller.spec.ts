@@ -35,7 +35,7 @@ describe('VeronaModuleController', () => {
     }
   );
 
-  it.each(['addModuleFile', 'remove'] as const)(
+  it.each(['addModuleFile', 'setHelpUrl', 'remove'] as const)(
     'should let only administrators reach %s',
     method => {
       expect(Reflect.getMetadata('__guards__', VeronaModuleController.prototype[method]))

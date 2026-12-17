@@ -102,6 +102,14 @@ function booleanText(entry: MetadataValuesEntry, texts: FieldTexts): LanguageCod
   return text?.length ? text : undefined;
 }
 
+// The yes/no value with the texts its profile has now: the exports take the text from the value, and the one
+// stored there may be of another language or, from a studio before 10.0.0, the one for yes beside a no (#2484).
+// An older plain value has no place for a text.
+function withYesNoTexts(value: MetadataValuesEntry['value'], texts: LanguageCodedText[]): MetadataValuesEntry['value'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  return { ...(value as object), asText: texts } as unknown as MetadataValuesEntry['value'];
+}
+
 function fillEntryValueAsText(
   storedEntry: MetadataValuesEntry,
   hideNumbering: boolean,
@@ -116,7 +124,7 @@ function fillEntryValueAsText(
     return { ...entry, valueAsText: getEntryValueAsText(value, hideNumbering) };
   }
   const yesNo = booleanText(entry, texts);
-  if (yesNo) return { ...entry, valueAsText: yesNo };
+  if (yesNo) return { ...entry, value: withYesNoTexts(value, yesNo), valueAsText: yesNo };
   const hasText = Array.isArray(entry.valueAsText) ? entry.valueAsText.length > 0 : !!entry.valueAsText;
   if (hasText) return entry;
   return { ...entry, valueAsText: getEntryValueAsText(value) };
@@ -137,11 +145,12 @@ function fillProfileValueAsText<T extends ProfileValues>(
 }
 
 /**
- * Backfill a display text (valueAsText) for entries that have none, e.g. rows stored before
- * valueAsText was populated. Only structured values carry their own text: vocabulary entries hold
- * it in `text`, multilingual free text is already language-coded. A plain string cannot be
- * resolved here (a coded value needs its vocabulary, free text carries no language), so it is
- * left empty rather than guessed. Returns new objects; the stored entities are not mutated.
+ * Add the display text (valueAsText), which is not stored (#2484, see `withOwnText`). Only the
+ * older JSON on the unit may still carry it, and an entry whose shape nothing here knows. Only
+ * structured values carry their own text: vocabulary entries hold it in `text`, multilingual free
+ * text is already language-coded. A plain string cannot be resolved here (a coded value needs its
+ * vocabulary, free text carries no language), so it is left empty rather than guessed. Returns new
+ * objects; the stored entities are not mutated.
  *
  * `hideNumbering` maps profileId -> entryId -> true when that vocabulary field hides the
  * numbering. Empty (the default) keeps the numbering everywhere, which matches the behaviour

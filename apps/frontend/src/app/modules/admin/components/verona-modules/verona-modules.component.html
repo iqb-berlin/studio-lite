@@ -67,7 +67,8 @@
           <h2>{{'modules.player-name' | translate}}</h2>
           <studio-lite-verona-modules-table type="PLAYER"
                                             [modules]="moduleService.players"
-                                            (selectionChanged)="changeSelectedModules($event)">
+                                            (selectionChanged)="changeSelectedModules($event)"
+                                            (helpUrlChanged)="loadModuleList()">
           </studio-lite-verona-modules-table>
         </div>
       }
@@ -76,7 +77,8 @@
           <h2>{{'modules.editor-name' | translate}}</h2>
           <studio-lite-verona-modules-table type="EDITOR"
                                             [modules]="moduleService.editors"
-                                            (selectionChanged)="changeSelectedModules($event)">
+                                            (selectionChanged)="changeSelectedModules($event)"
+                                            (helpUrlChanged)="loadModuleList()">
           </studio-lite-verona-modules-table>
         </div>
       }
@@ -85,7 +87,8 @@
           <h2>{{'modules.schemer-name' | translate}}</h2>
           <studio-lite-verona-modules-table type="SCHEMER"
                                             [modules]="moduleService.schemers"
-                                            (selectionChanged)="changeSelectedModules($event)">
+                                            (selectionChanged)="changeSelectedModules($event)"
+                                            (helpUrlChanged)="loadModuleList()">
           </studio-lite-verona-modules-table>
         </div>
       }

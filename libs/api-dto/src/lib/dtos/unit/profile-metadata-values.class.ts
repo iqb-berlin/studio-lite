@@ -45,5 +45,9 @@ export class MetadataValuesEntry {
   id!: string;
   label!: TextWithLanguage[];
   value!: VocabularyValueEntry[] | TextWithLanguage[] | string;
+  /**
+   * The text to show. It is not stored, as the value holds its own text (#2484): the API adds it where it answers
+   * with the metadata of a unit, but not where it hands out the items or an item's metadata alone.
+   */
   valueAsText!: TextWithLanguage | TextWithLanguage[];
 }

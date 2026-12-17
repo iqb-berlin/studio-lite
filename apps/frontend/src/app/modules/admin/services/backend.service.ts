@@ -203,6 +203,13 @@ export class BackendService {
       .pipe(succeeded());
   }
 
+  /** Sets the address of a module's help, or removes it with `null` (#2526). */
+  setModuleHelpUrl(moduleKey: string, helpUrl: string | null): Observable<boolean> {
+    return this.http
+      .patch(`${this.serverUrl}verona-modules/${moduleKey}`, { helpUrl })
+      .pipe(succeeded());
+  }
+
   getWorkspaceGroupList(): Observable<WorkspaceGroupInListDto[]> {
     return this.http
       .get<WorkspaceGroupInListDto[]>(`${this.serverUrl}workspace-groups`)

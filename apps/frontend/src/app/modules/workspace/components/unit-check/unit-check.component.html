@@ -1,6 +1,13 @@
 <mat-card data-cy="unit-check">
   <mat-card-header class="unit-check-header">
     <mat-card-title>{{ 'unit-check.title' | translate }}</mat-card-title>
+    <!-- what the signs and sections mean, in the help (#2524) -->
+    <button mat-button
+            class="unit-check-help"
+            data-cy="unit-check-help"
+            (click)="help.show(helpPage)">
+      {{ 'unit-check.help' | translate }}
+    </button>
   </mat-card-header>
   <mat-card-content>
     <p class="hint">{{ 'unit-check.hint' | translate }}</p>

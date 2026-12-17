@@ -1,6 +1,9 @@
 export { VeronaModuleFactory } from './lib/helper/verona-module.factory';
 export { VeronaModuleKeyCollection } from './lib/helper/verona-module-key-collection.class';
 export {
+  MODULE_HELP_ADDRESS_MAX_LENGTH, moduleHelpAddress, isModuleHelpAddress
+} from './lib/module-help-address';
+export {
   canonicalizeProfileId, profileIdsMatch, isItemProfileId, toW3idProfileId
 } from './lib/profile-id';
 export {

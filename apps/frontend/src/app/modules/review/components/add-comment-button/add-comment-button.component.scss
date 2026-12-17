@@ -1,15 +1,16 @@
+// left of the help button, 64px at the right edge of the app's header (#2524)
 .send-comment-button-container {
   pointer-events: auto;
   position: absolute;
-  right: 5px;
+  right: 69px;
   top: 0;
   height: 65px;
   z-index: 999;
 }
 
-// left of the language menu, 64px at the right edge of the app's header (#2256)
+// left of the language menu as well, 64px more and the header's gap of 10px between the two (#2256)
 :host(.beside-language-menu) .send-comment-button-container {
-  right: 69px;
+  right: 143px;
 }
 
 .send-comment-button {

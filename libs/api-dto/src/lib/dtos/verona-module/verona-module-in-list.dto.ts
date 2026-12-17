@@ -18,4 +18,11 @@ export class VeronaModuleInListDto {
 
   @ApiProperty()
   fileDateTime?: number;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    description: 'Address of the module\'s help; {version} stands for the version, {lang} for the language.'
+  })
+  helpUrl?: string | null;
 }

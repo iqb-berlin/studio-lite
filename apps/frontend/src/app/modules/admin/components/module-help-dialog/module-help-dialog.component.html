@@ -1,0 +1,35 @@
+<h1 mat-dialog-title>{{ 'modules.help-address' | translate }}</h1>
+<mat-dialog-content>
+  <p class="module-name">{{ data.name }} {{ data.version }}</p>
+  <form id="module-help-form"
+        [formGroup]="form"
+        (ngSubmit)="save()">
+    <mat-form-field class="address-field">
+      <mat-label>{{ 'modules.help-address' | translate }}</mat-label>
+      <input matInput
+             formControlName="helpUrl"
+             type="url"
+             [maxlength]="maxLength"
+             data-cy="module-help-address">
+      <mat-hint>{{ 'modules.help-address-hint' | translate }}</mat-hint>
+      @if (form.controls.helpUrl.invalid) {
+        <mat-error>{{ 'modules.help-address-invalid' | translate }}</mat-error>
+      }
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-raised-button
+          color="primary"
+          type="submit"
+          form="module-help-form"
+          [disabled]="form.invalid"
+          data-cy="module-help-save">
+    {{ 'save' | translate }}
+  </button>
+  <button mat-raised-button
+          type="button"
+          [mat-dialog-close]="false">
+    {{ 'cancel' | translate }}
+  </button>
+</mat-dialog-actions>

@@ -50,6 +50,13 @@ body {
   }
 }
 
+// The page the router shows is one layer, below the help window (#2525): what a page lifts with a z-index of its own,
+// such as the filter of the comments or the header of a review, stays within it. The help window itself, which
+// follows the router's outlet as well, is no part of the page.
+app-root > router-outlet + :not(studio-lite-help-window) {
+  isolation: isolate;
+}
+
 .page-body {
   position: absolute;
   width: 100%;
