@@ -17,9 +17,9 @@ For developers, the plus opens the dialogue *New unit* straight away. For admins
 - **Name** is free, up to 100 characters.
 - **Group** puts the unit into one of the unit groups. For admins and admins of the workspace group, a plus stands
   beside it (*Create a new group*) that turns it into the field *New group*; the cross *Cancel - back to the selection*
-  leads back to the list. Where there is no group yet, the field stands there for them right away, and for everyone
-  else the line *Group* is missing. A new group is also written into the settings of the workspace (see
-  [Unit groups](unit-groups.html)).
+  leads back to the list. Where there is no group yet, the field stands there for them right away, and for everyone else
+  the line *Group* is missing. A name that is already taken, also in other upper and lower case, puts the unit into that
+  group. A new group is also written into the settings of the workspace (see [Unit groups](unit-groups.html)).
 
 *Save* creates the unit: "Unit added". It gets the default modules of the workspace and opens being edited straight
 away (see [Edit lock](unit-lock.html#new-unit)). Where a unit with unsaved changes is open before, the studio asks

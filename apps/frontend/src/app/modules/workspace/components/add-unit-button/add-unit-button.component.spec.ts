@@ -306,6 +306,18 @@ describe('AddUnitButtonComponent', () => {
       }));
     });
 
+    // The server took the name for the group it has in another case and stored none: the unit stood in a second
+    // group beside it, which the settings did not keep (#2566)
+    it('should file a group typed in another case under the group there is, and save no new one', async () => {
+      dialog.open.mockReturnValue(newUnitDialogClosingWith(newUnitForm('g1', '')));
+
+      component.addUnit();
+      await settle();
+
+      expect(backendService.addUnit).toHaveBeenCalledWith(5, expect.objectContaining({ groupName: 'G1' }));
+      expect(backendService.addUnitGroup).not.toHaveBeenCalled();
+    });
+
     it.each<[string, boolean, UntypedFormGroup | boolean | undefined]>([
       ['the open unit cannot be left', false, newUnitForm('', 'G1')],
       ['the dialog is dismissed', true, undefined],
