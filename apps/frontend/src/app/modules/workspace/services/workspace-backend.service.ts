@@ -58,6 +58,12 @@ export type UnitLockRefusal = { unitId: number; lock?: UnitLockDto };
  * The downloads answer with a blob rather than JSON, and the export dialogs read their progress
  * from the request -- which is why they go through here and not through a plain link.
  */
+/**
+ * What `getUnitList` answers where the request failed: without units, but told apart from the list of a workspace
+ * that has none, so that no page takes its units for deleted.
+ */
+export const FAILED_UNIT_LIST: UnitInListDto[] = [];
+
 @Injectable({
   providedIn: 'root'
 })
@@ -103,7 +109,7 @@ export class WorkspaceBackendService {
     return this.http
       .get<UnitInListDto[]>(`${this.serverUrl}workspaces/${workspaceId}/units`, { params: params })
       .pipe(
-        catchError(() => of([]))
+        catchError(() => of(FAILED_UNIT_LIST))
       );
   }
 

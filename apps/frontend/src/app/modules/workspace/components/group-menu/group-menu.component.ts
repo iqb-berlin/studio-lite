@@ -23,8 +23,10 @@ export class GroupMenuComponent extends CheckForChangesDirective {
   /** Units ticked or unticked for the selected group and not saved: a renamed group drops them (#2501). */
   @Input() changed = false;
 
-  @Output() groupRenamed: EventEmitter<string> = new EventEmitter<string>();
-  @Output() groupDeleted: EventEmitter<void> = new EventEmitter<void>();
+  // Both name the group the dialog was opened for: the page may have gone to another one meanwhile, as that one is
+  // gone.
+  @Output() groupRenamed = new EventEmitter<{ group: string; name: string }>();
+  @Output() groupDeleted = new EventEmitter<string>();
 
   constructor(
     private dialog: MatDialog,
@@ -38,11 +40,12 @@ export class GroupMenuComponent extends CheckForChangesDirective {
     // greyed out, the button still takes clicks: disabledInteractive keeps its tooltip
     if (!this.selectedGroup) return;
     if (!await this.checkForChangesAndContinue(this.changed, 'workspace.reject-group-continue')) return;
+    const group = this.selectedGroup;
     const dialogRef = this.dialog.open(InputTextComponent, {
       width: '500px',
       data: {
         title: this.translateService.instant('workspace.rename-unit-group'),
-        default: this.selectedGroup,
+        default: group,
         okButtonLabel: this.translateService.instant('save'),
         prompt: this.translateService.instant('workspace.group-name'),
         maxLength: WorkspaceService.unitGroupNameMaxLength
@@ -51,7 +54,7 @@ export class GroupMenuComponent extends CheckForChangesDirective {
 
     dialogRef.afterClosed().subscribe(result => {
       if (typeof result === 'string') {
-        this.groupRenamed.emit(result || '');
+        this.groupRenamed.emit({ group, name: result });
       }
     });
   }
@@ -59,12 +62,13 @@ export class GroupMenuComponent extends CheckForChangesDirective {
   deleteGroup() {
     // greyed out, the button still takes clicks: disabledInteractive keeps its tooltip
     if (!this.selectedGroup) return;
+    const group = this.selectedGroup;
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '400px',
       data: <ConfirmDialogData>{
         title: this.translateService.instant('workspace.delete-unit-group'),
         content: this.translateService
-          .instant('workspace.confirm-delete-unit-group', { group: this.selectedGroup }),
+          .instant('workspace.confirm-delete-unit-group', { group }),
         confirmButtonLabel: this.translateService.instant('delete'),
         showCancel: true
       }
@@ -72,7 +76,7 @@ export class GroupMenuComponent extends CheckForChangesDirective {
 
     dialogRef.afterClosed().subscribe(result => {
       if (result === true) {
-        this.groupDeleted.emit();
+        this.groupDeleted.emit(group);
       }
     });
   }

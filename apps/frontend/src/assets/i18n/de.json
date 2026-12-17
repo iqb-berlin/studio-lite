@@ -1188,6 +1188,7 @@
     "group-not-renamed": "Konnte Gruppe nicht umbenennen",
     "group-deleted": "Gruppe gelöscht",
     "group-not-deleted": "Konnte Gruppe nicht löschen",
+    "group-gone": "Die Gruppe \"{{group}}\" gibt es nicht mehr.",
     "unit-deleted": "Aufgabe(n) gelöscht",
     "unit-not-deleted": "Konnte Aufgabe(n) nicht löschen",
     "settings-saved": "Einstellungen gespeichert",

@@ -4,7 +4,9 @@ import {
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { compareText } from '@studio-lite/shared-code';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { combineLatest, Subject, takeUntil } from 'rxjs';
+import {
+  combineLatest, Subject, Subscription, takeUntil
+} from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { MatDialog } from '@angular/material/dialog';
@@ -21,6 +23,8 @@ import { UnitSetListComponent, UnitSetListItem } from '../unit-set-list/unit-set
 import { RequestMessageComponent } from '../../../../components/request-message/request-message.component';
 import { CheckForChangesDirective } from '../../directives/check-for-changes.directive';
 import { LeavableDialog } from '../../guards/leave-dialog.guard';
+import { rebaseChosenUnits, remainingUnits } from '../../utils/unit-ids.utils';
+import { unitListChanges } from '../../utils/unit-list-changes.utils';
 
 /**
  * The unit groups of a workspace, a tab of its own: creating and renaming them, and moving units in and
@@ -49,6 +53,9 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
   readonly groupItems = signal<UnitSetListItem<string>[]>([]);
   groupUnitsOriginal: number[] = [];
   groupUnitsToChange: number[] = [];
+  private groupsRequest?: Subscription;
+  // the group to choose once the groups on their way are there; undefined while none are
+  private groupToChoose?: string;
   // Until the groups have arrived, none can be chosen yet: the hint to choose one would only flash up.
   readonly groupsLoaded = signal(false);
   private readonly ngUnsubscribe = new Subject<void>();
@@ -63,6 +70,9 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     protected confirmDiscardChangesDialog: MatDialog
   ) {
     super();
+    unitListChanges(this.workspaceService)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(units => this.followUnits(units));
   }
 
   ngOnInit(): void {
@@ -120,46 +130,99 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
 
   private loadGroups(selectGroup = '') {
     this.appService.dataLoading = true;
-    combineLatest([
+    this.groupToChoose = selectGroup;
+    this.groupsRequest?.unsubscribe();
+    this.groupsRequest = combineLatest([
       this.backendService.getUnitList(this.workspaceService.selectedWorkspaceId),
       this.backendService.getUnitGroups(this.workspaceService.selectedWorkspaceId)
     ]).pipe(takeUntil(this.ngUnsubscribe)).subscribe(result => {
-      const units = result[0];
-      const settingGroups = result[1];
-      this.units = units;
-      const groups:{ [key: string]: number } = {};
-      this.units.forEach(u => {
-        if (u.groupName) {
-          if (groups[u.groupName]) {
-            groups[u.groupName] += 1;
-          } else {
-            groups[u.groupName] = 1;
-          }
-        }
-      });
-      settingGroups.forEach(g => {
-        if (!groups[g]) groups[g] = 0;
-      });
-      this.groups = Object.keys(groups).map(key => ({ name: key, count: groups[key] }));
-      this.groupItems.set(this.groups.map(group => ({ id: group.name, ...group })));
+      this.groupToChoose = undefined;
+      this.setGroups(result[0], result[1]);
       this.groupUnitsOriginal = [];
       this.groupUnitsToChange = [];
       this.appService.dataLoading = false;
       this.changed = false;
       this.groupsLoaded.set(true);
       // Without one named, the first group of the list is chosen: one is open as soon as the tab is.
-      this.selectGroup(selectGroup || (this.groups.map(group => group.name).sort(compareText)[0] ?? ''));
+      this.selectGroup(selectGroup || this.firstGroup());
     });
   }
 
-  unitSelectionChanged(): void {
-    if (this.groupUnitsToChange && this.unitSelectionTable) {
-      this.groupUnitsToChange = this.unitSelectionTable.selectedUnitIds;
+  private setGroups(units: UnitInListDto[], settingGroups: string[]): void {
+    this.units = units;
+    const groups:{ [key: string]: number } = {};
+    this.units.forEach(u => {
+      if (u.groupName) {
+        if (groups[u.groupName]) {
+          groups[u.groupName] += 1;
+        } else {
+          groups[u.groupName] = 1;
+        }
+      }
+    });
+    settingGroups.forEach(g => {
+      if (!groups[g]) groups[g] = 0;
+    });
+    this.groups = Object.keys(groups).map(key => ({ name: key, count: groups[key] }));
+    this.groupItems.set(this.groups.map(group => ({ id: group.name, ...group })));
+  }
+
+  private hasSelectedGroup(): boolean {
+    return this.groups.some(group => group.name === this.selectedGroup);
+  }
+
+  private firstGroup(): string {
+    return this.groups.map(group => group.name).sort(compareText)[0] ?? '';
+  }
+
+  /**
+   * Takes over units imported, deleted or moved while the page is open, and keeps what is ticked and not saved.
+   * Saving a group takes it from every unit not sent: one the page did not know of lost its group. A group gone
+   * stays only for units ticked for it, as saving it brings it back.
+   */
+  private followUnits(units: UnitInListDto[]): void {
+    // the groups on their way may have been read before the change
+    if (this.groupToChoose !== undefined) {
+      this.loadGroups(this.groupToChoose);
+      return;
+    }
+    if (!this.groupsLoaded()) return;
+    // the list of the units names the groups without units as well, and the units without a group under ''
+    const wasThere = this.hasSelectedGroup();
+    this.setGroups(units, Object.keys(this.workspaceService.units()).filter(name => name));
+    if (this.changed && wasThere && !this.hasSelectedGroup()) {
+      this.snackBar.open(
+        this.translateService.instant('workspace.group-gone', { group: this.selectedGroup }),
+        '',
+        { duration: 3000 });
+    }
+    const members = units.filter(unit => unit.groupName === this.selectedGroup).map(unit => unit.id);
+    this.groupUnitsToChange = rebaseChosenUnits(
+      remainingUnits(this.groupUnitsToChange, units),
+      this.groupUnitsOriginal,
+      members
+    );
+    this.groupUnitsOriginal = members;
+    this.changed = this.detectChanges();
+    if (!this.changed && !this.hasSelectedGroup()) {
+      this.selectGroup(this.firstGroup());
+      return;
+    }
+    this.unitSelectionTable?.tick(this.groupUnitsToChange);
+  }
+
+  unitSelectionChanged(selectedUnitIds: number[]): void {
+    if (this.groupUnitsToChange) {
+      this.groupUnitsToChange = selectedUnitIds;
       this.changed = this.detectChanges();
     }
   }
 
   discardChanges() {
+    if (!this.hasSelectedGroup()) {
+      this.selectGroup(this.firstGroup());
+      return;
+    }
     this.changed = false;
     this.groupUnitsToChange = this.groupUnitsOriginal ? this.groupUnitsOriginal : [];
     if (this.groupUnitsToChange && this.unitSelectionTable) {
@@ -231,8 +294,8 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     });
   }
 
-  renameGroup(group: string): void {
-    if (!group) {
+  renameGroup(group: string, name: string): void {
+    if (!name) {
       this.snackBar.open(
         this.translateService.instant('workspace.group-not-renamed'),
         this.translateService.instant('error'),
@@ -242,12 +305,12 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     this.appService.dataLoading = true;
     this.backendService.renameUnitGroup(
       this.workspaceService.selectedWorkspaceId,
-      this.selectedGroup,
-      group
+      group,
+      name
     ).subscribe(isOK => {
       this.appService.dataLoading = false;
       if (isOK) {
-        this.reloadAfterChange(group);
+        this.reloadAfterChange(name);
         this.snackBar.open(
           this.translateService.instant('workspace.group-renamed'),
           '',
@@ -261,11 +324,11 @@ export class GroupManageComponent extends CheckForChangesDirective implements On
     });
   }
 
-  deleteGroup() {
+  deleteGroup(group: string) {
     this.appService.dataLoading = true;
     this.backendService.deleteUnitGroup(
       this.workspaceService.selectedWorkspaceId,
-      this.selectedGroup
+      group
     ).subscribe(ok => {
       this.selectedGroup = '';
       this.appService.dataLoading = false;

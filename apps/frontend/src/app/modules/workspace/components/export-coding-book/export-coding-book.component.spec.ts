@@ -10,6 +10,7 @@ import {
   BehaviorSubject, of, Subject, throwError
 } from 'rxjs';
 import { saveAs } from 'file-saver-es';
+import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { ExportCodingBookComponent } from './export-coding-book.component';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -21,14 +22,19 @@ jest.mock('file-saver-es', () => ({ saveAs: jest.fn() }));
 
 describe('Studio shared codebook wrapper', () => {
   const backend = { getUnitList: jest.fn(), getMissingsProfiles: jest.fn(), getCodingBook: jest.fn() };
+  const currentUnits = signal<UnitInListDto[] | null>(null);
   const workspace = {
-    selectedWorkspaceId: 1, selectedWorkspaceName: 'Studio', selectedUnit$: new BehaviorSubject(7)
+    selectedWorkspaceId: 1,
+    selectedWorkspaceName: 'Studio',
+    selectedUnit$: new BehaviorSubject(7),
+    currentUnits,
+    unitListFailed: signal(false)
   };
   const stores = { changed: signal(false) };
   const app = { dataLoading: false };
   const dialog = { close: jest.fn() };
   beforeEach(async () => {
-    jest.clearAllMocks(); stores.changed.set(false); app.dataLoading = false;
+    jest.clearAllMocks(); currentUnits.set(null); stores.changed.set(false); app.dataLoading = false;
     backend.getUnitList.mockReturnValue(of([{ id: 7, key: 'U', name: 'Aufgabe' }]));
     backend.getMissingsProfiles.mockReturnValue(of([{ id: 8, label: 'Profil' }]));
     await TestBed.configureTestingModule({
@@ -123,6 +129,37 @@ describe('Studio shared codebook wrapper', () => {
     backend.getCodingBook.mockReturnValue(of(new Blob(['document'])));
     shared.exportCodingBook();
     expect(backend.getCodingBook).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+  });
+
+  it('takes over units imported and deleted while it is open, and keeps the others chosen', () => {
+    const listed = (id: number) => ({ id, key: `U${id}`, name: '' } as UnitInListDto);
+    currentUnits.set([listed(7), listed(8)]);
+    backend.getUnitList.mockReturnValue(of([listed(7), listed(8)]));
+    const fixture = TestBed.createComponent(ExportCodingBookComponent); fixture.detectChanges();
+    const shared = fixture.debugElement.query(By.directive(CodebookExportComponent))
+      .componentInstance as CodebookExportComponent;
+    shared.toggleAll(); fixture.detectChanges();
+
+    currentUnits.set([listed(8), listed(9)]); fixture.detectChanges();
+
+    expect(shared.availableUnits.map(unit => unit.key)).toEqual(['U8', 'U9']);
+    expect(shared.selection).toEqual([8]);
+    expect(fixture.componentInstance.unitList).toEqual([8]);
+    fixture.destroy();
+  });
+
+  it('shows the units that came anew while those asked for were on their way', () => {
+    const answer = new Subject<UnitInListDto[]>();
+    const listed = [{ id: 7, key: 'U7' } as UnitInListDto];
+    currentUnits.set(listed);
+    backend.getUnitList.mockReturnValue(answer);
+    const fixture = TestBed.createComponent(ExportCodingBookComponent); fixture.detectChanges();
+
+    currentUnits.set([...listed, { id: 9, key: 'U9' } as UnitInListDto]); fixture.detectChanges();
+    answer.next(listed); answer.complete();
+
+    expect(fixture.componentInstance.units.map(unit => unit.key)).toEqual(['U7', 'U9']);
     fixture.destroy();
   });
 

@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  OnDestroy,
   OnInit,
   signal,
   ViewChild
@@ -15,6 +16,7 @@ import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { CodingReportDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
@@ -25,6 +27,7 @@ import {
 } from '../../utils/coding-report-summary.utils';
 import { CodingReportSummaryComponent } from '../coding-report-summary/coding-report-summary.component';
 import { injectInDialog } from '../../utils/in-dialog';
+import { unitListChanges } from '../../utils/unit-list-changes.utils';
 
 type CodingReportColumn = Exclude<keyof CodingReportDto, 'validationProblems' | 'unitKey'> |
 'validationDetails';
@@ -70,7 +73,7 @@ type CodingReportRow = Omit<CodingReportDto, TranslatedField> & Record<Translate
     CodingReportSummaryComponent
   ]
 })
-export class CodingReportComponent implements OnInit {
+export class CodingReportComponent implements OnInit, OnDestroy {
   private static readonly csvColumns: CodingReportColumn[] = [
     'unit',
     'variable',
@@ -126,6 +129,9 @@ export class CodingReportComponent implements OnInit {
   /** The head is the tab's: the dialog of the workspace menu shows the report as it did before. */
   readonly inDialog = injectInDialog();
 
+  private reportRequest?: Subscription;
+  private readonly ngUnsubscribe = new Subject<void>();
+
   @ViewChild(MatSort) set matSort(sort: MatSort) {
     // Attach table sorting functionality to the data source
     this.dataSource.sort = sort;
@@ -135,10 +141,29 @@ export class CodingReportComponent implements OnInit {
     public workspaceService: WorkspaceService,
     public backendService: WorkspaceBackendService,
     private translateService: TranslateService
-  ) {}
+  ) {
+    // an import or a deletion changes the report as well
+    unitListChanges(this.workspaceService)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(() => this.refresh());
+  }
 
   ngOnInit(): void {
     this.loadCodingReport();
+  }
+
+  ngOnDestroy(): void {
+    this.ngUnsubscribe.next();
+    this.ngUnsubscribe.complete();
+  }
+
+  /** Loads the report anew behind the one shown, which keeps its filter, its sorting and the part chosen. */
+  private refresh(): void {
+    if (this.loadError) {
+      this.loadCodingReport();
+    } else {
+      this.requestReport();
+    }
   }
 
   /**
@@ -148,7 +173,14 @@ export class CodingReportComponent implements OnInit {
     this.isLoading = true;
     this.loadError = false;
     this.selectedPartState.set(null);
-    this.backendService.getCodingReport(this.workspaceService.selectedWorkspaceId)
+    this.requestReport();
+  }
+
+  private requestReport(): void {
+    // a late answer to an earlier request would bring back the units before the change
+    this.reportRequest?.unsubscribe();
+    this.reportRequest = this.backendService.getCodingReport(this.workspaceService.selectedWorkspaceId)
+      .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe({
         next: (codingReport: CodingReportDto[]) => {
           this.unitDataRows = codingReport.map(row => {
@@ -184,9 +216,13 @@ export class CodingReportComponent implements OnInit {
             };
           });
           this.reportRows.set(this.unitDataRows);
+          this.dropEmptyPart();
+          this.expandedRow = null;
           this.updateDataSource();
         },
         error: () => {
+          // the report shown stays where only loading it anew failed; the interceptor reports the failure
+          if (!this.isLoading) return;
           this.unitDataRows = [];
           this.reportRows.set(this.unitDataRows);
           this.updateDataSource();
@@ -197,6 +233,15 @@ export class CodingReportComponent implements OnInit {
           this.isLoading = false;
         }
       });
+  }
+
+  /** A part of the head none of whose rows the table would show any more is no longer chosen. */
+  private dropEmptyPart(): void {
+    const part = this.selectedPart();
+    if (part && !this.unitDataRows
+      .some(row => isInPart(row.codes, part) && !(this.codedVariablesOnly && row.withoutRules))) {
+      this.selectedPartState.set(null);
+    }
   }
 
   /**

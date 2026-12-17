@@ -15,7 +15,7 @@ import { AbstractControl } from '@angular/forms';
 import { AccessLevel } from '@studio-lite/shared-code';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
 import { WorkspaceService } from './workspace.service';
-import { WorkspaceBackendService } from './workspace-backend.service';
+import { FAILED_UNIT_LIST, WorkspaceBackendService } from './workspace-backend.service';
 import { AppService } from '../../../services/app.service';
 import { RichNoteTagsService } from './rich-note-tags.service';
 import { UnitStoresService } from './unit-stores.service';
@@ -289,6 +289,28 @@ describe('WorkspaceService', () => {
 
       expect(service.units()).toBe(service.unitList);
       expect(service.units()['Group A'][0].key).toBe('u1');
+    });
+
+    // taken for a workspace without units, it had the pages open drop what was chosen in them
+    it('should hand out no units where the list could not be loaded, but an empty one of a workspace without', () => {
+      service.resetUnitList(FAILED_UNIT_LIST);
+      expect(service.currentUnits()).toBeNull();
+      expect(service.unitListFailed()).toBe(true);
+
+      service.resetUnitList([]);
+      expect(service.currentUnits()).toEqual([]);
+      expect(service.unitListFailed()).toBe(false);
+    });
+
+    // by group, the next tick in a review would have sent its units in another order
+    it('should hand the units out in the order the API sends them in, whatever their groups', () => {
+      service.resetUnitList([
+        { id: 1, key: 'U1', groupName: 'Z' },
+        { id: 2, key: 'U2', groupName: 'B' },
+        { id: 3, key: 'U10', groupName: 'Z' }
+      ]);
+
+      expect(service.currentUnits()?.map(unit => unit.key)).toEqual(['U1', 'U2', 'U10']);
     });
 
     it('should organize units by group', () => {

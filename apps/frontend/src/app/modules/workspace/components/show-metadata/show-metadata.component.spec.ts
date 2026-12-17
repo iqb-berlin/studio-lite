@@ -49,8 +49,7 @@ describe('ShowMetadataComponent', () => {
     createMetadataReport: jest.Mock;
   };
   let params: BehaviorSubject<ParamMap>;
-  const workspaceUnits = signal<Record<string, UnitInListDto[]>>({});
-  const unitListLoaded = signal(false);
+  const currentUnits = signal<UnitInListDto[] | null>(null);
 
   const child = <T>(type: new () => T): T | undefined => fixture.debugElement.query(By.directive(type))
     ?.componentInstance;
@@ -98,8 +97,8 @@ describe('ShowMetadataComponent', () => {
             selectedWorkspaceId: 1,
             workspaceSettings: {},
             selectedUnit$: new BehaviorSubject(0),
-            units: workspaceUnits,
-            unitListLoaded
+            currentUnits,
+            unitListFailed: signal(false)
           }
         }
       ]
@@ -207,6 +206,27 @@ describe('ShowMetadataComponent', () => {
     expect(component.choiceOpen()).toBe(true);
   }));
 
+  it('should show the table anew without a unit deleted, and keep it when one is imported', fakeAsync(() => {
+    const listed = (...ids: number[]) => ids.map(id => ({ id, key: `U${id}` } as UnitInListDto));
+    currentUnits.set(listed(1, 2));
+    create();
+    metadataService.createMetadataReport.mockReturnValue(of([{ id: 1, key: 'U1' }, { id: 2, key: 'U2' }]));
+    component.selectedUnits.set([1, 2]);
+    component.show();
+    flush();
+    fixture.detectChanges();
+    const table = child(MockTableViewComponent);
+
+    currentUnits.set(listed(1, 2, 3));
+    fixture.detectChanges();
+    expect(child(MockTableViewComponent)).toBe(table);
+
+    currentUnits.set(listed(1, 3));
+    fixture.detectChanges();
+    expect(child(MockTableViewComponent)).not.toBe(table);
+    expect(component.report()?.units.map(unit => unit.id)).toEqual([1]);
+  }));
+
   // Folded, the choice left the page empty
   it('should open the choice when the address leads back to a table that is not there', () => {
     create({ view: 'diagram' });
@@ -239,13 +259,11 @@ describe('ShowMetadataComponent', () => {
 
   it('should hand the units of the workspace to the list once they are loaded', () => {
     const listed = { id: 1, key: 'U1' } as UnitInListDto;
-    workspaceUnits.set({});
-    unitListLoaded.set(false);
+    currentUnits.set(null);
     create();
     expect(child(MockSelectUnitListComponent)?.currentUnits).toBeNull();
 
-    workspaceUnits.set({ 'Gruppe A': [listed] });
-    unitListLoaded.set(true);
+    currentUnits.set([listed]);
     fixture.detectChanges();
 
     expect(child(MockSelectUnitListComponent)?.currentUnits).toEqual([listed]);

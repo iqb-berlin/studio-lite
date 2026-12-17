@@ -2893,6 +2893,15 @@ Cypress.Commands.add('patchUnitsGroupNameAPI',
     { body: { name, ids: unitIds.map(Number) } }
   ));
 
+// the group gets another name, and so do its units
+Cypress.Commands.add('renameUnitGroupAPI',
+  (wsId: string, name: string, newName: string, token: string) => requestAPI(
+    'PATCH',
+    `workspaces/${wsId}/group-name`,
+    token,
+    { body: { groupName: name, newGroupName: newName, operation: 'rename' } }
+  ));
+
 // The export with the settings in the body, in XML when they ask for it and in JSON otherwise (#2333),
 // kept as a binary string: the zip lists its file names uncompressed
 Cypress.Commands.add('downloadUnitsByPostAPI',

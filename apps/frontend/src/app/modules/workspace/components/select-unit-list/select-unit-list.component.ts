@@ -28,11 +28,9 @@ import { ScrollIntoViewDirective } from '../../directives/scroll-into-view.direc
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { UnitHeldByOtherPipe } from '../../../../pipes/unit-held-by-other.pipe';
 import { UnitLockHolderPipe } from '../../../../pipes/unit-lock-holder.pipe';
+import { sameUnits } from '../../utils/unit-ids.utils';
 
 const anyUnit: Selectable<UnitInListDto> = () => true;
-
-/** Whether two lists name the same units, in whatever order. */
-const sameUnits = (a: number[], b: number[]): boolean => a.length === b.length && a.every(id => b.includes(id));
 
 /**
  * A tickable list of units, used wherever a selection has to be made outside the workspace itself --
@@ -66,9 +64,10 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   // or the selection set from outside. A unit unticked meanwhile stays, so that a slip can be undone.
   readonly selectedOnly = signal(false);
   private readonly shownUnits = signal<ReadonlySet<number>>(new Set());
-  // A selection set before the units have arrived, ticked once they are there: a group or review chosen as
-  // the tab opens may be there first.
-  private pendingUnitIds: number[] | null = null;
+  // The units chosen that the list does not hold yet, ticked once it does: a group or review chosen as the tab opens
+  // may be there before the units, and so may a unit that joined the group. Told with those ticked, as the group or
+  // review would lose them with the next one saved.
+  private pendingUnitIds: number[] = [];
   disabledUnits: number[] = [];
   // The units that cannot be selected: those named in `disabled` and those another session edits.
   unselectableUnits: number[] = [];
@@ -86,6 +85,8 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
    */
   @Input({ alias: 'current-units' }) currentUnits: UnitInListDto[] | null = null;
   private loaded = false;
+  // the units of the workspace come anew while the list still loads its own: they are the newer ones
+  private newerUnits: UnitInListDto[] | null = null;
   @Input() selectedUnitId!: number;
   @Input() queryParams!: HttpParams;
   @Input() workspace!: number;
@@ -110,14 +111,15 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   updateUnitList(value: number) {
     this.tableSelectionCheckboxes.clear();
     this.loaded = false;
+    this.newerUnits = null;
     this.backendService.getUnitList(value, this.queryParams)
       .subscribe(units => {
         this.loaded = true;
-        this.setObjectsDatasource(units);
+        this.setObjectsDatasource(this.newerUnits ?? units);
         this.objectsDatasource.data.forEach(row => {
           if (row.id === this.selectedUnitId && this.selectable(row)) this.tableSelectionCheckboxes.select(row);
         });
-        if (this.pendingUnitIds) this.selectedUnitIds = this.pendingUnitIds;
+        if (this.pendingUnitIds.length) this.selectedUnitIds = this.pendingUnitIds;
         this.setInitialSelection();
       });
   }
@@ -146,11 +148,14 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
 
   /** Shows other units and keeps what is chosen; where all were, and were to be from the start, all are again. */
   private takeOver(units: UnitInListDto[]): void {
-    const chosen = this.selectedUnitIds;
-    const all = this.initiallyAll && chosen.length === this.objectsDatasource.data.length;
+    const ticked = this.selectedUnitIds;
+    const all = this.initiallyAll && ticked.length === this.objectsDatasource.data.length;
+    const chosen = [...ticked, ...this.pendingUnitIds];
     this.setObjectsDatasource(units);
-    this.selectedUnitIds = all ? units.map(unit => unit.id) : chosen;
-    if (!sameUnits(chosen, this.selectedUnitIds)) this.selectionChanged.emit(this.selectedUnitIds);
+    this.tick(all ? units.map(unit => unit.id) : chosen);
+    // what is still missing is gone
+    this.pendingUnitIds = [];
+    if (!sameUnits(ticked, this.selectedUnitIds)) this.selectionChanged.emit(this.selectedUnitIds);
   }
 
   private setInitialSelection(): void {
@@ -159,6 +164,8 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
       this.selectionChanged.emit(this.selectedUnitIds);
     } else if (this.initialSelection && this.initialSelection.length) {
       this.selectedUnitIds = this.initialSelection;
+      // not awaited: the list offers no such unit
+      this.pendingUnitIds = [];
       this.selectionChanged.emit(this.selectedUnitIds);
     }
   }
@@ -203,18 +210,27 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
   @Input('selectedUnitIds')
   set selectedUnitIds(newUnits: number[]) {
     // A review hands every tick back as its selection: only another selection starts the list anew.
-    if (this.offerSelectedOnly && !sameUnits(newUnits, this.selectedUnitIds)) {
+    if (this.offerSelectedOnly && !sameUnits(newUnits, [...this.selectedUnitIds, ...this.pendingUnitIds])) {
       this.showSelectedOnly(newUnits.length > 0, newUnits);
     }
+    this.tick(newUnits);
+  }
+
+  /** Chooses the units given without starting the list anew: what it shows stays, with these among it. */
+  tick(newUnits: number[]): void {
     if (this.selectionChangedSubscription) this.selectionChangedSubscription.unsubscribe();
     this.tableSelectionCheckboxes.clear();
     this.objectsDatasource.data.forEach(row => {
       if (newUnits.includes(row.id) && this.selectable(row)) this.tableSelectionCheckboxes.select(row);
     });
     this.selectionChangedSubscription = this.tableSelectionCheckboxes.changed.subscribe(() => {
-      this.selectionChanged.emit(this.selectedUnitIds);
+      this.selectionChanged.emit([...this.selectedUnitIds, ...this.pendingUnitIds]);
     });
-    this.pendingUnitIds = this.objectsDatasource.data.length ? null : newUnits;
+    const listed = new Set(this.objectsDatasource.data.map(row => row.id));
+    this.pendingUnitIds = newUnits.filter(id => !listed.has(id));
+    if (this.selectedOnly() && newUnits.some(id => !this.shownUnits().has(id))) {
+      this.showSelectedOnly(true, [...this.shownUnits(), ...newUnits]);
+    }
   }
 
   get selectedUnitKey(): string {
@@ -270,6 +286,11 @@ export class SelectUnitListComponent implements OnChanges, OnDestroy {
     const { workspace, locks, currentUnits } = changes;
     if (locks) this.setUnselectableUnits();
     if (workspace && workspace.currentValue) this.updateUnitList(workspace.currentValue);
-    if (currentUnits && this.currentUnits && this.loaded) this.takeOver(this.currentUnits);
+    if (!currentUnits || !this.currentUnits) return;
+    if (this.loaded) {
+      this.takeOver(this.currentUnits);
+    } else if (!currentUnits.firstChange) {
+      this.newerUnits = this.currentUnits;
+    }
   }
 }

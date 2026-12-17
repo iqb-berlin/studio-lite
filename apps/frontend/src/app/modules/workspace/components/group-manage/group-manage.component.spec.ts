@@ -7,10 +7,10 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
 import { By } from '@angular/platform-browser';
 import { MatIconModule } from '@angular/material/icon';
-import { Component, Input } from '@angular/core';
+import { Component, Input, signal } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { provideHttpClient } from '@angular/common/http';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { ConfirmDialogComponent } from '@studio-lite-lib/iqb-components';
@@ -28,6 +28,9 @@ import { RequestMessageComponent } from '../../../../components/request-message/
 class MockWorkspaceService {
   selectedWorkspaceId = 1;
   notifyUnitGroupsChanged = jest.fn();
+  readonly units = signal<Record<string, UnitInListDto[]>>({});
+  readonly currentUnits = signal<UnitInListDto[] | null>([]);
+  readonly unitListFailed = signal(false);
 }
 
 class MockAppService {
@@ -46,6 +49,7 @@ describe('GroupManageComponent', () => {
     @Input() filter!: number[];
     @Input() initialSelection!: number[];
     @Input() workspace!: unknown;
+    @Input('current-units') currentUnits!: UnitInListDto[] | null;
     @Input('show-groups') showGroups!: boolean;
     @Input() selectionCount!: number;
     @Input() selectedUnitId!: number;
@@ -124,9 +128,8 @@ describe('GroupManageComponent', () => {
     [[4, 1], false]
   ])('should take a selection of units %j instead of [1, 4] as changed: %s (#1963)', (selectedUnitIds, changed) => {
     component.groupUnitsOriginal = [1, 4];
-    component.unitSelectionTable = createMock<SelectUnitListComponent>({ selectedUnitIds });
 
-    component.unitSelectionChanged();
+    component.unitSelectionChanged(selectedUnitIds);
 
     expect(component.changed).toBe(changed);
   });
@@ -162,7 +165,7 @@ describe('GroupManageComponent', () => {
   // A group needs a name; an empty one is refused before the backend (#1973).
   it.each<[string, (manage: GroupManageComponent) => void, string]>([
     ["add ''", manage => manage.addGroup(''), 'workspace.new-group-not-saved'],
-    ["rename to ''", manage => manage.renameGroup(''), 'workspace.group-not-renamed']
+    ["rename to ''", manage => manage.renameGroup('A', ''), 'workspace.group-not-renamed']
   ])('should refuse to %s', (_, act, message) => {
     act(component);
 
@@ -235,7 +238,7 @@ describe('GroupManageComponent', () => {
 
     component.addGroup('A');
     component.selectedGroup = 'A';
-    component.renameGroup('B');
+    component.renameGroup('A', 'B');
 
     expect(backendService.addUnitGroup).toHaveBeenCalledWith(1, 'A');
     expect(backendService.renameUnitGroup).toHaveBeenCalledWith(1, 'A', 'B');
@@ -248,7 +251,7 @@ describe('GroupManageComponent', () => {
     component.unitSelectionTable = unitList;
     component.selectedGroup = 'A';
 
-    component.renameGroup('A2');
+    component.renameGroup('A', 'A2');
 
     expect(backendService.renameUnitGroup).toHaveBeenCalledWith(1, 'A', 'A2');
     expect(component.selectedGroup).toBe('A2');
@@ -258,8 +261,8 @@ describe('GroupManageComponent', () => {
   type GroupCall = 'addUnitGroup' | 'renameUnitGroup' | 'deleteUnitGroup';
   it.each<[string, GroupCall, (manage: GroupManageComponent) => void, string]>([
     ['add', 'addUnitGroup', manage => manage.addGroup('Neu'), 'workspace.new-group-not-saved'],
-    ['rename', 'renameUnitGroup', manage => manage.renameGroup('Neu'), 'workspace.group-not-renamed'],
-    ['delete', 'deleteUnitGroup', manage => manage.deleteGroup(), 'workspace.group-not-deleted']
+    ['rename', 'renameUnitGroup', manage => manage.renameGroup('A', 'Neu'), 'workspace.group-not-renamed'],
+    ['delete', 'deleteUnitGroup', manage => manage.deleteGroup('A'), 'workspace.group-not-deleted']
   ])('should say when the backend refuses to %s a group', (_, method, act, message) => {
     backendService[method].mockReturnValue(of(false));
 
@@ -322,7 +325,7 @@ describe('GroupManageComponent', () => {
     component.unitSelectionTable = unitList;
     component.selectedGroup = 'A';
 
-    component.deleteGroup();
+    component.deleteGroup('A');
 
     expect(backendService.deleteUnitGroup).toHaveBeenCalledWith(1, 'A');
     expect(backendService.getUnitGroups).toHaveBeenCalledWith(1);
@@ -336,5 +339,98 @@ describe('GroupManageComponent', () => {
 
     await expect(component.canLeave()).resolves.toBe(true);
     expect(open).not.toHaveBeenCalled();
+  });
+
+  describe('when the units of the workspace change while a group is shown', () => {
+    const changeUnits = (units: UnitInListDto[], emptyGroups: string[] = []) => {
+      const workspaceService = TestBed.inject(WorkspaceService) as unknown as MockWorkspaceService;
+      workspaceService.units.set({
+        ...Object.fromEntries(emptyGroups.map(group => [group, []])),
+        ...Object.fromEntries(units.map(({ groupName }) => [
+          groupName ?? '', units.filter(other => other.groupName === groupName)
+        ]))
+      });
+      workspaceService.currentUnits.set(units);
+      fixture.detectChanges();
+    };
+
+    beforeEach(fakeAsync(() => {
+      backendService.getUnitList.mockReturnValue(of([unit(1, 'A'), unit(2, 'A'), unit(3, 'B')]));
+      fixture.detectChanges();
+      flush();
+      component.unitSelectionTable = createMock<SelectUnitListComponent>();
+    }));
+
+    // saved without it, the group was taken from the unit imported
+    it('should choose a unit imported into the group as well, beside what is ticked and not saved', () => {
+      component.unitSelectionChanged([1]);
+
+      changeUnits([unit(1, 'A'), unit(2, 'A'), unit(3, 'B'), unit(4, 'A')]);
+
+      expect(component.groupUnitsToChange).toEqual([1, 4]);
+      expect(component.unitSelectionTable?.tick).toHaveBeenCalledWith([1, 4]);
+      expect(component.changed).toBe(true);
+    });
+
+    it('should count the units anew, without taking a unit deleted for a change of the user', () => {
+      changeUnits([unit(1, 'A'), unit(3, 'B')], ['C']);
+
+      expect(component.groupItems().map(({ name, count }) => [name, count])).toEqual([['A', 1], ['B', 1], ['C', 0]]);
+      // the list of the units reports what is left chosen in it
+      component.unitSelectionChanged([1]);
+      expect(component.changed).toBe(false);
+    });
+
+    // answered from before an import, the groups on their way would lack the unit imported
+    it('should ask for the groups again where they are still on their way', () => {
+      const before = new Subject<UnitInListDto[]>();
+      backendService.renameUnitGroup.mockReturnValue(of(true));
+      backendService.getUnitList.mockReturnValueOnce(before);
+      component.renameGroup('A', 'A2');
+      backendService.getUnitList.mockReturnValue(of([unit(1, 'A2'), unit(4, 'A2')]));
+
+      changeUnits([unit(1, 'A2'), unit(4, 'A2')]);
+      before.next([unit(1, 'A2')]);
+
+      expect(component.selectedGroup).toBe('A2');
+      expect(component.groupUnitsToChange).toEqual([1, 4]);
+    });
+
+    it('should show the first group where the one shown is gone', () => {
+      changeUnits([unit(3, 'B'), unit(4, '')]);
+
+      expect(component.selectedGroup).toBe('B');
+      expect(component.groupUnitsToChange).toEqual([3]);
+    });
+
+    // the page stayed on the old name, and saving brought the old group back
+    it('should leave a group renamed elsewhere, and say so, where nothing ticked for it is left', () => {
+      component.unitSelectionChanged([1]);
+
+      changeUnits([unit(1, 'C'), unit(2, 'C'), unit(3, 'B')]);
+
+      expect(component.selectedGroup).toBe('B');
+      expect(component.groupUnitsToChange).toEqual([3]);
+      expect(component.changed).toBe(false);
+      expect(snackBar.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep a unit ticked for a group that is gone until it is discarded, and say so once', () => {
+      component.unitSelectionChanged([1, 2, 3]);
+      const renamed = [unit(1, 'C'), unit(2, 'C'), unit(3, 'B')];
+
+      changeUnits(renamed);
+      changeUnits([...renamed]);
+
+      expect(component.selectedGroup).toBe('A');
+      expect(component.groupUnitsToChange).toEqual([3]);
+      expect(component.changed).toBe(true);
+      expect(snackBar.open).toHaveBeenCalledTimes(1);
+
+      component.discardChanges();
+
+      expect(component.selectedGroup).toBe('B');
+      expect(component.changed).toBe(false);
+    });
   });
 });

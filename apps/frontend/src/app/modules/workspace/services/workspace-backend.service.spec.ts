@@ -16,7 +16,7 @@ import {
 } from '@studio-lite-lib/api-dto';
 import { createMock } from '@golevelup/ts-jest';
 import { filter, firstValueFrom, Observable } from 'rxjs';
-import { WorkspaceBackendService } from './workspace-backend.service';
+import { FAILED_UNIT_LIST, WorkspaceBackendService } from './workspace-backend.service';
 import { ERRORS_SHOWN_BY_CALLER, IS_BACKGROUND_REQUEST } from '../../../interceptors/request-classification';
 
 describe('WorkspaceBackendService', () => {
@@ -64,6 +64,18 @@ describe('WorkspaceBackendService', () => {
       req.error(new ProgressEvent('error'));
 
       await resultPromise;
+    });
+  });
+
+  describe('getUnitList', () => {
+    it('should tell a list that could not be loaded from that of a workspace without units', async () => {
+      const failed = firstValueFrom(service.getUnitList(1));
+      httpMock.expectOne(`${serverUrl}workspaces/1/units`).error(new ProgressEvent('error'));
+      const empty = firstValueFrom(service.getUnitList(1));
+      httpMock.expectOne(`${serverUrl}workspaces/1/units`).flush([]);
+
+      await expect(failed).resolves.toBe(FAILED_UNIT_LIST);
+      await expect(empty).resolves.not.toBe(FAILED_UNIT_LIST);
     });
   });
 

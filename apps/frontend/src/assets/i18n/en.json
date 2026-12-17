@@ -1186,6 +1186,7 @@
     "group-not-renamed": "Could not rename group",
     "group-deleted": "Group deleted",
     "group-not-deleted": "Could not delete group",
+    "group-gone": "The group \"{{group}}\" no longer exists.",
     "unit-deleted": "Unit(s) deleted",
     "unit-not-deleted": "Could not delete unit(s)",
     "settings-saved": "Settings saved",

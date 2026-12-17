@@ -56,6 +56,7 @@
       [class.review-view-gone]="view() !== 'units'"
       [selectedUnitIds]="reviewDataToChange.units ? reviewDataToChange.units : []"
       [workspace]="workspaceService.selectedWorkspaceId"
+      [current-units]="workspaceService.currentUnits()"
       [locked]="isLoadingReview"
       (selectionChanged)="unitSelectionChanged($event)">
     </studio-lite-select-unit-list>

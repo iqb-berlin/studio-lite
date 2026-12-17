@@ -135,6 +135,38 @@ describe('SelectUnitListComponent', () => {
 
       expect(emitSpy).not.toHaveBeenCalled();
     });
+
+    it('should choose a new one as well where all are chosen again after one was deleted', () => {
+      change(createUnits().slice(1));
+
+      change([...createUnits().slice(1), imported]);
+
+      expect(component.selectedUnitIds).toEqual([2, 3, 4]);
+    });
+
+    it('should show the units that came anew while it still loaded its own', () => {
+      const own = new Subject<UnitInListDto[]>();
+      change(createUnits());
+      backendServiceMock.getUnitList.mockReturnValue(own);
+      component.updateUnitList(10);
+
+      change([...createUnits(), imported]);
+      own.next(createUnits());
+
+      expect(component.objectsDatasource.data.map(unit => unit.id)).toEqual([1, 2, 3, 4]);
+    });
+
+    it('should show a unit chosen before it came among those chosen only, beside one unticked meanwhile', () => {
+      component.offerSelectedOnly = true;
+      component.selectedUnitIds = [1, 2];
+      component.tableSelectionCheckboxes.deselect(component.objectsDatasource.data[1]);
+
+      component.tick([1, 4]);
+      change([...createUnits(), imported]);
+
+      expect(component.selectedUnitIds).toEqual([1, 4]);
+      expect(component.objectsDatasource.filteredData.map(unit => unit.id)).toEqual([1, 2, 4]);
+    });
   });
 
   // The group or review chosen as its tab opens can be there before the units
@@ -254,6 +286,17 @@ describe('SelectUnitListComponent', () => {
   });
 
   // A review or a group of a hundred units shows the units it contains, not all of the workspace's
+  it('leaves a unit of the initial selection out that the list does not offer', () => {
+    const chosen = jest.fn();
+    component.selectionChanged.subscribe(chosen);
+    component.initialSelection = [1, 9];
+    component.updateUnitList(10);
+
+    component.tableSelectionCheckboxes.select(component.objectsDatasource.data[1]);
+
+    expect(chosen).toHaveBeenLastCalledWith([1, 2]);
+  });
+
   describe('only the units chosen', () => {
     const shownKeys = (): string[] => component.objectsDatasource.filteredData.map(unit => unit.key);
     const click = (selector: string): void => {
@@ -300,6 +343,23 @@ describe('SelectUnitListComponent', () => {
 
       click('[data-cy="selection-scope-selected-only"] button');
       expect(shownKeys()).toEqual(['U3']);
+    });
+
+    // saved without it, the review lost a unit that someone else had added to it
+    it('keeps a unit chosen that it does not hold yet, and goes on showing all units', () => {
+      const chosen = jest.fn();
+      component.selectionChanged.subscribe(chosen);
+      component.selectedUnitIds = [1, 9];
+      fixture.detectChanges();
+      click('[data-cy="selection-scope-selected-only"] button');
+
+      click('[data-cy="workspace-select-unit-list-checkbox-U2"] input');
+      // the review hands every tick back as its selection
+      const [unitIds] = chosen.mock.lastCall;
+      component.selectedUnitIds = unitIds;
+
+      expect(unitIds).toEqual([1, 2, 9]);
+      expect(shownKeys()).toEqual(['U1', 'U2', 'U3']);
     });
 
     it('offers no such switch where it is not asked for', () => {

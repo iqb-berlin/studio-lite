@@ -1,4 +1,4 @@
-import { AccessLevel } from '@studio-lite/shared-code';
+import { AccessLevel, byText } from '@studio-lite/shared-code';
 import {
   BehaviorSubject, defaultIfEmpty, forkJoin, lastValueFrom, Observable, Subject
 } from 'rxjs';
@@ -17,7 +17,7 @@ import {
   UnitRichNoteTagDto
 } from '@studio-lite-lib/api-dto';
 import { HttpParams } from '@angular/common/http';
-import { WorkspaceBackendService } from './workspace-backend.service';
+import { FAILED_UNIT_LIST, WorkspaceBackendService } from './workspace-backend.service';
 import { UnitPropertiesStore } from '../classes/unit-properties-store';
 import { UnitMetadataStore } from '../classes/unit-metadata-store';
 import { UnitSchemeStore } from '../classes/unit-scheme-store';
@@ -104,6 +104,17 @@ export class WorkspaceService {
   // whether the units are the workspace's, not the empty list it is entered with, which looks like one without units
   private readonly unitListLoadedState = signal(false);
   readonly unitListLoaded = this.unitListLoadedState.asReadonly();
+  private readonly unitListFailedState = signal(false);
+  /** Whether the units could not be loaded when they were last asked for. */
+  readonly unitListFailed = this.unitListFailedState.asReadonly();
+  /**
+   * The units of the workspace once they are there, for the pages that stay open while the list changes. In the order
+   * the API sends them in, not by group: a review takes the order of its units from the list it chooses them in.
+   */
+  readonly currentUnits = computed(() => (
+    this.unitListLoaded() ? Object.values(this.units()).flat().sort(byText(unit => unit.key)) : null
+  ));
+
   private _isWorkspaceGroupAdmin = new BehaviorSubject<boolean>(false);
   private readonly accessLevelForAll = inject(WorkspaceAccessLevelService);
   private readonly workspaceGroupAdminState = signal(false);
@@ -332,8 +343,8 @@ export class WorkspaceService {
     this.unitKeyRefusedState.set(refused);
   }
 
-  /** `loaded` is false for the empty list a workspace is entered with. */
-  resetUnitList(data: UnitInListDto[], loaded = true) {
+  /** `loaded` is false for the empty list a workspace is entered with, and for one that could not be loaded. */
+  resetUnitList(data: UnitInListDto[], loaded = data !== FAILED_UNIT_LIST) {
     this.unitList = {};
     const unitGroups = [...this.workspaceSettings.unitGroups || []];
     const usedUnitGroups: string[] = [];
@@ -352,6 +363,7 @@ export class WorkspaceService {
     notUsedGroups.forEach(groupName => this.addEmptyUnitGroup(groupName));
     this.unitListState.set(this.unitList);
     this.unitListLoadedState.set(loaded);
+    this.unitListFailedState.set(data === FAILED_UNIT_LIST);
   }
 
   private addEmptyUnitGroup(groupName: string) {

@@ -18,15 +18,16 @@
   <studio-lite-group-menu unitSetActions
                           [selectedGroup]="selectedGroup"
                           [changed]="changed"
-                          (groupRenamed)="renameGroup($event)"
-                          (groupDeleted)="deleteGroup()">
+                          (groupRenamed)="renameGroup($event.group, $event.name)"
+                          (groupDeleted)="deleteGroup($event)">
   </studio-lite-group-menu>
 
   <studio-lite-select-unit-list #unitSelectionTable
                                 offer-selected-only
                                 [show-groups]="false"
                                 [workspace]="workspaceService.selectedWorkspaceId"
-                                (selectionChanged)="unitSelectionChanged()">
+                                [current-units]="workspaceService.currentUnits()"
+                                (selectionChanged)="unitSelectionChanged($event)">
   </studio-lite-select-unit-list>
 
   <studio-lite-save-changes unitSetSave

@@ -1,9 +1,9 @@
 import {
-  Component, OnDestroy, OnInit, signal
+  Component, OnDestroy, OnInit, signal, ViewChild
 } from '@angular/core';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import {
-  BookletConfigDto, ReviewConfigDto, ReviewFullDto, ReviewInListDto
+  BookletConfigDto, ReviewConfigDto, ReviewFullDto, ReviewInListDto, UnitInListDto
 } from '@studio-lite-lib/api-dto';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -27,6 +27,8 @@ import {
 import { SaveLock } from '../../../../classes/save-lock.class';
 import { injectInDialog } from '../../utils/in-dialog';
 import { ReviewSizeComponent } from '../review-size/review-size.component';
+import { remainingUnits, sameUnits } from '../../utils/unit-ids.utils';
+import { unitListChanges } from '../../utils/unit-list-changes.utils';
 
 /**
  * The reviews of a workspace, a tab of its own: which units each contains, what a reviewer may do in it, and
@@ -50,6 +52,7 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
   private reviewRequest?: Subscription;
   // The list resets the review data on arrival: a review clicked meanwhile does not unlock
   private isLoadingReviewList = false;
+  @ViewChild(SelectUnitListComponent) private unitSelection?: SelectUnitListComponent;
   changed = false;
   selectedReviewId = 0;
   // as saved, from the list: the name typed into the settings is not saved yet
@@ -65,6 +68,8 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
   isLoadingReview = false;
   // One save at a time, and what it sent: what is entered meanwhile stays a change (#2094).
   readonly save = new SaveLock();
+  // the review a save under way has sent, which becomes the one stored
+  private sentReview: ReviewFullDto = { id: 0 };
   // Counts the loads of the selected review's data, so that the answer to a save applies only to the data it
   // was sent from: switched away and back meanwhile, the review was loaded anew, perhaps before the save; a
   // discard counts too.
@@ -88,6 +93,9 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
     protected confirmDiscardChangesDialog: MatDialog
   ) {
     super();
+    unitListChanges(this.workspaceService)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(units => this.followUnits(units));
   }
 
   ngOnInit(): void {
@@ -188,10 +196,26 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
     this.backendService.getReviewList(this.workspaceService.selectedWorkspaceId)
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(reviews => {
-        if (this.listLoads() !== load) return;
+        // a failed load comes as a list without reviews: the one shown stays, with the review chosen in it
+        if (this.listLoads() !== load || !reviews.length) return;
         this.setReviews(reviews);
         this.selectedReviewName.set(this.nameOf(this.selectedReviewId));
       });
+  }
+
+  /** Takes over units imported, deleted or moved while the page is open, and keeps what is not saved. */
+  private followUnits(units: UnitInListDto[]): void {
+    // the server has taken a unit deleted out of the review as well
+    [this.reviewDataOriginal, this.reviewDataToChange, this.sentReview].forEach(review => {
+      if (review.units) review.units = remainingUnits(review.units, units);
+    });
+    // told first: the same units handed over as another selection would have the list show only those chosen again
+    this.unitSelection?.tick(this.reviewDataToChange.units ?? []);
+    // What was changed may be gone with a unit, but other units are no change of the user: a review without a
+    // stored config differs from the copy edited, which has an empty one, from the start.
+    if (this.changed) this.changed = this.detectChanges();
+    // the list counts the units of each review
+    if (!this.isLoadingReviewList) this.reloadReviewList();
   }
 
   private nameOf(id: number): string {
@@ -211,6 +235,8 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
 
   unitSelectionChanged(selectedUnitIds: number[]): void {
     if (this.reviewDataToChange) {
+      // the list tells also of units gone, which is no choice of the user
+      if (sameUnits(this.reviewDataToChange.units ?? [], selectedUnitIds)) return;
       this.reviewDataToChange.units = selectedUnitIds;
       this.changed = this.detectChanges();
     }
@@ -233,6 +259,7 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
       // a copy: what is sent must not change with the edits made while it is under way
       const sent = structuredClone(this.reviewDataToChange);
       if (!this.save.start(sent)) return;
+      this.sentReview = sent;
       this.backendService.setReview(
         this.workspaceService.selectedWorkspaceId,
         reviewId,

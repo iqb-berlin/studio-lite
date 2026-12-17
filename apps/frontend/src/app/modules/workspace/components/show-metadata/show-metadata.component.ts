@@ -13,6 +13,7 @@ import {
 import {
   from, map, merge, Subject, switchMap, takeUntil
 } from 'rxjs';
+import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../../services/workspace.service';
 import { MetadataDiagramComponent } from '../metadata-diagram/metadata-diagram.component';
 import { SelectUnitListComponent } from '../select-unit-list/select-unit-list.component';
@@ -21,6 +22,8 @@ import { MetadataService } from '../../../metadata/services/metadata.service';
 import {
   MetadataReport, TableViewComponent
 } from '../../../metadata/components/table-view/table-view.component';
+import { remainingUnits } from '../../utils/unit-ids.utils';
+import { unitListChanges } from '../../utils/unit-list-changes.utils';
 
 type View = 'table' | 'diagram';
 
@@ -73,15 +76,17 @@ export class ShowMetadataComponent implements OnDestroy {
    * choice first -- whichever way the view was changed, by the address as well.
    */
   readonly choiceOpen = linkedSignal(() => this.view() === 'table' && !this.report());
-  /** The units of the workspace once they are there, for the list to follow an import or a refresh. */
-  readonly currentUnits = computed(() => (
-    this.workspaceService.unitListLoaded() ? Object.values(this.workspaceService.units()).flat() : null
-  ));
 
   private readonly tableLeft = new Subject<void>();
   private readonly ngUnsubscribe = new Subject<void>();
 
+  /** The report as a list, for the template to show another one by another table, as the table reads its own once. */
+  readonly reports = computed(() => [this.report()].filter(report => report !== null));
+
   constructor() {
+    unitListChanges(this.workspaceService)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(units => this.dropGoneUnits(units));
     effect(() => {
       const view = this.view();
       untracked(() => {
@@ -132,6 +137,15 @@ export class ShowMetadataComponent implements OnDestroy {
             .join('\n')
         });
       });
+  }
+
+  /** The table of a report with a unit deleted since is shown anew without it. */
+  private dropGoneUnits(units: UnitInListDto[]): void {
+    const report = this.report();
+    if (!report) return;
+    const remaining = new Set(remainingUnits(report.units.map(unit => unit.id), units));
+    if (remaining.size === report.units.length) return;
+    this.report.set(remaining.size ? { ...report, units: report.units.filter(unit => remaining.has(unit.id)) } : null);
   }
 
   /** A table of other units than those chosen beside the diagram is not shown again. */

@@ -12,11 +12,14 @@ import { CodebookExportComponent, DEFAULT_CODEBOOK_OPTIONS } from '@iqb/ngx-codi
 import type {
   CodebookExportConfig, MissingsProfile, UnitSelectionItem
 } from '@iqb/ngx-coding-components/codebook-models';
+import { UnitInListDto } from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 import { UnitStoresService } from '../../services/unit-stores.service';
 import { AppService } from '../../../../services/app.service';
 import { I18nService } from '../../../../services/i18n.service';
+import { remainingUnits } from '../../utils/unit-ids.utils';
+import { unitListChanges } from '../../utils/unit-list-changes.utils';
 
 /**
  * The codebook: a dialog of the workspace menu, and a page of the workspace's reports. The form is the one of the
@@ -35,6 +38,8 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
   units: UnitSelectionItem[] = [];
   missingsProfiles: MissingsProfile[] = [];
   unitList: number[] = [];
+  // the units of the workspace come anew while those asked for are on their way: they are the newer ones
+  private newerUnits: UnitInListDto[] | null = null;
   contentOptions = { ...DEFAULT_CODEBOOK_OPTIONS };
   loading = false;
   exporting = false;
@@ -47,7 +52,11 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
               private appService: AppService,
               private i18nService: I18nService,
               private router: Router,
-              @Optional() protected dialogRef: MatDialogRef<ExportCodingBookComponent>) {}
+              @Optional() protected dialogRef: MatDialogRef<ExportCodingBookComponent>) {
+    unitListChanges(this.workspaceService)
+      .pipe(takeUntil(this.destroyed))
+      .subscribe(units => this.followUnits(units));
+  }
 
   ngOnInit(): void {
     this.loading = true;
@@ -58,10 +67,8 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroyed), finalize(() => { this.loading = false; }))
       .subscribe({
         next: ({ units, profiles }) => {
-          this.units = units.map(unit => ({
-            unitId: unit.id, key: unit.key, unitName: unit.name || '', groupName: unit.groupName || ''
-          }));
-          this.unitList = units
+          this.setUnits(this.newerUnits ?? units);
+          this.unitList = (this.newerUnits ?? units)
             .filter(unit => unit.id === this.workspaceService.selectedUnit$.value)
             .map(unit => unit.id);
           this.missingsProfiles = profiles.map((profile, index) => ({
@@ -70,6 +77,22 @@ export class ExportCodingBookComponent implements OnInit, OnDestroy {
         },
         error: () => { this.error = true; }
       });
+  }
+
+  private setUnits(units: UnitInListDto[]): void {
+    this.units = units.map(unit => ({
+      unitId: unit.id, key: unit.key, unitName: unit.name || '', groupName: unit.groupName || ''
+    }));
+  }
+
+  /** Takes over units imported, deleted or moved while the page is open, and keeps the others chosen. */
+  private followUnits(units: UnitInListDto[]): void {
+    if (this.loading) {
+      this.newerUnits = units;
+      return;
+    }
+    this.setUnits(units);
+    this.unitList = remainingUnits(this.unitList, units);
   }
 
   exportCodingBook(config: CodebookExportConfig): void {

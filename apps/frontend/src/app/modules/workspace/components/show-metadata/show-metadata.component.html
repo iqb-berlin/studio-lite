@@ -35,7 +35,7 @@
         <studio-lite-select-unit-list class="full-width"
                                       [workspace]="workspaceService.selectedWorkspaceId"
                                       [initially-all]="!inDialog"
-                                      [current-units]="currentUnits()"
+                                      [current-units]="workspaceService.currentUnits()"
                                       [selectedUnitId]="chosenUnit"
                                       (selectionChanged)="selectedUnits.set($event)">
         </studio-lite-select-unit-list>
@@ -57,7 +57,7 @@
       </studio-lite-metadata-diagram>
     }
     <!-- hidden rather than taken away behind the diagram, so that the table keeps its filters -->
-    @if (report(); as shown) {
+    @for (shown of reports(); track shown) {
       <studio-lite-table-view class="report" [class.report-hidden]="view() === 'diagram'" [report]="shown">
       </studio-lite-table-view>
     }

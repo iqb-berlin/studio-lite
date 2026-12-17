@@ -3,7 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { ConfirmDialogComponent } from '@studio-lite-lib/iqb-components';
 import { GroupMenuComponent } from './group-menu.component';
 import { InputTextComponent } from '../../../../components/input-text/input-text.component';
@@ -57,7 +57,7 @@ describe('GroupMenuComponent', () => {
 
     await component.renameGroup();
 
-    expect(renamed).toHaveBeenCalledWith('Gruppe 2');
+    expect(renamed).toHaveBeenCalledWith({ group: 'Gruppe 1', name: 'Gruppe 2' });
   });
 
   // #2131: the units' column holds 50 characters, and a longer group failed when saved
@@ -106,6 +106,23 @@ describe('GroupMenuComponent', () => {
     component.deleteGroup();
 
     expect(deleted).toHaveBeenCalled();
+  });
+
+  // gone meanwhile, the group named in the dialog gave way to the first one, which was then renamed or deleted
+  it.each<[string, (menu: GroupMenuComponent) => unknown, 'groupRenamed' | 'groupDeleted', string | boolean, unknown]>([
+    ['rename', menu => menu.renameGroup(), 'groupRenamed', 'Neu', { group: 'Gruppe 1', name: 'Neu' }],
+    ['delete', menu => menu.deleteGroup(), 'groupDeleted', true, 'Gruppe 1']
+  ])('should %s the group its dialog names, whichever is shown by then', async (_, act, output, result, told) => {
+    const closed = new Subject<string | boolean>();
+    dialog.open.mockReturnValueOnce({ afterClosed: () => closed });
+    const emitted = jest.fn();
+    component[output].subscribe(emitted);
+
+    await act(component);
+    component.selectedGroup = 'Gruppe 0';
+    closed.next(result);
+
+    expect(emitted).toHaveBeenCalledWith(told);
   });
 
   // Cancel closes a dialog with false; Esc, a click beside it and navigation with undefined (#1844)

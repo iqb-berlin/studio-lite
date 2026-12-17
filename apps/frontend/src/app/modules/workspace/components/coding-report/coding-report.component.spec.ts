@@ -1,7 +1,10 @@
-import { CodingReportDto } from '@studio-lite-lib/api-dto';
+import { CodingReportDto, UnitInListDto } from '@studio-lite-lib/api-dto';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, Observable, throwError } from 'rxjs';
+import {
+  of, Observable, Subject, throwError
+} from 'rxjs';
 import { MatSort } from '@angular/material/sort';
 import { By } from '@angular/platform-browser';
 import { MatDialogRef } from '@angular/material/dialog';
@@ -17,7 +20,11 @@ describe('CodingReportComponent', () => {
   let backendService: {
     getCodingReport: jest.Mock<Observable<CodingReportDto[]>, [number]>;
   };
-  let workspaceService: { selectedWorkspaceId: number };
+  let workspaceService: {
+    selectedWorkspaceId: number;
+    currentUnits: WritableSignal<UnitInListDto[] | null>;
+    unitListFailed: WritableSignal<boolean>;
+  };
 
   // The report sends codes; the component shows their texts (#2180)
   const rows: CodingReportDto[] = [
@@ -84,7 +91,9 @@ describe('CodingReportComponent', () => {
       >(() => of(rows))
     };
     workspaceService = {
-      selectedWorkspaceId: 10
+      selectedWorkspaceId: 10,
+      currentUnits: signal<UnitInListDto[] | null>([]),
+      unitListFailed: signal(false)
     };
 
     await TestBed.configureTestingModule({
@@ -631,5 +640,49 @@ describe('CodingReportComponent', () => {
       writable: true
     });
     createElementSpy.mockRestore();
+  });
+
+  describe('when the units of the workspace change while the report is shown', () => {
+    const imported: CodingReportDto = { ...rows[2], unit: 'U3', unitKey: 'U3' };
+    const shown = () => component.dataSource.filteredData.map(row => `${row.unitKey} ${row.variable}`);
+    const changeUnits = () => {
+      workspaceService.currentUnits.set([]);
+      fixture.detectChanges();
+    };
+
+    it('should load it anew behind the one shown, and keep the text filter and the part chosen', () => {
+      const answer = new Subject<CodingReportDto[]>();
+      component.applyFilter({ target: { value: 'i3' } } as unknown as Event);
+      component.selectPart('coding-type.AUTOMATIC');
+      backendService.getCodingReport.mockReturnValue(answer);
+
+      changeUnits();
+      expect(component.isLoading).toBe(false);
+      expect(shown()).toEqual(['U1 V3']);
+      answer.next([...rows, imported]);
+
+      expect(shown()).toEqual(['U1 V3', 'U3 V3']);
+      expect(component.selectedPart()).toEqual('coding-type.AUTOMATIC');
+    });
+
+    it('should show all again where no row of the part chosen is left', () => {
+      component.selectPart('coding-type.AUTOMATIC');
+      backendService.getCodingReport.mockReturnValue(of(rows.slice(0, 2)));
+
+      changeUnits();
+
+      expect(component.selectedPart()).toBeNull();
+      expect(shown()).toEqual(['U1 V2']);
+    });
+
+    it('should keep the report shown where it cannot be loaded anew', () => {
+      const before = shown();
+      backendService.getCodingReport.mockReturnValue(throwError(() => new Error('HTTP')));
+
+      changeUnits();
+
+      expect(component.loadError).toBe(false);
+      expect(shown()).toEqual(before);
+    });
   });
 });

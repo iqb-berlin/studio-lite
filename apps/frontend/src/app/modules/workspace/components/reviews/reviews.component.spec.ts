@@ -4,10 +4,12 @@ import {
 } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
+import {
+  Component, Input, NO_ERRORS_SCHEMA, signal
+} from '@angular/core';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
-  BookletConfigDto, ReviewConfigDto, ReviewFullDto, ReviewInListDto
+  BookletConfigDto, ReviewConfigDto, ReviewFullDto, ReviewInListDto, UnitInListDto
 } from '@studio-lite-lib/api-dto';
 import { provideHttpClient } from '@angular/common/http';
 import { of, Subject } from 'rxjs';
@@ -64,6 +66,7 @@ describe('ReviewsComponent', () => {
   let appServiceMock: AppService;
   let i18nServiceMock: I18nService;
   let snackBarMock: MatSnackBar;
+  const currentUnits = signal<UnitInListDto[] | null>(null);
   let dialogMock: MatDialog;
 
   const createReviewFull = (overrides: Partial<ReviewFullDto> = {}): ReviewFullDto => ({
@@ -95,6 +98,7 @@ describe('ReviewsComponent', () => {
   ]);
 
   beforeEach(async () => {
+    currentUnits.set(null);
     backendServiceMock = {
       getReviewList: jest.fn().mockReturnValue(of([])),
       getReview: jest.fn().mockReturnValue(of(createReviewFull())),
@@ -103,7 +107,9 @@ describe('ReviewsComponent', () => {
 
     workspaceServiceMock = {
       selectedWorkspaceId: 7,
-      groupId: 3
+      groupId: 3,
+      currentUnits: currentUnits.asReadonly(),
+      unitListFailed: signal(false).asReadonly()
     } as WorkspaceService;
 
     appServiceMock = {
@@ -673,4 +679,74 @@ describe('ReviewsComponent', () => {
     expect(component.selectedReviewName()).toBe(name);
     expect(backendServiceMock.getReview).toHaveBeenCalledWith(7, chosen);
   }));
+
+  describe('when the units of the workspace change while a review is shown', () => {
+    const changeUnits = (ids: number[]) => {
+      currentUnits.set(ids.map(id => ({ id, key: `U${id}` } as UnitInListDto)));
+      fixture.detectChanges();
+    };
+
+    beforeEach(fakeAsync(() => {
+      changeUnits([11, 12, 13]);
+      tick();
+      component.selectReview(1);
+      flushMicrotasks();
+      backendServiceMock.getReviewList.mockClear();
+    }));
+
+    it('should leave a unit deleted out without taking that for a change of the user', () => {
+      changeUnits([11, 13]);
+      // the list of the units reports what is left chosen in it
+      component.unitSelectionChanged([11]);
+
+      expect(component.reviewDataToChange.units).toEqual([11]);
+      expect(component.changed).toBe(false);
+      // the list of the reviews counts their units
+      expect(backendServiceMock.getReviewList).toHaveBeenCalledTimes(1);
+    });
+
+    // one created through the API: the copy edited has an empty booklet config, the review none
+    it('should not take a review without a stored config for changed', () => {
+      component.reviewDataOriginal = createReviewFull({ settings: { reviewConfig: {} } });
+
+      changeUnits([11, 13]);
+      component.unitSelectionChanged([11]);
+
+      expect(component.changed).toBe(false);
+    });
+
+    it('should not take a unit deleted while the review is saved for a change', () => {
+      const saved = new Subject<boolean>();
+      backendServiceMock.setReview.mockReturnValue(saved);
+      component.unitSelectionChanged([11, 12, 13]);
+      component.saveChanges();
+
+      changeUnits([11, 13]);
+      saved.next(true);
+
+      expect(component.reviewDataOriginal.units).toEqual([11, 13]);
+      expect(component.changed).toBe(false);
+    });
+
+    it('should keep what is ticked and not saved', () => {
+      component.unitSelectionChanged([11, 12, 13]);
+
+      changeUnits([11, 13, 14]);
+      component.unitSelectionChanged([11, 13]);
+
+      expect(component.changed).toBe(true);
+      expect(component.reviewDataToChange.units).toEqual([11, 13]);
+    });
+
+    it('should keep the list of the reviews where it fails to load anew, as one without reviews', () => {
+      component.reviews = createReviewList();
+      component.selectedReviewName.set('Review A');
+      backendServiceMock.getReviewList.mockReturnValue(of([]));
+
+      changeUnits([11, 12]);
+
+      expect(component.reviews).toHaveLength(2);
+      expect(component.selectedReviewName()).toBe('Review A');
+    });
+  });
 });
