@@ -39,7 +39,8 @@
 }
 
 .note-item {
-  position: relative;
+  // Holds the floating actions inside the note, also when its text is shorter than they are
+  display: flow-root;
   padding: 16px;
   margin-bottom: 16px;
   border: 1px solid #e8e8e8;
@@ -49,10 +50,11 @@
   
   &:last-child { margin-bottom: 0; }
   
+  // Floats into the padding, 4px from the corner, so that the text ends before the buttons
+  // instead of running under them (#2547)
   .note-item-actions {
-    position: absolute;
-    top: 4px;
-    right: 4px;
+    float: right;
+    margin: -12px -12px 0 0;
     display: flex;
     gap: 0;
 
