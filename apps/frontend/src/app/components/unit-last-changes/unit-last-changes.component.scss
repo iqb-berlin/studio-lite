@@ -11,6 +11,11 @@
   padding: 5px 0;
 }
 
+// Without it, the columns touch in the narrow side bar of a review, all the more with the wider English date (#2552)
+.cell + .cell {
+  padding-left: 4px;
+}
+
 .right-cell {
   text-align: right;
 }
