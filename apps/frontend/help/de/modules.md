@@ -33,7 +33,9 @@ Erscheint kein Editor, sagt der Reiter warum:
 
 Die *Vorschau* spielt die Aufgabe mit dem Player ab, wie Testpersonen sie sehen, und zwar im aktuellen Stand, auch mit
 ungespeicherten Änderungen. Antworten werden nicht gespeichert. Bleibt beim Wechsel zu einer anderen Aufgabe der Player
-derselbe, bekommt er nur die neue Aufgabe; braucht sie einen anderen, lädt der Player neu.
+derselbe, bekommt er nur die neue Aufgabe; braucht sie einen anderen, lädt der Player neu. Will der Player zu einer
+anderen Seite, wechselt die Vorschau dorthin und meldet „Player sendet PageNavigationRequest: "…"“. Will er zu einer
+anderen Aufgabe, meldet sie nur „Player sendet UnitNavigationRequest: "…"“ und bleibt bei dieser Aufgabe.
 
 Unter dem Player steht eine Leiste aus Symbolen; was sie tun, sagt der Hinweis beim Zeigen mit der Maus.
 
@@ -48,7 +50,11 @@ Unter dem Player steht eine Leiste aus Symbolen; was sie tun, sagt der Hinweis b
 - **Kodierung prüfen** kodiert die bisherigen Antworten mit dem aktuellen Kodierschema, auch einem ungespeicherten, und
   zeigt das *Kodierergebnis* je Variable. Ohne Antworten erscheinen die Variablen ohne Wert. Hat die Aufgabe kein
   Kodierschema, zeigt der Dialog nur die Antwortdaten; ohne Antworten und Schema kommt „Kodierung erst anlegen und
-  verändern!“.
+  verändern!“. Im Dialog grenzt *Filtern nach...* die Variablen ein. *Nur Variablen mit Codes* blendet die übrigen aus,
+  *Rohdaten anzeigen* zeigt dieselben Daten als JSON, und *Transformierte Werte (Fragmentierung)* zeigt die Werte nach
+  der Fragmentierung; ist dieser Schalter grau, sagt ein Hinweis daneben, warum. Ist das Kodierschema in einem neueren
+  Format geschrieben, als das Studio kennt, steht unten „Diese Aufgabe verwendet Schemaformat … Diese Studio-Version
+  unterstützt Format … Das Kodierergebnis kann deshalb abweichen.“
 - **Drucken** öffnet die *Druckoptionen* und danach die Druckansicht in einem neuen Tab. Bei ungespeicherten Änderungen
   kommt stattdessen „Aufgaben Änderungen erst speichern“. Die Optionen beschreibt [Drucken](print.html#options).
 - **Seitendarstellung** stellt ein, wie der Player mehrere Seiten zeigt: *Blättern*, *Schaltflächen* (Standard),

@@ -32,7 +32,9 @@ If no editor appears, the tab says why:
 
 The *Preview* plays the unit with the player as test takers see it, in its current state, unsaved changes included.
 Responses are not saved. If the player stays the same when another unit is opened, it is only handed the new unit; if
-that one needs a different player, the player loads anew.
+that one needs a different player, the player loads anew. If the player asks for another page, the preview goes there
+and reports "Player sends PageNavigationRequest: "…"". If it asks for another unit, the preview only reports "Player
+sends UnitNavigationRequest: "…"" and stays with this unit.
 
 Below the player is a bar of icons; what they do is said by the hint shown when pointing at them with the mouse.
 
@@ -47,7 +49,11 @@ Below the player is a bar of icons; what they do is said by the hint shown when 
 - **Check coding** codes the responses given so far with the current coding scheme, an unsaved one too, and shows the
   *Coding result* per variable. Without responses the variables appear without a value. If the unit has no coding
   scheme, the dialogue only shows the response data; without responses and scheme it says "Create the coding scheme
-  first.".
+  first.". In the dialogue, *Filter by...* narrows the variables down. *Only variables with codes* hides the others,
+  *Show raw responses* shows the same data as JSON, and a third switch shows the values after fragmentation; where that
+  switch is grey, a hint beside it says why. If the coding scheme is written in a newer format than the studio knows,
+  "This unit uses coding scheme format … This version of the studio supports format … The coding result may therefore
+  differ." stands at the bottom.
 - **Print** opens the *Print options* and then the print view in a new tab. With unsaved changes it says "Save the
   changes to the unit first" instead. The options are described in [Printing](print.html#options).
 - **Page display** sets how the player shows several pages: *Page by page*, *Buttons* (default), *Scrolling* or *Snap

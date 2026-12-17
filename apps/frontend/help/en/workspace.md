@@ -77,7 +77,8 @@ for instance. The properties have no pin. The ✕ in the third column releases t
 ![Pinned tab](pinned.png "Comments as a pinned tab next to the properties.")
 
 The pinned tab stays when another unit is opened. Next to the editor, a pinned preview shows changes straight away,
-unsaved ones as well. The line before the third column can be dragged.
+unsaved ones as well. The line before the third column can be dragged. If the pinned tab is hidden in the settings, it
+is unpinned when another unit is opened or the page is reloaded.
 
 ## The bar {#bar}
 
@@ -121,7 +122,8 @@ submitted unit is there.
 
 The address in the browser leads exactly to the open unit and the selected tab. It can be copied and passed on; there is
 no button of its own for this. Whoever opens the link needs a role in the workspace (see
-[Roles and rights](roles.html#no-access)). If the tab is hidden there, the properties open.
+[Roles and rights](roles.html#no-access)). If the tab is hidden there, the properties open. If the unit no longer
+exists, "Data/object not found." appears at the top.
 
 ## An empty workspace {#empty}
 
@@ -132,6 +134,9 @@ A new workspace has no units yet: the list is empty, and the bar shows *No unit 
 The first unit is created with the plus below the list. A new unit is being edited straight away (see
 [Edit lock](unit-lock.html#new-unit)). Units from another studio are taken over with *Import unit(s)*, which admins find
 in the menu of the plus (see [Importing](add-delete.html#import)).
+
+While the workspace is empty, *Export* reports "This workspace contains no units."; *Print preview* and the three
+reports do nothing.
 
 ## Reading and commenting {#commenting}
 

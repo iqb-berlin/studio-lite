@@ -44,7 +44,10 @@ administration is being used; if there is no template for it, in German.
 ## Logo and colours {#logo}
 
 *Upload logo* replaces the logo in the header with a picture of one's own, as PNG, JPEG, GIF, WebP or SVG. A preview
-shows it. The bin (*Reset logo*) brings back the logo of the studio.
+shows it. The bin (*Reset logo*) brings back the logo of the studio. The picture may be at most 20 MB large and at most
+15200 pixels high and 25600 pixels wide. Otherwise it is not taken, and "File too large ( > 20 MB)", "Size not
+permitted (maximum: 15200*25600px)" or, for another kind of file, "Permitted file types: png, jpeg, gif, webp, svg+xml"
+appears.
 
 *Background colour of the application* and *Background colour of secondary boxes* take a colour as written in CSS, for
 instance `#e6f2f2`. The input is not checked.

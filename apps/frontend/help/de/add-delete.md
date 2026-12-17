@@ -54,18 +54,29 @@ erscheint nur, wenn es etwas zu berichten gibt.
 
 ## Der Bericht nach dem Import {#import-report}
 
-Der Bericht *Import Aufgaben - Ergebnis* nennt je Datei oder Aufgabe, was nicht wie erwartet ging. Häufige Meldungen:
+Der Bericht *Import Aufgaben - Ergebnis* nennt je Datei oder Aufgabe, was nicht wie erwartet ging:
 
-- „Aufgabe bereits im Arbeitsbereich vorhanden“: Der Kurzname ist vergeben; die Aufgabe wurde nicht angelegt.
-- „Kurzname länger als 20 Zeichen, Aufgabe wurde nicht angelegt“.
-- „Name länger als 100 Zeichen, auf 100 Zeichen gekürzt“.
-- „Referenzierte Datei nicht im Upload gefunden“: Eine Datei, auf die die Unit-XML verweist, fehlte in der Auswahl.
-- „Kein gültiges Kodierschema, Unit wurde ohne Schema angelegt“.
-- „Datei wurde ignoriert; Verona-Module installiert nur die Administration“: Ein Player oder Editor im Paket wird nicht
-  installiert. Fehlt er im Studio, zeigt die [Technische Validierung](unit-check.html#modules) das an der Aufgabe.
-- „Paket ist im Studio nicht installiert; installieren kann es nur die Administration“.
+| Meldung | Bedeutung |
+|---|---|
+| „Aufgabe bereits im Arbeitsbereich vorhanden“ | Der Kurzname ist vergeben; die Aufgabe wurde nicht angelegt. |
+| „Kurzname länger als 20 Zeichen, Aufgabe wurde nicht angelegt“ | |
+| „Name länger als 100 Zeichen, auf 100 Zeichen gekürzt“ | |
+| „Nicht als Unit-Xml erkannt“, „Nicht als Unit-Json-Index erkannt“ | Die Datei beschreibt keine Aufgabe; aus ihr wurde nichts angelegt. |
+| „Referenzierte Datei nicht im Upload gefunden“ | Eine Datei, auf die die Unit-XML verweist, fehlte in der Auswahl. |
+| „Datei konnte nicht gelesen werden“ | Eine Datei, auf die die Aufgabe verweist, ließ sich nicht lesen; die Aufgabe ist ohne sie angelegt. |
+| „Kein gültiges Kodierschema, Unit wurde ohne Schema angelegt“ | |
+| „Datei wurde ignoriert“ | Keine Aufgabe verweist auf die Datei. |
+| „Datei wurde ignoriert; Verona-Module installiert nur die Administration“ | Ein Player oder Editor im Paket wird nicht installiert. Fehlt er im Studio, zeigt die [Technische Validierung](unit-check.html#modules) das an der Aufgabe. |
+| „Paket ist im Studio nicht installiert; installieren kann es nur die Administration“ | |
+| „Zip-Datei konnte nicht extrahiert werden“ | Die ZIP-Datei ließ sich nicht öffnen. |
+| „Eintrag konnte nicht entpackt werden“ | Ein Eintrag der ZIP-Datei ist beschädigt; die übrigen Einträge sind importiert. |
+| „Ein Wert (etwa eine Item-ID) ist länger als erlaubt, Aufgabe unvollständig angelegt“ | |
+| „Fehler beim Speichern, Aufgabe unvollständig angelegt“ | Ein Teil der Aufgabe ließ sich nicht speichern. |
+| „Nicht ausgeführt: Fehler beim Speichern“ | Die Aufgabe ließ sich nicht anlegen; ein zweiter Import kann es noch einmal versuchen. |
 
-„Aufgabe unvollständig angelegt“ heißt: Die Aufgabe ist da, aber etwas davon fehlt; der Rest der Meldung sagt, was.
+„Aufgabe unvollständig angelegt“ heißt: Die Aufgabe ist da, aber etwas davon fehlt. Schlägt das Hochladen selbst fehl,
+erscheint kein Bericht, sondern oben auf der Seite ein Kasten mit rotem Rand (siehe [Meldungen oben auf der
+Seite](account.html#errors)).
 
 ## Löschen {#delete}
 
@@ -74,8 +85,8 @@ vorgewählt. Aufgaben, die gerade jemand anderes bearbeitet, lassen sich nicht w
 noch einmal: „Soll die Aufgabe gelöscht werden?“ oder „Sollen … Aufgaben gelöscht werden?“.
 
 Gelöscht ist gelöscht: Einen Papierkorb gibt es nicht, und mit der Aufgabe sind auch ihre Kommentare und ihr
-Begleitmaterial weg. Wer eine Aufgabe nur aus dem Weg haben will, verschiebt sie in einen anderen Arbeitsbereich (siehe
-[Verschieben, kopieren, abgeben](move-copy-submit.html)).
+Begleitmaterial weg. Aus allen Aufgabenfolgen verschwindet sie ebenfalls. Wer eine Aufgabe nur aus dem Weg haben will,
+verschiebt sie in einen anderen Arbeitsbereich (siehe [Verschieben, kopieren, abgeben](move-copy-submit.html)).
 
 ## Aufgaben auswählen {#select}
 

@@ -9,7 +9,8 @@ Aufgabe, rechts daneben die *Technische Validierung*.
 ## Aufbau {#layout}
 
 - **Links** steht die Karte *Aufgaben-Eigenschaften* mit den Abschnitten *Einstellungen* und *Verona-Module*. Hat die
-  Aufgabe noch Angaben aus älteren Versionen des Studios, folgt der Abschnitt *Veraltet*.
+  Aufgabe noch Angaben aus älteren Versionen des Studios, folgt der Abschnitt *Veraltet*. Aufgeklappt ist anfangs nur
+  *Einstellungen*; ein Klick auf den Titel eines Abschnitts klappt ihn auf oder zu.
 - **Darunter** steht die Karte *Aktionen* (siehe [Aktionen](#actions)).
 - **Rechts** steht die *Technische Validierung*. Sie prüft die ganze Aufgabe, über alle Reiter hinweg (siehe
   [Technische Validierung](unit-check.html)).
@@ -50,7 +51,8 @@ Studio wie im Testcenter, und den *Schemer (Kodierung)*, in dem ihr Kodierschema
 [Editor, Vorschau und Kodierung](modules.html)).
 
 - Zur Wahl stehen die Module, die im Studio installiert sind, von jedem Modul die neuesten Versionen. Ältere bietet der
-  Eintrag *Alle Versionen anzeigen* an.
+  Eintrag *Alle Versionen anzeigen* an. Ist von einer Art kein Modul installiert, steht dort etwa „Kein Player (Vorschau)
+  in diesem System verfügbar.“
 - *(Standard)* hinter einem Eintrag markiert das Modul, das die [Einstellungen des
   Arbeitsbereichs](workspace-settings.html#modules) für neue Aufgaben vorsehen.
 - Sehen die Einstellungen nur stabile Module vor, fehlen Beta-Versionen in der Liste. Das Modul, das die Aufgabe schon

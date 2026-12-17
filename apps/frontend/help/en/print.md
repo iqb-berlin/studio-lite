@@ -26,7 +26,7 @@ A review can be printed in the same way, from its management (see [Exporting and
 | Option | Prints | Default |
 |---|---|---|
 | *Print in landscape* | the pages in landscape | no |
-| *Print properties* | status, group, *Description/notes*, the modules and the last changes | yes |
+| *Print properties* | status, group, *Description/notes*, *Transcript*, the modules and the last changes | yes |
 | *Print metadata* | the metadata of the unit and its items | yes |
 | *Print comments* | the comments, with the linked items | yes |
 | *Print coding* | per variable the codes, rules and instructions for manual coding | yes |
@@ -47,4 +47,6 @@ The print page shows the units one below the other. The header of the studio doe
 - Below each preview, *Change the height of the preview* changes the height for this unit, when the automatic height
   is too tight, for instance. The field does not appear in the print.
 - Where a unit has no player, no preview is printed.
+- Replies stand indented, with an arrow, below the comment they answer. Hidden comments are printed as well: *Hide*
+  works only in the tab *Comments*.
 - Without comments, metadata or coding, "No comments", "No metadata" or "No coding" stands there.

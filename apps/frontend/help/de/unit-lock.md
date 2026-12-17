@@ -129,6 +129,18 @@ Eine Aufgabe, die gerade bearbeitet wird, lässt sich auch nicht löschen. Gelö
 Entziehen. So erfährt die Person, die bearbeitet, dass ihre Bearbeitung beendet wurde, statt dass die Aufgabe einfach
 verschwindet.
 
+## Hinweise, wenn die Bearbeitung verloren ist {#lost}
+
+Die Bänder „Die Bearbeitung von „…“ ist beendet: … bearbeitet die Aufgabe seit … Ungespeicherte Änderungen konnten nicht
+mehr gespeichert werden.“ und „Die Bearbeitung von „…“ wurde entzogen. Ungespeicherte Änderungen konnten nicht mehr
+gespeichert werden.“ bleiben stehen, auch wenn eine andere Aufgabe oder Seite geöffnet wird. Geschlossen werden sie mit
+dem ✕ (*Hinweis schließen*); beim Abmelden verschwinden sie.
+
+Wird gespeichert, bevor das Studio den Verlust bemerkt hat, lehnt der Server das Speichern ab. Dann erscheint der Dialog
+*Speichern nicht mehr möglich*: „Ihre Änderungen können nicht mehr gespeichert werden. Die Aufgabe wird so angezeigt, wie
+sie gespeichert ist.“ Er nennt, wer die Aufgabe jetzt bearbeitet; bearbeitet sie niemand, steht dort „Diese Session hält
+die Sperre der Aufgabe nicht mehr.“ Nach *OK* zeigt die Aufgabe den gespeicherten Stand.
+
 ## Eine neue Aufgabe ist gleich in Bearbeitung {#new-unit}
 
 Eine neu angelegte Aufgabe öffnet direkt in der eigenen Bearbeitung. *Bearbeiten* ist dafür nicht nötig. Beim Wechsel
@@ -197,7 +209,7 @@ nicht mehr speichern. So wird die Arbeit der anderen Person nicht überschrieben
 
 ### Was geschieht, wenn der Tab geschlossen wird, ohne die Bearbeitung zu beenden? {#faq-tab-closed}
 
-Wird in einem anderen Tab des Studios weitergearbeitet, gibt das Studio die Aufgabe nach etwa zwei Minuten frei. Sonst
+Wird in einem anderen Tab des Studios weitergearbeitet, gibt das Studio die Aufgabe nach ein bis zwei Minuten frei. Sonst
 ist sie für andere frei, sobald es im Studio 30 Minuten lang keine Eingabe gab.
 
 ### Was gilt in einem Studio ohne HTTPS? {#faq-without-https}

@@ -37,6 +37,10 @@ Oben rechts stehen die Knöpfe zum Blättern: Pfeile für *Zurück* und *Weiter*
 Aufgabe; die Knöpfe ganz links und ganz rechts ohne Nummer führen zur Start- und zur Endseite. Je nach Aufgabenfolge
 fehlen die nummerierten Knöpfe oder alle. Auch eine Aufgabe selbst kann zur nächsten führen.
 
+Links in dieser Leiste steht je nach Aufgabenfolge ein Kopftext: die Aufgabe mit Nummer, Kurzname und Name, etwa
+„1: BRUCH01 - Brüche vergleichen“, oder der Name der Aufgabenfolge als „Review "…" (Testheft)“ beziehungsweise
+„Review "…" (Block)“. Eine Titelzeile darunter kann die Aufgabe ebenso nennen.
+
 Hat eine Aufgabe mehrere Seiten, wird mit den Knöpfen unten rechts zwischen ihnen gewechselt, oder so, wie die Aufgabe
 es selbst anbietet.
 
@@ -45,15 +49,31 @@ nicht gespeichert.
 
 ## Weitere Informationen {#info}
 
-Je nach Aufgabenfolge steht rechts neben der Aufgabe eine Leiste mit einem ⓘ. *Weitere Informationen* klappt den
-Bereich auf, *Weniger Informationen* wieder zu; am Rand dazwischen lässt er sich breiter oder schmaler ziehen. Die
-Breite bleibt beim Wechsel der Aufgabe.
+Je nach Aufgabenfolge steht rechts neben der Aufgabe eine Leiste mit einem ⓘ und daneben ein Bereich mit weiteren
+Informationen. Beim Öffnen der Aufgabenfolge ist der Bereich aufgeklappt. *Weniger Informationen* klappt ihn zu,
+*Weitere Informationen* wieder auf; am Rand dazwischen lässt er sich breiter oder schmaler ziehen. Die Breite bleibt beim
+Wechsel der Aufgabe.
 
 Der Bereich nennt Kurzname und Name der Aufgabe und, soweit die Aufgabenfolge sie zeigt:
 
 - die Beschreibung, die Metadaten und die letzten Änderungen;
 - die Kodierung;
 - die Kommentare anderer, nur zum Lesen.
+
+## Wenn eine Aufgabe nicht erscheint {#unit-problems}
+
+Statt der Aufgabe kann ein Hinweis stehen:
+
+- Hat die Aufgabe keinen Player, der im Studio installiert ist, sagt der Hinweis das. Ließ sich der Player nicht laden,
+  steht „Der Player "…" konnte nicht geladen werden.“
+- „Aufgabe nicht gefunden oder Daten fehlerhaft.“: Die Aufgabe gibt es nicht mehr, oder ihre Daten lassen sich nicht
+  lesen.
+- „Konnte Aufgabendefinition nicht laden“: Der Inhalt der Aufgabe kam nicht an.
+
+Im Review lässt sich das nicht beheben, nur im Arbeitsbereich, aus dem die Aufgabenfolge stammt; einen fehlenden Player
+installiert die Systemverwaltung. Meldet der Player
+einen Fehler, während die Aufgabe angezeigt wird, erscheint der Dialog *Player-Laufzeitfehler* mit *Fehlercode* und
+*Session-ID*; für bekannte Codes steht dort auch die Ursache.
 
 ## Kommentieren {#comment}
 
@@ -78,7 +98,7 @@ Studio-Konto. Über den Link gesendete Kommentare lassen sich danach nicht mehr 
 
 Nach der letzten Aufgabe führt *Weiter* zur Endseite „Ende der Aufgabenfolge“. Abzuschicken gibt es nichts: Gespeichert
 sind allein die Kommentare, und zwar schon beim Senden. Verlassen wird die Aufgabenfolge über das Logo, das zur
-Startseite führt, oder durch Schließen des Tabs.
+Startseite führt, oder durch Schließen des Tabs. Der runde Knopf *Zurück* führt zur letzten Aufgabe.
 
 ## Wenn die Anmeldung endet {#logged-out}
 

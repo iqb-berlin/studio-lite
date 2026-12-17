@@ -41,7 +41,9 @@ danach vergeben ([unten](#roles)). In seinen Einstellungen ist der Reiter *Begle
 
 In einer Bereichsgruppe, deren Name „backup“ enthält, gleich in welcher Schreibweise, lassen sich höchstens fünf
 Arbeitsbereiche anlegen. Danach öffnet das Plus statt des Dialogs den Hinweis „Die maximale Anzahl von Arbeitsbereichen
-ist erreicht.“
+ist erreicht.“ Hat eine solche Gruppe mehr als fünf Arbeitsbereiche, etwa weil sie erst später umbenannt wurde, steht
+über der Tabelle statt der Zahl der Aufgaben die Warnung „In dieser Bereichsgruppe sind mehr als 5 Arbeitsbereiche mit
+insgesamt … Aufgaben vorhanden. Bitte löschen Sie Arbeitsbereiche, bevor Sie neue anlegen.“
 
 ## Umbenennen {#rename}
 

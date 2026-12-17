@@ -120,6 +120,17 @@ only *Revoke* ends the editing. For the person who was editing, the band "… wa
 A unit that is being edited cannot be deleted either. It can be deleted only after the editing has been revoked. That
 way the person editing learns that their editing was ended, rather than the unit simply disappearing.
 
+## Notices when the editing is lost {#lost}
+
+The bands "Editing of "…" has ended: … has been editing the unit since … Unsaved changes could not be saved any more."
+and "Editing of "…" was revoked. Unsaved changes could not be saved any more." stay, also when another unit or page is
+opened. They are closed with the ✕ (*Close notice*); logging out removes them.
+
+If the unit is saved before the studio has noticed the loss, the server refuses to save it. The dialogue *Saving no
+longer possible* then appears: "Your changes can no longer be saved. The unit is shown as it is stored." It names who is
+editing the unit now; if nobody is, it says "This session no longer holds the lock of the unit." After *OK*, the unit
+shows what was saved.
+
 ## A new unit is in editing straight away {#new-unit}
 
 A newly created unit opens directly in one's own editing. *Edit* is not needed for that. When moving to the next unit,
@@ -188,7 +199,7 @@ is not overwritten.
 
 ### What happens when the tab is closed without stopping the editing? {#faq-tab-closed}
 
-If work goes on in another tab of the studio, the studio releases the unit after about two minutes. Otherwise it is free
+If work goes on in another tab of the studio, the studio releases the unit after one to two minutes. Otherwise it is free
 for others as soon as there was no input in the studio for 30 minutes.
 
 ### What applies in a studio without HTTPS? {#faq-without-https}

@@ -17,8 +17,7 @@ The columns are *Name*, *ID*, *Model*, *Version*, *API version* (the version of 
 
 - **Uploading:** the symbol with the cloud (*Upload/update module(s)*) takes one or more files. Every minor version of
   a module is an entry of its own; a newer patch version replaces the older one of the same minor version. What is not
-  taken stands with its reason in the list of files, for instance "Not installed: the newer version … is already
-  installed." or "Not installed: the file is not a Verona module."
+  taken stands with its reason in the list of files (see [Messages when uploading](#upload-messages)).
 - **Deleting:** the ticks in front of the rows select modules; *Delete selected* deletes them after a question.
 - **Help:** once all files are processed, *Address of the help* asks for the address of the help of every module
   uploaded, with a field for each. The field holds the address the module already has or takes over from the highest
@@ -27,7 +26,7 @@ The columns are *Name*, *ID*, *Model*, *Version*, *API version* (the version of 
   the addresses, *Cancel* leaves everything as it is. Later, the pencil in the column *Help* changes the address. It
   appears in the help window under *Module* (see [Studio help](index.html#module-help)). In the address, `{version}` is
   replaced by the version of the module and `{lang}` by the language of the interface. Only `https:` addresses are
-  possible.
+  possible. An emptied field removes the address.
 
 ## Which version a unit gets {#versions}
 
@@ -59,7 +58,8 @@ package only by its **package name**, not by its file name. *Resource packages* 
 
 - **Uploading:** the symbol with the cloud (*Upload/update resource package*) opens *Upload resource package*. The
   package name is suggested from the file name and can be changed: 1 to 100 characters, without "/". The first
-  resource package of a package name becomes its default.
+  resource package of a package name becomes its default. What is not taken stands with its reason in the list of files
+  (see [Messages when uploading](#upload-messages)).
 - **Replacing:** if the file has the same name as an installed resource package, the button is called *Overwrite*; the
   dialogue names the workspace groups that get the resource package in its new form at once.
 - **Changing the package name:** the pencil beside the package name changes it. While the resource package is in use,
@@ -73,3 +73,18 @@ package only by its **package name**, not by its file name. *Resource packages* 
 Above the table stands how many resource packages are selected and, with a filtered table, how many of them are
 hidden; *deselect hidden ones* deselects those. The switch "The tick in the header only affects the entries shown" sets
 whether the tick in the head of the table selects and deselects only the resource packages shown or all of them.
+
+## Messages when uploading {#upload-messages}
+
+What is not taken when uploading modules, widgets and resource packages stands with its reason in the list of files:
+
+| Message | Meaning |
+|---|---|
+| "Not installed: the newer version … is already installed." | A newer patch version of the same minor version is installed. |
+| "Not installed: the file is not a Verona module." | |
+| "Not installed: the file is not a module of the kind this page manages." | A widget was uploaded under *Modules*, or a player, editor or schemer under *Widgets*. |
+| "Not installed: the file name does not end with ".itcr.zip"." | |
+| "Not installed: this file name is not allowed for a resource package." | The file name begins with a dot, for instance. |
+| "Not installed: the file was not recognised as a zip file.", "Not installed: the file is not a readable zip archive." | |
+| "Not installed: a resource package of this name has been installed in the meantime." | While the dialogue was open, a resource package with the same file name was installed. |
+| "Error: the server reports a problem with the database, or the file is too large." | |

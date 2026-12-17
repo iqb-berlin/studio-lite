@@ -43,8 +43,10 @@ Der schmale Balken unter der Kopfzeile zeigt, wie lange die Sitzung noch läuft:
   Sitzung läuft dann noch bis zu sieben Tage nach der letzten Eingabe; jede neue Eingabe macht sie wieder aktiv.
 - **Ende:** Ist auch der hellere Balken leer, wird abgemeldet.
 
-Eingaben in anderen Tabs desselben Browsers zählen mit. Wer über den Link einer Aufgabenfolge angemeldet ist, hat
-keinen Balken.
+Eingaben in anderen Tabs desselben Browsers zählen mit. Ebenso zählt es als Eingabe, solange in der Systemverwaltung
+die Liste *Nutzer:innen* offen und ihr Tab zu sehen ist: Die Liste lädt alle 15 Sekunden neu, und die Sitzung bleibt
+aktiv.
+Wer über den Link einer Aufgabenfolge angemeldet ist, hat keinen Balken.
 
 ## Automatisch abgemeldet {#logged-out}
 
@@ -74,21 +76,33 @@ Antwortet der Server beim Öffnen des Studios nicht, steht auf der Startseite de
 Anmeldung kann gerade nicht geprüft werden, weil der Server nicht antwortet.“
 
 - *Erneut versuchen* startet das Studio neu, auf der Seite, die geöffnet werden sollte.
-- *Abmelden* führt zur Anmeldung. Die Sitzung auf dem Server bleibt dabei bestehen.
+- *Abmelden* fragt wie im Menü des Kontos nach und führt dann zur Anmeldung. Die Sitzung auf dem Server bleibt dabei
+  bestehen.
 
 ## Meldungen oben auf der Seite {#errors}
 
-Geht beim Laden oder Speichern etwas schief, erscheint oben auf der Seite ein Kasten mit rotem Rand, etwa:
+Geht beim Laden oder Speichern etwas schief, erscheint oben auf der Seite ein Kasten mit rotem Rand. Seine Meldung sagt,
+was der Server geantwortet hat:
 
-- „Allgemeiner Fehler (Server erreichbar?)“ oder „Fehler in der Netzwerkverbindung“: Der Server ist nicht erreichbar.
-- „Daten/Objekt nicht gefunden.“: Etwas gibt es nicht mehr, etwa weil es inzwischen gelöscht wurde.
-- „Für diese Aktion haben Sie keine Berechtigung.“: Die Rolle reicht dafür nicht (siehe
-  [Rollen und Rechte](roles.html#no-access)).
-- „Bitte für diese Aktion anmelden!“ oder „Anmeldung abgelaufen. Bitte erneut anmelden!“: Die Anmeldung gilt nicht mehr.
-  Der Knopf *Anmelden* meldet ab, ohne zu fragen; nach der neuen Anmeldung geht es dorthin zurück.
+| Meldung | Bedeutung |
+|---|---|
+| „Allgemeiner Fehler (Server erreichbar?)“, „Fehler in der Netzwerkverbindung“, „Server derzeit nicht erreichbar.“ | Der Server ist nicht erreichbar. |
+| „Daten/Objekt nicht gefunden.“ | Etwas gibt es nicht mehr, etwa weil es inzwischen gelöscht wurde. |
+| „Das Objekt existiert bereits.“ | Die Anfrage widerspricht dem, was der Server schon hat. |
+| „Für diese Aktion haben Sie keine Berechtigung.“ | Die Rolle reicht dafür nicht (siehe [Rollen und Rechte](roles.html#no-access)). |
+| „Bitte für diese Aktion anmelden!“, „Anmeldung abgelaufen. Bitte erneut anmelden!“ | Die Anmeldung gilt nicht mehr. Der Knopf *Anmelden* meldet ab, ohne zu fragen; nach der neuen Anmeldung geht es dorthin zurück. |
+| „Dieser Dateityp wird nicht unterstützt.“ | Eine Datei dieser Art nimmt der Server hier nicht an. |
+| „Server meldet fehlerhaften Aufruf.“, „Die übermittelten Daten konnten nicht verarbeitet werden.“, „Der Server hat die Anfrage nicht angenommen.“ | Der Server hat die Anfrage abgelehnt, etwa weil ein Wert unzulässig ist. |
+| „Allgemeines Server-Problem.“, „Zeitüberschreitung bei der Verarbeitung der Anfrage“, „Der Server konnte die Anfrage nicht bearbeiten.“ | Auf dem Server ist etwas schiefgegangen, oder er hat zu lange gebraucht. Ein zweiter Versuch hilft oft. |
+
+„Bitte Anwendung neu laden!“ hat einen eigenen Abschnitt ([unten](#reload)).
 
 Gleiche Meldungen stehen nur einmal da. Der Hinweis beim Zeigen mit der Maus nennt die technische Meldung. Das ✕
 (*Fehlermeldung ausblenden*) schließt den Kasten.
+
+Kürzere Rückmeldungen erscheinen unten auf der Seite: Sie bestätigen, was gelungen ist, etwa „Einstellungen
+gespeichert“, oder sagen, was nicht gelungen ist, etwa „Konnte Aufgabendaten nicht speichern“. Die meisten verschwinden
+nach wenigen Sekunden von selbst.
 
 ## Bitte Anwendung neu laden {#reload}
 
@@ -103,6 +117,9 @@ das Studio vorher.
 
 Texte der Systemverwaltung, etwa Impressum oder Einleitung, erscheinen in der gewählten Sprache, wenn die
 Systemverwaltung sie dafür eingetragen hat, sonst auf Deutsch.
+
+Die Sprache steht in der Adresse der Seite: Englische Seiten beginnen mit `#/en/`. Gespeichert wird sie nicht. Ein
+Lesezeichen oder Link ohne diesen Anfang öffnet das Studio auf Deutsch.
 
 ## Das Menü des Kontos {#user-menu}
 
@@ -129,7 +146,8 @@ falsch.
 lässt sich nicht ändern.
 
 - Die E-Mail-Adresse sehen andere in den gemeinsamen Arbeitsbereichen nur mit dem Häkchen bei „Ich stimme zu, dass die
-  E-Mail-Adresse für andere in meinen Arbeitsbereichen sichtbar ist.“
+  E-Mail-Adresse für andere in meinen Arbeitsbereichen sichtbar ist.“ Die Admins der Bereichsgruppen und die
+  Systemverwaltung sehen sie in ihrer Liste *Nutzer:innen* immer.
 - Die Notiz steht in der Liste *Nutzer:innen* der Arbeitsbereiche, in der Spalte *Notiz/Beschreibung*.
 
 ## Abmelden {#logout}

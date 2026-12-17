@@ -46,9 +46,23 @@ Variable:
 | *Kodiertyp* und *Schulungsaufwand* | wie kodiert wird und wie viel Schulung das Kodieren braucht |
 
 Angezeigt werden zunächst nur Variablen, die mit Regeln kodiert sind; der Schalter *Nur mit Regeln kodierte Variablen*
-zeigt alle. *Filtern nach...* sucht in allen Spalten. *Herunterladen* speichert den Bericht als CSV-Datei
-(„Kodierbericht.csv“). Ist das Kodierschema einer Aufgabe zu alt oder nicht lesbar, sagt das die Spalte *Validierung*.
-Lädt der Bericht nicht, steht „Der Kodierbericht konnte nicht geladen werden.“ mit *Erneut laden*.
+zeigt alle. *Filtern nach...* sucht in allen Spalten. Ein Klick auf einen Spaltenkopf sortiert nach dieser Spalte;
+*Validierung* sortiert Fehler vor Warnungen vor Zeilen ohne Probleme. Steht keine Zeile da, heißt es „Keine Einträge im
+Kodierbericht vorhanden.“ oder, wenn Filter oder Schalter alle ausblenden, „Keine Einträge entsprechen den aktuellen
+Anzeigeeinstellungen.“
+
+Aufgeklappt nennt die Spalte *Validierung* jedes Problem mit seiner Art, etwa „Quelle fehlt“, „Ungültiger regulärer
+Ausdruck“ oder „Ohne Codes und nicht abgeleitet“, wo nötig mit „Code: …“; das ⓘ daneben zeigt den technischen Typ.
+Woran die Probleme liegen, beschreibt die [Technische Validierung](unit-check.html#coding).
+
+Eine Aufgabe ohne Kodierschema steht nur dann im Bericht, wenn sie etwas zu kodieren hat und der Reiter *Kodierung*
+nicht ausgeblendet ist. In ihrer Zeile steht dann unter *Validierung* „Kodierschema mit Schemer Version ab 1.5
+erzeugen!“; dasselbe steht bei einem zu alten Schema. Ist das Schema nicht lesbar, steht dort „Kodierschema kann nicht
+ausgewertet werden“.
+
+*Herunterladen* speichert die angezeigten Zeilen, also nach Filter und Schalter, als CSV-Datei („Kodierbericht.csv“),
+mit der zusätzlichen Spalte *Validierungsdetails*. Wird keine Zeile angezeigt, ist der Knopf grau. Lädt der Bericht
+nicht, steht „Der Kodierbericht konnte nicht geladen werden.“ mit *Erneut laden*.
 
 ## Codebook {#codebook}
 
@@ -56,6 +70,8 @@ Lädt der Bericht nicht, steht „Der Kodierbericht konnte nicht geladen werden.
 
 - **Variablen-Auswahl:** *Nur Variablen mit Codes*, *Geschlossen kodierte Variablen*, *Manuell kodierte Variablen*,
   *Abgeleitete Variablen* und *Allgemeine Hinweise für jede Variable*. Beim Zeigen sagt jede Option, was sie tut.
+- **Erhöhter Schulungsbedarf:** *Alle Variablen*, *Nur mit erhöhtem Schulungsbedarf* oder *Nur ohne erhöhten
+  Schulungsbedarf*.
 - **Formatierung:** *Bewertung anzeigen*, *Code-Label in Großbuchstaben* und *Item-Variable-Relation ausblenden*.
 - **Exportformat:** ein Word-Dokument (DOCX) oder JSON.
 - **Missings-Profil:** welche Codes für fehlende Antworten das Codebook nennt.

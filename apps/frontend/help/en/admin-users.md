@@ -16,8 +16,9 @@ The administration has nine tabs and opens on *Users*:
 - *Modules*, *Widgets* and *Resource packages* (see [Modules, widgets and resource packages](admin-modules.html));
 - *Settings* (see [Settings of the administration](admin-settings.html)).
 
-The tables can be searched, sorted and paged as in the workspace group administration (see
-[Workspace group administration: layout and rights](group-admin.html#tables)).
+The tables can be searched and sorted as in the workspace group administration (see
+[Workspace group administration: layout and rights](group-admin.html#tables)). The tables *Workspaces*, *Units* and
+*Items* are paged.
 
 ## The first account {#first-account}
 
@@ -31,7 +32,8 @@ of the administration.
 *Users* lists every account of the studio with the columns *Sessions*, *Login name*, *Name*, *Admin rights*, *Email*,
 *ID*, *Access*, *Note* and a bin. Above it stands how many accounts there are, how many of them are logged in and how
 many sessions are active, passive and orphaned. The list is loaded again every 15 seconds while it can be seen; a
-selected row stays selected.
+selected row stays selected. The reloading counts as input: while the list can be seen, one's own session does not
+become passive (see [Logging in, session and account](account.html#session)).
 
 ![Accounts in the administration](admin-users.png "An account is selected under Users; the workspace groups it can manage stand on the right.")
 
@@ -88,6 +90,9 @@ The roles in workspaces are then given by the admins of the workspace group (see
 The pencil opens *Edit user data* for the selected account, with the same fields. The password is called
 *New password* here and stays empty if it is not to be changed. A new password ends every session of the account. If it
 is set for one's own account, one is logged out oneself and logs in again.
+
+Where there is an email template, *Save and send email* stands here too ([above](#add)). Without a new password, the
+place of the password in the message stays empty.
 
 Whether the person shows their email address to others in their workspaces is set by themselves (see
 [Logging in, session and account](account.html#my-data)); the dialogue only mentions it.

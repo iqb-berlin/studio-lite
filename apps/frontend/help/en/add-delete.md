@@ -52,19 +52,28 @@ there is something to report.
 
 ## The report after the import {#import-report}
 
-The report *Import units - result* names, per file or unit, what did not go as expected. Frequent messages:
+The report *Import units - result* names, per file or unit, what did not go as expected:
 
-- "Unit already exists in the workspace": the key is taken; the unit was not created.
-- "Key longer than 20 characters, unit was not created".
-- "Name longer than 100 characters, shortened to 100 characters".
-- "Referenced file not found in the upload": a file the unit XML refers to was missing from the selection.
-- "No valid coding scheme, unit was created without a scheme".
-- "File was ignored; only a system administrator can install Verona modules": a player or editor in the package is not
-  installed. Where it is missing in the studio, the [technical validation](unit-check.html#modules) shows this at the
-  unit.
-- "Resource package is not installed in the studio; only a system administrator can install it".
+| Message | Meaning |
+|---|---|
+| "Unit already exists in the workspace" | The key is taken; the unit was not created. |
+| "Key longer than 20 characters, unit was not created" | |
+| "Name longer than 100 characters, shortened to 100 characters" | |
+| "Not recognised as unit XML", "Not recognised as unit JSON index" | The file describes no unit; nothing was created from it. |
+| "Referenced file not found in the upload" | A file the unit XML refers to was missing from the selection. |
+| "File could not be read" | A file the unit refers to could not be read; the unit was created without it. |
+| "No valid coding scheme, unit was created without a scheme" | |
+| "File was ignored" | No unit refers to the file. |
+| "File was ignored; only a system administrator can install Verona modules" | A player or editor in the package is not installed. Where it is missing in the studio, the [technical validation](unit-check.html#modules) shows this at the unit. |
+| "Resource package is not installed in the studio; only a system administrator can install it" | |
+| "Zip file could not be extracted" | The ZIP file could not be opened. |
+| "Entry could not be extracted" | An entry of the ZIP file is damaged; the other entries were imported. |
+| "A value (such as an item ID) is longer than allowed, unit created incompletely" | |
+| "An error occurred while saving, unit created incompletely" | Part of the unit could not be saved. |
+| "Not done: an error occurred while saving" | The unit could not be created; a second import can try again. |
 
-"Unit created incompletely" means: the unit is there, but part of it is missing; the rest of the message says what.
+"Unit created incompletely" means: the unit is there, but part of it is missing. If the upload itself fails, no report
+appears, but a box with a red border at the top of the page (see [Messages at the top of the page](account.html#errors)).
 
 ## Deleting {#delete}
 
@@ -72,9 +81,9 @@ The wastebasket is active for admins only. It opens the selection dialogue *Dele
 preselected. Units someone else is editing cannot be selected. After *Delete*, the studio asks once more: "Delete the
 unit?" or "Delete … units?".
 
-Deleted is deleted: there is no wastebasket to restore from, and the comments and supplementary material of the unit
-are gone with it. Whoever only wants a unit out of the way moves it into another workspace (see [Moving, copying,
-submitting](move-copy-submit.html)).
+Deleted is deleted: there is no wastebasket to restore from, and the comments and supplementary material of the unit are
+gone with it. It disappears from every review as well. Whoever only wants a unit out of the way moves it into another
+workspace (see [Moving, copying, submitting](move-copy-submit.html)).
 
 ## Selecting units {#select}
 

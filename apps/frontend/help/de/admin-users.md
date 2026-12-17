@@ -18,8 +18,9 @@ Die Systemverwaltung hat neun Reiter und öffnet mit *Nutzer:innen*:
 - *Module*, *Widgets* und *Pakete* (siehe [Module, Widgets und Pakete](admin-modules.html));
 - *Einstellungen* (siehe [Einstellungen der Systemverwaltung](admin-settings.html)).
 
-Die Tabellen lassen sich wie in der Bereichsgruppenverwaltung durchsuchen, sortieren und blättern (siehe
-[Bereichsgruppenverwaltung: Aufbau und Rechte](group-admin.html#tables)).
+Die Tabellen lassen sich wie in der Bereichsgruppenverwaltung durchsuchen und sortieren (siehe
+[Bereichsgruppenverwaltung: Aufbau und Rechte](group-admin.html#tables)). In Seiten geblättert werden die Tabellen
+*Arbeitsbereiche*, *Aufgaben* und *Items*.
 
 ## Das erste Konto {#first-account}
 
@@ -33,7 +34,8 @@ anderes Konto der Systemverwaltung neu setzen.
 Unter *Nutzer:innen* stehen alle Konten des Studios mit den Spalten *Sessions*, *Login-Name*, *Name*, *Admin-Rechte*,
 *E-Mail*, *ID*, *Zugriffe*, *Notiz* und einem Papierkorb. Darüber steht, wie viele Konten es gibt, wie viele davon
 angemeldet sind und wie viele Sitzungen aktiv, passiv und verwaist sind. Die Liste wird alle 15 Sekunden neu geladen,
-solange sie zu sehen ist; eine gewählte Zeile bleibt dabei gewählt.
+solange sie zu sehen ist; eine gewählte Zeile bleibt dabei gewählt. Das Neuladen zählt als Eingabe: Solange die
+Liste zu sehen ist, wird die eigene Sitzung nicht passiv (siehe [Anmelden, Sitzung und Konto](account.html#session)).
 
 ![Konten in der Systemverwaltung](admin-users.png "Unter Nutzer:innen ist ein Konto gewählt; rechts stehen die Bereichsgruppen, die es verwalten kann.")
 
@@ -90,6 +92,9 @@ Die Rollen in Arbeitsbereichen vergeben danach die Admins der Bereichsgruppe (si
 Der Stift öffnet für das gewählte Konto *Nutzer:innen-Daten bearbeiten* mit denselben Feldern. Das Kennwort heißt hier
 *Neues Kennwort* und bleibt leer, wenn es nicht geändert werden soll. Ein neues Kennwort beendet alle Sitzungen des
 Kontos. Wird es für das eigene Konto gesetzt, wird man selbst abgemeldet und meldet sich neu an.
+
+Gibt es eine E-Mail-Vorlage, steht auch hier *Speichern und E-Mail senden* ([oben](#add)). Ohne neues Kennwort bleibt
+die Stelle des Kennworts in der Nachricht leer.
 
 Ob die Person ihre E-Mail-Adresse anderen in ihren Arbeitsbereichen zeigt, legt sie selbst fest (siehe
 [Anmelden, Sitzung und Konto](account.html#my-data)); der Dialog nennt es nur.

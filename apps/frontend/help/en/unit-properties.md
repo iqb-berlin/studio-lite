@@ -9,7 +9,8 @@ validation*.
 ## Layout {#layout}
 
 - **On the left** is the card *Unit properties* with the sections *Settings* and *Verona modules*. If the unit still has
-  entries from older versions of the studio, the section *Outdated* follows.
+  entries from older versions of the studio, the section *Outdated* follows. At first only *Settings* is unfolded; a
+  click on the title of a section unfolds or folds it.
 - **Below it** is the card *Actions* (see [Actions](#actions)).
 - **On the right** is the *Technical validation*. It checks the whole unit, across all tabs (see
   [Technical validation](unit-check.html)).
@@ -48,7 +49,8 @@ and in the testcenter, and the *Schemer (coding)* its coding scheme is made in (
 [Editor, preview and coding](modules.html)).
 
 - Offered are the modules installed in the studio, of each module its newest versions. Older ones are offered by the
-  entry *Show all versions*.
+  entry *Show all versions*. If no module of a kind is installed, it says, for instance, "No module of type "Player
+  (preview)" is available in this system."
 - *(default)* after an entry marks the module the [settings of the workspace](workspace-settings.html#modules) intend
   for new units.
 - If the settings allow stable modules only, beta versions are missing from the list. The module the unit already has

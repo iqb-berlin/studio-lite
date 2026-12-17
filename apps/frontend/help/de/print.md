@@ -27,7 +27,7 @@ drucken](reviews.html#export)).
 | Option | Druckt | Voreingestellt |
 |---|---|---|
 | *Im Querformat drucken* | die Seiten quer | nein |
-| *Eigenschaften drucken* | Status, Gruppe, *Beschreibung/Notizen*, die Module und die letzten Änderungen | ja |
+| *Eigenschaften drucken* | Status, Gruppe, *Beschreibung/Notizen*, *Transkript*, die Module und die letzten Änderungen | ja |
 | *Metadaten drucken* | die Metadaten der Aufgabe und ihrer Items | ja |
 | *Kommentare drucken* | die Kommentare, mit den verbundenen Items | ja |
 | *Kodierung drucken* | je Variable die Codes, Regeln und Instruktionen für manuelles Kodieren | ja |
@@ -48,4 +48,6 @@ Die Druckseite zeigt die Aufgaben untereinander. Die Kopfzeile des Studios ersch
 - Unter jeder Vorschau ändert *Höhe der Vorschau ändern* die Höhe für diese Aufgabe, etwa wenn die automatische Höhe
   zu knapp ist. Das Feld erscheint nicht im Druck.
 - Fehlt einer Aufgabe ein Player, wird keine Vorschau gedruckt.
+- Antworten stehen eingerückt und mit einem Pfeil unter dem Kommentar, auf den sie antworten. Auch verborgene Kommentare
+  werden gedruckt: *Verbergen* wirkt nur im Reiter *Kommentare*.
 - Ohne Kommentare, Metadaten oder Kodierung steht „Keine Kommentare“, „Keine Metadaten“ oder „Keine Kodierung“.

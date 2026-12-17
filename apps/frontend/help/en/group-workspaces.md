@@ -39,7 +39,10 @@ A new workspace is empty, and nobody has a role there, not even whoever created 
 ([below](#roles)). In its settings, the tab *Supplementary material* is hidden.
 
 In a workspace group whose name contains "backup", in whatever case, at most five workspaces can be created. After that,
-the plus opens the hint "The maximum number of workspaces has been reached." instead of the dialogue.
+the plus opens the hint "The maximum number of workspaces has been reached." instead of the dialogue. Where such a group
+has more than five workspaces, for instance because it was only renamed later, the warning "This workspace group has
+more than 5 workspaces with … units in total. Please delete workspaces before you create new ones." stands above the
+table instead of the number of units.
 
 ## Renaming {#rename}
 

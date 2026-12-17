@@ -46,6 +46,9 @@ kommt in der Sprache, in der die Systemverwaltung gerade bedient wird; fehlt die
 
 *Logo hochladen* ersetzt das Logo in der Kopfzeile durch ein eigenes Bild, als PNG, JPEG, GIF,
 WebP oder SVG. Eine Vorschau zeigt es. Der Papierkorb (*Logo zurücksetzen*) stellt das Logo des Studios wieder her.
+Das Bild darf höchstens 20 MB groß sein und höchstens 15200 Pixel hoch und 25600 Pixel breit. Sonst wird es nicht
+übernommen, und es erscheint „Datei zu groß ( > 20 MB)“, „Unzulässige Größe (maximal erlaubt:
+15200*25600px)“ oder, bei einer anderen Art von Datei, „Zulässige Datei-Typen: png, jpeg, gif, webp, svg+xml“.
 
 *Hintergrundfarbe der Anwendung* und *Hintergrundfarbe sekundäre Boxen* nehmen eine Farbe, wie sie in CSS geschrieben
 wird, etwa `#e6f2f2`. Geprüft wird die Eingabe nicht.

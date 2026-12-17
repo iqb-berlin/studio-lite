@@ -36,21 +36,39 @@ At the top right stand the buttons for moving on: arrows for *Back* and *Next* a
 each unit; the buttons at the far left and the far right without a number lead to the first and the last page. Depending
 on the review, the numbered buttons or all of them are missing. A unit itself can lead to the next one as well.
 
+On the left of this bar, depending on the review, stands a heading: the unit with its number, key and name, such as
+"1: FRAC01 - Comparing fractions", or the name of the review as "Review "…" (booklet)" or "Review "…" (block)". A title
+line below it can name the unit in the same way.
+
 Where a unit has several pages, the buttons at the bottom right move between them, or whatever the unit offers itself.
 
 The units can be tried out. Answers are kept while moving on, as long as the tab is open, but they are not saved.
 
 ## More information {#info}
 
-Depending on the review, a bar with an ⓘ stands to the right of the unit. *More information* unfolds the area, *Less
-information* folds it up again; at the edge between them it can be dragged wider or narrower. The width stays when
-another unit is shown.
+Depending on the review, a bar with an ⓘ stands to the right of the unit, and beside it an area with more information.
+When the review is opened, the area is unfolded. *Less information* folds it up, *More information* unfolds it again; at
+the edge between them it can be dragged wider or narrower. The width stays when another unit is shown.
 
 The area names the key and the name of the unit and, as far as the review shows them:
 
 - the description, the metadata and the last changes;
 - the coding;
 - the comments of others, for reading only.
+
+## When a unit does not appear {#unit-problems}
+
+A notice can stand in place of the unit:
+
+- If the unit has no player that is installed in the studio, the notice says so. If the player could not be loaded, it
+  says "The player "…" could not be loaded."
+- "Unit not found or data faulty.": the unit no longer exists, or its data cannot be read.
+- "Could not load the unit definition": the content of the unit did not arrive.
+
+This cannot be fixed in the review, only in the workspace the review comes from; a missing player is installed by the
+administration. If the player reports an error while the
+unit is shown, the dialogue *Player runtime error* appears with *Error code* and *Session ID*; for known codes it also
+states the cause.
 
 ## Commenting {#comment}
 
@@ -75,7 +93,7 @@ Comments sent through the link cannot be changed afterwards.
 
 After the last unit, *Next* leads to the last page "End of the review". There is nothing to send off: only the comments
 are saved, and they are saved as they are sent. The review is left through the logo, which leads to the home page, or by
-closing the tab.
+closing the tab. The round button *Back* leads to the last unit.
 
 ## When the login ends {#logged-out}
 

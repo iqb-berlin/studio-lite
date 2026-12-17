@@ -75,8 +75,8 @@ Zeigen mit der Maus erscheint.
   [Anmelden, Sitzung und Konto](account.html#language)).
 - Das **Kontosymbol** (*Profilverwaltung*) öffnet das Menü des eigenen Kontos.
 
-Ist offen, was ein Knopf öffnet, ist sein Symbol unterstrichen. Vor der Anmeldung zeigt die Kopfzeile
-nur Hilfe und Sprache.
+Ist offen, was ein Knopf öffnet, ist sein Symbol unterstrichen. Vor der Anmeldung, in einer Aufgabenfolge und nach
+einer Anmeldung über den Link einer Aufgabenfolge zeigt die Kopfzeile neben dem Logo nur Hilfe und Sprache.
 
 Unter der Kopfzeile verläuft ein schmaler Balken. Er zeigt, wie lange die Sitzung noch läuft (siehe
 [Anmelden, Sitzung und Konto](account.html#session)). Darunter erscheint bei Bedarf ein Band mit einem Hinweis zu einer
@@ -96,5 +96,5 @@ Ausnahmen:
 - Die Frage nach 30 Minuten ohne Eingabe schließen weder Esc noch ein Klick daneben (siehe
   [Bearbeitungssperre](unit-lock.html#inactive)).
 
-Solange das Studio auf den Server wartet, steht in der Mitte der Seite „Bitte warten“, beim Hochladen von Dateien mit dem
-Fortschritt.
+Solange das Studio auf den Server wartet, dreht sich in der Mitte der Seite ein Kreis. Beim Hochladen von Dateien steht
+darunter der Fortschritt, in Prozent oder als übertragene Menge.

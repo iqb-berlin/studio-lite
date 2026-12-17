@@ -46,8 +46,15 @@ Knöpfen unter der Aufgabenliste zu erkennen:
   *Weitere Funktionen* enthält *Aufgabengruppen*, *Aufgabenfolgen* und *Verschieben*: Admin.
 
 Wer im Arbeitsbereich Zugang hat, zeigt *Weitere Funktionen* › *Nutzer:innen*. Die Liste nennt Name, E-Mail-Adresse
-(wenn freigegeben) und Notiz, aber keine Rollen. Darin stehen auch die Admins der Bereichsgruppe: Sie sind die
-Ansprechpersonen für eine andere Rolle.
+(wenn freigegeben) und Notiz, aber keine Rollen. Sie hat drei Teile:
+
+- die Konten mit einer Rolle im Arbeitsbereich; gibt es keine, steht dort „Es sind keine Nutzer:innen mit regulären
+  Lese- und Schreibrechten zugewiesen.“;
+- die Admins der Bereichsgruppe: Sie sind die Ansprechpersonen für eine andere Rolle;
+- die Systemverwaltung, die bei besonderen Problemen hilft.
+
+Admins der Bereichsgruppe und Konten der Systemverwaltung stehen nur in ihrem eigenen Teil, auch wenn sie eine Rolle
+haben.
 
 ## Admins der Bereichsgruppe {#group-admins}
 
@@ -86,5 +93,6 @@ Die drei hängen nicht zusammen. Wer eines davon hat, hat die anderen nicht von 
 ## Kein Zugriff {#no-access}
 
 Führt ein Link in einen Arbeitsbereich, in dem man keine Rolle hat, erscheint oben die Meldung „Für diese Aktion haben
-Sie keine Berechtigung.“ Eine neue Anmeldung mit demselben Konto ändert daran nichts; eine Rolle vergeben die Admins der
-Bereichsgruppe. Eine Verwaltung ohne das Recht dazu führt ohne Meldung zur Startseite.
+Sie keine Berechtigung.“, unten kurz „Konnte Daten für Arbeitsbereich nicht laden“. Eine neue Anmeldung mit demselben
+Konto ändert daran nichts; eine Rolle vergeben die Admins der Bereichsgruppe. Eine Verwaltung ohne das Recht dazu führt
+ohne Meldung zur Startseite.

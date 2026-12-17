@@ -42,8 +42,15 @@ and by the buttons below the list of units:
   *More functions* contains *Unit groups*, *Reviews* and *Move*: admin.
 
 Who has access to the workspace is shown under *More functions* › *Users*. The list gives the name, the email address
-(where shared) and the note, but no roles. The admins of the workspace group are listed there too: they are the people
-to ask for another role.
+(where shared) and the note, but no roles. It has three parts:
+
+- the accounts with a role in the workspace; where there are none, it says "No users with regular read and write
+  rights are assigned.";
+- the admins of the workspace group: they are the people to ask for another role;
+- the system administration, which helps with special problems.
+
+Admins of the workspace group and accounts of the administration stand only in their own part, even if they have a
+role.
 
 ## Admins of the workspace group {#group-admins}
 
@@ -81,5 +88,6 @@ The three are not connected. Whoever has one of them does not have the others as
 ## No access {#no-access}
 
 When a link leads into a workspace in which one has no role, the message "You do not have permission for this action."
-appears at the top. Logging in again with the same account changes nothing; a role is given by the admins of the
-workspace group. An administration without the right to it leads to the home page without a message.
+appears at the top, and briefly "Could not load data for the workspace" at the bottom. Logging in again with the same
+account changes nothing; a role is given by the admins of the workspace group. An administration without the right to
+it leads to the home page without a message.

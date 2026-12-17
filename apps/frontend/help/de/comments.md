@@ -37,6 +37,8 @@ Gesendet ist der Kommentar für alle sichtbar, die die Aufgabe öffnen. In der A
 - Bearbeitet jemand anderes die Aufgabe, ist die Verbindung grau: *Mit Item verbinden: Aufgabe wird bearbeitet*. Der
   Kommentar selbst lässt sich trotzdem senden (siehe [Bearbeitungssperre](unit-lock.html#held)).
 - Gibt es ein Item beim Senden nicht mehr, wird der Kommentar ohne es gespeichert, und das Studio sagt es.
+- Beginnt eine andere Sitzung die Bearbeitung, während der Kommentar geschrieben wird, wird er ohne Items gespeichert:
+  „Die Items sind nicht zugeordnet: Die Aufgabe wird gerade in einer anderen Session bearbeitet.“
 
 ## Antworten, ändern, löschen {#reply}
 
@@ -45,12 +47,13 @@ Neben jedem Kommentar stehen Symbole; was sie tun, sagt der Hinweis beim Zeigen 
 - **Antworten** schreibt eine Antwort in den Faden. Sie übernimmt die Item-Verbindungen des Kommentars.
 - **Bearbeiten** ändert den Text. Das geht nur bei eigenen Kommentaren.
 - **Löschen** löscht nach einer Frage, bei einem Kommentar mit Antworten den ganzen Faden. Eigene Kommentare kann jede
-  Person löschen, die Admins der Bereichsgruppe auch fremde.
+  Person löschen, die Admins der Bereichsgruppe und die Systemverwaltung auch fremde.
 
 ## Verbergen und filtern {#filter}
 
-- **Verbergen** (durchgestrichenes Auge) blendet einen Kommentar aus, für alle; *Anzeigen* holt ihn zurück. Verborgene
-  Kommentare zählt die Zeile oben mit.
+- **Verbergen** (durchgestrichenes Auge) blendet einen Kommentar in diesem Reiter aus, für alle; *Anzeigen* holt ihn
+  zurück. Verborgene Kommentare zählt die Zeile oben mit. Der Ausdruck und Aufgabenfolgen, die die Kommentare anderer
+  zeigen, zeigen auch verborgene Kommentare.
 - **Kommentare filtern** öffnet den Filter. *Sichtbarkeitseinstellungen ignorieren* zeigt auch verborgene Kommentare. Der
   *Votum-Filter* zeigt nur Kommentare *Mit Zustimmung*, *Mit Ablehnung* oder *Kontrovers*, der *Item-Filter* nur
   Kommentare zu bestimmten Items oder solche ohne Item (*Keine Item Verbindung*). Eine Zahl am Filterknopf zählt die
