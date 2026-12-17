@@ -27,6 +27,7 @@ import { SelectUnitDirective } from '../../directives/select-unit.directive';
 import { NewUnitData } from '../../models/new-unit.interface';
 import { WrappedIconComponent } from '../../../../components/wrapped-icon/wrapped-icon.component';
 import { ChangeResultService } from '../../../../services/change-result.service';
+import { unitGroupAsWritten } from '../../utils/unit-group.utils';
 
 /**
  * Adding units: a new one, a copy of an existing one, or units imported from a file. All three end
@@ -221,14 +222,15 @@ export class AddUnitButtonComponent extends SelectUnitDirective implements OnDes
           map(dialogResult => {
             if (typeof dialogResult !== 'undefined') {
               if (dialogResult !== false) {
+                const typedGroup: string = (<UntypedFormGroup>dialogResult).get('groupDirect')?.value || '';
                 return <CreateUnitDto>{
                   key: (<UntypedFormGroup>dialogResult)
                     .get('key')
                     ?.value.trim(),
                   name: (<UntypedFormGroup>dialogResult).get('label')?.value,
+                  // a group there is, typed in another case, as it is written there (#2566)
                   groupName:
-                    (<UntypedFormGroup>dialogResult).get('groupDirect')
-                      ?.value ||
+                    (typedGroup && unitGroupAsWritten(newUnitData.groups, typedGroup)) ||
                     (<UntypedFormGroup>dialogResult).get('groupSelect')
                       ?.value ||
                     ''

@@ -36,7 +36,8 @@ workspace. The field then says "Invalid length, invalid characters or already ta
   the list (see [Signs in the list](workspace.html#markers)). The empty entry means: no status.
 - **Group:** the unit group the unit stands in in the list, selected from the groups of the workspace. For admins and
   admins of the workspace group, a plus stands beside it (*Create a new group*) that asks for the name of a new group.
-  The group is saved at once and is then offered to everyone; it is assigned to the unit only after *Save*.
+  The group is saved at once and is then offered to everyone; it is assigned to the unit only after *Save*. A name that
+  is already taken, also in other upper and lower case, selects that group.
 - **Description/notes:** free text about the unit, such as what it is meant for. This is not the supplementary
   material, which has a tab of its own (see [Supplementary material](rich-notes.html)).
 

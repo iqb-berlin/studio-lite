@@ -12,6 +12,7 @@ import { finalize } from 'rxjs';
 import { InputTextComponent } from '../../../../components/input-text/input-text.component';
 import { WorkspaceService } from '../../services/workspace.service';
 import { WorkspaceBackendService } from '../../services/workspace-backend.service';
+import { unitGroupAsWritten } from '../../utils/unit-group.utils';
 
 @Component({
   selector: 'studio-lite-new-group-button',
@@ -46,8 +47,12 @@ export class NewGroupButtonComponent {
     dialogRef.afterClosed().subscribe(result => {
       if (typeof result === 'string') {
         const unitGroups = this.workspaceService.workspaceSettings.unitGroups || [];
-        // the server keeps a name it has in another case as that group, and adds nothing (#2566)
-        if (!unitGroups.some(group => group.toUpperCase() === result.toUpperCase())) {
+        // A group there is, also typed in another case, is chosen as it is written: the server would add nothing,
+        // and the dialog closed without a word (#2566)
+        const group = unitGroupAsWritten(unitGroups, result);
+        if (unitGroups.includes(group)) {
+          this.groupNameChange.emit(group);
+        } else {
           // A workspace built meanwhile asks for the settings only once these are saved (#2243). The group alone,
           // as "Gruppen verwalten" adds one: with all the settings it was for the group admin only (#2566).
           this.workspaceService.beginSettingsSave();

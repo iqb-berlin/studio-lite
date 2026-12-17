@@ -38,7 +38,8 @@ vorhanden“, und *Speichern* bleibt grau.
 - **Gruppe:** die Aufgabengruppe, in der die Aufgabe in der Liste steht, gewählt unter den Gruppen des Arbeitsbereichs.
   Für Admins und Admins der Bereichsgruppe steht daneben ein Plus (*Neue Gruppe anlegen*), das nach dem Namen einer
   neuen Gruppe fragt. Die Gruppe wird sofort gespeichert und steht dann allen zur Wahl; der Aufgabe zugeordnet ist sie
-  erst nach *Speichern*.
+  erst nach *Speichern*. Ein Name, den es schon gibt, auch in anderer Groß- und Kleinschreibung, wählt die vorhandene
+  Gruppe.
 - **Beschreibung/Notizen:** freier Text zur Aufgabe, etwa wofür sie gedacht ist. Das ist nicht das Begleitmaterial,
   das einen eigenen Reiter hat (siehe [Begleitmaterial](rich-notes.html)).
 

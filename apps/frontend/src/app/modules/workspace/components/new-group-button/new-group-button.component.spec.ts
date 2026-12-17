@@ -185,28 +185,21 @@ describe('NewGroupButtonComponent', () => {
     expect(mockWorkspaceService.workspaceSettings.unitGroups).toEqual(['Alt', 'Mitte', 'Neu']);
   });
 
-  it('should not add group if it already exists', () => {
-    const existingGroup = 'Existing Group';
-    mockWorkspaceService.workspaceSettings.unitGroups = [existingGroup];
-    mockDialog.open.mockReturnValue({ afterClosed: () => of(existingGroup) });
-
-    component.newGroup();
-
-    expect(mockBackendService.addUnitGroup).not.toHaveBeenCalled();
-    expect(mockWorkspaceService.workspaceSettings.unitGroups.length).toBe(1);
-  });
-
-  // The server took it for the group it has and stored nothing; the button said it was saved (#2566)
-  it('should not add a group the workspace has in another case (#2566)', () => {
+  // The server took a name it has, also in another case, for that group and stored nothing; the dialog closed
+  // without a word and chose nothing (#2566)
+  it.each([
+    ['as typed', 'Block 1'],
+    ['in another case', 'block 1']
+  ])('should choose a group the workspace has, typed %s, as it is written and add none (#2566)', (_, typed) => {
     mockWorkspaceService.workspaceSettings.unitGroups = ['Block 1'];
-    mockDialog.open.mockReturnValue({ afterClosed: () => of('block 1') });
+    mockDialog.open.mockReturnValue({ afterClosed: () => of(typed) });
     const emitSpy = jest.spyOn(component.groupNameChange, 'emit');
 
     component.newGroup();
 
     expect(mockBackendService.addUnitGroup).not.toHaveBeenCalled();
     expect(mockWorkspaceService.workspaceSettings.unitGroups).toEqual(['Block 1']);
-    expect(emitSpy).not.toHaveBeenCalled();
+    expect(emitSpy).toHaveBeenCalledWith('Block 1');
   });
 
   it('should save no group when the dialog is cancelled', () => {
