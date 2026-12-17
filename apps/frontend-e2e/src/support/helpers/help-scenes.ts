@@ -2,7 +2,7 @@
  * What the scenes of the help's chapters share (#2524). A scene takes the screenshots a chapter shows, in every
  * language of the help, from invented people, workspaces and units. `npm run help-screenshots` copies the screenshots
  * into apps/frontend/help/img; in any other run the scenes only check that the ways the chapters show can still be
- * taken.
+ * taken, and take no screenshot (see {@link shoot}).
  */
 
 /** A language of the help, and the prefix of the studio's addresses in it. */
@@ -51,6 +51,10 @@ export function boxOf(element: HTMLElement): Cypress.ScreenshotOptions['clip'] {
  * misses the band, which hangs below the fixed header. Material fades a dialog in only a frame after it opens and
  * moves the focus into it once it has faded in, so a dialog is waited for until it is open and a frame has passed. It
  * ends its animations by taking their class away, which rejects `finished`.
+ * Only a run for the help's screenshots takes it: only that run makes the window larger than the viewport
+ * (cypress.config.ts). A headless browser otherwise keeps 1280x720, smaller than the viewport of most scenes, and a
+ * part of the window beyond it cannot be cut out. The browser learns of the run only through `cy.env`, as
+ * `allowCypressEnv` is off.
  */
 export function shoot(
   subject: Cypress.Chainable<JQuery<HTMLElement>>,
@@ -74,7 +78,11 @@ export function shoot(
       .map(animation => animation.finished.catch(() => undefined)));
   });
   subject.then(element => {
-    cy.screenshot(`help/${language}/${name}`, { capture: 'viewport', overwrite: true, clip: box(element[0]) });
+    cy.env<{ helpScreenshots?: unknown }>(['helpScreenshots']).then(({ helpScreenshots }) => {
+      if (helpScreenshots) {
+        cy.screenshot(`help/${language}/${name}`, { capture: 'viewport', overwrite: true, clip: box(element[0]) });
+      }
+    });
   });
 }
 
