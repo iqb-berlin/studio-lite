@@ -201,9 +201,12 @@
       field.value = '';
       showPage();
     });
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
-      results.querySelector('a')?.click();
+      const query = field.value;
+      // the first search of a page waits for the list of sections, and its hits are shown only then
+      await show();
+      if (field.value === query) results.querySelector('a')?.click();
     });
   }
 

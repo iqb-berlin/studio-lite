@@ -61,19 +61,19 @@ describe('The help window', () => {
   it('finds sections of the whole help and opens the page at the one chosen, also on the page shown', () => {
     const inFrame = (selector: string) => cy.get('[data-cy="help-window-frame"]')
       .its('0.contentDocument.body').find(selector);
+    // the list of sections arrives late, so that Enter comes before it
+    cy.intercept('GET', /\/help\/de\/search\.json/, request => {
+      request.on('response', response => {
+        response.setDelay(1000);
+      });
+    });
     cy.visit('/');
     cy.get('[data-cy="app-help"]').click();
     shows('/help/de/account.html#login', 'Anmelden, Sitzung und Konto');
 
-    inFrame('.search-field').type('xyzzy');
-    inFrame('.search-results').should('be.visible').and('have.text', 'Keine Treffer');
-    inFrame('.page').should('not.be.visible');
-
-    // Enter opens the first hit, here a section of the page shown: the page comes back, at that section
-    inFrame('.search-field').clear().type('Kennwort ändern');
-    inFrame('.search-results li a').first().should('have.text', 'Anmelden, Sitzung und Konto › Kennwort ändern');
-    inFrame('.search-results mark').should('exist');
-    inFrame('.search-field').type('{enter}');
+    // Enter opens the first hit once the list is there, here a section of the page shown: the page comes back, at
+    // that section
+    inFrame('.search-field').type('Kennwort ändern{enter}');
     shows('/help/de/account.html#password', 'Anmelden, Sitzung und Konto');
     inFrame('.search-results').should('not.be.visible');
     inFrame('.page').should('be.visible');
@@ -82,8 +82,16 @@ describe('The help window', () => {
     cy.reload();
     shows('/help/de/account.html#password', 'Anmelden, Sitzung und Konto');
 
+    inFrame('.search-field').type('xyzzy');
+    inFrame('.search-results').should('be.visible').and('have.text', 'Keine Treffer');
+    inFrame('.page').should('not.be.visible');
+
+    inFrame('.search-field').clear().type('Kennwort ändern');
+    inFrame('.search-results li a').first().should('have.text', 'Anmelden, Sitzung und Konto › Kennwort ändern');
+    inFrame('.search-results mark').should('exist');
+
     // the start page up to its list of chapters, here where it tells how the window is moved
-    inFrame('.search-field').type('Titelleiste verschieben');
+    inFrame('.search-field').clear().type('Titelleiste verschieben');
     inFrame('.search-results li a').first().should('have.attr', 'href', 'index.html');
 
     inFrame('.search-field').clear().type('Bearbeitungssperre');
