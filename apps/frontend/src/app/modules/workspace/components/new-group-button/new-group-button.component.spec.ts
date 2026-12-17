@@ -6,7 +6,7 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import { NewGroupButtonComponent } from './new-group-button.component';
 import { WorkspaceService } from '../../services/workspace.service';
-import { BackendService as AppBackendService } from '../../../../services/backend.service';
+import { WorkspaceBackendService } from '../../services/workspace-backend.service';
 
 describe('NewGroupButtonComponent', () => {
   let component: NewGroupButtonComponent;
@@ -21,6 +21,7 @@ describe('NewGroupButtonComponent', () => {
       unitGroups: [] as string[]
     },
     selectedWorkspaceId: 1,
+    mayManageUnitGroups: signal(true),
     settingsSaving: signal(false),
     beginSettingsSave: jest.fn(),
     endSettingsSave: jest.fn(),
@@ -31,7 +32,7 @@ describe('NewGroupButtonComponent', () => {
   };
 
   const mockBackendService = {
-    setWorkspaceSettings: jest.fn()
+    addUnitGroup: jest.fn()
   };
 
   const mockSnackBar = {
@@ -52,7 +53,7 @@ describe('NewGroupButtonComponent', () => {
       providers: [
         { provide: MatDialog, useValue: mockDialog },
         { provide: WorkspaceService, useValue: mockWorkspaceService },
-        { provide: AppBackendService, useValue: mockBackendService },
+        { provide: WorkspaceBackendService, useValue: mockBackendService },
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: TranslateService, useValue: mockTranslateService }
       ]
@@ -67,6 +68,7 @@ describe('NewGroupButtonComponent', () => {
     jest.clearAllMocks();
     mockWorkspaceService.workspaceSettings.unitGroups = [];
     mockWorkspaceService.settingsSaving.set(false);
+    mockWorkspaceService.mayManageUnitGroups.set(true);
   });
 
   // Added while settings were saved, the group went with the settings as before that save (#2502)
@@ -80,20 +82,26 @@ describe('NewGroupButtonComponent', () => {
     expect(button.disabled).toBe(true);
   });
 
-  it('should add new group and save settings when dialog returns string', () => {
+  // Not everyone who may change a unit may make a group; the plus was there for them and failed (#2566)
+  it('should not be offered to who may not make groups (#2566)', () => {
+    mockWorkspaceService.mayManageUnitGroups.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+  });
+
+  // Saved with all the settings, the group was for the group admin only: the admin of the workspace got a 403 (#2566)
+  it('should save the new group alone, as "Gruppen verwalten" does (#2566)', () => {
     const newGroupName = 'New Group';
     mockDialog.open.mockReturnValue({ afterClosed: () => of(newGroupName) });
-    mockBackendService.setWorkspaceSettings.mockReturnValue(of(true));
+    mockBackendService.addUnitGroup.mockReturnValue(of(true));
 
     const emitSpy = jest.spyOn(component.groupNameChange, 'emit');
 
     component.newGroup();
 
     expect(mockWorkspaceService.workspaceSettings.unitGroups).toContain(newGroupName);
-    expect(mockBackendService.setWorkspaceSettings).toHaveBeenCalledWith(
-      mockWorkspaceService.selectedWorkspaceId,
-      mockWorkspaceService.workspaceSettings
-    );
+    expect(mockBackendService.addUnitGroup).toHaveBeenCalledWith(1, newGroupName);
     expect(mockSnackBar.open).toHaveBeenCalledWith('workspace.group-saved', '', { duration: 1000 });
     expect(emitSpy).toHaveBeenCalledWith(newGroupName);
   });
@@ -102,7 +110,7 @@ describe('NewGroupButtonComponent', () => {
   it('should count the save of the group as a save of the settings until it has ended', () => {
     const answer = new Subject<boolean>();
     mockDialog.open.mockReturnValue({ afterClosed: () => of('Neue Gruppe') });
-    mockBackendService.setWorkspaceSettings.mockReturnValue(answer);
+    mockBackendService.addUnitGroup.mockReturnValue(answer);
 
     component.newGroup();
 
@@ -116,7 +124,7 @@ describe('NewGroupButtonComponent', () => {
   it('should sort the new group in among the others (#1872)', () => {
     mockWorkspaceService.workspaceSettings.unitGroups = ['Gruppe 10', 'lesen', 'Zusatz'];
     mockDialog.open.mockReturnValue({ afterClosed: () => of('Gruppe 2') });
-    mockBackendService.setWorkspaceSettings.mockReturnValue(of(true));
+    mockBackendService.addUnitGroup.mockReturnValue(of(true));
 
     component.newGroup();
 
@@ -137,7 +145,7 @@ describe('NewGroupButtonComponent', () => {
   it('should show error snackbar if checking backend returns false', () => {
     const newGroupName = 'New Group 2';
     mockDialog.open.mockReturnValue({ afterClosed: () => of(newGroupName) });
-    mockBackendService.setWorkspaceSettings.mockReturnValue(of(false));
+    mockBackendService.addUnitGroup.mockReturnValue(of(false));
 
     component.newGroup();
 
@@ -153,14 +161,11 @@ describe('NewGroupButtonComponent', () => {
   it('should leave the groups as they were when the backend refuses the new one (#2502)', () => {
     mockWorkspaceService.workspaceSettings.unitGroups = ['Alt'];
     mockDialog.open.mockReturnValue({ afterClosed: () => of('Neu') });
-    mockBackendService.setWorkspaceSettings.mockReturnValue(of(false));
+    mockBackendService.addUnitGroup.mockReturnValue(of(false));
 
     component.newGroup();
 
-    expect(mockBackendService.setWorkspaceSettings).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({ unitGroups: ['Alt', 'Neu'] })
-    );
+    expect(mockBackendService.addUnitGroup).toHaveBeenCalledWith(1, 'Neu');
     expect(mockWorkspaceService.workspaceSettings.unitGroups).toEqual(['Alt']);
   });
 
@@ -169,7 +174,7 @@ describe('NewGroupButtonComponent', () => {
     mockWorkspaceService.workspaceSettings.unitGroups = ['Alt'];
     mockDialog.open.mockReturnValue({ afterClosed: () => of('Neu') });
     const saved = new Subject<boolean>();
-    mockBackendService.setWorkspaceSettings.mockReturnValue(saved);
+    mockBackendService.addUnitGroup.mockReturnValue(saved);
 
     component.newGroup();
     // as "Neue Aufgabe" adds the group of the unit it created
@@ -187,8 +192,21 @@ describe('NewGroupButtonComponent', () => {
 
     component.newGroup();
 
-    expect(mockBackendService.setWorkspaceSettings).not.toHaveBeenCalled();
+    expect(mockBackendService.addUnitGroup).not.toHaveBeenCalled();
     expect(mockWorkspaceService.workspaceSettings.unitGroups.length).toBe(1);
+  });
+
+  // The server took it for the group it has and stored nothing; the button said it was saved (#2566)
+  it('should not add a group the workspace has in another case (#2566)', () => {
+    mockWorkspaceService.workspaceSettings.unitGroups = ['Block 1'];
+    mockDialog.open.mockReturnValue({ afterClosed: () => of('block 1') });
+    const emitSpy = jest.spyOn(component.groupNameChange, 'emit');
+
+    component.newGroup();
+
+    expect(mockBackendService.addUnitGroup).not.toHaveBeenCalled();
+    expect(mockWorkspaceService.workspaceSettings.unitGroups).toEqual(['Block 1']);
+    expect(emitSpy).not.toHaveBeenCalled();
   });
 
   it('should save no group when the dialog is cancelled', () => {
@@ -196,7 +214,7 @@ describe('NewGroupButtonComponent', () => {
 
     component.newGroup();
 
-    expect(mockBackendService.setWorkspaceSettings).not.toHaveBeenCalled();
+    expect(mockBackendService.addUnitGroup).not.toHaveBeenCalled();
     expect(mockWorkspaceService.workspaceSettings.unitGroups).toEqual([]);
   });
 });

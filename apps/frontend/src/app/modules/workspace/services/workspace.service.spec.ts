@@ -13,6 +13,7 @@ import {
 } from '@studio-lite-lib/api-dto';
 import { AbstractControl } from '@angular/forms';
 import { VariableInfo } from '@iqbspecs/variable-info/variable-info.interface';
+import { AccessLevel } from '@studio-lite/shared-code';
 import { WorkspaceService } from './workspace.service';
 import { WorkspaceBackendService } from './workspace-backend.service';
 import { AppService } from '../../../services/app.service';
@@ -331,6 +332,20 @@ describe('WorkspaceService', () => {
 
       expect(service.unitList['Group A']).toHaveLength(1);
       expect(service.unitList['Empty Group']).toEqual([]);
+    });
+  });
+
+  // Who may make unit groups, as the API has it; everyone else saw the plus and got a 403 (#2566)
+  describe('mayManageUnitGroups (#2566)', () => {
+    it.each([
+      ['a developer', AccessLevel.Developer, false, false],
+      ['an admin of the workspace', AccessLevel.Super, false, true],
+      ['a developer who is admin of the workspace group', AccessLevel.Developer, true, true]
+    ])('should answer for %s', (_, level, groupAdmin, expected) => {
+      service.setUserAccessLevel(level);
+      service.isWorkspaceGroupAdmin = groupAdmin;
+
+      expect(service.mayManageUnitGroups()).toBe(expected);
     });
   });
 

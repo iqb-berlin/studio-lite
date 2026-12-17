@@ -1,4 +1,7 @@
-import { primaryWorkspace, groupTestNames } from '../../../support/testData';
+import { AccessLevel } from '@studio-lite/shared-code';
+import {
+  primaryWorkspace, groupTestNames, standardUser, UnitData
+} from '../../../support/testData';
 import {
   addUnitPred,
   openGroupManagementDialog,
@@ -8,13 +11,22 @@ import {
   closeGroupManagementDialog,
   openWorkspaceUserListDialog,
   closeWorkspaceUserListDialog,
-  workspaceOfPage
+  workspaceOfPage,
+  openUnitProperties,
+  startEditing,
+  clickUnitPropertiesSaveButton,
+  login,
+  logout
 } from '../../../support/helpers';
-import { createTestBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
+import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
 describe('Unit Groups and Group Management', () => {
+  let base: TestBase;
+
   before(() => {
-    createTestBaseAPI();
+    createTestBaseAPI().then(created => {
+      base = created;
+    });
   });
 
   after(() => {
@@ -166,5 +178,66 @@ describe('Unit Groups and Group Management', () => {
         });
     });
     cy.get('studio-lite-group-manage').should('not.exist');
+  });
+
+  // Last, as the browser logs in as the standard user. Making a group was offered to whoever may change a unit:
+  // a developer made one when creating a unit, and an admin of the workspace who is no group admin got a 403
+  // from the plus in the properties. Only who manages the groups makes one (#2566).
+  describe('who may make a unit group (#2566)', () => {
+    const unit: UnitData = { shortname: 'GRP_2566', name: 'Gruppenrecht', group: '' };
+    const adminsGroup = 'Gruppe der Admin';
+
+    before(() => {
+      cy.createUnitAPI(base.wsId, unit, base.token).its('status').should('equal', 201);
+      logout();
+      login(standardUser.username, standardUser.password);
+    });
+
+    it('offers a developer no new group, neither in the properties nor in the new unit dialog', () => {
+      cy.visitWs(primaryWorkspace);
+      openUnitProperties(unit.shortname);
+      startEditing();
+      cy.get('mat-select[formControlName="group"]').should('be.visible');
+      cy.get('studio-lite-new-group-button').should('exist').find('button').should('not.exist');
+
+      // a developer is offered the empty unit alone, without a menu
+      cy.get('studio-lite-add-unit-button > button').click();
+      cy.get('[data-cy="workspace-new-unit-unit-key"]').should('be.visible');
+      cy.get('[data-cy="workspace-new-unit-add-new-group"]').should('not.exist');
+      cy.get('[data-cy="workspace-new-unit-new-group"]').should('not.exist');
+      cy.get('body').type('{esc}');
+      cy.get('mat-dialog-container').should('not.exist');
+    });
+
+    it('lets an admin of the workspace who is neither administrator nor group admin make a group', () => {
+      cy.getUsersAPI(base.token).then(users => {
+        expect(users.status, 'users').to.equal(200);
+        const user = (users.body as { id: number, name: string }[]).find(({ name }) => name === standardUser.username);
+        expect(user, standardUser.username).not.to.equal(undefined);
+        cy.setUsersOfWsAPI(base.wsId, [
+          { id: base.userId, access: AccessLevel.Super },
+          { id: String(user?.id), access: AccessLevel.Super }
+        ], base.token).its('status').should('equal', 200);
+      });
+
+      cy.visitWs(primaryWorkspace);
+      openUnitProperties(unit.shortname);
+      startEditing();
+      cy.intercept('PATCH', '/api/workspaces/*/units/*/properties').as('saveProps');
+      cy.get('studio-lite-new-group-button button[mat-icon-button]').click();
+      cy.get('mat-dialog-content input[formControlName="text"]').type(adminsGroup);
+      cy.get('mat-dialog-actions button[type="submit"]').click();
+      cy.get('mat-select[formControlName="group"]').should('contain.text', adminsGroup);
+      // the group is the workspace's before the unit is saved with it
+      cy.getGroupsOfWsAPI(base.wsId, base.token).then(groups => {
+        expect(groups.status, 'groups of the workspace').to.equal(200);
+        expect(groups.body).to.include(adminsGroup);
+      });
+      clickUnitPropertiesSaveButton();
+
+      cy.visitWs(primaryWorkspace);
+      openUnitProperties(unit.shortname);
+      cy.get('mat-select[formControlName="group"]').should('contain.text', adminsGroup);
+    });
   });
 });

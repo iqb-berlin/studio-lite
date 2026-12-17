@@ -25,7 +25,8 @@
         [value]="data.label"
         data-cy="workspace-new-unit-unit-name">
     </mat-form-field>
-    @if (!groupDirectMode) {
+    <!-- a new group only for who may make groups; everyone else picks one of those there are, if any (#2566) -->
+    @if (!groupDirectMode && (data.groups.length > 0 || ds.mayManageUnitGroups())) {
       <div
         class="fx-row-space-around-center fx-gap-10">
         <mat-form-field class="fx-flex-fill">
@@ -41,12 +42,14 @@
             }
           </mat-select>
         </mat-form-field>
-        <button mat-icon-button
-          [matTooltip]="'workspace.add-new-group' | translate"
-          (click)="setGroupDirectMode(true)"
-          data-cy="workspace-new-unit-add-new-group">
-          <mat-icon>add_circle</mat-icon>
-        </button>
+        @if (ds.mayManageUnitGroups()) {
+          <button mat-icon-button
+            [matTooltip]="'workspace.add-new-group' | translate"
+            (click)="setGroupDirectMode(true)"
+            data-cy="workspace-new-unit-add-new-group">
+            <mat-icon>add_circle</mat-icon>
+          </button>
+        }
       </div>
     }
     @if (groupDirectMode) {
