@@ -2,7 +2,7 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitData } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT, goToWsMenu } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
-import { openIn, shoot } from '../../../support/helpers/help-scenes';
+import { atSceneTime, openIn, shoot } from '../../../support/helpers/help-scenes';
 
 // The scene of the help chapter "Aufgabenfolgen anlegen und teilen" (#2524), in every language of the help (see
 // support/helpers/help-scenes.ts): the dialog Aufgabenfolgen verwalten with one of two reviews chosen, two units of
@@ -45,6 +45,7 @@ describe('The help chapter on creating and sharing reviews', () => {
   beforeEach(() => {
     // the dialog is 1400 pixels wide, and scrolls sideways in a narrower window
     cy.viewport(1480, 900);
+    atSceneTime();
   });
 
   before(() => {

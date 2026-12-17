@@ -131,13 +131,13 @@ Some editors and schemers can be operated in read-only mode as well. What is cha
 nothing is saved. The band points this out as soon as something is changed, with a text of its own for each reason:
 
 - "… is open for reading only. Changes will not be saved. To edit it, click "Edit".": the unit is free, but *Edit* was
-  not chosen.
+  not clicked.
 - "… is open for reading only: Mara Klein has been editing it since … Changes made here will not be saved."
 - "… is being edited in another tab. Changes made here will not be saved."
 - "… is read-only. Changes will not be saved.": the own role allows no changes.
 
 When the unit is left afterwards, the band reminds once more: "Changes to "…" were not saved: the unit was open for
-reading only." Whoever chooses *Edit* after such a change loses it: the editor starts anew for the editing, with the
+reading only." Whoever clicks *Edit* after such a change loses it: the editor starts anew for the editing, with the
 saved state. The change is then made again.
 
 ## What the lock protects and what stays free {#protected}
@@ -148,10 +148,12 @@ saved state. The change is then made again.
 - Change the coding
 - Change the properties
 - Change the metadata of the unit and its items
+- Create, change and delete supplementary material
 
 ### Only while nobody else is editing {#protected-free}
 
-- Create, change and delete supplementary material
+- Create, change and delete supplementary material, as an admin of the workspace group without a role of their own
+  that edits (see [Who changes supplementary material](rich-notes.html#who))
 - Assign comments to items
 - Move, submit and return the unit
 - Delete the unit

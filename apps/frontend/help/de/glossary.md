@@ -89,7 +89,7 @@ die im Studio für Verschiedenes stehen, sind am Ende zusammengestellt.
 
 ## Rollen und Verwaltung {#roles}
 
-- **Admin, Entwickler:in, Kommentierer:in:** die drei Rollen in einem Arbeitsbereich. Jede darf alles, was die Rolle
+- **Kommentierer:in, Entwickler:in, Admin:** die drei Rollen in einem Arbeitsbereich. Jede darf alles, was die Rolle
   davor darf, und mehr (siehe [Die Rollen im Arbeitsbereich](roles.html#roles)).
 - **Admins der Bereichsgruppe:** verwalten eine Bereichsgruppe, ihre Arbeitsbereiche und Rollen (siehe
   [Admins der Bereichsgruppe](roles.html#group-admins)).
@@ -111,7 +111,7 @@ die im Studio für Verschiedenes stehen, sind am Ende zusammengestellt.
 - **Votum:** Zustimmung oder Ablehnung zu einem Kommentar, mit den Daumen. *Kontrovers* heißt, es gibt beides (siehe
   [Zustimmen und ablehnen](comments.html#votes)).
 - **Weitere Informationen:** im Review der Bereich neben der Aufgabe, mit Kurzname und Name und, je nach
-  Aufgabenfolge, etwa Beschreibung und Metadaten (siehe [Zusatzinfos](review.html#info)).
+  Aufgabenfolge, etwa Beschreibung und Metadaten (siehe [Weitere Informationen](review.html#info)).
 
 ## Testcenter, Export und Kodierung {#testcenter}
 

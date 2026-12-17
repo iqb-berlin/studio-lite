@@ -72,6 +72,6 @@ und erscheinen hier im Reiter wie alle anderen. Im Review gilt dabei:
 - Ob die Kommentare anderer zu sehen sind, legt die Aufgabenfolge fest. Sonst zeigt der Dialog nur das Feld für einen
   neuen Kommentar.
 - Ohne Studio-Konto lässt sich nicht abstimmen und nichts verbergen.
-- Nach dem Senden schließt der Dialog.
+- Nach dem Senden schließt der Dialog, außer er zeigt die Kommentare anderer.
 
 Wie Aufgabenfolgen angelegt werden, beschreibt [Aufgabenfolgen anlegen und teilen](reviews.html).

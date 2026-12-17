@@ -90,7 +90,7 @@ The pencil opens *Edit user data* for the selected account, with the same fields
 is set for one's own account, one is logged out oneself and logs in again.
 
 Whether the person shows their email address to others in their workspaces is set by themselves (see
-[Logging in, session and account](account.html#my-data)); the dialog only mentions it.
+[Logging in, session and account](account.html#my-data)); the dialogue only mentions it.
 
 The tick *System administrator* gives or takes the rights of the administration. For one's own account it is locked:
 "You cannot remove your own system administrator rights."

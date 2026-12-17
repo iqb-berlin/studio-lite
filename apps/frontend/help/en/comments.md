@@ -62,14 +62,14 @@ through the link of a review.
 
 ## Comments from a review {#review}
 
-Whoever goes through a review comments there in a dialog of its own. The comments end up at the same unit and appear here
-in the tab like all others. In the review:
+Whoever goes through a review comments there in a dialogue of its own. The comments end up at the same unit and appear
+here in the tab like all others. In the review:
 
 - Whoever comes through the link without a studio account enters a name before the first comment. This name then stands
   at the comment.
-- Whether the comments of others can be seen is set by the review. Otherwise the dialog only shows the field for a new
+- Whether the comments of others can be seen is set by the review. Otherwise the dialogue only shows the field for a new
   comment.
 - Without a studio account, nothing can be voted on or hidden.
-- After sending, the dialog closes.
+- After sending, the dialogue closes, unless it shows the comments of others.
 
 How reviews are created is described in [Creating and sharing reviews](reviews.html).

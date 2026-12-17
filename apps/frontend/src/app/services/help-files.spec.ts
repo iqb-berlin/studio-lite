@@ -32,12 +32,20 @@ describe('help files', () => {
     .filter(heading => !/\{#[a-z0-9-]+\}\s*$/.test(heading));
   const images = (source: string): string[] => [...source.matchAll(/!\[[^\]]*\]\(([^)\s]+)/g)]
     .map(match => match[1]);
-  // links to a page of the help, with the section if they name one; a link to a section alone stays on its page
-  const pageLinks = (source: string, page: string): { page: string; section?: string }[] => [
-    ...source.matchAll(/(?<!!)\[[^\]]*\]\((?:([a-z0-9-]+)\.html)?(?:#([a-z0-9-]+))?\)/g)
+  // the links within the help, to a page with the section if they name one; a link to a section alone stays on its
+  // page. A link of any other form than `page.html#section`, as `./page.html`, `page.htm` or `#Section`, leads
+  // nowhere: it is kept with `page` empty. Links with a scheme (`https:`, `mailto:`) lead out of the help.
+  const pageLinks = (source: string, page: string): { page: string; section?: string; target: string }[] => [
+    ...source.matchAll(/(?<!!)\[[^\]]*\]\(([^)\s]*)/g)
   ]
-    .filter(match => match[1] || match[2])
-    .map(match => ({ page: match[1] ?? page, section: match[2] }));
+    .map(match => match[1])
+    .filter(target => !/^[a-z][a-z0-9+.-]*:/i.test(target))
+    .map(target => {
+      const form = /^(?:([a-z0-9-]+)\.html)?(?:#([a-z0-9-]+))?$/.exec(target);
+      return form && (form[1] || form[2]) ?
+        { page: form[1] ?? page, section: form[2], target } :
+        { page: '', target };
+    });
 
   it('should have the sources and the screenshots of every language offered, and offer every language', () => {
     const structure = JSON.parse(readFileSync(join(directory, 'structure.json'), 'utf8'));
@@ -60,7 +68,7 @@ describe('help files', () => {
           ...pageLinks(source, page)
             .filter(link => !pages(code).includes(link.page) ||
               (link.section && !sectionIds(read(code, link.page)).includes(link.section)))
-            .map(link => `${page}: link to ${link.page}.html${link.section ? `#${link.section}` : ''}`)
+            .map(link => `${page}: link to ${link.target}`)
         ];
       });
 

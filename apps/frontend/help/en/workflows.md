@@ -26,7 +26,7 @@ step; what a step asks for in detail is said in the linked chapter. The words ar
 
 1. Admins of the workspace open the dialogue *Manage reviews* under *More functions* with *Reviews* and add a review
    (see [Adding](reviews.html#add)).
-2. The units are chosen and put in the order wanted (see [The units](reviews.html#units)).
+2. The units are ticked; units ticked later come at the end of the review (see [The units](reviews.html#units)).
 3. A name and a password are entered, along with what those looking through it see and whether they can comment; then
    it is saved (see [Name, password and what is shown](reviews.html#settings)).
 4. Whoever has a role in the workspace finds the review on the home page. All others are sent the link, and the
@@ -54,7 +54,7 @@ Units are copied into workspaces in which one is an admin; they are moved when o
    [Who works in the workspace](group-workspaces.html#roles)).
 3. In the workspace settings, they set the modules for new units, the metadata profiles and the tabs that are shown
    (see [Workspace settings](workspace-settings.html)).
-4. If needed, they choose a drop box (see [The drop box](group-workspaces.html#drop-box)).
+4. If needed, they select a drop box (see [The drop box](group-workspaces.html#drop-box)).
 
 ## Setting up a new studio {#new-studio}
 
@@ -66,7 +66,7 @@ Units are copied into workspaces in which one is an admin; they are moved when o
    the missings profile (see [Settings of the administration](admin-settings.html)).
 4. It creates the accounts (see [Creating an account](admin-users.html#add)) and the workspace groups with their admins
    (see [Workspace groups](admin-groups.html#groups) and [Who manages a group](admin-groups.html#admins)).
-5. The admins of the workspace groups choose the metadata profiles and the states of their group (see
+5. The admins of the workspace groups select the metadata profiles and the states of their group (see
    [Settings of the workspace group](group-settings.html)) and set up the workspaces (see [above](#new-workspace)).
 
 ## Taking a person on {#new-person}
@@ -96,7 +96,7 @@ Units are copied into workspaces in which one is an admin; they are moved when o
    [Modules](admin-modules.html#modules)).
 2. The admins of the workspace group set the new version for new units in the workspace settings (see
    [Default modules](workspace-settings.html#modules)).
-3. Existing units keep their version until another one is chosen and saved in their properties (see
+3. Existing units keep their version until another one is selected and saved in their properties (see
    [Verona modules](unit-properties.html#modules)). The technical validation points out newer versions (see
    [Modules](unit-check.html#modules)).
 4. If the old version is deleted, units that name it carry on with a later minor version of the same module, such as

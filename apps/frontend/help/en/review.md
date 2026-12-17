@@ -28,7 +28,7 @@ The first page names, under "Review", the name, the workspace, the dates of crea
 Unfolded, *Settings for display and test flow* shows how the units are displayed. *(default)* after a value means that
 nothing is set for it. The round button *Next* opens the first unit.
 
-![Review](review.png "A unit in the review, with additional information on the right and the button for commenting at the top.")
+![Review](review.png "A unit in the review, with more information on the right and the button for commenting at the top.")
 
 ## From unit to unit {#units}
 
@@ -40,7 +40,7 @@ Where a unit has several pages, the buttons at the bottom right move between the
 
 The units can be tried out. Answers are kept while moving on, as long as the tab is open, but they are not saved.
 
-## Additional information {#info}
+## More information {#info}
 
 Depending on the review, a bar with an ⓘ stands to the right of the unit. *More information* unfolds the area, *Less
 information* folds it up again; at the edge between them it can be dragged wider or narrower. The width stays when

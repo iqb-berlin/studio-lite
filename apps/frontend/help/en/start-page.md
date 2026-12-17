@@ -58,7 +58,7 @@ Under *Start review* stand the reviews of the workspaces in which one has a role
 units do not appear. A click on the name opens the review.
 
 - The icon in the head of a group switches between *List view* (only the names) and *Detail view* (with the workspace
-  and the date of change as well). The hint at the icon names the view it switches to. The choice holds until the page
+  and the date of change as well). The hint at the icon names the view it switches to. The view holds until the page
   is left.
 - With more than one review, the detail view can be sorted by its column headers.
 - A star with the hint *New* marks a review that was changed in the last three days. Whether one has looked at it

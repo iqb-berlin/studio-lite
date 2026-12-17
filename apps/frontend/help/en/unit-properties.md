@@ -33,7 +33,7 @@ workspace. The field then says "Invalid length, invalid characters or already ta
 - **Name:** the title of the unit, at most 100 characters. It stands beside the key in the list.
 - **Status:** how far the unit has got. Which states there are and what colour they have is set by the admins of the
   workspace group (see [Settings of the workspace group](group-settings.html#states)). The colour appears as a square in
-  the list (see [Signs in the list](workspace.html#markers)). The empty choice means: no status.
+  the list (see [Signs in the list](workspace.html#markers)). The empty entry means: no status.
 - **Group:** the unit group the unit stands in in the list. The plus beside it (*Create a new group*) asks for the name
   of a new group. The group is saved at once and is then offered to everyone; it is assigned to the unit only after
   *Save*.
@@ -51,10 +51,10 @@ and in the testcenter, and the *Schemer (coding)* its coding scheme is made in (
 - *(default)* after an entry marks the module the [settings of the workspace](workspace-settings.html#modules) intend
   for new units.
 - If the settings allow stable modules only, beta versions are missing from the list. The module the unit already has
-  can always be chosen.
+  can always be selected.
 - If the unit's module is not installed but a later minor version of the same module is, such as 2.6 instead of 2.5, the
   studio works with that one and says so: "The module with the ID … is not available in this system. … is used instead."
-  The original module stays entered at the unit until another one is chosen and saved.
+  The original module stays entered at the unit until another one is selected and saved.
 - If there is no such version, it says, for instance, "Player (preview) is not valid"; if nothing is entered at all,
   "… is not defined". Without a player the preview stays empty, and the testcenter cannot play the unit.
 
@@ -78,10 +78,10 @@ pointing at them with the mouse. Until the list of units has loaded, they are gr
   it stands "Drop box: …" or "No drop box defined". After the question the unit leaves the workspace.
 - **Return unit** returns a submitted unit in the drop box to its workspace; below it stands "Submitted from: …". The
   button is active only for a unit that was submitted and has not been returned yet.
-- **Copy unit** creates a copy in another workspace. The dialog asks for the target workspace, listed as "workspace
+- **Copy unit** creates a copy in another workspace. The dialogue asks for the target workspace, listed as "workspace
   group: workspace"; *Copy the comments as well* is preselected, votes are not copied. The saved state is copied, without
   unsaved changes. The unit stays open.
-- **Move unit** brings the unit into another workspace, with the same dialog. For a submitted unit, the information
+- **Move unit** brings the unit into another workspace, with the same dialogue. For a submitted unit, the information
   where it is returned to is lost.
 - **Delete unit** deletes the unit after a question. This cannot be undone. A unit someone else is editing is not
   deleted.

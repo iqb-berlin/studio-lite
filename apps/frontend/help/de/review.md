@@ -29,7 +29,7 @@ letzten Änderung und die *Anzahl der Aufgaben bzw. Seiten*.
 Aufgeklappt zeigt *Einstellungen für Darstellung und Ablauf*, wie die Aufgaben angezeigt werden. *(Standard)* hinter
 einem Wert heißt, dass dafür nichts eingestellt ist. Der runde Knopf *Weiter* öffnet die erste Aufgabe.
 
-![Review](review.png "Eine Aufgabe im Review, mit Zusatzinfos rechts und dem Knopf zum Kommentieren oben.")
+![Review](review.png "Eine Aufgabe im Review, mit weiteren Informationen rechts und dem Knopf zum Kommentieren oben.")
 
 ## Von Aufgabe zu Aufgabe {#units}
 
@@ -43,7 +43,7 @@ es selbst anbietet.
 Die Aufgaben lassen sich ausprobieren. Antworten bleiben beim Blättern erhalten, solange der Tab offen ist, werden aber
 nicht gespeichert.
 
-## Zusatzinfos {#info}
+## Weitere Informationen {#info}
 
 Je nach Aufgabenfolge steht rechts neben der Aufgabe eine Leiste mit einem ⓘ. *Weitere Informationen* klappt den
 Bereich auf, *Weniger Informationen* wieder zu; am Rand dazwischen lässt er sich breiter oder schmaler ziehen. Die

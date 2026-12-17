@@ -54,7 +54,7 @@ The area *Review settings* holds:
 | *Show comments already given* | the comments of others, to the right of the unit and in the dialogue for commenting |
 
 Where none of the ticks *Show metadata*, *Show coding* and *Show comments already given* is set, there is no area for
-additional information to the right of the unit.
+more information to the right of the unit.
 
 ## Display {#display}
 

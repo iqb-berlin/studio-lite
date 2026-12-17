@@ -1,7 +1,9 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { UserData } from '../../../support/testData';
 import { createGroupAdminBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
-import { nameFirstUser, openIn, shoot } from '../../../support/helpers/help-scenes';
+import {
+  atSceneTime, nameFirstUser, openIn, shoot
+} from '../../../support/helpers/help-scenes';
 
 // The scene of the help chapter "Eine Aufgabenfolge durchsehen" (#2524), in every language of the help (see
 // support/helpers/help-scenes.ts): the first unit of a review in the aspect player, with its description and the
@@ -130,6 +132,7 @@ describe('The help chapter on looking through a review', () => {
 
   beforeEach(() => {
     cy.viewport(1280, 720);
+    atSceneTime();
   });
 
   before(() => {

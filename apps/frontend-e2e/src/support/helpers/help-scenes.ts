@@ -37,6 +37,62 @@ export function answerWithoutDate(): void {
   });
 }
 
+/**
+ * A time the scenes give to what the studio shows of when something happened, such as an upload or a comment, so that
+ * a screenshot is the same in every run.
+ */
+export const SCENE_TIME = '2026-03-02T09:30:00.000Z';
+
+/** Changes what the server answers to a GET, in full: not "not modified" to the browser that has the answer already. */
+export function answering(url: RegExp, change: (body: unknown) => unknown): void {
+  cy.intercept('GET', url, req => {
+    Reflect.deleteProperty(req.headers, 'if-none-match');
+    Reflect.deleteProperty(req.headers, 'if-modified-since');
+    req.continue(res => {
+      res.body = change(res.body);
+    });
+  });
+}
+
+/** The fields of an entry that hold a time, those that hold one at all, at the time given. */
+function timed(entry: Record<string, unknown>, fields: string[], time: string): Record<string, unknown> {
+  return { ...entry, ...Object.fromEntries(fields.filter(field => entry[field]).map(field => [field, time])) };
+}
+
+/**
+ * What the studio shows of when something happened at the scenes' time, so that a screenshot is the same on every day
+ * it is taken: the comments of a unit, a minute apart in the order they were written; when each part of a unit was
+ * changed last; when the reviews of a workspace were created and changed. In a workspace and in a review alike.
+ */
+export function atSceneTime(): void {
+  const ofUnit = (part: string) => new RegExp(`/api/(workspaces|reviews)/\\d+/units/\\d+/${part}$`);
+  const serverTimes = new Map<string, string>();
+  answering(ofUnit('comments'), body => {
+    const comments = body as { createdAt: string; changedAt: string }[];
+    const times = [...new Set(comments.flatMap(comment => [comment.createdAt, comment.changedAt]))].sort();
+    const at = (time: string) => {
+      const sceneTime = new Date(Date.parse(SCENE_TIME) + times.indexOf(time) * 60000).toISOString();
+      serverTimes.set(sceneTime, time);
+      return sceneTime;
+    };
+    return comments.map(comment => ({
+      ...comment, createdAt: at(comment.createdAt), changedAt: at(comment.changedAt)
+    }));
+  });
+  // the comment read last, which the studio sends back, at the server's time: else the unit's comments stay new
+  cy.intercept('PATCH', ofUnit('comments'), req => {
+    const seen = (req.body as { lastSeenCommentChangedAt?: string }).lastSeenCommentChangedAt;
+    if (seen && serverTimes.has(seen)) req.body = { ...req.body, lastSeenCommentChangedAt: serverTimes.get(seen) };
+  });
+  answering(ofUnit('properties'), body => timed(
+    body as Record<string, unknown>,
+    ['lastChangedMetadata', 'lastChangedDefinition', 'lastChangedScheme'],
+    SCENE_TIME
+  ));
+  answering(/\/api\/workspaces\/\d+\/reviews$/, body => (body as Record<string, unknown>[])
+    .map(review => timed(review, ['createdAt', 'changedAt'], SCENE_TIME)));
+}
+
 /** The part of the window an element covers. */
 export function boxOf(element: HTMLElement): Cypress.ScreenshotOptions['clip'] {
   const rect = element.getBoundingClientRect();

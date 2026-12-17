@@ -2,7 +2,7 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { baseGroup, UnitData, UserData } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
-import { openIn, shoot } from '../../../support/helpers/help-scenes';
+import { atSceneTime, openIn, shoot } from '../../../support/helpers/help-scenes';
 
 // The scenes of the help chapter "Der Arbeitsbereich" (#2524), in every language of the help (see
 // support/helpers/help-scenes.ts): a workspace with two unit groups, statuses, a unit someone else edits and one
@@ -71,6 +71,7 @@ describe('The help chapter on the workspace', () => {
 
   beforeEach(() => {
     cy.viewport(1280, 720);
+    atSceneTime();
   });
 
   before(() => {

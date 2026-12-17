@@ -2,7 +2,9 @@ import { AccessLevel } from '@studio-lite/shared-code';
 import { baseGroup, modules } from '../../../support/testData';
 import { FIRST_WORKSPACE_REQUEST_TIMEOUT, startEditing } from '../../../support/helpers';
 import { createGroupAdminBaseAPI, deleteTestBaseAPI } from '../../../support/helpers/test-base';
-import { nameFirstUser, openIn, shoot } from '../../../support/helpers/help-scenes';
+import {
+  atSceneTime, nameFirstUser, openIn, shoot
+} from '../../../support/helpers/help-scenes';
 
 // The scenes of the help chapter "Eigenschaften und Aktionen" (#2524), in every language of the help (see
 // support/helpers/help-scenes.ts): the tab Eigenschaften of a unit being edited, which has its three modules and a
@@ -34,6 +36,7 @@ describe('The help chapter on the properties of a unit', () => {
 
   beforeEach(() => {
     cy.viewport(1280, 1100);
+    atSceneTime();
   });
 
   before(() => {

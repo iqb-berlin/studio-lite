@@ -14,10 +14,10 @@ a review](review.html).
 ## Help on the modules {#module-help}
 
 Editors, players, schemers and widgets are Verona modules; a module can bring a help of its own. After the login, the
-choice between *Studio* and *Module* stands below the title bar of the window. With *Module*, the help of an installed
-module is shown, which is chosen in the select beside it. In a workspace, the module its settings provide for the open
-tab is chosen in advance: under *Coding* the schemer, under *Preview* the player, otherwise the editor. Outside a
-workspace, the module chosen last is chosen in advance.
+switch between *Studio* and *Module* stands below the title bar of the window. With *Module*, the help of an installed
+module is shown, which is selected in the list beside it. In a workspace, the module its settings provide for the open
+tab is preselected: under *Coding* the schemer, under *Preview* the player, otherwise the editor. Outside a
+workspace, the module selected last is preselected.
 
 The help of a module is a page of those who develop it and lies outside the studio. Its address is entered in the
 system administration under *Modules* (see [Modules, widgets and resource packages](admin-modules.html#modules)).
@@ -46,7 +46,7 @@ Where it is missing, the window says so.
 
 ### Managing units {#manage-units}
 
-- [Adding, importing, deleting units](add-delete.html): new units, import, deleting, choosing the units.
+- [Adding, importing, deleting units](add-delete.html): new units, import, deleting, selecting the units.
 - [Moving, copying, submitting, returning](move-copy-submit.html): bringing units into other workspaces.
 - [Unit groups](unit-groups.html): creating, renaming and deleting groups and assigning units.
 - [Export for the testcenter](export.html): format, additional files, logins, booklet.
@@ -56,7 +56,7 @@ Where it is missing, the window says so.
 ### Reviews {#reviews}
 
 - [Creating and sharing reviews](reviews.html): units, password and link, what reviewers see.
-- [Looking through a review](review.html): moving on, additional information, commenting, with an account or a link.
+- [Looking through a review](review.html): moving on, more information, commenting, with an account or a link.
 
 ### Administration {#administration}
 

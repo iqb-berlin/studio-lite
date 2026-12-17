@@ -21,7 +21,7 @@ categories of their own in its settings, which then apply to all workspaces of t
 
 ## Adding supplementary material {#add}
 
-The plus at a category opens the dialog *Add supplementary material*:
+The plus at a category opens the dialogue *Add supplementary material*:
 
 - **Category:** preselected is the one the plus stood at; offered are the categories under the same top category.
 - **Supplementary material:** the text, with a toolbar for formatting, colours, lists and images; images have the same
@@ -30,7 +30,7 @@ The plus at a category opens the dialog *Add supplementary material*:
 - **Links:** *Add link* adds a link, with *URL*, *Type*, *Label* and *Description*. Seven kinds are offered as type, from
   *Competence description* to *Example unit (practice)*. *Remove link* takes it out again.
 
-*Add* is grey while there is neither text nor item nor link. The supplementary material is saved as soon as the dialog
+*Add* is grey while there is neither text nor item nor link. The supplementary material is saved as soon as the dialogue
 closes with *Add*; it does not need *Save* in the bar.
 
 ## Changing and deleting {#edit}

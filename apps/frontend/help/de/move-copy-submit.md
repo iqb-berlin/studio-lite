@@ -29,8 +29,9 @@ Die Aufgabe geht mit Inhalt, Kodierschema, Metadaten, Kommentaren und Begleitmat
 
 ## Was in eine andere Bereichsgruppe nicht mitgeht {#other-group}
 
-Status und Kategorien des Begleitmaterials legt jede Bereichsgruppe selbst fest. Liegt das Ziel in einer anderen
-Bereichsgruppe, gilt deshalb zusätzlich:
+Den Status legt jede Bereichsgruppe selbst fest. Die Kategorien des Begleitmaterials gibt die Systemverwaltung vor,
+eine Bereichsgruppe kann eigene festlegen (siehe [Kategorien](rich-notes.html#categories)). Liegt das Ziel in einer
+anderen Bereichsgruppe, gilt deshalb zusätzlich:
 
 - Der **Status** der Aufgabe fällt weg.
 - Das **Begleitmaterial** bleibt, mit dem Namen seiner Kategorie. Kennt die neue Bereichsgruppe die Kategorie nicht,

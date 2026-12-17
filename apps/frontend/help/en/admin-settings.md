@@ -61,8 +61,8 @@ They are written into the XML files the export for the testcenter creates (see
 ## Profile registry {#profiles-registry}
 
 *URL of the CSV file* is the address of the list from which the studio knows its metadata profiles; the default is
-`https://w3id.org/iqb/metadata-registry`. The workspace groups choose their profiles from this list (see
-[Settings of the workspace group](group-settings.html#profiles)). Without an address, there are no profiles to choose.
+`https://w3id.org/iqb/metadata-registry`. The workspace groups select their profiles from this list (see
+[Settings of the workspace group](group-settings.html#profiles)). Without an address, there are no profiles to select.
 
 ## Missings profile {#missings}
 
