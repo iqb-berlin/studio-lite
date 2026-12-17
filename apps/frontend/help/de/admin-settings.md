@@ -31,7 +31,8 @@ Anmeldung und in *Arbeitsbereich wählen* (siehe [Startseite](start-page.html#wa
 Hinweis.
 
 Mit *Warnung anzeigen bis*, einem Datum und einer *Stunde* von 0 bis 23, verschwindet der Hinweis danach von selbst.
-Diese Zeit gilt für alle Sprachen. Liegt sie in der Vergangenheit, sagt die Karte es.
+Diese Zeit gilt für alle Sprachen. Liegt sie in der Vergangenheit, sagt die Karte es. Ohne Datum bleibt der Hinweis
+stehen, bis sein Text gelöscht wird.
 
 ## E-Mail-Vorlage {#email-template}
 
