@@ -21,7 +21,7 @@ describe('The help window', () => {
       return created;
     }));
 
-  it('opens at the chapter on the login before the login, and is open again in another language', () => {
+  it('opens at the chapter on the login before the login, also in another language, and a chapter at its title', () => {
     cy.visit('/');
     cy.get('[data-cy="app-help"]').click();
     shows('/help/de/account.html#login', 'Anmelden, Sitzung und Konto');
@@ -32,6 +32,24 @@ describe('The help window', () => {
       win.location.reload();
     });
     shows('/help/en/account.html#login', 'Logging in, session and account');
+
+    // the window is narrow, and the list of chapters stands above the text: the start page opens at the top, a
+    // chapter without a section at its title, below the list (#2565)
+    const frameDocument = (frame: JQuery<HTMLElement>): Document => (frame[0] as HTMLIFrameElement).contentDocument!;
+    cy.get('[data-cy="help-window-home"]').click();
+    shows('/help/en/index.html', 'Studio help');
+    cy.get('[data-cy="help-window-frame"]').should(frame => {
+      expect(frameDocument(frame).defaultView?.scrollY, 'the start page scrolled').to.equal(0);
+    });
+    cy.get('[data-cy="help-window-frame"]').then(frame => {
+      cy.wrap(frameDocument(frame).body).find('nav a[href="unit-lock.html"]').click();
+    });
+    shows('/help/en/unit-lock.html', 'Edit lock');
+    cy.get('[data-cy="help-window-frame"]').should(frame => {
+      const page = frameDocument(frame);
+      expect(page.querySelector('nav')?.getBoundingClientRect().bottom, 'the list of chapters ends').to.be.at.most(0);
+      expect(page.querySelector('h1')?.getBoundingClientRect().top, 'the title').to.be.within(0, 20);
+    });
 
     cy.get('[data-cy="help-window-close"]').click();
     cy.get('[data-cy="help-window"]').should('not.exist');

@@ -6,7 +6,7 @@
 <title>%%TITLE%%</title>
 <link rel="stylesheet" href="%%STYLE_SHEET%%">
 </head>
-<body>
+<body data-page="%%PAGE%%">
 <header>
   <a class="home" href="index.html">%%HELP_TITLE%%</a>
   <span class="languages">%%LANGUAGES%%</span>
@@ -76,6 +76,19 @@
     image.parentElement.classList.toggle('zoomed');
     markShrunk();
   });
+
+  // In a narrow window, such as the help window of the studio, the list of chapters stands above the text and fills
+  // the window: a chapter opened without a section would show nothing but the list (#2565). It opens at its title,
+  // with the list above it, also where the section asked for is not on the page. The start page, whose text is the
+  // chapters by topic, and a section found stay where the browser puts them. Only the help's own page scrolls, not
+  // the studio around its frame.
+  const list = document.querySelector('.page > nav');
+  const section = location.hash && document.getElementById(location.hash.slice(1));
+  if (list && !section && document.body.dataset.page !== 'index' &&
+    main.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) {
+    const gap = parseFloat(getComputedStyle(main.parentElement).rowGap) || 0;
+    window.scrollTo(0, main.getBoundingClientRect().top + window.scrollY - gap);
+  }
 </script>
 </body>
 </html>
