@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatInputModule } from '@angular/material/input';
@@ -10,6 +11,7 @@ import { EditWorkspaceGroupComponentData } from '../../models/edit-workspace-gro
 describe('EditWorkspaceGroupComponent', () => {
   let component: EditWorkspaceGroupComponent;
   let fixture: ComponentFixture<EditWorkspaceGroupComponent>;
+  const mockDialogRef = { close: jest.fn() };
 
   const mockDialogData: EditWorkspaceGroupComponentData = {
     wsg: {
@@ -34,11 +36,16 @@ describe('EditWorkspaceGroupComponent', () => {
         {
           provide: MAT_DIALOG_DATA,
           useValue: mockDialogData
+        },
+        {
+          provide: MatDialogRef,
+          useValue: mockDialogRef
         }
       ]
     })
       .compileComponents();
 
+    mockDialogRef.close.mockClear();
     fixture = TestBed.createComponent(EditWorkspaceGroupComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -77,5 +84,20 @@ describe('EditWorkspaceGroupComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('mat-error')?.textContent).toContain('admin.invalid-group-name');
+  });
+
+  // #2536: Enter in the single field submits the form, whose button stands outside it.
+  it('should close the dialog with the form when the form is submitted', () => {
+    component.editWorkspaceGroupForm.get('name')?.setValue('New Group');
+    fixture.debugElement.query(By.css('form')).triggerEventHandler('submit', new Event('submit'));
+
+    expect(mockDialogRef.close).toHaveBeenCalledWith(component.editWorkspaceGroupForm);
+  });
+
+  it('should stay open when the form is submitted with a name too short to save', () => {
+    component.editWorkspaceGroupForm.get('name')?.setValue('ab');
+    fixture.debugElement.query(By.css('form')).triggerEventHandler('submit', new Event('submit'));
+
+    expect(mockDialogRef.close).not.toHaveBeenCalled();
   });
 });

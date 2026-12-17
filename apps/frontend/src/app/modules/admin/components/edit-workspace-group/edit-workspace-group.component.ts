@@ -3,7 +3,7 @@ import {
   UntypedFormBuilder, UntypedFormGroup, Validators, FormsModule, ReactiveFormsModule
 } from '@angular/forms';
 import {
-  MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose
+  MAT_DIALOG_DATA, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatDialogRef
 } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { MatButton } from '@angular/material/button';
@@ -26,9 +26,16 @@ export class EditWorkspaceGroupComponent {
   editWorkspaceGroupForm: UntypedFormGroup;
   name = this.data.wsg?.name || '';
   constructor(private fb: UntypedFormBuilder,
+              private dialogRef: MatDialogRef<EditWorkspaceGroupComponent>,
               @Inject(MAT_DIALOG_DATA) public data: EditWorkspaceGroupComponentData) {
     this.editWorkspaceGroupForm = this.fb.group({
       name: this.fb.control(this.name, [Validators.required, Validators.minLength(3)])
     });
+  }
+
+  /** Enter in the field: closes as the button does, and only when the button could be clicked (#2536). */
+  submit(): void {
+    if (this.editWorkspaceGroupForm.invalid) return;
+    this.dialogRef.close(this.editWorkspaceGroupForm);
   }
 }

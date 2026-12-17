@@ -91,6 +91,31 @@
         {{element.specVersion}}
       </mat-cell>
     </ng-container>
+    <ng-container matColumnDef="help">
+      <mat-header-cell *matHeaderCellDef
+        class="fx-flex-row-fix-100">
+        {{'modules.help' | translate}}
+      </mat-header-cell>
+      <mat-cell *matCellDef="let element"
+        class="fx-flex-row-fix-100">
+        @if (element.helpUrl) {
+          <mat-icon color="primary"
+            data-cy="module-help-set"
+            [matTooltip]="element.helpUrl">check</mat-icon>
+        } @else {
+          <span class="false-mark"
+            data-cy="module-help-not-set"
+            [matTooltip]="'modules.help-not-set' | translate">–</span>
+        }
+        <button mat-icon-button
+          color="primary"
+          data-cy="module-help-edit"
+          [matTooltip]="'modules.help-edit' | translate"
+          (click)="editHelpUrl(element)">
+          <mat-icon>edit</mat-icon>
+        </button>
+      </mat-cell>
+    </ng-container>
     <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
     <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
   </mat-table>

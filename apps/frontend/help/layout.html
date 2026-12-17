@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="%%LANG%%">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%%TITLE%%</title>
+<link rel="stylesheet" href="%%STYLE_SHEET%%">
+</head>
+<body data-page="%%PAGE%%">
+<header>
+  <a class="home" href="index.html">%%HELP_TITLE%%</a>
+  <span class="languages">%%LANGUAGES%%</span>
+</header>
+<div class="page">
+  <nav aria-label="%%NAV_LABEL%%">
+    <ul>
+%%NAV%%
+    </ul>
+  </nav>
+  <main data-zoom-label="%%ZOOM_LABEL%%">
+%%CONTENT%%
+  </main>
+</div>
+<script>
+  // In a review the studio shows the chapter on reviewing alone (?alone): whoever reviews by the link of a review is
+  // not in the studio, and its other chapters are of no use there. The list of chapters and the link to the start page
+  // are left out, and the links to the other languages keep the chapter alone.
+  if (new URLSearchParams(location.search).has('alone')) {
+    document.body.classList.add('alone');
+    document.querySelector('.page > nav')?.remove();
+    const home = document.querySelector('header .home');
+    if (home) {
+      const title = document.createElement('span');
+      title.className = 'home';
+      title.textContent = home.textContent;
+      home.replaceWith(title);
+    }
+    document.querySelectorAll('header .languages a').forEach(link => { link.search = 'alone'; });
+  }
+
+  // In the studio the help is shown in a frame. Following a link there would add an entry to the browser's history,
+  // and Back would then page through the help rather than step back in the studio: links replace the page instead,
+  // and a jump within the page only scrolls. A page opened by its own address keeps the browser's ways. In the studio
+  // the help is in the language of the interface: the links to its other languages are left out there.
+  if (window.self !== window.top) {
+    document.querySelector('header .languages')?.remove();
+    document.addEventListener('click', event => {
+      const link = event.target.closest('a[href]');
+      if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const href = link.getAttribute('href');
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return;
+      event.preventDefault();
+      if (href.startsWith('#')) {
+        document.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView();
+      } else {
+        location.replace(link.href);
+      }
+    });
+  }
+
+  // A narrow window, such as the help window of the studio, shrinks a wide screenshot until its text can hardly be
+  // read. A click shows a shrunk screenshot at its own size, and its figure scrolls sideways; another click shrinks
+  // it again.
+  const main = document.querySelector('main');
+  const markShrunk = () => main.querySelectorAll('figure img[width]').forEach(image => {
+    const shrunk = !image.parentElement.classList.contains('zoomed') &&
+      image.getBoundingClientRect().width < Number(image.getAttribute('width')) - 1;
+    image.classList.toggle('shrunk', shrunk);
+    image.title = shrunk ? main.dataset.zoomLabel : '';
+  });
+  new ResizeObserver(markShrunk).observe(main);
+  main.addEventListener('click', event => {
+    const image = event.target.closest('figure img');
+    if (!image || !(image.classList.contains('shrunk') || image.parentElement.classList.contains('zoomed'))) return;
+    image.parentElement.classList.toggle('zoomed');
+    markShrunk();
+  });
+
+  // In a narrow window, such as the help window of the studio, the list of chapters stands above the text and fills
+  // the window: a chapter opened without a section would show nothing but the list (#2565). It opens at its title,
+  // with the list above it, also where the section asked for is not on the page. The start page, whose text is the
+  // chapters by topic, and a section found stay where the browser puts them. Only the help's own page scrolls, not
+  // the studio around its frame.
+  const list = document.querySelector('.page > nav');
+  const section = location.hash && document.getElementById(location.hash.slice(1));
+  if (list && !section && document.body.dataset.page !== 'index' &&
+    main.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) {
+    const gap = parseFloat(getComputedStyle(main.parentElement).rowGap) || 0;
+    window.scrollTo(0, main.getBoundingClientRect().top + window.scrollY - gap);
+  }
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 import {
-  Component, computed, inject, OnDestroy, OnInit
+  Component, computed, effect, inject, OnDestroy, OnInit, signal, Type
 } from '@angular/core';
 import { DomSanitizer, Title } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
@@ -13,7 +13,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { AsyncPipe } from '@angular/common';
+import { AsyncPipe, NgComponentOutlet } from '@angular/common';
 import { AppService, standardLogo } from './services/app.service';
 import { BackendService } from './services/backend.service';
 import { AppConfig } from './classes/app-config.class';
@@ -33,6 +33,11 @@ import { ForgottenUnitLocksService } from './services/forgotten-unit-locks.servi
 import { LoginChangeService } from './services/login-change.service';
 import { OpenedReadOnly, ReadOnlyReason, UnitLockNoticeService } from './services/unit-lock-notice.service';
 import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
+import { HelpService } from './services/help.service';
+import { HELP_PAGE_BY_PLACE, UNIT_LOCK_NOTICE_HELP, UnitLockNoticeText } from './models/help-sections';
+import { helpPageFor } from './utils/help-page.utils';
+import { shownTab } from './utils/help-module.utils';
+import { WorkspaceAccessLevelService } from './services/workspace-access-level.service';
 
 /**
  * The shell around everything: the bar with the session's remaining time and the user menu, the
@@ -49,7 +54,8 @@ import { UnitLockHolderPipe } from './pipes/unit-lock-holder.pipe';
   imports: [
     MatProgressSpinner, MatButton, MatTooltip, MatIcon, RouterLink, RouterOutlet, TranslateModule,
     DataLoadingIsNumberPipe, DataLoadingAsTextPipe, IsInArrayPipe, UserMenuComponent, WrappedIconComponent,
-    AsyncPipe, LoginAgainDirective, LanguageMenuComponent, HttpErrorTextKeyPipe, MatIconButton, UnitLockHolderPipe
+    AsyncPipe, LoginAgainDirective, LanguageMenuComponent, HttpErrorTextKeyPipe, MatIconButton, UnitLockHolderPipe,
+    NgComponentOutlet
   ]
 })
 
@@ -65,22 +71,24 @@ export class AppComponent implements OnInit, OnDestroy {
   private forgottenUnitLocks = inject(ForgottenUnitLocksService);
   private loginChange = inject(LoginChangeService);
   unitLockNotice = inject(UnitLockNoticeService);
+  protected help = inject(HelpService);
+  private workspaceAccessLevel = inject(WorkspaceAccessLevelService);
   /** What the band says of a change made while a unit is only read, by why it is (#2443). */
-  private readonly readOnlyChangeTexts: Record<ReadOnlyReason, string> = {
+  private readonly readOnlyChangeTexts: Record<ReadOnlyReason, UnitLockNoticeText> = {
     'no-access-level': 'unit-lock.no-access-level-change',
     'other-tab': 'unit-lock.other-tab-change',
     'read-only': 'unit-lock.read-only-change'
   };
 
   /** What the band says of a unit opened only to read by someone who may edit it, by why it is (#2467). */
-  private readonly openedTexts: Record<OpenedReadOnly, string> = {
+  private readonly openedTexts: Record<OpenedReadOnly, UnitLockNoticeText> = {
     'read-only': 'unit-lock.read-only-open',
     'other-tab': 'unit-lock.other-tab-open',
     held: 'unit-lock.held-open'
   };
 
   /** The text of the band, as a key of the translations. */
-  protected readonly noticeTextKey = computed(() => {
+  protected readonly noticeTextKey = computed<UnitLockNoticeText | ''>(() => {
     const notice = this.unitLockNotice.notice();
     if (!notice) return '';
     if (notice.readOnly) {
@@ -95,13 +103,45 @@ export class AppComponent implements OnInit, OnDestroy {
     return notice.lock ? 'unit-lock.lost-notice-held' : 'unit-lock.lost-notice';
   });
 
+  /**
+   * The help window, loaded when the help is first opened (#2525). With the dragging it brings, it would not fit into
+   * what every page loads at start, and a @defer block would bring Angular's code for deferring along instead.
+   */
+  protected readonly helpWindow = signal<Type<unknown> | null>(null);
+
+  /** The section of the help that tells more about what the band says (#2525). */
+  protected readonly noticeHelp = computed(() => {
+    const text = this.noticeTextKey();
+    return text ? UNIT_LOCK_NOTICE_HELP[text] : undefined;
+  });
+
   private ngUnsubscribe = new Subject<void>();
+
+  /** The chapter of the help on the page shown, with the section for the role (#2524). */
+  protected helpPageHere(): string {
+    const { userId, reviews } = this.appService.authData;
+    return helpPageFor(this.currentRoutePath, shownTab(this.router.parseUrl(this.router.url)), {
+      userId,
+      reviewCount: reviews.length,
+      workspaceAccessLevel: this.workspaceAccessLevel.accessLevel()
+    }, HelpService.START_PAGE);
+  }
 
   currentRoutePath = ''; // home, about, print, admin, a , wsg-admin, review
   activityStatus$ = this.heartbeatService.activityStatus$;
 
   constructor() {
     this.i18nService.setLocale();
+    effect(() => {
+      if (!this.help.isOpen() || this.helpWindow()) return;
+      import('./components/help-window/help-window.component')
+        .then(({ HelpWindowComponent }) => this.helpWindow.set(HelpWindowComponent))
+        .catch(error => {
+          // Typically the chunk of an older release, gone after an update while the page was open.
+          // eslint-disable-next-line no-console
+          console.error('The help window could not be loaded.', error);
+        });
+    });
   }
 
   ngOnInit(): void {
@@ -118,6 +158,8 @@ export class AppComponent implements OnInit, OnDestroy {
         // Parsed, not split: the url starts with the language prefix in any language but German (#2175).
         const segments = this.router.parseUrl(event.urlAfterRedirects).root.children[PRIMARY_OUTLET]?.segments;
         this.currentRoutePath = segments?.[0]?.path ?? '';
+        // whoever reviews gets the chapter on reviewing alone (#2524)
+        this.help.confine(this.currentRoutePath === 'review' ? HELP_PAGE_BY_PLACE.review : null);
       }
     });
     setTimeout(() => {

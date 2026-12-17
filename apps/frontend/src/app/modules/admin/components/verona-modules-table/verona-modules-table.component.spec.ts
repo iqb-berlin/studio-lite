@@ -6,6 +6,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatSortModule } from '@angular/material/sort';
 import { provideHttpClient } from '@angular/common/http';
 import { of } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
 import { BytesPipe } from '@studio-lite-lib/iqb-components';
 import { VeronaModuleInListDto } from '@studio-lite-lib/api-dto';
 import { Pipe, PipeTransform } from '@angular/core';
@@ -23,6 +24,7 @@ describe('VeronaModulesTableComponent', () => {
   let fixture: ComponentFixture<VeronaModulesTableComponent>;
   let mockBackendService: Partial<BackendService>;
   let mockI18nService: Partial<I18nService>;
+  const mockDialog = { open: jest.fn() };
 
   // Mock Pipes
   @Pipe({ name: 'isSelected', standalone: true })
@@ -51,7 +53,8 @@ describe('VeronaModulesTableComponent', () => {
 
   beforeEach(async () => {
     mockBackendService = {
-      downloadModule: jest.fn().mockReturnValue(of(new Blob(['content'])))
+      downloadModule: jest.fn().mockReturnValue(of(new Blob(['content']))),
+      setModuleHelpUrl: jest.fn().mockReturnValue(of(true))
     };
     mockI18nService = {
       // Mock any properties used by component or template if any.
@@ -78,7 +81,8 @@ describe('VeronaModulesTableComponent', () => {
           useValue: environment.backendUrl
         },
         { provide: BackendService, useValue: mockBackendService },
-        { provide: I18nService, useValue: mockI18nService }
+        { provide: I18nService, useValue: mockI18nService },
+        { provide: MatDialog, useValue: mockDialog }
       ]
     })
       .overrideComponent(VeronaModulesTableComponent, {
@@ -150,5 +154,46 @@ describe('VeronaModulesTableComponent', () => {
     // Deselect all
     component.masterToggleSelection();
     expect(component.tableSelectionCheckboxes.selected.length).toBe(0);
+  });
+
+  describe('editHelpUrl (#2526)', () => {
+    const module = {
+      key: 'mod@1.0', name: 'Editor', version: '1.0.3', helpUrl: 'https://example.org/help/'
+    } as FlattenedVeronaModuleClass;
+    const closeWith = (result: string | false | undefined) => {
+      mockDialog.open.mockReturnValue({ afterClosed: () => of(result) });
+    };
+
+    afterEach(() => jest.clearAllMocks());
+
+    it.each<[string, false | undefined]>([['Cancel', false], ['Esc', undefined]])(
+      'should store nothing when the dialog is left with %s',
+      (_, result) => {
+        closeWith(result);
+        jest.spyOn(component.helpUrlChanged, 'emit');
+
+        component.editHelpUrl(module);
+
+        expect(mockBackendService.setModuleHelpUrl).not.toHaveBeenCalled();
+        expect(component.helpUrlChanged.emit).not.toHaveBeenCalled();
+      });
+
+    it('should store the address and have the list loaded again', () => {
+      closeWith('https://example.org/help/{lang}/');
+      jest.spyOn(component.helpUrlChanged, 'emit');
+
+      component.editHelpUrl(module);
+
+      expect(mockBackendService.setModuleHelpUrl).toHaveBeenCalledWith('mod@1.0', 'https://example.org/help/{lang}/');
+      expect(component.helpUrlChanged.emit).toHaveBeenCalled();
+    });
+
+    it('should remove the address when the field was emptied', () => {
+      closeWith('');
+
+      component.editHelpUrl(module);
+
+      expect(mockBackendService.setModuleHelpUrl).toHaveBeenCalledWith('mod@1.0', null);
+    });
   });
 });
