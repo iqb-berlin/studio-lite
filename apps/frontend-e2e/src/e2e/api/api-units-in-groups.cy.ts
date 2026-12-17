@@ -362,4 +362,54 @@ describe('Units and items of a group and of a workspace', () => {
         .its('status').should('equal', 403);
     });
   });
+
+  // A developer typed a group the workspace did not have, and the group was there: the list of groups takes in
+  // the names on the units. Only who manages the groups makes one (#2566). After the groups above: Block 1 is
+  // the workspace's group left.
+  describe('POST /api/workspaces/{workspace_id}/units and PATCH …/properties with a new group', () => {
+    const newGroup = 'Neu 2566';
+    const unitInNewGroup: UnitData = { shortname: 'D2566A', name: 'Neue Gruppe', group: newGroup };
+    const groupsOfWs = () => cy.getGroupsOfWsAPI(ids.wsId, tokens.admin).then(resp => {
+      expect(resp.status, 'groups of the workspace').to.equal(200);
+      return resp.body as string[];
+    });
+
+    it('403 negative test: should not let a developer create a unit in a new group, nor the unit', () => {
+      cy.createUnitAPI(ids.wsId, unitInNewGroup, tokens.developer).its('status').should('equal', 403);
+      groupsOfWs().should('not.include', newGroup);
+      cy.getUnitsByWsAPI(ids.wsId, tokens.admin).then(resp => {
+        expect(resp.status).to.equal(200);
+        expect((resp.body as { key: string }[]).map(({ key }) => key)).not.to.include(unitInNewGroup.shortname);
+      });
+    });
+
+    it('201 positive test: should let a developer create a unit in a group the workspace has', () => {
+      cy.createUnitAPI(ids.wsId, { ...unitInNewGroup, shortname: 'D2566B', group: 'Block 1' }, tokens.developer)
+        .its('status').should('equal', 201);
+    });
+
+    it('403 negative test: should not let a developer put a unit into a new group', () => {
+      cy.updateUnitPropertiesAPI(
+        ids.wsId,
+        unitIds[unitA.shortname],
+        { id: Number(unitIds[unitA.shortname]), groupName: newGroup },
+        tokens.developer
+      ).its('status').should('equal', 403);
+      groupsOfWs().should('not.include', newGroup);
+    });
+
+    it('200 positive test: should let a developer put a unit into a group the workspace has', () => {
+      cy.updateUnitPropertiesAPI(
+        ids.wsId,
+        unitIds[unitA.shortname],
+        { id: Number(unitIds[unitA.shortname]), groupName: 'Block 1' },
+        tokens.developer
+      ).its('status').should('equal', 200);
+    });
+
+    it('201 positive test: should let an admin of the workspace create a unit in a new group', () => {
+      cy.createUnitAPI(ids.wsId, unitInNewGroup, tokens.admin).its('status').should('equal', 201);
+      groupsOfWs().should('include', newGroup);
+    });
+  });
 });

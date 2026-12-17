@@ -51,7 +51,8 @@ export class NewUnitComponent {
       groupSelect: this.fb.control(''),
       groupDirect: this.fb.control('')
     });
-    this.groupDirectMode = this.data.groups.length === 0;
+    // the field for a new group only for who may make one (#2566)
+    this.groupDirectMode = this.data.groups.length === 0 && this.ds.mayManageUnitGroups();
   }
 
   setGroupDirectMode(groupDirectMode: boolean) {
