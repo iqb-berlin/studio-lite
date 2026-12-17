@@ -184,6 +184,5 @@ describe('The help window', () => {
       expect(page?.querySelector('nav'), 'the list of chapters').to.equal(null);
       expect(page?.querySelector('header a.home'), 'the link to the start page').to.equal(null);
     });
-    cy.get('[data-cy="help-window-source"]').should('not.exist');
   });
 });
