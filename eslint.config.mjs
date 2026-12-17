@@ -58,5 +58,12 @@ export default [
       sourceType: 'commonjs',
       globals: globals.node
     }
+  },
+  {
+    // The search of the studio's help runs in the help's pages, and under Node for its spec (#2575).
+    files: ['apps/frontend/help/search.js'],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node }
+    }
   }
 ];

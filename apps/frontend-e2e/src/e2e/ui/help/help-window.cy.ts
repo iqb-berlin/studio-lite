@@ -55,6 +55,43 @@ describe('The help window', () => {
     cy.get('[data-cy="help-window"]').should('not.exist');
   });
 
+  // The search over the whole help lives in the help's pages (#2575): its list of sections comes with the help's
+  // build, and its hits are links that the frame follows. Which sections a query finds, and in which order,
+  // help-search.spec.ts checks.
+  it('finds sections of the whole help and opens the page at the one chosen, also on the page shown', () => {
+    const inFrame = (selector: string) => cy.get('[data-cy="help-window-frame"]')
+      .its('0.contentDocument.body').find(selector);
+    cy.visit('/');
+    cy.get('[data-cy="app-help"]').click();
+    shows('/help/de/account.html#login', 'Anmelden, Sitzung und Konto');
+
+    inFrame('.search-field').type('xyzzy');
+    inFrame('.search-results').should('be.visible').and('have.text', 'Keine Treffer');
+    inFrame('.page').should('not.be.visible');
+
+    // Enter opens the first hit, here a section of the page shown: the page comes back, at that section
+    inFrame('.search-field').clear().type('Kennwort ändern');
+    inFrame('.search-results li a').first().should('have.text', 'Anmelden, Sitzung und Konto › Kennwort ändern');
+    inFrame('.search-results mark').should('exist');
+    inFrame('.search-field').type('{enter}');
+    shows('/help/de/account.html#password', 'Anmelden, Sitzung und Konto');
+    inFrame('.search-results').should('not.be.visible');
+    inFrame('.page').should('be.visible');
+    inFrame('.search-field').should('have.value', '');
+    // the window keeps the section, though it loaded no page
+    cy.reload();
+    shows('/help/de/account.html#password', 'Anmelden, Sitzung und Konto');
+
+    // the start page up to its list of chapters, here where it tells how the window is moved
+    inFrame('.search-field').type('Titelleiste verschieben');
+    inFrame('.search-results li a').first().should('have.attr', 'href', 'index.html');
+
+    inFrame('.search-field').clear().type('Bearbeitungssperre');
+    inFrame('.search-results li a').first().should('have.attr', 'href', 'unit-lock.html').click();
+    shows('/help/de/unit-lock.html', 'Bearbeitungssperre');
+    cy.get('[data-cy="help-window-close"]').click();
+  });
+
   it('opens where the help tells more about the band, and stays open in the studio, which stays usable', () => {
     const unitIds: string[] = [];
     let workspace = '';
@@ -183,6 +220,7 @@ describe('The help window', () => {
       const page = (frame[0] as HTMLIFrameElement).contentDocument;
       expect(page?.querySelector('nav'), 'the list of chapters').to.equal(null);
       expect(page?.querySelector('header a.home'), 'the link to the start page').to.equal(null);
+      expect(page?.querySelector('header .search'), 'the search over all chapters').to.equal(null);
     });
   });
 });

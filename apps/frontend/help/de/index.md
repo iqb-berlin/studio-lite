@@ -6,6 +6,10 @@ beschreibt, wie das geht, aus Sicht derer, die damit arbeiten. Alle Beispiele un
 Wer neu im Studio ist, beginnt am besten mit [Das Studio im Überblick](overview.html) und
 [Der Arbeitsbereich](workspace.html). Die übrigen Kapitel lassen sich nachschlagen, wenn die Frage kommt.
 
+Das Feld *In der Hilfe suchen* oben auf jeder Seite durchsucht die ganze Hilfe. Gefunden werden die Abschnitte, in
+denen alle eingegebenen Wörter stehen, auch als Teil eines Wortes: „sperr“ findet „Bearbeitungssperre“ und „gesperrt“.
+Ein Klick auf einen Treffer öffnet das Kapitel an diesem Abschnitt.
+
 Im Studio öffnet das Fragezeichen in der Kopfzeile die Hilfe in einem Fenster neben der Arbeit. Das Fenster lässt sich
 an seiner Titelleiste verschieben und an seiner unteren rechten Ecke größer oder kleiner ziehen; die Seite dahinter
 bleibt bedienbar. Ein Bild, das in einem schmalen Fenster verkleinert ist, zeigt ein Klick in voller Größe. In einer
