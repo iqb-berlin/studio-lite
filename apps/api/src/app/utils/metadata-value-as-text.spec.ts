@@ -287,6 +287,25 @@ describe('ensureValueAsText', () => {
       expect(result.profiles[0].entries[0].valueAsText).toEqual(expected);
     });
 
+    // #2484: the exports take the text from the value. Stored there it has the languages of its time only, and
+    // studios before 10.0.0 stored the text for yes beside a no as well
+    it('puts the texts for yes and no into the value too, in every language of the profile', () => {
+      const yesNo = {
+        trueLabel: [{ lang: 'de', value: 'ja' }, { lang: 'en', value: 'yes' }],
+        falseLabel: [{ lang: 'de', value: 'nein' }, { lang: 'en', value: 'no' }]
+      };
+      const stored = { raw: 'false', asText: [{ lang: 'de', value: 'ja' }] };
+      const metadata = {
+        profiles: [{ profileId: 'p1', entries: [{ id: 'spf', label: [], value: stored }] }]
+      } as unknown as UnitMetadataValues;
+
+      const [entry] = ensureValueAsText(metadata, {}, { p1: { spf: yesNo } }).profiles[0].entries;
+
+      expect(entry.value).toEqual({ raw: 'false', asText: yesNo.falseLabel });
+      expect(entry.valueAsText).toEqual(yesNo.falseLabel);
+      expect(stored.asText).toEqual([{ lang: 'de', value: 'ja' }]);
+    });
+
     // #2362: an older value carries its numbering in the stored text, which the term label replaces
     describe('the numbering of a term', () => {
       const texts = {
