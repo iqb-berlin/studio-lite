@@ -406,6 +406,75 @@ describe('CodingReportComponent', () => {
     expect(component.dataSource.data.map(row => row.variable)).toEqual(['V2', 'V3', '']);
   });
 
+  describe('with a text in the filter field', () => {
+    const filterBy = (text: string) => {
+      const input = document.createElement('input');
+      input.value = text;
+      component.applyFilter({ target: input } as unknown as Event);
+    };
+
+    it('counts in the head the rows that match, and the whole report again without a text', () => {
+      const whole = component.summary();
+      expect(whole.unusableSchemes).toBe(1);
+
+      filterBy('Abgeleitete');
+
+      expect(component.summary()).toEqual({
+        codingTypes: [
+          { part: 'coding-type.AUTOMATIC', count: 1 }, { part: 'coding-type.SEMI_AUTOMATIC', count: 1 }
+        ],
+        validations: [{ part: 'validation-status.WARNING', count: 1 }, { part: 'validation-status.ERROR', count: 1 }],
+        increasedTraining: 1,
+        unusableSchemes: 0
+      });
+
+      filterBy('');
+
+      expect(component.summary()).toEqual(whole);
+    });
+
+    it('keeps the other parts in the head when one is chosen, and the one chosen when it no longer matches', () => {
+      filterBy('abgeleitete');
+      component.selectPart('validation-status.WARNING');
+
+      expect(component.summary().validations).toEqual([
+        { part: 'validation-status.WARNING', count: 1 }, { part: 'validation-status.ERROR', count: 1 }
+      ]);
+
+      filterBy('v2');
+
+      expect(component.summary().validations).toEqual([
+        { part: 'validation-status.WARNING', count: 0 }, { part: 'validation-status.ERROR', count: 1 }
+      ]);
+      expect(component.dataSource.filteredData).toEqual([]);
+    });
+
+    it('lets go of a part when the toggle hides all of it that matches, whatever else the part has', () => {
+      const coded: CodingReportDto = { ...rows[0], variable: 'V5', codingType: 'AUTOMATIC' };
+      backendService.getCodingReport.mockReturnValueOnce(of([...rows, coded]));
+      component.loadCodingReport();
+      filterBy('v1');
+      component.selectPart('validation-status.OK');
+      expect(component.dataSource.filteredData.map(row => row.variable)).toEqual(['V1']);
+
+      component.toggleChange();
+
+      expect(component.selectedPart()).toBeNull();
+    });
+
+    it('shows what the head counts of a part chosen once the text is cleared', () => {
+      const coded: CodingReportDto = { ...rows[0], variable: 'V5', codingType: 'AUTOMATIC' };
+      backendService.getCodingReport.mockReturnValueOnce(of([...rows, coded]));
+      component.loadCodingReport();
+      filterBy('v5');
+      component.selectPart('validation-status.OK');
+      filterBy('');
+
+      expect(component.summary().validations[0]).toEqual({ part: 'validation-status.OK', count: 2 });
+      expect(component.dataSource.filteredData.map(row => row.variable)).toEqual(['V1', 'V5']);
+    });
+  });
+
   // the head is the tab's; the dialog of the workspace menu shows the report as it did before
   it('draws the head above the table in the tab, and not in the dialog of the workspace menu', () => {
     expect(fixture.nativeElement.querySelector('studio-lite-coding-report-summary')).not.toBeNull();

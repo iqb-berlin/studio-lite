@@ -42,4 +42,11 @@ export class CodingReportSummaryComponent {
     { column: 'codingType', parts: toned(this.summary().codingTypes) },
     { column: 'validation', parts: toned(this.summary().validations) }
   ]);
+
+  /** Each line if it counts any, or if it is chosen: with 0 as well, the choice can be taken back. */
+  readonly trainingShown = computed(() => (
+    this.summary().increasedTraining > 0 || this.selected() === 'training-effort.INCREASED'
+  ));
+
+  readonly unusableShown = computed(() => this.summary().unusableSchemes > 0 || this.selected() === 'unusable-scheme');
 }

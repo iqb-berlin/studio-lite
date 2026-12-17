@@ -18,9 +18,9 @@ export interface CodingReportPartCount {
 }
 
 export interface CodingReportSummary {
-  /** the variables by how they are coded, without the kinds none is coded by */
+  /** the variables by how they are coded, without the kinds none is coded by, unless it is the part chosen */
   codingTypes: CodingReportPartCount[];
-  /** the variables by what the validation of the scheme found, without the results none has */
+  /** the variables by what the validation of the scheme found, without the results none has, with the same exception */
   validations: CodingReportPartCount[];
   /** the variables whose coding asks for more training */
   increasedTraining: number;
@@ -49,21 +49,31 @@ export function isInPart(row: CodingReportCodes, part: CodingReportPart): boolea
   return PART_TESTS[part](row);
 }
 
-const countParts = (rows: CodingReportCodes[], parts: CodingReportPart[]): CodingReportPartCount[] => parts
+const countParts = (
+  rows: CodingReportCodes[],
+  parts: CodingReportPart[],
+  chosen: CodingReportPart | null
+): CodingReportPartCount[] => parts
   .map(part => ({ part, count: rows.filter(row => isInPart(row, part)).length }))
-  .filter(partCount => partCount.count > 0);
+  .filter(({ part, count }) => count > 0 || part === chosen);
 
 /**
  * The head of the coding report: its variables by how they are coded and by what the validation found, from
  * automatic to manual and from fine to broken, those that need more training, and the units that could not be
- * looked into because their scheme cannot be used. It counts the whole report, whatever the table shows.
+ * looked into because their scheme cannot be used. It counts the rows it is given. The part chosen stays among the
+ * counts with 0 as well, so that the choice can still be seen and taken back.
  */
-export function summarizeCodingReport(rows: CodingReportCodes[]): CodingReportSummary {
+export function summarizeCodingReport(
+  rows: CodingReportCodes[],
+  chosen: CodingReportPart | null = null
+): CodingReportSummary {
   return {
     codingTypes: countParts(rows, [
       'coding-type.AUTOMATIC', 'coding-type.SEMI_AUTOMATIC', 'coding-type.MANUAL', 'coding-type.NO_RULES'
-    ]),
-    validations: countParts(rows, ['validation-status.OK', 'validation-status.WARNING', 'validation-status.ERROR']),
+    ], chosen),
+    validations: countParts(rows, [
+      'validation-status.OK', 'validation-status.WARNING', 'validation-status.ERROR'
+    ], chosen),
     increasedTraining: rows.filter(row => isInPart(row, 'training-effort.INCREASED')).length,
     unusableSchemes: new Set(rows.filter(row => isInPart(row, 'unusable-scheme')).map(row => row.unitKey)).size
   };

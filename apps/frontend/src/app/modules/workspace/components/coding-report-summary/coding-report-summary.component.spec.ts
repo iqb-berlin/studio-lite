@@ -53,4 +53,20 @@ describe('CodingReportSummaryComponent', () => {
     expect(element().querySelector('[data-cy="coding-report-summary-training"]')).not.toBeNull();
     expect(selected).toEqual(['unusable-scheme']);
   });
+
+  it('should keep the part chosen as a button where it counts none, without a piece of the bar', () => {
+    fixture.componentRef.setInput('summary', summary({ validations: [{ part: 'validation-status.OK', count: 0 }] }));
+    fixture.componentRef.setInput('selected', 'validation-status.OK');
+
+    expect(parts().map(part => part.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    expect(element().querySelectorAll('.summary-segment')).toHaveLength(2);
+
+    fixture.componentRef.setInput('selected', 'training-effort.INCREASED');
+    expect(element().querySelector('[data-cy="coding-report-summary-training"]')).not.toBeNull();
+    expect(element().querySelector('[data-cy="coding-report-summary-unusable"]')).toBeNull();
+
+    fixture.componentRef.setInput('selected', 'unusable-scheme');
+    expect(element().querySelector('[data-cy="coding-report-summary-training"]')).toBeNull();
+    expect(element().querySelector('[data-cy="coding-report-summary-unusable"]')).not.toBeNull();
+  });
 });

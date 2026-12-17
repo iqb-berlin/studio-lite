@@ -73,6 +73,26 @@ describe('The coding report of units with unusual or broken schemes', () => {
     cy.contains('[data-cy="coding-report"] tr', 'auto_1').should('exist');
   });
 
+  // The head counted the whole report, whatever the text filter left in the table.
+  it('counts in the head of its tab only what matches the text filter', () => {
+    cy.intercept('GET', `/api/workspaces/${wsId}/units/scheme`).as('codingReport');
+    cy.visitWs(primaryWorkspace);
+    cy.get('[data-cy="workspace-routes-reports"]').click();
+    cy.get('[data-cy="workspace-reports-coding"]').click();
+    cy.wait('@codingReport').its('response.statusCode').should('be.oneOf', [200, 304]);
+    cy.get('[data-cy="coding-report-summary-part"]').should('exist');
+    cy.get('[data-cy="coding-report-summary-unusable"]').should('exist');
+
+    cy.get('[data-cy="coding-report-filter"]').type('auto_1');
+    cy.get('[data-cy="coding-report-summary-unusable"]').should('not.exist');
+    cy.get('[data-cy="coding-report-summary-part"]').should('exist');
+
+    cy.get('[data-cy="coding-report-filter"]').clear();
+    cy.get('[data-cy="coding-report-filter"]').type('BROKEN1');
+    cy.get('[data-cy="coding-report-summary-part"]').should('not.exist');
+    cy.get('[data-cy="coding-report-summary-unusable"]').invoke('text').invoke('trim').should('match', /: 1$/);
+  });
+
   // The toggle gave the table a new data source each time, without the sorting and the text filter (#2504)
   it('keeps the sorting and the text filter when the uncoded variables are shown or hidden', () => {
     const unitCells = 'mat-dialog-container .coding-report-row td.mat-column-unit';

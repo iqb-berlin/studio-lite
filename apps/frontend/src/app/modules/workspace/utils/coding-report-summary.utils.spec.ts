@@ -37,6 +37,17 @@ describe('summarizeCodingReport', () => {
     expect(summary.increasedTraining).toBe(2);
   });
 
+  it('should keep the part chosen with 0, in its place among the others', () => {
+    const summary = summarizeCodingReport([variable('AUTOMATIC'), variable('NO_RULES')], 'coding-type.MANUAL');
+
+    expect(summary.codingTypes).toEqual([
+      { part: 'coding-type.AUTOMATIC', count: 1 },
+      { part: 'coding-type.MANUAL', count: 0 },
+      { part: 'coding-type.NO_RULES', count: 1 }
+    ]);
+    expect(summary.validations).toEqual([{ part: 'validation-status.OK', count: 2 }]);
+  });
+
   // a unit whose scheme cannot be used is one row without a variable: it counts once, and in no bar
   it('should count the units whose scheme cannot be used, each once', () => {
     const summary = summarizeCodingReport([...rows, unusable('U2', 'SCHEME_UNREADABLE')]);

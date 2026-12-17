@@ -105,12 +105,24 @@ export class CodingReportComponent implements OnInit {
   unitDataRows: CodingReportRow[] = []; // All rows of data received from the backend
   expandedRow: CodingReportRow | null = null;
 
-  private readonly reportState = signal<CodingReportDto[]>([]);
-  /** what the head counts: always the whole report, whatever the table shows */
-  readonly summary = computed(() => summarizeCodingReport(this.reportState()));
   private readonly selectedPartState = signal<CodingReportPart | null>(null);
   /** the part of the report clicked in its head, whose rows alone the table shows */
   readonly selectedPart = this.selectedPartState.asReadonly();
+  private readonly reportRows = signal<CodingReportRow[]>([]);
+  private readonly textFilter = signal('');
+  /** the rows that match the text filter, by the same test as the table's */
+  private readonly matchingRows = computed(() => this.reportRows()
+    .filter(row => this.dataSource.filterPredicate(row, this.textFilter())));
+
+  /**
+   * What the head counts: the rows that match the text filter. Neither the part chosen nor the toggle changes it, so
+   * that the other parts can still be chosen.
+   */
+  readonly summary = computed(() => summarizeCodingReport(
+    this.matchingRows().map(row => row.codes),
+    this.selectedPart()
+  ));
+
   /** The head is the tab's: the dialog of the workspace menu shows the report as it did before. */
   readonly inDialog = injectInDialog();
 
@@ -139,7 +151,6 @@ export class CodingReportComponent implements OnInit {
     this.backendService.getCodingReport(this.workspaceService.selectedWorkspaceId)
       .subscribe({
         next: (codingReport: CodingReportDto[]) => {
-          this.reportState.set(codingReport);
           this.unitDataRows = codingReport.map(row => {
             const validationProblems = row.validationProblems || [];
             const validation = this.translateCode('validation-status', row.validation);
@@ -172,11 +183,12 @@ export class CodingReportComponent implements OnInit {
               unstructuredValidationMessage
             };
           });
+          this.reportRows.set(this.unitDataRows);
           this.updateDataSource();
         },
         error: () => {
-          this.reportState.set([]);
           this.unitDataRows = [];
+          this.reportRows.set(this.unitDataRows);
           this.updateDataSource();
           this.loadError = true;
           this.isLoading = false;
@@ -226,14 +238,15 @@ export class CodingReportComponent implements OnInit {
   }
 
   /**
-   * Applies a text filter on the table's data source.
+   * Applies a text filter on the table's data source, and on what the head counts.
    * @param event The input event triggered by the filter field.
    */
   applyFilter(event: Event): void {
     const inputElement = event.target as HTMLInputElement;
 
     if (inputElement) {
-      this.dataSource.filter = inputElement.value.trim().toLowerCase();
+      this.textFilter.set(inputElement.value.trim().toLowerCase());
+      this.dataSource.filter = this.textFilter();
     } else {
       // eslint-disable-next-line no-console
       console.warn('Invalid filter input element.');
@@ -245,9 +258,10 @@ export class CodingReportComponent implements OnInit {
    */
   toggleChange(): void {
     this.codedVariablesOnly = !this.codedVariablesOnly;
-    // a part of the head with only variables without rules would leave the table empty
+    // a part of the head that counts only variables without rules would leave the table empty
     const part = this.selectedPart();
-    if (this.codedVariablesOnly && part && this.rowsOf(part).every(row => row.withoutRules)) {
+    if (this.codedVariablesOnly && part &&
+      this.matchingRows().filter(row => isInPart(row.codes, part)).every(row => row.withoutRules)) {
       this.selectedPartState.set(null);
     }
     this.expandedRow = null;
@@ -257,17 +271,16 @@ export class CodingReportComponent implements OnInit {
   /**
    * Shows only the rows of the part clicked in the head, or all of them again when it is clicked once more.
    * The head counts the variables without rules as well, which the toggle hides: where the part has any, the
-   * toggle is switched off, so that the table shows what the head counted.
+   * toggle is switched off, so that the table shows what the head counted. That goes by the whole report, not by
+   * the rows that match the text filter: the table still shows what the head counts once the text is cleared.
    */
   selectPart(part: CodingReportPart): void {
     this.selectedPartState.set(this.selectedPart() === part ? null : part);
-    if (this.selectedPart() && this.rowsOf(part).some(row => row.withoutRules)) this.codedVariablesOnly = false;
+    if (this.selectedPart() && this.unitDataRows.some(row => row.withoutRules && isInPart(row.codes, part))) {
+      this.codedVariablesOnly = false;
+    }
     this.expandedRow = null;
     this.updateDataSource();
-  }
-
-  private rowsOf(part: CodingReportPart): CodingReportRow[] {
-    return this.unitDataRows.filter(row => isInPart(row.codes, part));
   }
 
   toggleValidationDetails(row: CodingReportRow): void {
