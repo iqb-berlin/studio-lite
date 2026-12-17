@@ -1,0 +1,53 @@
+{
+  "profiles": [{
+    "profileId": "https://w3id.org/iqb/p2484/unit/",
+    "isCurrent": true,
+    "entries": [
+      {
+        "id": "iqb_spf",
+        "label": [{ "lang": "de", "value": "Für SPF geeignet" }],
+        "value": "true",
+        "valueAsText": { "lang": "de", "value": "ja" }
+      },
+      {
+        "id": "iqb_time_unit",
+        "label": [{ "lang": "de", "value": "Aufgabenzeit" }],
+        "value": "62",
+        "valueAsText": { "lang": "de", "value": "01:02" }
+      },
+      {
+        "id": "iqb_author",
+        "label": [{ "lang": "de", "value": "Entwickler:in" }],
+        "value": [{ "lang": "de", "value": "Ana" }, { "lang": "en", "value": "" }],
+        "valueAsText": [{ "lang": "de", "value": "Ana" }, { "lang": "en", "value": "" }]
+      },
+      {
+        "id": "iqb_phones",
+        "label": [{ "lang": "de", "value": "Kopfhörereinsatz" }],
+        "value": [{ "id": "https://w3id.org/iqb/v24/kh/b6h", "text": [{ "lang": "de", "value": "optional" }] }],
+        "valueAsText": [{ "lang": "de", "value": "optional" }]
+      }
+    ]
+  }],
+  "items": [{
+    "id": "item01",
+    "profiles": [{
+      "profileId": "https://w3id.org/iqb/p2484/item/",
+      "isCurrent": true,
+      "entries": [
+        {
+          "id": "iqb_time_item",
+          "label": [{ "lang": "de", "value": "Itemzeit" }],
+          "value": "62",
+          "valueAsText": { "lang": "de", "value": "01:02" }
+        },
+        {
+          "id": "iqb_spf",
+          "label": [{ "lang": "de", "value": "Für SPF geeignet" }],
+          "value": "false",
+          "valueAsText": { "lang": "de", "value": "nein" }
+        }
+      ]
+    }]
+  }]
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Unit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://w3id.org/iqb/spec/unit-xml/17.6">
+  <Metadata>
+    <Id>V2484</Id>
+    <Label>V2484 with metadata of an older studio</Label>
+    <Reference>V2484.vomd</Reference>
+  </Metadata>
+  <Definition player="iqb-player-aspect@3.0" editor="iqb-editor-aspect@3.0">{"type":"aspect-unit-definition"}</Definition>
+</Unit>
