@@ -9,8 +9,13 @@
 <body data-page="%%PAGE%%">
 <header>
   <a class="home" href="index.html">%%HELP_TITLE%%</a>
+  <form class="search" role="search" data-index="%%SEARCH_INDEX%%" data-no-results="%%NO_RESULTS%%">
+    <input class="search-field" type="search" placeholder="%%SEARCH_LABEL%%" aria-label="%%SEARCH_LABEL%%"
+           autocomplete="off" spellcheck="false">
+  </form>
   <span class="languages">%%LANGUAGES%%</span>
 </header>
+<section class="search-results" aria-label="%%SEARCH_LABEL%%" hidden></section>
 <div class="page">
   <nav aria-label="%%NAV_LABEL%%">
     <ul>
@@ -23,11 +28,12 @@
 </div>
 <script>
   // In a review the studio shows the chapter on reviewing alone (?alone): whoever reviews by the link of a review is
-  // not in the studio, and its other chapters are of no use there. The list of chapters and the link to the start page
-  // are left out, and the links to the other languages keep the chapter alone.
+  // not in the studio, and its other chapters are of no use there. The list of chapters, the link to the start page
+  // and the search over all chapters are left out, and the links to the other languages keep the chapter alone.
   if (new URLSearchParams(location.search).has('alone')) {
     document.body.classList.add('alone');
     document.querySelector('.page > nav')?.remove();
+    document.querySelector('header .search')?.remove();
     const home = document.querySelector('header .home');
     if (home) {
       const title = document.createElement('span');
@@ -87,8 +93,10 @@
   if (list && !section && document.body.dataset.page !== 'index' &&
     main.getBoundingClientRect().top >= list.getBoundingClientRect().bottom) {
     const gap = parseFloat(getComputedStyle(main.parentElement).rowGap) || 0;
-    window.scrollTo(0, main.getBoundingClientRect().top + window.scrollY - gap);
+    // rounded up: a header of a fractional height, as the search field makes it, would leave a sliver of the list
+    window.scrollTo(0, Math.ceil(main.getBoundingClientRect().top + window.scrollY - gap));
   }
 </script>
+<script src="%%SEARCH_SCRIPT%%"></script>
 </body>
 </html>

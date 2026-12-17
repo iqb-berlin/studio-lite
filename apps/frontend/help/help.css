@@ -32,6 +32,27 @@ header {
 header .home { font-weight: 600; color: var(--text); text-decoration: none; }
 header .languages { margin-left: auto; display: flex; gap: 12px; font-size: 13px; }
 
+/* the search over all chapters (#2575): its list of hits stands in the place of the chapters and the text */
+.search { flex: 1 1 180px; max-width: 320px; }
+.search-field {
+  width: 100%;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.search-field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.page[hidden] { display: none; }
+.search-results { max-width: 800px; margin: 0 auto; padding: 20px; }
+.search-results ol { list-style: none; margin: 0; padding: 0; }
+.search-results li { margin: 0 0 16px; }
+.search-results a { font-weight: 600; }
+.search-results p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.search-results mark { background: var(--note); color: var(--text); }
+
 a { color: var(--accent); }
 
 .page {
@@ -81,6 +102,7 @@ blockquote p { margin: 6px 0; }
 /* the help window of the studio is narrow: the chapters move above the text */
 @media (max-width: 760px) {
   .page { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .search-results { padding: 16px; }
   nav ul { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
   nav li { margin: 0; }
 }

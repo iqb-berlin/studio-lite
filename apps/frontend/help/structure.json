@@ -5,12 +5,16 @@
       "help": "Hilfe zum Studio",
       "chapters": "Kapitel",
       "zoom": "In voller Größe zeigen",
+      "search": "In der Hilfe suchen",
+      "noResults": "Keine Treffer",
       "language": "Deutsch"
     },
     "en": {
       "help": "Studio help",
       "chapters": "Chapters",
       "zoom": "Show at full size",
+      "search": "Search the help",
+      "noResults": "No results",
       "language": "English"
     }
   }

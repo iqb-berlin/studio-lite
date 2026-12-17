@@ -246,7 +246,10 @@ export class HelpWindowComponent {
 
   protected loaded(frame: HTMLIFrameElement): void {
     try {
-      this.help.loaded(frame.contentWindow?.location.href ?? '');
+      const page = frame.contentWindow;
+      this.help.loaded(page?.location.href ?? '');
+      // a section opened on the page shown, as by the search in the help (#2575), loads no page
+      page?.addEventListener('hashchange', () => this.help.loaded(page.location.href));
     } catch {
       // a page of another origin, reached by a link in the help: none of the help's own
     }

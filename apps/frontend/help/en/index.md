@@ -6,6 +6,10 @@ that is done, from the point of view of those who work with it. All examples and
 Whoever is new to the studio best begins with [The studio at a glance](overview.html) and
 [The workspace](workspace.html). The other chapters can be looked up when the question comes.
 
+The field *Search the help* at the top of every page searches the whole help. It finds the sections that hold every
+word typed, also as part of a word: "lock" finds "Edit lock" and "locked". A click on a hit opens the chapter at that
+section.
+
 In the studio, the question mark in the header opens the help in a window beside the work. The window is moved by its
 title bar and made larger or smaller at its lower right corner; the page behind it stays usable. A click shows a
 picture shrunk in a narrow window at its full size. In a review, the window shows only the chapter [Looking through
