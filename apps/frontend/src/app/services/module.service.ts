@@ -27,6 +27,9 @@ export class ModuleService {
   // computed from them reads this to be computed again when a reload replaces them (#2135)
   private readonly listVersionState = signal(0);
   readonly listVersion = this.listVersionState.asReadonly();
+  // counts the loads of the widgets that arrived, as listVersion counts those of the other lists (#2526)
+  private readonly widgetVersionState = signal(0);
+  readonly widgetVersion = this.widgetVersionState.asReadonly();
   // the load of the three lists that is running, for whoever asks meanwhile
   private loading: Promise<void> | undefined;
 
@@ -73,7 +76,10 @@ export class ModuleService {
    */
   async loadWidgets(): Promise<boolean> {
     const widgetModules = await lastValueFrom(this.backendService.getModuleList('WIDGET'));
-    if (widgetModules) this.widgets = ModuleService.toModuleMap(widgetModules);
+    if (widgetModules) {
+      this.widgets = ModuleService.toModuleMap(widgetModules);
+      this.widgetVersionState.update(version => version + 1);
+    }
     return widgetModules !== null;
   }
 

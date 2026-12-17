@@ -11,6 +11,7 @@ import {
   MatCard, MatCardContent, MatCardHeader, MatCardTitle
 } from '@angular/material/card';
 import { MatIcon } from '@angular/material/icon';
+import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { UnitDefinitionSummaryDto } from '@studio-lite-lib/api-dto';
@@ -37,6 +38,8 @@ import { InstalledDependenciesService } from '../../services/installed-dependenc
 import { VariableIdConflictListComponent } from '../variable-id-conflict-list/variable-id-conflict-list.component';
 import { VariableIdConflictFixComponent } from '../variable-id-conflict-fix/variable-id-conflict-fix.component';
 import { UnitCheckLevelIconComponent } from '../unit-check-level-icon/unit-check-level-icon.component';
+import { HelpService } from '../../../../services/help.service';
+import { UNIT_CHECK_HELP } from '../../../../models/help-sections';
 
 /** What the check reads from the server for the unit, apart from the stores. */
 interface UnitCheckSources {
@@ -100,11 +103,13 @@ const sameModules = (a: Modules | undefined, b: Modules | undefined): boolean =>
   imports: [
     MatCard, MatCardHeader, MatCardTitle, MatCardContent, MatIcon, MatProgressSpinner, TranslateModule,
     VariableIdConflictListComponent, VariableIdConflictFixComponent, MetadataProfilesComponent,
-    UnitCheckLevelIconComponent
+    UnitCheckLevelIconComponent, MatButton
   ]
 })
 export class UnitCheckComponent implements OnInit, OnDestroy {
   private ngUnsubscribe = new Subject<void>();
+  protected readonly help = inject(HelpService);
+  protected readonly helpPage = UNIT_CHECK_HELP;
   // undefined until the stores, the modules and the sources of the unit shown are loaded
   private readonly sources = signal<UnitCheckSources | undefined>(undefined);
   // undefined until asked for the unit shown and the tabs the workspace hides

@@ -10,6 +10,8 @@ export class VeronaModuleClass {
   metadata: VeronaModuleMetadataDto;
   fileSize: number;
   fileDateTime: number;
+  // the address of the module's help, with {version} and {lang} in it (#2526)
+  helpUrl: string | null;
   html = '';
 
   get nameAndVersion(): string {
@@ -22,6 +24,7 @@ export class VeronaModuleClass {
     this.metadata = moduleData.metadata;
     this.fileSize = moduleData.fileSize || 0;
     this.fileDateTime = moduleData.fileDateTime || 0;
+    this.helpUrl = moduleData.helpUrl ?? null;
   }
 }
 
@@ -34,6 +37,7 @@ export interface FlattenedVeronaModuleClass {
   sortKey: string;
   fileSize: number;
   fileDateTime: number;
+  helpUrl: string | null;
   html: string;
   id: string;
   type: VeronaModuleType;

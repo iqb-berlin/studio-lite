@@ -354,3 +354,11 @@ DROP FUNCTION pg_temp."studio_with_own_text"(jsonb);
 DROP FUNCTION pg_temp."studio_is_term_or_text"(jsonb);
 DROP FUNCTION pg_temp."studio_written_texts"(jsonb);
 -- rollback SELECT 1;
+
+-- changeset jojohoch:5
+-- The address of a module's help (#2526), in which {version} stands for the module's version and {lang} for the
+-- language of the interface. Installing the same key again keeps it; a new key takes it from the highest version
+-- of the same module.
+ALTER TABLE "public"."verona_module"
+  ADD COLUMN "help_url" TEXT;
+-- rollback ALTER TABLE "public"."verona_module" DROP COLUMN "help_url";

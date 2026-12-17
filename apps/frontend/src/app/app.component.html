@@ -59,6 +59,20 @@
         {{ appService.appConfig.pageTitle }}
       </div>
     }
+    <!-- before the login as well: the help explains the studio to whoever has not logged in yet (#2525); in a review
+         it explains the review alone (#2524); a printout has none -->
+    @if (currentRoutePath !== 'print') {
+      <button mat-button
+              [matTooltip]="'help.open' | translate"
+              matTooltipPosition="above"
+              (click)="help.toggle(helpPageHere())"
+              data-cy="app-help">
+        <studio-lite-wrapped-icon
+          class="white-color"
+          [class.underlined-icon]="help.isOpen()"
+          icon="help_outline"></studio-lite-wrapped-icon>
+      </button>
+    }
     @if (currentRoutePath !== 'review' && currentRoutePath !== 'print') {
       @if (appService.authData.userId) {
         <button mat-button
@@ -116,6 +130,14 @@
          data-cy="unit-lock-notice">
       <div class="unit-lock-notice-start fx-row-start-center fx-gap-10">
         <span class="unit-lock-notice-text" [matTooltip]="text">{{ text }}</span>
+        @if (noticeHelp(); as page) {
+          <button mat-button
+                  class="unit-lock-notice-help"
+                  data-cy="unit-lock-notice-help"
+                  (click)="help.show(page)">
+            {{ 'unit-lock.more' | translate }}
+          </button>
+        }
         @if (unitLockNotice.editOffered()) {
           <button mat-flat-button
                   class="unit-lock-notice-edit"
@@ -140,3 +162,7 @@
   }
 </header>
 <router-outlet></router-outlet>
+<!-- not on a printout, as the button that opens it; open again once the studio is back (#2525) -->
+@if (help.isOpen() && currentRoutePath !== 'print' && helpWindow(); as windowComponent) {
+  <ng-container [ngComponentOutlet]="windowComponent"></ng-container>
+}
