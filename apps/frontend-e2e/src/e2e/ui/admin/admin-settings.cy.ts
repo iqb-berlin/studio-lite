@@ -92,6 +92,30 @@ describe('Admin Settings Tab Configuration', () => {
       cy.get('studio-lite-app-info').should('contain.text', 'Willkommen im Studio');
     });
 
+    // #2557: the card offered today as the end of a warning without one, and saving any other text ended it
+    it('keeps a warning without an end on the start page when another text is saved', () => {
+      cy.window().then(win => cy.patchSettingConfigAPI({
+        appTitle: { de: 'IQB-Studio' },
+        introHtml: {},
+        imprintHtml: {},
+        globalWarningText: { de: 'Wartung ohne Ende' },
+        hasUsers: true
+      }, win.localStorage.getItem('id_token') || '').its('status').should('equal', 200));
+      goToSettings();
+      setFormControl('appTitle', 'Studio mit Warnung');
+      saveAndExpect('PATCH', '/api/settings/config', 'saveConfigWithoutEnd', 0);
+
+      // the start page of the logged-in admin: a failure here leaves the later tests logged in
+      cy.visit('/');
+      cy.reload();
+      cy.get('studio-lite-warning').should('contain.text', 'Wartung ohne Ende');
+      cy.get('@saveConfigWithoutEnd').its('request.body').then(body => {
+        expect(body.globalWarningExpiredDay ?? null, 'end of the warning').to.equal(null);
+      });
+      goToSettings();
+      cy.get('[formcontrolname="globalWarningExpiredDay"]').should('have.value', '');
+    });
+
     it('clears the warning message and restores defaults', () => {
       goToSettings();
       clearFormControl('globalWarningText');
