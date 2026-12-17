@@ -32,6 +32,45 @@ kommen, beschreibt [Metadaten und Items](metadata.html#profiles).
 gefilterte Ergebnisse herunterladen“. Die Datei folgt der Sortierung der Tabelle und heißt etwa „2026-12-16 Bericht
 Aufgaben Metadaten.xlsx“.
 
+## Metadaten als Diagramm {#diagram}
+
+Ein Diagramm zeigt, wie sich die Aufgaben oder Items des Arbeitsbereichs auf die Werte ihrer Metadaten verteilen, etwa
+wie viele Items es je Leitidee und Anforderungsbereich gibt. Es steht nicht im Menü *Weitere Funktionen*, sondern in
+den Reitern des Arbeitsbereichs: *Übersicht* über der Aufgabenliste öffnet sie, und unter *Berichte* → *Metadaten*
+wechselt *Diagramm* von der Tabelle zum Diagramm.
+
+![Metadaten als Diagramm](report-diagram.png "Items nach Anforderungsbereich und Bildungsstandard als Blasen.")
+
+Zunächst sind alle Aufgaben gewählt; *Aufgaben auswählen* grenzt sie ein. Was das Diagramm zeigt, wird darüber
+eingestellt:
+
+- **Aufgaben** oder **Items:** was gezählt wird.
+- **X-Achse** und **Y-Achse:** je ein Feld des Metadatenprofils, bei Items auch die Felder ihrer Aufgabe. *Kein Feld*
+  auf der Y-Achse zeigt ein Feld allein. *Achsen tauschen* vertauscht die beiden.
+- **Einzelne Begriffe:** Ein Vokabular mit mehreren Ebenen erscheint zunächst nach seinen Bereichen, etwa den
+  Leitideen; mit dem Häkchen stehen die Begriffe darunter einzeln.
+- **Die Art des Diagramms**, als Symbole:
+
+| Art | Was sie zeigt |
+|---|---|
+| *Blasen* | wie viele Aufgaben oder Items dieselben zwei Werte haben; je mehr es sind, desto größer ist die Blase |
+| *Punkte* | jede Aufgabe oder jedes Item als eigenen Punkt, bei Zahlen und Zeiten genau an ihrer Stelle |
+| *Balken* | wie viele es je Wert sind; ein zweites Feld unterteilt die Balken in Farben |
+| *Kreis (nur ein Feld)* | den Anteil jedes Wertes in Prozent |
+
+Ein Klick auf eine Blase, einen Balken oder einen Teil des Kreises listet die Aufgaben dahinter auf, jede als Link. Ein
+Klick auf einen Punkt öffnet seine Aufgabe.
+
+- „ohne Angabe“ steht für Aufgaben oder Items, bei denen das Feld leer ist. Unter den Punkten fehlen sie, wenn das Feld
+  eine Zahl oder Zeit ist; über dem Diagramm steht dann, wie viele es sind.
+- Hat ein Feld mehrere Werte, zählt die Aufgabe oder das Item bei jedem davon. Auch das steht über dem Diagramm.
+- Balken und Kreis fassen seltene Werte unter „Übrige“ zusammen, wenn es für alle zu wenige Farben gibt.
+
+Die Einstellungen stehen in der Adresse: Als Link weitergegeben, zeigt sie dasselbe Diagramm. Auch beim Wechsel zu einer
+Aufgabe und zurück bleiben sie erhalten. Die Auswahl der Aufgaben gehört nicht dazu: Sie beginnt jedes Mal mit allen.
+
+Steht „Die Metadaten konnten nicht geladen werden.“, lädt *Aufgabenliste aktualisieren* neben *Übersicht* sie erneut.
+
 ## Kodierung {#coding}
 
 *Kodierung* öffnet den *Kodierbericht* über alle Aufgaben des Arbeitsbereichs, ohne Auswahl vorher. Er hat eine Zeile je

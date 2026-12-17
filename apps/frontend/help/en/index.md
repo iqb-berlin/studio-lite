@@ -68,7 +68,7 @@ count as input that extends the session (see [Logging in, session and account](a
 - [Unit groups](unit-groups.html): creating, renaming and deleting groups and assigning units.
 - [Export for the testcenter](export.html): format, additional files, logins, booklet.
 - [Printing](print.html): print options and print page.
-- [Reports](reports.html): metadata report, coding report, codebook.
+- [Reports](reports.html): metadata as a table and a diagram, coding report, codebook.
 
 ### Reviews {#reviews}
 

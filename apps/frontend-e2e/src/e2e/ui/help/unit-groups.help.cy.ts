@@ -91,7 +91,7 @@ describe('The help chapter on unit groups', () => {
         cy.wait('@loadProps', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
         goToWsMenu();
         cy.get('[data-cy="workspace-edit-unit-manage-unit-groups"]').click();
-        cy.contains('mat-dialog-container .group-row', chosen).click();
+        cy.contains('mat-dialog-container [data-cy="unit-set-item"]', chosen).click();
         cy.get(`mat-dialog-container [data-cy="workspace-select-unit-list-checkbox-${units[0].shortname}"] input`)
           .should('be.checked');
         shoot(cy.get('mat-dialog-container'), language, 'unit-groups');

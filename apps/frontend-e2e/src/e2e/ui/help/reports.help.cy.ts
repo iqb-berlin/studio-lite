@@ -126,7 +126,7 @@ describe('The help chapter on reports', () => {
         cy.get('[data-cy="metadata-table-view-count-units"]').should('contain.text', '2');
         cy.get(`${table} tr.mat-mdc-row`).should('have.length', 2);
         shoot(cy.get('mat-dialog-container'), language, 'report-metadata');
-        cy.get('[data-cy="metadata-table-view-close"]').click();
+        cy.get('[data-cy="workspace-page-close"]').click();
         cy.get('mat-dialog-container').should('not.exist');
       });
     });

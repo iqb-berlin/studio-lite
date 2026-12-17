@@ -1,6 +1,6 @@
 import { AccessLevel } from '@studio-lite/shared-code';
 import { UnitData } from '../../../support/testData';
-import { FIRST_WORKSPACE_REQUEST_TIMEOUT, goToWsMenu } from '../../../support/helpers';
+import { FIRST_WORKSPACE_REQUEST_TIMEOUT, goToWsMenu, showAllUnits } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 import { atSceneTime, openIn, shoot } from '../../../support/helpers/help-scenes';
 
@@ -96,16 +96,18 @@ describe('The help chapter on creating and sharing reviews', () => {
         cy.wait('@loadProps', { requestTimeout: FIRST_WORKSPACE_REQUEST_TIMEOUT });
         goToWsMenu();
         cy.get('[data-cy="workspace-edit-unit-review-admin"]').click();
-        cy.contains('mat-dialog-container .review-row', reviews[0]).click();
+        cy.contains('mat-dialog-container [data-cy="unit-set-item"]', reviews[0]).click();
         cy.wait('@loadReview');
         cy.get(`[data-cy="workspace-select-unit-list-checkbox-${units[0].shortname}"] input`).should('be.checked');
+        // chosen, a review shows its own units only
+        showAllUnits();
         cy.get(`[data-cy="workspace-select-unit-list-checkbox-${units[2].shortname}"] input`)
           .should('not.be.checked');
         cy.get('[data-cy="workspace-review-config-name"]').should('have.value', reviews[0]);
         // the link can be copied: a saved password and units
         cy.get('[data-cy="workspace-review-menu-copy-review-link-button"] button').should('be.enabled');
         shoot(cy.get('mat-dialog-container'), language, 'reviews');
-        cy.get('[data-cy="workspace-review-close"]').click();
+        cy.get('[data-cy="workspace-page-close"]').click();
         cy.get('mat-dialog-container').should('not.exist');
       });
     });
