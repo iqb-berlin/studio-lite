@@ -1,11 +1,16 @@
 import { VeronaModuleClass } from '../../../models/verona-module.class';
 
+const ASPECT_HELP = 'https://iqb-berlin.github.io/verona-modules-aspect/help/{version}/{lang}/';
+
 /**
- * The addresses of help the studio knows, by the id of the module: those IQB modules publish (#2526). aspect's help is
- * for authors and follows the version of the editor; the player has versions of its own, and no help.
+ * The addresses of help the studio knows, by the id of the module: those IQB modules publish (#2526). aspect releases
+ * its editor and its player under one version number, so the address leads both to the help of their version. The
+ * schemer's help follows the version of the schemer (coding-components#309).
  */
 const KNOWN_HELP = new Map<string, string>([
-  ['iqb-editor-aspect', 'https://iqb-berlin.github.io/verona-modules-aspect/help/{version}/{lang}/']
+  ['iqb-editor-aspect', ASPECT_HELP],
+  ['iqb-player-aspect', ASPECT_HELP],
+  ['iqb-schemer', 'https://iqb-berlin.github.io/coding-components/help/{version}/{lang}/']
 ]);
 
 /**
