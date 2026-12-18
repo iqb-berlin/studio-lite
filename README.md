@@ -28,6 +28,31 @@ The published documentation covers both applications and the libraries in one do
 components, services and pipes as well as the NestJS controllers, guards and the entities with
 their columns and relations. Locally, `npm run docs` writes the same site to `dist/docs`.
 
+### Derived variables in a unit XML export
+
+Include the coding scheme when the recipient needs to identify the answer fields behind a
+derived variable. Keep the unit definition, XML and referenced `.vocs` file together. When
+transferring units from Testcenter to Coding Box, select the coding schemes as well.
+
+* `BaseVariables` gives the technical IDs of the base variables. A state variable without an
+  answer value contributes no answer field. `DerivedVariables` lists each derived variable
+  under its export name (alias if present, otherwise ID).
+* `CodingSchemeRef` points to the saved scheme. Its `variableCodings` retain the internal IDs,
+  aliases and direct `deriveSources`. For example, if `d2` depends on `d1` and `d1` depends on
+  `a` and `b`, a reader can follow both steps to recover the base IDs `a` and `b`.
+  Studio reads the base variables with the definition and imports the referenced scheme.
+* Omitting the scheme still exports the derived names. On reimport, Studio cannot rebuild
+  the derivations from those names alone. Treat missing, ambiguous or cyclic sources as
+  unknown. Reserve an empty list of answer fields for a derivation known to have none.
+
+Unit XML [17.4](https://github.com/iqb-specifications/unit-xml/blob/17.4/unit-xml.xsd),
+[17.6](https://github.com/iqb-specifications/unit-xml/blob/17.6/unit-xml.xsd) and
+[17.7](https://github.com/iqb-specifications/unit-xml/blob/17.7/unit-xml.xsd) have no inline
+`basedOn` field. They allow a separate `VariablesRef`, but Studio's XML importer does not read
+it and the [Testcenter transfer to Coding Box](https://github.com/iqb-berlin/coding-box/blob/b257ccca/apps/backend/src/app/database/services/test-results/testcenter.service.ts#L726-L764)
+does not select the JSON export's `.vova.json` file. Support for exchanging the mapping without
+a scheme remains open in [#2398](https://github.com/iqb-berlin/studio-lite/issues/2398).
+
 ### Unit test coverage
 
 Measured is **only what the unit tests (Jest) reach** — the e2e suite is not part of it. One page
