@@ -47,7 +47,7 @@
 
 // The graphics side by side where two of 520px fit, one below the other where not; a graphic alone in its row takes
 // the whole width, and the cards of a row share its height. The sizes take a row of their own: the cloud spreads its
-// points over the width. The states come last, below the sizes.
+// points over the width. The states come first, then the sizes, then the modules.
 .overview-graphics {
   display: flex;
   flex-wrap: wrap;
