@@ -218,9 +218,11 @@ describe('The help chapter on looking through a review', () => {
         openIn(prefix, `/review/${ids[language]}`);
         cy.get('.continue-button a', { timeout: 30000 }).click();
         cy.wait('@loadDefinition');
+        // Only the text shown is read: the body also holds the player's scripts (~2 MB), and a failed check on all
+        // of it hangs the browser until the CI job times out (#2591).
         cy.get('studio-lite-unit-player iframe', { timeout: 30000 })
-          .its('0.contentDocument.body')
-          .should('contain.text', question);
+          .its('0.contentDocument.body.innerText', { timeout: 30000 })
+          .should('contain', question);
         cy.get('studio-lite-unit-info .infoPanel', { timeout: 15000 })
           .should('be.visible')
           .and('contain.text', units[0].key)
