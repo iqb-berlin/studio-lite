@@ -13,7 +13,8 @@ describe('The help in a tab of its own', () => {
     cy.deleteModulesAPI([editor, player], token).its('status').should('equal', 200);
   });
 
-  // Cypress follows no link into a new tab: the spec visits the address the button holds
+  // Cypress follows no link into a new tab: the spec visits the address the button holds, and loads it anew, as a new
+  // tab would: a visit that changes the hash alone does not load the page
   it('opens the help shown in a tab of its own, with the choice of a module', () => {
     cy.intercept('GET', 'https://help.example.org/**', {
       headers: { 'content-type': 'text/html' },
@@ -39,6 +40,7 @@ describe('The help in a tab of its own', () => {
         .to.equal(`#/help?page=start-page.html&module=${editor}`);
       cy.visit(`/${hash}`);
     });
+    cy.reload();
 
     // the help over the whole page, without the window and the button that opens it
     cy.get('[data-cy="help-page"]').should('be.visible');
