@@ -35,7 +35,7 @@ describe('WorkspaceStateDistributionComponent', () => {
     expect(texts('[data-cy="workspace-overview-states"]')).toEqual([]);
   });
 
-  it('should name each state once with its units, and read out the states of each row', () => {
+  it('should name each state once as a column head and show the units of each row in it as text', () => {
     workspaceService.states.set([{ id: 1, label: 'Entwurf', color: '#ff0000' }]);
     workspaceService.units.set({
       '': [{ id: 1, key: 'U1', state: '1' }],
@@ -44,15 +44,15 @@ describe('WorkspaceStateDistributionComponent', () => {
 
     expect(texts('[data-cy="workspace-overview-state"] .state-label'))
       .toEqual(['Entwurf', 'workspace-overview.no-state']);
-    expect(texts('[data-cy="workspace-overview-state-count"]')).toEqual(['1', '2']);
     expect(texts('[data-cy="workspace-overview-state-row"] .state-group')).toEqual([
       'workspace-overview.all-units (3)', 'workspace-overview.no-unit-group (1)', 'A (2)'
     ]);
-    // a state no unit of the group is in is not read out
-    expect(texts('[data-cy="workspace-overview-state-counts"]')).toEqual([
-      'Entwurf: workspace-overview.share; workspace-overview.no-state: workspace-overview.share',
-      'Entwurf: workspace-overview.share',
-      'workspace-overview.no-state: workspace-overview.share'
-    ]);
+    fixture.detectChanges();
+    const cells = Array.from<HTMLElement>(
+      fixture.nativeElement.querySelectorAll('[data-cy="workspace-overview-state-row"]')
+    ).map(row => Array.from<HTMLElement>(row.querySelectorAll('[data-cy="workspace-overview-state-count"]'))
+      .map(cell => cell.textContent?.trim() ?? ''));
+    // a state none of the row's units is in leaves its cell empty
+    expect(cells).toEqual([['1', '2'], ['1', ''], ['', '2']]);
   });
 });

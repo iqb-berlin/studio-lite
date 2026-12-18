@@ -81,22 +81,31 @@ describe('Workspace overview', () => {
     cy.get('studio-lite-unit-data-area').should('have.length', 2);
   });
 
-  it('shows how the units are spread over the states of the workspace group', () => {
+  it('shows how the units are spread over the states of the workspace group, per unit group', () => {
+    const grouped: UnitData = { shortname: 'OVERVIEW6', name: 'Gruppiert', group: 'Gruppe' };
     cy.updateGroupSettingsAPI(base.groupId, {
       states: [{ id: 1, label: 'Initial', color: '#a51d2d' }, { id: 2, label: 'Finale', color: '#edb211' }]
     }, base.token).its('status').should('equal', 200);
     cy.updateUnitStateAPI(base.wsId, base.unitIds[0], '1', base.token).its('status').should('equal', 200);
+    cy.createUnitAPI(base.wsId, grouped, base.token).then(resp => {
+      expect(resp.status, grouped.shortname).to.equal(201);
+      cy.updateUnitStateAPI(base.wsId, String(resp.body), '2', base.token).its('status').should('equal', 200);
+    });
 
     cy.visitWs(primaryWorkspace);
 
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.get('[data-cy="workspace-overview-state"] .state-label').should(labels => {
         expect(Cypress._.map(labels, 'innerText').map(text => text.trim()))
-          .to.deep.equal(['Initial', json['workspace-overview']['no-state']]);
+          .to.deep.equal(['Initial', 'Finale', json['workspace-overview']['no-state']]);
       });
-      cy.get('[data-cy="workspace-overview-state-count"]').should(counts => {
-        expect(Cypress._.map(counts, 'innerText')).to.deep.equal(['1', '1']);
-      });
+    });
+    // all units, those without a group, those of the group: each number as text, a state not in a row left empty
+    cy.get('[data-cy="workspace-overview-state-row"]').should(rows => {
+      expect(Cypress._.map(rows, row => Cypress._.map(
+        row.querySelectorAll('[data-cy="workspace-overview-state-count"]'),
+        cell => (cell as HTMLElement).innerText.trim()
+      ))).to.deep.equal([['1', '1', '1'], ['1', '', '1'], ['', '1', '']]);
     });
   });
 

@@ -8,9 +8,10 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { distributeStates } from '../../utils/state-distribution.utils';
 
 /**
- * How far the units of the workspace have come: the states with their units, then a bar for all of them, and one
- * per unit group once there are several, its numbers in its tooltips. Only where the workspace group has states;
- * it filters nothing.
+ * How far the units of the workspace have come, as a table: a column per state, named once in its head, a row for
+ * all units and one per unit group once there are several, each with its numbers as text and its bar at the end.
+ * A status colour may be pale, so the bar is never the only place a number stands. Only where the workspace group
+ * has states; it filters nothing.
  */
 @Component({
   selector: 'studio-lite-workspace-state-distribution',

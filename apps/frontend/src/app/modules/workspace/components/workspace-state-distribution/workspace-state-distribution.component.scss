@@ -8,74 +8,62 @@
   margin-bottom: 8px;
 }
 
-// in a card too narrow for a group's name beside a bar, the rows scroll, as the module table does
+// in a card too narrow for the columns beside a bar, the table scrolls, as the module table does
 .state-frame {
   overflow-x: auto;
 }
 
-// the states side by side, wrapping: a group may define more than ten
-.state-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0 0 12px;
-  padding: 0;
-  font-size: 13px;
-  list-style: none;
-}
-
-.state-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.state-legend-count {
-  font-weight: 500;
-}
-
-.state-swatch {
-  display: inline-block;
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-}
-
-// a line per unit group, so that a workspace of many groups stays short; the bar takes what the name leaves
+// a line per unit group, so that a workspace of many groups stays short
 .state-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
 
+// a long group name wraps rather than push the bar out of a narrow card
 .state-group {
-  padding: 3px 16px 3px 0;
+  padding: 3px 12px 3px 0;
   font-weight: normal;
   text-align: left;
-  white-space: nowrap;
+}
+
+// A head wraps between its words where the card is narrow, never inside one: `anywhere` would let the table
+// squeeze it to a letter per line.
+.state-column {
+  padding: 4px;
+  font-weight: 500;
+  text-align: center;
+  vertical-align: bottom;
+  overflow-wrap: break-word;
+}
+
+.state-count {
+  padding: 3px 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .state-total {
   color: #666;
+  white-space: nowrap;
 }
 
 // the row of all units stands apart from those of the groups below it
-.all-units .state-group {
+.all-units .state-group,
+.all-units .state-count {
   font-weight: 500;
 }
 
-.all-units > .state-group,
-.all-units > .state-bar-cell {
+.all-units > th,
+.all-units > td {
   border-bottom: 1px solid #eee;
 }
 
+// a share of the width, not all of it: all of it would squeeze every column to its narrowest
 .state-bar-cell {
-  position: relative;
-  width: 100%;
-  min-width: 80px;
-  padding: 3px 0;
+  width: 25%;
+  min-width: 48px;
+  padding: 3px 0 3px 8px;
 }
 
 // the parts side by side, each as wide as its units are many
@@ -92,17 +80,22 @@
   min-width: 4px;
 }
 
+// above its label, so that a head that wraps keeps its colour with it
+.state-swatch {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 0 auto 3px;
+  border-radius: 2px;
+}
+
+// a group chooses its colours freely: a faint edge keeps a pale one apart from the card
+.state-swatch,
+.state-segment {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
 // the units without a state the group knows, in no colour a state could have been given
 .no-state {
   background-color: #bbbbbb;
-}
-
-// read out, not shown
-.state-counts {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
