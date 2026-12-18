@@ -70,7 +70,8 @@ Die Einstellungen stehen in der Adresse: Als Link weitergegeben, zeigt sie diese
 einer Aufgabe und zurück bleiben sie erhalten. Die Auswahl der Aufgaben gehört nicht dazu: Sie beginnt jedes Mal mit
 allen.
 
-Steht „Die Metadaten konnten nicht geladen werden.“, lädt *Aufgabenliste aktualisieren* neben *Übersicht* sie erneut.
+*Aufgabenliste aktualisieren* neben *Übersicht* lädt die Metadaten neu, etwa wenn andere sie inzwischen geändert haben
+oder wenn „Die Metadaten konnten nicht geladen werden.“ steht.
 
 ## Kodierung {#coding}
 

@@ -15,6 +15,7 @@ describe('Diagram of the metadata of a workspace', () => {
   // a term within Leitidee 1 and one within Leitidee 2
   const standard = (id: string) => ({ id: `https://w3id.org/iqb/v10/i1/${id}`, label: [] });
   let wsId = '';
+  let save: (index: number, metadata: object) => void;
 
   const entry = (id: string, value: unknown) => ({
     id, label: [], value, valueAsText: []
@@ -55,9 +56,10 @@ describe('Diagram of the metadata of a workspace', () => {
       // the diagram reads the vocabularies from the database only; this stores them
       cy.getVocabularyMetadataAPI(profiles.unit, token).its('status').should('equal', 200);
       cy.getVocabularyMetadataAPI(profiles.item, token).its('status').should('equal', 200);
-      const save = (index: number, metadata: object) => cy
-        .requestWorkspaceAPI('PATCH', `${wsId}/units/${unitIds[index]}/metadata`, token, metadata)
-        .its('status').should('equal', 200);
+      save = (index, metadata) => {
+        cy.requestWorkspaceAPI('PATCH', `${wsId}/units/${unitIds[index]}/metadata`, token, metadata)
+          .its('status').should('equal', 200);
+      };
       save(0, unit(
         [entry('a1', raw('true')), entry('iqb_time_unit', raw('60'))],
         [
@@ -155,5 +157,16 @@ describe('Diagram of the metadata of a workspace', () => {
 
     cy.reload();
     cy.get('[data-cy="diagram-pie-value"]', { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT }).should('have.length', 3);
+  });
+
+  // the last test, as it changes the metadata
+  it('shows what others have changed meanwhile once the unit list is loaded anew', () => {
+    open('show=units&x=unit.a1&y=none&type=bars');
+    labels('diagram-bar-part', ['ja: 1', 'nein: 1', 'ohne Angabe: 1']);
+
+    cy.then(() => save(2, unit([entry('a1', raw('true'))], [])));
+    cy.get('[data-cy="workspace-update-units"]').click();
+
+    labels('diagram-bar-part', ['ja: 2', 'nein: 1']);
   });
 });

@@ -287,19 +287,38 @@ describe('MetadataDiagramComponent', () => {
       .toEqual({ title: 'ja, nein: 1', units: [{ id: 1, key: 'U1', name: 'Eins' }] });
   }));
 
-  it('should ask again only when the units are others, not when one of them changes', fakeAsync(() => {
+  const loadListAnew = (ids = [1, 2]) => {
+    units.set({ '': ids.map(id => ({ id, key: `U${id}` } as UnitInListDto)) });
+    fixture.detectChanges();
+  };
+
+  // a colleague may have changed the metadata of a unit meanwhile
+  it('should take over the metadata as they are now when the unit list is loaded anew with the same units', fakeAsync(
+    () => {
+      open();
+      metadataService.createMetadataReport.mockReturnValue(of((report as UnitMetadataReportDto[]).slice(1)));
+
+      loadListAnew();
+      expect(bubbles()).toHaveLength(2);
+      tick();
+
+      expect(bubbles()).toEqual(['ja, metadata-diagram.no-value: 1']);
+      expect(metadataService.createMetadataReport.mock.calls).toEqual([[[1, 2]], [[1, 2]]]);
+    }
+  ));
+
+  it.each([
+    ['keep the diagram of the same units', [1, 2], 'loaded'],
+    ['not keep the diagram of other units', [2, 3], 'failed']
+  ])('should %s where its metadata cannot be loaded anew', fakeAsync((_: string, ids: number[], state: string) => {
     open();
-    units.set({ 'Gruppe A': [{ id: 2, key: 'U2' }, { id: 1, key: 'U1', name: 'Neu' }] as UnitInListDto[] });
-    fixture.detectChanges();
+    metadataService.createMetadataReport.mockReturnValue(of(false));
+
+    loadListAnew(ids);
     tick();
 
-    expect(metadataService.createMetadataReport).toHaveBeenCalledTimes(1);
-
-    units.set({ '': [{ id: 2, key: 'U2' }] as UnitInListDto[] });
-    fixture.detectChanges();
-    tick();
-
-    expect(metadataService.createMetadataReport).toHaveBeenLastCalledWith([2]);
+    expect(fixture.componentInstance.state()).toBe(state);
+    expect(bubbles()).toHaveLength(state === 'loaded' ? 2 : 0);
   }));
 
   it('should say why there is no diagram', fakeAsync(() => {
@@ -322,7 +341,6 @@ describe('MetadataDiagramComponent', () => {
     expect(find('diagram-bubble')).toEqual([]);
   }));
 
-  // the same units are wanted as before, so nothing was asked for and the failure stayed
   it.each([
     ['the same units', [1, 2]],
     ['other units', [1, 2, 3]]
@@ -332,8 +350,7 @@ describe('MetadataDiagramComponent', () => {
     metadataService.createMetadataReport.mockReturnValueOnce(of(false));
     open();
 
-    units.set({ '': ids.map(id => ({ id, key: `U${id}` } as UnitInListDto)) });
-    fixture.detectChanges();
+    loadListAnew(ids);
     expect(fixture.componentInstance.state()).toBe('loading');
     tick();
 
@@ -357,10 +374,16 @@ describe('MetadataDiagramComponent', () => {
     expect(metadataService.createMetadataReport).toHaveBeenCalledTimes(1);
   }));
 
-  it('should name a profile that could not be loaded, as its fields are missing', fakeAsync(() => {
+  it('should name a profile that could not be loaded until it is, with the unit list loaded anew', fakeAsync(() => {
     metadataService.loadProfileColumns.mockResolvedValue(['item-profile']);
     open();
 
     expect(find('diagram-profile-not-loaded')).toHaveLength(1);
+
+    metadataService.loadProfileColumns.mockResolvedValue([]);
+    loadListAnew();
+    tick();
+
+    expect(find('diagram-profile-not-loaded')).toEqual([]);
   }));
 });

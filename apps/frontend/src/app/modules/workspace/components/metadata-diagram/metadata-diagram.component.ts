@@ -15,7 +15,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MDProfileEntry } from '@iqbspecs/metadata-profile';
 import { TopConcept, UnitMetadataReportDto } from '@studio-lite-lib/api-dto';
 import {
-  filter, from, map, merge, of, Subject, switchMap, takeUntil, tap
+  filter, from, map, of, Subject, switchMap, takeUntil, tap
 } from 'rxjs';
 import { LanguageService } from '../../../../services/language.service';
 import { MetadataService } from '../../../metadata/services/metadata.service';
@@ -27,7 +27,7 @@ import { diagramAxis, ONE_PLACE, withoutRareValues } from '../../utils/diagram-a
 import { categoryColors } from '../../utils/diagram-colors.utils';
 import { DiagramCell, diagramGrid, unitLinksOf } from '../../utils/diagram-grid.utils';
 import { diagramPoints } from '../../utils/diagram-points.utils';
-import { unitListChanges } from '../../utils/unit-list-changes.utils';
+import { MetadataProfileIds } from '../../utils/metadata-profiles.utils';
 import { DiagramBarsComponent } from '../diagram-bars/diagram-bars.component';
 import { DiagramBubblesComponent } from '../diagram-bubbles/diagram-bubbles.component';
 import { DiagramPieComponent } from '../diagram-pie/diagram-pie.component';
@@ -41,7 +41,14 @@ const NO_FIELD = 'none';
 /** As many values as there are colours that can be told apart beside one another. */
 const MAX_COLORS = 8;
 
+/** What the diagram asks for. */
+interface Wanted {
+  unitIds: number[];
+  profiles: MetadataProfileIds;
+}
+
 interface DiagramSource {
+  wanted: Wanted;
   report: UnitMetadataReportDto[];
   profiles: { unit: MDProfileEntry[]; item: MDProfileEntry[] };
   /** the profiles whose fields are missing, as they could not be loaded */
@@ -52,8 +59,8 @@ interface DiagramSource {
  * How the chosen units or their items are spread over the values of one or two fields of their metadata profiles, as
  * a diagram: a view of the metadata report. What it shows is chosen here and kept in the address, so that a link
  * shows the same diagram; what the address names and the workspace does not have gives way to a default.
- * The metadata of all units of the workspace are asked for once, and again when its unit list changes; choosing other
- * units or another field asks for nothing.
+ * The metadata of all units of the workspace are asked for once, and again each time its unit list is loaded anew, as
+ * others may have changed them; choosing other units or another field asks for nothing.
  */
 @Component({
   selector: 'studio-lite-metadata-diagram',
@@ -95,14 +102,15 @@ export class MetadataDiagramComponent implements OnDestroy {
     this.requestState() === 'loading' && this.workspaceService.unitListFailed() ? 'failed' : this.requestState()
   ));
 
-  // Compared by what is asked for: the unit list is a new one with every change of a name or a state as well
-  private readonly wanted = computed(() => {
-    if (!this.workspaceService.settingsLoaded() || !this.workspaceService.unitListLoaded()) return null;
+  // a new value for each list of units loaded, with the same units as well
+  private readonly wanted = computed<Wanted | null>(() => {
+    const units = this.workspaceService.currentUnits();
+    if (!this.workspaceService.settingsLoaded() || !units) return null;
     return {
-      unitIds: Object.values(this.workspaceService.units()).flat().map(unit => unit.id).sort((a, b) => a - b),
+      unitIds: units.map(unit => unit.id).sort((a, b) => a - b),
       profiles: this.workspaceService.metadataProfileIds()
     };
-  }, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  });
 
   readonly level = computed<DiagramLevel>(() => {
     const shown = this.params().get('show');
@@ -216,31 +224,31 @@ export class MetadataDiagramComponent implements OnDestroy {
   });
 
   constructor() {
-    // Loading the unit list anew is also how to try again what failed: the units wanted may be the same as before
-    const wantedAgain = unitListChanges(this.workspaceService).pipe(
-      filter(() => this.requestState() === 'failed'),
-      map(() => this.wanted())
-    );
-    merge(toObservable(this.wanted), wantedAgain)
+    // Loading the unit list anew is also how to try again what failed, the report or a profile
+    toObservable(this.wanted)
       .pipe(
         filter(wanted => !!wanted),
-        // other units wanted after a failure are asked for once: by then, nothing has failed any more
+        // the diagram shown stays until its new metadata are there
         tap(() => { if (this.requestState() === 'failed') this.requestState.set('loading'); }),
-        switchMap(({ unitIds, profiles }) => from(
-          this.metadataService.loadProfileColumns(profiles.unit, profiles.item)
+        switchMap(wanted => from(
+          this.metadataService.loadProfileColumns(wanted.profiles.unit, wanted.profiles.item)
         ).pipe(
-          switchMap(failedProfiles => (unitIds.length ? this.metadataService.createMetadataReport(unitIds) : of([]))
-            .pipe(map(report => ({ failedProfiles, report }))))
+          switchMap(failedProfiles => (
+            wanted.unitIds.length ? this.metadataService.createMetadataReport(wanted.unitIds) : of([])
+          ).pipe(map(report => ({ wanted, failedProfiles, report }))))
         )),
         takeUntil(this.ngUnsubscribe)
       )
-      .subscribe(({ failedProfiles, report }) => {
+      .subscribe(({ wanted, failedProfiles, report }) => {
         // a failed request is false; the interceptor reports the failure (#1994)
         if (!Array.isArray(report)) {
-          this.requestState.set('failed');
+          // the diagram of the same units stays; one of others would be wrong
+          const isShown = JSON.stringify(this.source()?.wanted) === JSON.stringify(wanted);
+          this.requestState.set(isShown ? 'loaded' : 'failed');
           return;
         }
         this.source.set({
+          wanted,
           report,
           profiles: {
             unit: this.metadataService.unitProfileColumns.flatMap(group => group.entries),

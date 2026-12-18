@@ -67,7 +67,8 @@ unit.
 The settings stand in the address: passed on as a link, it shows the same distribution. They are also kept on the way
 to a unit and back. The choice of units is not one of them: it starts with all units each time.
 
-Where "The metadata could not be loaded." stands, *Refresh unit list* beside *Overview* loads them again.
+*Refresh unit list* beside *Overview* loads the metadata again, such as when others have changed them meanwhile or where
+"The metadata could not be loaded." stands.
 
 ## Coding {#coding}
 
