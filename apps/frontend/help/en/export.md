@@ -24,7 +24,7 @@ meanwhile.
 ## Format and additional files {#files}
 
 - **Export format:** *XML* is the format the testcenter reads. *JSON (experimental)* is a newer format that the studio
-  itself imports again.
+  itself imports again. The booklet and the testtakers file (see [Logins](#logins)) stay XML even then.
 - **Additional files:** one file each for metadata and items (together in XML, separate in JSON), the coding scheme,
   the comments and the supplementary material. A box becomes active and ticked as soon as a selected unit has something
   for it; the tick can be removed. Where none has anything, it is grey, and below it stands, for instance, "None of the
@@ -46,9 +46,10 @@ As soon as a number is greater than zero, a testtakers file and a booklet go int
 the login names and passwords. *Without password (login name only)* leaves out the passwords; the login names become
 longer instead.
 
-Below stand the *Label of the group in the testtakers file (optional)* and the *Visibility of the booklet for
-monitors*, which can only be selected with logins for monitors. Without *Add player*, "The export contains no players.
-They must already be present in the testcenter." stands there.
+Below stand the *Label of the group in the testtakers file (optional)*, preset to "Gruppe 1", and the *Visibility of the
+booklet for monitors*, which can only be selected with logins for monitors. Offered are *visible*, *collapsed* and
+*hidden*, as the testcenter names them; without an entry, what the testcenter intends applies. Without *Add player*,
+"The export contains no players. They must already be present in the testcenter." stands there.
 
 ## Booklet and procedure {#booklet}
 

@@ -45,8 +45,20 @@ variable:
 | *Coding type* and *Coder training effort* | how coding is done and how much training the coding needs |
 
 At first, only variables coded by rules are shown; the switch *Only variables coded by rules* shows all of them.
-*Filter by...* searches all columns. *Download* saves the report as a CSV file ("Coding report.csv"). Where the coding
-scheme of a unit is too old or cannot be read, the column *Validation* says so. Where the report does not load, "The
+*Filter by...* searches all columns. A click on a column heading sorts by that column; *Validation* sorts errors before
+warnings before rows without problems. Where no row is there, it says "The coding report has no entries." or, where the
+filter or the switch hides them all, "No entries match the current display settings."
+
+Unfolded, the column *Validation* names each problem with its kind, such as "Source missing", "Invalid regular
+expression" or "Without codes and not derived", where needed with "Code: …"; the ⓘ beside it shows the technical type.
+What causes the problems is described in the [technical validation](unit-check.html#coding).
+
+A unit without a coding scheme is in the report only if it has something to code and the tab *Coding* is not hidden. Its
+row then says under *Validation* "Create the coding scheme with schemer version 1.5 or later."; the same stands for a
+scheme that is too old. Where the scheme cannot be read, it says "The coding scheme cannot be evaluated".
+
+*Download* saves the rows shown, that is after the filter and the switch, as a CSV file ("Coding report.csv"), with the
+additional column *Validation details*. Where no row is shown, the button is grey. Where the report does not load, "The
 coding report could not be loaded." stands there with *Load again*.
 
 ## Codebook {#codebook}
@@ -55,6 +67,8 @@ coding report could not be loaded." stands there with *Load again*.
 
 - **Selection of variables:** *Only variables with codes*, *Closed-coded variables*, *Manually coded variables*,
   *Derived variables* and *General instructions for each variable*. Pointed at, each option says what it does.
+- **Increased coder training effort:** all variables, only those with or only those without increased coder training
+  effort.
 - **Formatting:** *Show score*, *Code labels in capitals* and *Hide item–variable relation*.
 - **Export format:** a Word document (DOCX) or JSON.
 - **Missings profile:** which codes for missing responses the codebook names.

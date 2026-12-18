@@ -15,17 +15,30 @@ title bar and made larger or smaller at its lower right corner; the page behind 
 picture shrunk in a narrow window at its full size. In a review, the window shows only the chapter [Looking through
 a review](review.html).
 
+Up to three buttons stand in the title bar:
+
+- *Start page of the help* leads back to this page; in a review to the start of its chapter, and in the help of a module
+  to the start of that help.
+- *Open in a new tab* shows the page shown in a browser tab of its own. Where no help is to be seen under *Module*, the
+  button is missing.
+- *Close help* closes the window, like a second click on the question mark.
+
+The window stays open when the page is reloaded or the language is changed, and then shows the page read last again.
+Each tab remembers that page for itself; the position and size of the window apply to the whole browser.
+
 ## Help on the modules {#module-help}
 
 Editors, players, schemers and widgets are Verona modules; a module can bring a help of its own. After the login, the
 switch between *Studio* and *Module* stands below the title bar of the window. With *Module*, the help of an installed
 module is shown, which is selected in the list beside it. In a workspace, the module its settings provide for the open
 tab is preselected: under *Coding* the schemer, under *Preview* the player, otherwise the editor. Outside a
-workspace, the module selected last is preselected.
+workspace, the module selected last is preselected. Where none of the installed modules is selected, the window says "No
+installed module is chosen."
 
 The help of a module is a page of those who develop it and lies outside the studio. Its address is entered in the
 system administration under *Modules* (see [Modules, widgets and resource packages](admin-modules.html#modules)).
-Where it is missing, the window says so.
+Where it is missing, the window says so. What is typed into the help of a module is not seen by the studio; it does not
+count as input that extends the session (see [Logging in, session and account](account.html#session)).
 
 ## Chapters
 

@@ -40,7 +40,9 @@ The narrow bar below the header shows how long the session still lasts:
   up to seven days after the last input; every new input makes it active again.
 - **End:** once the lighter bar is empty as well, one is logged out.
 
-Input in other tabs of the same browser counts as well. Whoever is logged in through the link of a review has no bar.
+Input in other tabs of the same browser counts as well. It also counts as input while the list *Users* of the
+administration is open and its tab can be seen: the list reloads every 15 seconds, and the session stays active.
+Whoever is logged in through the link of a review has no bar.
 
 ## Logged out automatically {#logged-out}
 
@@ -69,21 +71,31 @@ If the server does not answer when the studio opens, the home page shows the box
 cannot be checked at the moment because the server does not answer."
 
 - *Try again* starts the studio anew, on the page that was to be opened.
-- *Log out* leads to the login. The session on the server remains.
+- *Log out* asks first, as in the menu of the account, and then leads to the login. The session on the server remains.
 
 ## Messages at the top of the page {#errors}
 
-If something goes wrong while loading or saving, a box with a red border appears at the top of the page, for instance:
+If something goes wrong while loading or saving, a box with a red border appears at the top of the page. Its message
+says what the server answered:
 
-- "General error (is the server reachable?)" or "Error in the network connection": the server cannot be reached.
-- "Data/object not found.": something no longer exists, because it was deleted in the meantime, for instance.
-- "You do not have permission for this action.": the role is not enough for it (see
-  [Roles and rights](roles.html#no-access)).
-- "Please log in for this action." or "Login expired. Please log in again.": the login is no longer valid. The button
-  *Log in* logs out without asking; after the new login, one returns to where one was.
+| Message | Meaning |
+|---|---|
+| "General error (is the server reachable?)", "Error in the network connection", "Server currently not reachable." | The server cannot be reached. |
+| "Data/object not found." | Something no longer exists, because it was deleted in the meantime, for instance. |
+| "The object already exists." | The request contradicts what the server already holds. |
+| "You do not have permission for this action." | The role is not enough for it (see [Roles and rights](roles.html#no-access)). |
+| "Please log in for this action.", "Login expired. Please log in again." | The login is no longer valid. The button *Log in* logs out without asking; after the new login, one returns to where one was. |
+| "This file type is not supported." | The server does not accept a file of this kind here. |
+| "The server reports a faulty request.", "The data sent could not be processed.", "The server did not accept the request." | The server turned the request down, because a value is not allowed, for instance. |
+| "General server problem.", "Timeout while processing the request", "The server could not process the request." | Something went wrong on the server, or it took too long. A second attempt often helps. |
+
+"Please reload the application." has a section of its own ([below](#reload)).
 
 Identical messages stand there only once. The hint shown when the mouse points at a message gives the technical message.
 The ✕ (*Hide error message*) closes the box.
+
+Shorter messages appear at the bottom of the page: they confirm what succeeded, such as "Settings saved", or say what
+did not, such as "Could not save the unit data". Most of them disappear by themselves after a few seconds.
 
 ## Please reload the application {#reload}
 
@@ -97,6 +109,9 @@ change, the page reloads in the new language and with its date format. If a unit
 
 Texts of the administration, such as the legal notice or the introduction, appear in the selected language if the
 administration has entered them for it, otherwise in German.
+
+The language stands in the address of the page: English pages begin with `#/en/`. It is not stored. A bookmark or link
+without that beginning opens the studio in German.
 
 ## The menu of the account {#user-menu}
 
@@ -122,7 +137,8 @@ change fails, it only says "Could not change password."; mostly the old password
 cannot be changed.
 
 - Others in the shared workspaces see the email address only with the tick at "I agree that my email address is visible
-  to others in my workspaces."
+  to others in my workspaces." The admins of the workspace groups and the administration always see it in their list
+  *Users*.
 - The note stands in the list *Users* of the workspaces, in the column *Note/description*.
 
 ## Logging out {#logout}

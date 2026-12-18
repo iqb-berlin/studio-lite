@@ -24,7 +24,8 @@ The administration opens on *Users*.
 ## Lists and tables {#tables}
 
 Every tab shows a table, with a line on the number of entries above it. The field *Search term* filters the rows; a
-click on a column header sorts by the column. Long tables are paged. The filter applies only while the tab is open.
+click on a column header sorts by the column. The tables *Units* and *Items* are paged; the others show all rows one
+below the other. The filter applies only while the tab is open.
 
 Under *Users* and *Workspaces*, a row is selected with a click; a second click on the same row clears the selection.
 The roles for the selected row then stand to the right of the list.

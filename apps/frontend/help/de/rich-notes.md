@@ -29,12 +29,15 @@ Das Plus an einer Kategorie öffnet den Dialog *Begleitmaterial hinzufügen*:
 - **Begleitmaterial:** der Text, mit einer Werkzeugleiste für Formatierung, Farben, Aufzählungen und Bilder; für Bilder
   gelten dieselben Grenzen wie bei Kommentaren (siehe [Einen Kommentar schreiben](comments.html#write)). Eingefügte
   Zeilen wie „a)“, „b)“ werden zur Liste. Auch hier verbindet *Mit Item verbinden* das Material mit Items der Aufgabe.
+  Für Listen gibt es zwei Knöpfe, *Aufzählung (unnummeriert)* und *Aufzählung (nummeriert)*. Der Pfeil neben jedem wählt
+  die Art der Zeichen: Punkt, Kreis oder Quadrat, oder Ziffern, Buchstaben, römische Zahlen und griechische Buchstaben.
 - **Links:** *Link hinzufügen* fügt einen Link an, mit *URL*, *Typ*, *Bezeichnung* und *Beschreibung*. Als Typ stehen
   sieben Arten zur Wahl, von *Kompetenzbeschreibung* bis *Beispielaufgabe (Training)*. *Link entfernen* nimmt ihn wieder
   heraus.
 
-*Hinzufügen* ist grau, solange weder Text noch Item noch Link angegeben ist. Gespeichert ist das Begleitmaterial, sobald
-der Dialog mit *Hinzufügen* schließt; *Speichern* in der Leiste braucht es nicht.
+*Hinzufügen* ist grau, solange weder Text noch Item noch Link angegeben ist, und solange bei einem Link *URL* oder
+*Bezeichnung* fehlt. Gespeichert ist das Begleitmaterial, sobald der Dialog mit *Hinzufügen* schließt; *Speichern* in
+der Leiste braucht es nicht.
 
 ## Ändern und löschen {#edit}
 

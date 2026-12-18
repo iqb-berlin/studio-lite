@@ -25,7 +25,7 @@ Aufgabe geöffnet wird.
 ## Format und zusätzliche Dateien {#files}
 
 - **Exportformat:** *XML* ist das Format, das das Testcenter liest. *JSON (Experimentell)* ist ein neueres Format, das
-  das Studio selbst wieder importiert.
+  das Studio selbst wieder importiert. Testheft und Testtaker-Datei (siehe [Logins](#logins)) bleiben auch dann XML.
 - **Zusätzliche Dateien:** je eine Datei für Metadaten und Items (im XML zusammen, im JSON getrennt), das Kodierschema,
   die Kommentare und das Begleitmaterial. Ein Kästchen wird aktiv und angehakt, sobald eine gewählte Aufgabe dafür
   etwas hat; der Haken lässt sich entfernen. Hat keine etwas, ist es grau, und darunter steht etwa „Keine der gewählten
@@ -50,9 +50,10 @@ Sobald eine Zahl größer als null ist, kommen eine Testtaker-Datei und ein Test
 und Kennwörter erzeugt das Studio. *Ohne Kennwort (nur Login-Name)* lässt die Kennwörter weg; die Login-Namen werden
 dafür länger.
 
-Darunter stehen die *Bezeichnung der Testgruppe in der Testtaker-Datei (optional)* und die *Sichtbarkeit des Testhefts
-für Beobachter*, die nur mit Logins für den Monitor wählbar ist. Ohne *Player hinzufügen* steht „Der Export enthält
-keine Player. Sie müssen im Testcenter bereits vorhanden sein.“
+Darunter stehen die *Bezeichnung der Testgruppe in der Testtaker-Datei (optional)*, vorbelegt mit „Gruppe 1“, und die
+*Sichtbarkeit des Testhefts für Beobachter*, die nur mit Logins für den Monitor wählbar ist. Zur Wahl stehen *visible*,
+*collapsed* und *hidden*, wie das Testcenter sie nennt; ohne Eintrag gilt, was das Testcenter vorsieht. Ohne *Player
+hinzufügen* steht „Der Export enthält keine Player. Sie müssen im Testcenter bereits vorhanden sein.“
 
 ## Testheft und Ablauf {#booklet}
 

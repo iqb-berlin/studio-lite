@@ -73,7 +73,8 @@ when the mouse points at them.
   [Logging in, session and account](account.html#language)).
 - The **account icon** (*Profile*) opens the menu of one's own account.
 
-While what a button opens is open, its icon is underlined. Before the login, the header shows only help and language.
+While what a button opens is open, its icon is underlined. Before the login, in a review and after a login through the
+link of a review, the header shows only help and language beside the logo.
 
 Below the header runs a narrow bar. It shows how long the session still lasts (see
 [Logging in, session and account](account.html#session)). Below it, a band with a notice about a unit appears when
@@ -91,5 +92,5 @@ Exceptions:
 - The question after 30 minutes without input is closed neither by Esc nor by a click beside it (see
   [Edit lock](unit-lock.html#inactive)).
 
-While the studio waits for the server, "Please wait" stands in the middle of the page, with the progress when files are
-uploaded.
+While the studio waits for the server, a circle turns in the middle of the page. When files are uploaded, the progress
+stands below it, as a percentage or as the amount transferred.

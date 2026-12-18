@@ -25,8 +25,8 @@ Die Verwaltung öffnet mit *Nutzer:innen*.
 ## Listen und Tabellen {#tables}
 
 Jeder Reiter zeigt eine Tabelle mit einer Zeile zur Zahl der Einträge darüber. Das Feld *Suchbegriff* filtert die
-Zeilen, ein Klick auf einen Spaltenkopf sortiert nach der Spalte. Lange Tabellen werden in Seiten geblättert. Der
-Filter gilt nur, solange der Reiter offen ist.
+Zeilen, ein Klick auf einen Spaltenkopf sortiert nach der Spalte. Die Tabellen *Aufgaben* und *Items* werden in Seiten
+geblättert, die übrigen zeigen alle Zeilen untereinander. Der Filter gilt nur, solange der Reiter offen ist.
 
 Bei *Nutzer:innen* und *Arbeitsbereiche* wird eine Zeile mit einem Klick gewählt; ein zweiter Klick auf dieselbe Zeile
 hebt die Wahl wieder auf. Rechts neben der Liste stehen dann die Rollen zur gewählten Zeile.

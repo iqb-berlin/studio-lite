@@ -36,6 +36,8 @@ Once sent, the comment is visible to everyone who opens the unit. In their list 
 - While someone else is editing the unit, linking is grey: *Link to item: unit being edited*. The comment itself can be
   sent all the same (see [Edit lock](unit-lock.html#held)).
 - If an item no longer exists when the comment is sent, the comment is saved without it, and the studio says so.
+- If another session starts editing while the comment is being written, it is saved without items: "The items were not
+  assigned: the unit is being edited in another session."
 
 ## Replying, changing, deleting {#reply}
 
@@ -44,12 +46,12 @@ Beside every comment are icons; what they do is said by the hint shown when poin
 - **Reply** writes a reply into the thread. It takes over the item links of the comment.
 - **Edit** changes the text. This works only for own comments.
 - **Delete** deletes after a question, for a comment with replies the whole thread. Everyone can delete their own
-  comments, the admins of the workspace group those of others too.
+  comments, the admins of the workspace group and the system administration those of others too.
 
 ## Hiding and filtering {#filter}
 
-- **Hide** (crossed-out eye) hides a comment, for everyone; *Show* brings it back. The line at the top counts hidden
-  comments.
+- **Hide** (crossed-out eye) hides a comment in this tab, for everyone; *Show* brings it back. The line at the top counts
+  hidden comments. The print and reviews that show the comments of others show hidden comments as well.
 - **Filter comments** opens the filter. *Ignore visibility settings* shows hidden comments too. The *Vote filter* shows
   only comments *With upvotes*, *With downvotes* or *Controversial*, the *Item filter* only comments on certain items or
   those without an item (*No item link*). A number at the filter button counts the active filters.

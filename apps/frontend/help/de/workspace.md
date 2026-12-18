@@ -81,7 +81,9 @@ Die Stecknadel an einem Reiter heftet ihn rechts als dritte Spalte an; so stehen
 ![Angehefteter Reiter](pinned.png "Kommentare als angehefteter Reiter neben den Eigenschaften.")
 
 Der angeheftete Reiter bleibt beim Wechsel zu einer anderen Aufgabe stehen. Neben dem Editor zeigt eine angeheftete
-Vorschau Änderungen gleich, auch ungespeicherte. Die Linie vor der dritten Spalte lässt sich ziehen.
+Vorschau Änderungen gleich, auch ungespeicherte. Die Linie vor der dritten Spalte lässt sich ziehen. Wird der
+angeheftete Reiter in den Einstellungen ausgeblendet, löst er sich beim nächsten Wechsel der Aufgabe oder Neuladen der
+Seite.
 
 ## Die Leiste {#bar}
 
@@ -126,7 +128,8 @@ festgelegt ist, *Zurückgeben*, wenn keine abgegebene Aufgabe da ist.
 
 Die Adresse im Browser führt genau zur geöffneten Aufgabe und zum gewählten Reiter. Sie lässt sich kopieren und
 weitergeben; einen eigenen Knopf dafür gibt es nicht. Wer den Link öffnet, braucht eine Rolle im Arbeitsbereich (siehe
-[Rollen und Rechte](roles.html#no-access)). Ist der Reiter dort ausgeblendet, öffnen die Eigenschaften.
+[Rollen und Rechte](roles.html#no-access)). Ist der Reiter dort ausgeblendet, öffnen die Eigenschaften. Gibt es die
+Aufgabe nicht mehr, erscheint oben „Daten/Objekt nicht gefunden.“
 
 ## Ein leerer Arbeitsbereich {#empty}
 
@@ -137,6 +140,9 @@ Ein neuer Arbeitsbereich hat noch keine Aufgaben: Die Liste ist leer, und die Le
 Die erste Aufgabe entsteht mit dem Plus unter der Liste. Eine neue Aufgabe ist gleich in Bearbeitung (siehe
 [Bearbeitungssperre](unit-lock.html#new-unit)). Aufgaben aus einem anderen Studio werden mit *Import von Aufgabe(n)*
 übernommen, das Admins im Menü des Plus finden (siehe [Importieren](add-delete.html#import)).
+
+Solange der Arbeitsbereich leer ist, meldet *Export* „Dieser Arbeitsbereich enthält keine Aufgaben!“; *Druckvorschau*
+und die drei Berichte tun nichts.
 
 ## Lesen und kommentieren {#commenting}
 
