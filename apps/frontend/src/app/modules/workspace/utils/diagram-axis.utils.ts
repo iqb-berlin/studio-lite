@@ -77,8 +77,9 @@ export function roundStep(min: number, max: number, field: DiagramField): number
 export function numberTicks(values: number[], field: DiagramField): number[] {
   if (!values.length) return [0, 1];
   const [min, max] = [Math.min(...values), Math.max(...values)];
-  // a single number stands in the middle
-  const [from, to] = min === max ? [min - 1, max + 1] : [min, max];
+  // a single number stands in the middle, but no axis goes below 0 for it: there are no times or counts there
+  const below = min >= 0 ? Math.max(0, min - 1) : min - 1;
+  const [from, to] = min === max ? [below, max + 1] : [min, max];
   const step = roundStep(from, to, field);
   const first = rangeOf(from, step);
   const last = Math.ceil(to / step - 1e-9);

@@ -131,6 +131,15 @@ describe('numberTicks', () => {
   ])('should give %s', (_, values, ticks) => {
     expect(numberTicks(values, field({ kind: 'number' }))).toEqual(ticks);
   });
+
+  // the axis began at -5 seconds, written as 0-1:55
+  it('should not go below 0 for a single time of 0', () => {
+    expect(numberTicks([0], field({ kind: 'duration' }))).toEqual([0, 5]);
+  });
+
+  it('should keep a single negative number in the middle', () => {
+    expect(numberTicks([-7], field({ kind: 'number' }))).toEqual([-8, -7.5, -7, -6.5, -6]);
+  });
 });
 
 describe('withoutRareValues', () => {
