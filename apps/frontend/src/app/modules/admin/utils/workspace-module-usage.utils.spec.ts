@@ -56,14 +56,14 @@ describe('workspaceModuleUsage', () => {
     ]);
   });
 
-  it('should count the units of each workspace per version, under its group, both by name, also without units', () => {
-    expect(usage.groups.map(group => [
-      group.groupName,
-      group.workspaces.map(({ id, name, counts }) => [id, name, counts])
-    ])).toEqual([
-      ['Deutsch', [[3, 'Beta', [4, 0, 0, 0]]]],
-      ['Englisch', [[4, 'Leer', [0, 0, 0, 0]]]],
-      ['Mathe', [[2, 'Alpha', [0, 3, 0, 1]], [1, 'Zeta', [0, 2, 1, 0]]]]
+  it('should count the units of each workspace per version, by group id, then by name, also without units', () => {
+    expect(usage.workspaces.map(({
+      id, name, groupId, counts
+    }) => [id, name, groupId, counts])).toEqual([
+      [2, 'Alpha', 10, [0, 3, 0, 1]],
+      [1, 'Zeta', 10, [0, 2, 1, 0]],
+      [3, 'Beta', 20, [4, 0, 0, 0]],
+      [4, 'Leer', 30, [0, 0, 0, 0]]
     ]);
   });
 
@@ -78,7 +78,9 @@ describe('workspaceModuleUsage', () => {
       workspace(1, 'Eins', 10, 'Mathe', { 'iqb-player-aspect@2.3': 2, 'iqb-player-aspect@2.4': 1 })
     ], 'player', { 'iqb-player-aspect@2.4': version('Aspect 2.4.0') });
     expect(merged.columns.map(({ key }) => key)).toEqual(['iqb-player-aspect@2.4']);
-    expect(merged.groups[0].workspaces).toEqual([{ id: 1, name: 'Eins', counts: [3] }]);
+    expect(merged.workspaces).toEqual([{
+      id: 1, name: 'Eins', groupId: 10, counts: [3]
+    }]);
   });
 
   it('should show units without a schemer plainly, as the report cannot tell those that need none', () => {

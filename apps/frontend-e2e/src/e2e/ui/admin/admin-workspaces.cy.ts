@@ -56,12 +56,9 @@ describe('Admin Workspaces Management', () => {
   ]);
 
   // The table of the workspaces gave way to the table of their modules: id, name and group id are in its rows
-  it('should list each workspace with its id and its group id under its group, also without units', () => {
+  it('should list each workspace with its id and its group id, also without units', () => {
     visitWorkspaces();
 
-    cy.get('[data-cy="admin-workspaces-module-group"]').should(groups => {
-      expect(Cypress._.map(groups, group => group.innerText.trim())).to.deep.equal(['Group A', 'Group B']);
-    });
     cy.get(rows).should(found => {
       expect(rowTexts(found)).to.deep.equal([['1', 'Workspace Alpha', '101'], ['2', 'Workspace Beta', '102']]);
     });
@@ -76,10 +73,9 @@ describe('Admin Workspaces Management', () => {
     cy.get(rows).should(found => {
       expect(rowTexts(found)).to.deep.equal([['1', 'Workspace Alpha', '101']]);
     });
-    cy.get('[data-cy="admin-workspaces-module-group"]').should('have.length', 1);
   });
 
-  it('should sort the workspaces within their group by the head clicked', () => {
+  it('should sort the workspaces by the head clicked', () => {
     const groupA = { groupId: 101, groupName: 'Group A' };
     visitWorkspaces([
       reported({ id: 1, name: 'Workspace Alpha', ...groupA }, 2),
@@ -92,16 +88,16 @@ describe('Admin Workspaces Management', () => {
       expect(rowTexts(found).map(([id]) => id)).to.deep.equal(['1', '3', '2']);
     });
 
-    // twice: descending
-    cy.get('[mat-sort-header="name"]').click();
-    cy.get('[mat-sort-header="name"]').click();
+    // twice: descending, over all groups
+    cy.get('th.mat-column-name').click();
+    cy.get('th.mat-column-name').click();
 
     cy.get(rows).should(found => {
-      expect(rowTexts(found).map(([id]) => id)).to.deep.equal(['3', '1', '2']);
+      expect(rowTexts(found).map(([id]) => id)).to.deep.equal(['3', '2', '1']);
     });
   });
 
-  it('should page the workspaces, heading a group again on the page it runs over into', () => {
+  it('should page the workspaces', () => {
     visitWorkspaces(Array.from({ length: 12 }, (_, index) => reported({
       id: index + 1, name: `Workspace ${String(index + 1).padStart(2, '0')}`, groupId: 101, groupName: 'Group A'
     }, 1)));
@@ -111,9 +107,6 @@ describe('Admin Workspaces Management', () => {
 
     cy.get(rows).should(found => {
       expect(rowTexts(found).map(([id]) => id)).to.deep.equal(['11', '12']);
-    });
-    cy.get('[data-cy="admin-workspaces-module-group"]').should(group => {
-      expect(group.text().trim()).to.equal('Group A');
     });
   });
 

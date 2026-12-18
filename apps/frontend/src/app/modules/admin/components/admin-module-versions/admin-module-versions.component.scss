@@ -1,55 +1,29 @@
-// The table of the module card of a workspace's overview, with a workspace per row under its group.
+// The module card of a workspace's overview, as a table of the admin tabs with a workspace per row.
 .module-summary {
   margin: 12px 0 8px;
 }
 
+// the table keeps its columns' widths and scrolls, rather than squeezing many versions
 .module-table-wrapper {
   overflow-x: auto;
 }
 
 .module-table {
-  border-collapse: collapse;
-  font-size: 13px;
+  min-width: 100%;
 }
 
-.module-table-workspace {
-  padding: 4px 16px 4px 0;
-  font-weight: normal;
-  text-align: left;
-  vertical-align: bottom;
+.module-table-name {
   white-space: nowrap;
 }
 
-// the ids are short numbers, right next to the name
-.module-table-id {
-  padding: 4px 12px 4px 0;
-  color: #666;
-  font-weight: normal;
-  text-align: right;
-  vertical-align: bottom;
-  white-space: nowrap;
-}
-
-// a group heads its workspaces, across the table
-.module-table-heading {
-  padding: 10px 0 2px;
-  border-bottom: 1px solid #eee;
-  font-weight: 500;
-  text-align: left;
-}
-
-// a head wraps, so that several versions fit beside each other
+// a head wraps its name, so that several versions fit beside each other
 .module-table-column {
-  max-width: 120px;
-  padding: 4px 8px;
-  font-weight: 500;
-  text-align: center;
-  vertical-align: bottom;
+  min-width: 90px;
+  max-width: 140px;
 }
 
 .module-head {
   display: block;
-  min-width: 80px;
 }
 
 .module-name {
@@ -65,7 +39,6 @@
 }
 
 .module-table-cell {
-  padding: 2px 8px;
   text-align: center;
 }
 

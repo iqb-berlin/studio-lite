@@ -1,5 +1,5 @@
 import {
-  baseGroup, primaryWorkspace, secondaryWorkspace, UnitData
+  primaryWorkspace, secondaryWorkspace, UnitData
 } from '../../../support/testData';
 import { clickIndexTabAdmin } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
@@ -55,9 +55,6 @@ describe('Admin workspaces: the modules of the units', () => {
       cy.get('[data-cy="admin-workspaces-module-status"]').should(found => {
         expect(Cypress._.map(found, element => element.innerText.trim())).to.deep.equal([status.missing, status.older]);
       });
-    });
-    cy.get('[data-cy="admin-workspaces-module-group"]').should(group => {
-      expect(group.text().trim()).to.equal(baseGroup);
     });
     // each workspace by id, name and group id, with its units per version: not installed, older
     cy.get('[data-cy="admin-workspaces-module-row"]').should(rows => {

@@ -20,75 +20,59 @@
         {{ 'admin.workspace-modules-no-units' | translate }}
       </p>
     }
-    @if (usage.groups.length) {
-      <div class="module-table-wrapper">
-        <table class="module-table"
-               matSort
-               [matSortActive]="sort().active"
-               [matSortDirection]="sort().direction"
-               (matSortChange)="sortBy($event)">
-          <thead>
-            <tr>
-              <th class="module-table-id" scope="col" mat-sort-header="id">{{ 'id' | translate }}</th>
-              <th class="module-table-workspace" scope="col" mat-sort-header="name">
-                {{ 'wsg-admin.name' | translate }}
-              </th>
-              <th class="module-table-id" scope="col" mat-sort-header="groupId">
-                {{ 'admin.workspace-group-id' | translate }}
-              </th>
-              @for (column of usage.columns; track column.key) {
-                <th class="module-table-column" scope="col" [mat-sort-header]="'v:' + column.key">
-                  <!-- one block beside the sort arrow, its name above its status -->
-                  <span class="module-head">
-                    <span class="module-name">{{ column.label || ('workspace-overview.no-module' | translate) }}</span>
-                    @if (column.status !== 'none') {
-                      <span class="module-status" data-cy="admin-workspaces-module-status">
-                        {{ 'workspace-overview.module-status.' + column.status | translate }}
-                      </span>
-                    }
+    <!-- many versions widen the table: it scrolls sideways, the paginator below it stays -->
+    <div class="module-table-wrapper">
+      <table mat-table class="module-table" [dataSource]="dataSource" matSort (matSortChange)="toFirstPage()">
+        <ng-container matColumnDef="id">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'id' | translate }}</th>
+          <td mat-cell *matCellDef="let workspace" data-cy="admin-workspaces-module-id">{{ workspace.id }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'wsg-admin.name' | translate }}</th>
+          <td mat-cell *matCellDef="let workspace" class="module-table-name">
+            <a [routerLink]="`/a/${workspace.id}/overview`">{{ workspace.name }}</a>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="groupId">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'admin.workspace-group-id' | translate }}</th>
+          <td mat-cell *matCellDef="let workspace" data-cy="admin-workspaces-module-group-id">
+            {{ workspace.groupId }}
+          </td>
+        </ng-container>
+
+        @for (column of usage.columns; track column.key; let place = $index) {
+          <ng-container [matColumnDef]="versionColumn + column.key">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header class="module-table-column">
+              <!-- one block beside the sort arrow, its name above its status -->
+              <span class="module-head">
+                <span class="module-name">{{ column.label || ('workspace-overview.no-module' | translate) }}</span>
+                @if (column.status !== 'none') {
+                  <span class="module-status" data-cy="admin-workspaces-module-status">
+                    {{ 'workspace-overview.module-status.' + column.status | translate }}
                   </span>
-                </th>
+                }
+              </span>
+            </th>
+            <td mat-cell *matCellDef="let workspace" class="module-table-cell" data-cy="admin-workspaces-module-cell">
+              @if (workspace.counts[place]) {
+                <span class="module-table-count"
+                      data-cy="admin-workspaces-module-count"
+                      [class]="'tone-' + column.tone">{{ workspace.counts[place] }}</span>
               }
-            </tr>
-          </thead>
-          <tbody>
-            @for (group of page().groups; track group.groupId) {
-              <tr>
-                <th class="module-table-heading"
-                    scope="rowgroup"
-                    data-cy="admin-workspaces-module-group"
-                    [attr.colspan]="usage.columns.length + 3">{{ group.groupName }}</th>
-              </tr>
-              @for (workspace of group.workspaces; track workspace.id) {
-                <tr data-cy="admin-workspaces-module-row">
-                  <td class="module-table-id" data-cy="admin-workspaces-module-id">{{ workspace.id }}</td>
-                  <th class="module-table-workspace" scope="row">
-                    <a [routerLink]="`/a/${workspace.id}/overview`">{{ workspace.name }}</a>
-                  </th>
-                  <td class="module-table-id" data-cy="admin-workspaces-module-group-id">{{ group.groupId }}</td>
-                  @for (count of workspace.counts; track $index) {
-                    <td class="module-table-cell" data-cy="admin-workspaces-module-cell">
-                      @if (count) {
-                        <span class="module-table-count"
-                              data-cy="admin-workspaces-module-count"
-                              [class]="'tone-' + usage.columns[$index].tone">{{ count }}</span>
-                      }
-                    </td>
-                  }
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
-      </div>
-      <mat-paginator [length]="page().length"
-                     [pageIndex]="pageIndex()"
-                     [pageSize]="pageSize()"
-                     [pageSizeOptions]="pageSizeOptions"
-                     [attr.aria-label]="'paginator.select-page' | translate"
-                     (page)="showPage($event)"
-                     data-cy="admin-workspaces-paginator">
-      </mat-paginator>
-    }
+            </td>
+          </ng-container>
+        }
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns()" data-cy="admin-workspaces-module-row"></tr>
+      </table>
+    </div>
+    <mat-paginator [pageSize]="10"
+                   [pageSizeOptions]="pageSizeOptions"
+                   [attr.aria-label]="'paginator.select-page' | translate"
+                   data-cy="admin-workspaces-paginator">
+    </mat-paginator>
   </div>
 }

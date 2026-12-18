@@ -5,24 +5,19 @@ import {
 } from '../../workspace/utils/module-usage.utils';
 import { ModuleVersion } from '../../workspace/utils/newer-module.utils';
 
-/** A workspace and its units per version in use. */
+/** A workspace, its group and its units per version in use. */
 export interface WorkspaceModuleCounts {
   id: number;
   name: string;
+  groupId: number;
   /** its units in each column, all 0 for a workspace without units */
   counts: number[];
 }
 
-/** A workspace group and its workspaces, by name. */
-export interface WorkspaceModuleGroup {
-  groupId: number;
-  groupName: string;
-  workspaces: WorkspaceModuleCounts[];
-}
-
 export interface WorkspaceModuleUsage {
   columns: ModuleVersionColumn[];
-  groups: WorkspaceModuleGroup[];
+  /** by the id of their group, then by name: the workspaces of a group stand together */
+  workspaces: WorkspaceModuleCounts[];
   units: number;
   /** the units with an older version than one installed, or with one not installed */
   outdated: number;
@@ -41,9 +36,9 @@ export function namesModule(report: WorkspaceReportDto[], kind: ModuleKind): boo
 /**
  * Which versions of one kind of module the units of all workspaces use, per workspace, from the counts of the
  * workspace report: a column per version in use, ordered as on the overview of a workspace, a row per workspace,
- * under its group, both by name; a workspace without units has a row without numbers. Keys that open with the same
- * installed version are one column. The report counts a unit without a schemer whether it needs one or not, so no
- * schemer is plain here, not a warning as on the overview, which can tell.
+ * by the id of its group, then by name; a workspace without units has a row without numbers. Keys that open with the
+ * same installed version are one column. The report counts a unit without a schemer whether it needs one or not, so
+ * no schemer is plain here, not a warning as on the overview, which can tell.
  */
 export function workspaceModuleUsage(
   report: WorkspaceReportDto[],
@@ -64,30 +59,24 @@ export function workspaceModuleUsage(
   const place = new Map(columns.map((column, index) => [column.key, index]));
   const placeOfKey = (key: string): number => place.get(columnOfKey.get(key)?.key ?? '') ?? 0;
 
-  const groups = new Map<number, WorkspaceModuleGroup>();
-  report.forEach(workspace => {
-    if (!groups.has(workspace.groupId)) {
-      groups.set(workspace.groupId, { groupId: workspace.groupId, groupName: workspace.groupName, workspaces: [] });
-    }
+  const workspaces = report.map(workspace => {
     // two keys of one workspace may fall into one column: its units there are added up
     const counts = columns.map(() => 0);
     Object.entries(workspace[field]).forEach(([key, count]) => {
       if (count > 0) counts[placeOfKey(key)] += count;
     });
-    groups.get(workspace.groupId)?.workspaces
-      .push({ id: workspace.workspaceId, name: workspace.workspaceName, counts });
-  });
-  const sorted = [...groups.values()].sort((a, b) => compareText(a.groupName, b.groupName));
-  sorted.forEach(group => group.workspaces.sort((a, b) => compareText(a.name, b.name)));
+    return {
+      id: workspace.workspaceId, name: workspace.workspaceName, groupId: workspace.groupId, counts
+    };
+  }).sort((a, b) => a.groupId - b.groupId || compareText(a.name, b.name));
 
-  const total = (statuses: string[]) => sorted
-    .flatMap(group => group.workspaces)
+  const total = (statuses: string[]) => workspaces
     .reduce((sum, { counts }) => sum + counts
       .filter((_, index) => statuses.includes(columns[index].status))
       .reduce((cellSum, count) => cellSum + count, 0), 0);
   return {
     columns,
-    groups: sorted,
+    workspaces,
     units: total(['current', 'older', 'missing', 'none']),
     outdated: total(['older', 'missing'])
   };

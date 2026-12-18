@@ -72,7 +72,11 @@ describe('AdminModuleVersionsComponent', () => {
     fixture = TestBed.createComponent(AdminModuleVersionsComponent);
   });
 
-  it('should count the units of each workspace per version, under its group, each a link to its overview', () => {
+  /** the head of a column, by its name: id, name, groupId */
+  const head = (column: string) => element().querySelector<HTMLElement>(`th.mat-column-${column}`);
+  const ids = () => rows().map(([id]) => id);
+
+  it('should count the units of each workspace per version, by group id and name, each a link to its overview', () => {
     fixture.componentRef.setInput('report', [
       workspace(2, 'Zwei', { 'aspect@2.4': 3 }),
       workspace(1, 'Eins', { 'aspect@2.4': 2, 'aspect@2.6': 1 }),
@@ -80,19 +84,18 @@ describe('AdminModuleVersionsComponent', () => {
     ]);
     expect(texts('[data-cy="admin-workspaces-module-status"]'))
       .toEqual(['workspace-overview.module-status.older', 'workspace-overview.module-status.current']);
-    expect(texts('[data-cy="admin-workspaces-module-group"]')).toEqual(['Deutsch', 'Mathe']);
 
     expect(rows()).toEqual([
-      ['3', '/a/3/overview', 'Drei', '2', ['', '4']],
       ['1', '/a/1/overview', 'Eins', '1', ['2', '1']],
-      ['2', '/a/2/overview', 'Zwei', '1', ['3', '']]
+      ['2', '/a/2/overview', 'Zwei', '1', ['3', '']],
+      ['3', '/a/3/overview', 'Drei', '2', ['', '4']]
     ]);
     // the newest version in teal, an older one plain
     expect(Array.from<HTMLElement>(element().querySelectorAll('[data-cy="admin-workspaces-module-count"]'))
-      .map(count => count.classList.contains('tone-good'))).toEqual([true, false, true, false]);
+      .map(count => count.classList.contains('tone-good'))).toEqual([false, true, false, true]);
   });
 
-  it('should show the workspaces whose name contains the filter, case ignored, and only their groups', () => {
+  it('should show the workspaces whose name contains the filter, case ignored', () => {
     fixture.componentRef.setInput('report', [
       workspace(1, 'Eins', { 'aspect@2.4': 2 }),
       workspace(2, 'Zwei', { 'aspect@2.4': 3 }),
@@ -100,43 +103,70 @@ describe('AdminModuleVersionsComponent', () => {
     ]);
     fixture.componentRef.setInput('filter', 'ZW');
 
-    expect(texts('[data-cy="admin-workspaces-module-group"]')).toEqual(['Mathe']);
     expect(rows()).toEqual([['2', '/a/2/overview', 'Zwei', '1', ['3', '']]]);
     // the summary still counts every unit
     expect(fixture.componentInstance.usage()?.units).toBe(9);
   });
 
-  it('should sort the workspaces within their group by the head clicked', () => {
+  it('should sort the workspaces by the head clicked', () => {
     fixture.componentRef.setInput('report', [
       workspace(1, 'Eins', { 'aspect@2.4': 1 }),
       workspace(2, 'Zwei', { 'aspect@2.4': 5 }),
       { ...workspace(3, 'Drei', { 'aspect@2.4': 3 }), groupId: 2, groupName: 'Deutsch' }
     ]);
-    const ids = () => rows().map(([id]) => id);
-    const head = (id: string) => element().querySelector<HTMLElement>(`[mat-sort-header="${id}"]`);
+    expect(ids()).toEqual(['1', '2', '3']);
+
+    head('name')?.click();
     expect(ids()).toEqual(['3', '1', '2']);
+    head('name')?.click();
+    expect(ids()).toEqual(['2', '1', '3']);
 
-    head('id')?.click();
-    head('id')?.click();
-    expect(ids()).toEqual(['3', '2', '1']);
-
-    // the version column by its numbers; the groups stay where they are
+    // a version column by its numbers
     element().querySelectorAll<HTMLElement>('th.module-table-column')[0].click();
-    expect(ids()).toEqual(['3', '1', '2']);
+    expect(ids()).toEqual(['1', '3', '2']);
   });
 
-  it('should page the workspaces, heading their group again on the next page', () => {
+  it('should page the workspaces', async () => {
     fixture.componentRef.setInput('report', Array.from({ length: 12 }, (_, index) => workspace(
       index + 1,
       `WS ${String(index + 1).padStart(2, '0')}`,
       { 'aspect@2.4': 1 }
     )));
     expect(rows().length).toBe(10);
+    // the data source tells the paginator its length a microtask later
+    await fixture.whenStable();
 
     element().querySelector<HTMLButtonElement>('.mat-mdc-paginator-navigation-next')?.click();
 
-    expect(rows().map(([id]) => id)).toEqual(['11', '12']);
-    expect(texts('[data-cy="admin-workspaces-module-group"]')).toEqual(['Mathe']);
+    expect(ids()).toEqual(['11', '12']);
+  });
+
+  it('should go back to the first page when the filter, the order or the kind changes', async () => {
+    fixture.componentRef.setInput('report', Array.from({ length: 12 }, (_, index) => workspace(
+      index + 1,
+      `WS ${String(index + 1).padStart(2, '0')}`,
+      { 'aspect@2.4': 1 },
+      { 'editor@1.0': 1 }
+    )));
+    const nextPage = async () => {
+      element();
+      await fixture.whenStable();
+      element().querySelector<HTMLButtonElement>('.mat-mdc-paginator-navigation-next')?.click();
+      expect(ids()).toEqual(['11', '12']);
+    };
+
+    await nextPage();
+    fixture.componentRef.setInput('filter', 'ws');
+    expect(ids().length).toBe(10);
+    expect(ids()[0]).toBe('1');
+
+    await nextPage();
+    head('id')?.click();
+    expect(ids()[0]).toBe('1');
+
+    await nextPage();
+    element().querySelector<HTMLElement>('[data-cy="admin-workspaces-module-kind-editor"] button')?.click();
+    expect(ids()[0]).toBe('1');
   });
 
   // the heads were known to the sort by their place: the column of no module, kept from the kind before, had its
@@ -146,7 +176,7 @@ describe('AdminModuleVersionsComponent', () => {
       workspace(1, 'Eins', { 'aspect@2.4': 1, '': 1 }, { 'editor@1.0': 1, 'editor@2.0': 1, '': 2 }),
       workspace(2, 'Zwei', { 'aspect@2.4': 1 }, { 'editor@1.0': 1 })
     ]);
-    expect(rows().map(([id]) => id)).toEqual(['1', '2']);
+    expect(ids()).toEqual(['1', '2']);
 
     element().querySelector<HTMLElement>('[data-cy="admin-workspaces-module-kind-editor"] button')?.click();
     const heads = element().querySelectorAll<HTMLElement>('th.module-table-column');
@@ -154,9 +184,9 @@ describe('AdminModuleVersionsComponent', () => {
 
     // by the units without an editor: Zwei has none of them, Eins two
     heads[2].click();
-    expect(rows().map(([id]) => id)).toEqual(['2', '1']);
+    expect(ids()).toEqual(['2', '1']);
     heads[2].click();
-    expect(rows().map(([id]) => id)).toEqual(['1', '2']);
+    expect(ids()).toEqual(['1', '2']);
   });
 
   it('should count the versions of the kind chosen', () => {
@@ -176,7 +206,7 @@ describe('AdminModuleVersionsComponent', () => {
     expect(element().querySelector('[data-cy="admin-workspaces-module-kind-schemer"]')).not.toBeNull();
   });
 
-  // the panel stands in for the table of the workspaces: without units, their ids are found nowhere else
+  // the table stands in for the table of the workspaces: without units, their ids are found nowhere else
   it('should say so where the studio has no units, and still list each workspace with its ids', () => {
     fixture.componentRef.setInput('report', [workspace(1, 'Leer', {})]);
 
