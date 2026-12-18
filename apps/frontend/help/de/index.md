@@ -15,12 +15,14 @@ an seiner Titelleiste verschieben und an seiner unteren rechten Ecke größer od
 bleibt bedienbar. Ein Bild, das in einem schmalen Fenster verkleinert ist, zeigt ein Klick in voller Größe. In einer
 Aufgabenfolge zeigt das Fenster nur das Kapitel [Eine Aufgabenfolge durchsehen](review.html).
 
-In der Titelleiste stehen bis zu drei Knöpfe:
+In der Titelleiste stehen drei Knöpfe:
 
 - *Startseite der Hilfe* führt zu dieser Seite zurück, in einer Aufgabenfolge zum Anfang ihres Kapitels und bei der
   Hilfe eines Moduls zu deren Anfang.
-- *In neuem Tab öffnen* zeigt die angezeigte Seite in einem eigenen Tab des Browsers. Ist unter *Modul* keine Hilfe zu
-  sehen, fehlt der Knopf.
+- *In neuem Tab öffnen* zeigt, was im Fenster zu sehen ist, in einem eigenen Tab des Browsers über die ganze Seite, mit
+  derselben Wahl zwischen *Studio* und *Modul* und dem Knopf *Startseite der Hilfe*. Die Adresse des Tabs führt wieder
+  zu dem, was er zeigt, bei einem Modul zum Anfang seiner Hilfe; *Zurück* im Browser geht dort zur vorher gezeigten
+  Seite oder Wahl. In einer Aufgabenfolge zeigt der Tab ihr Kapitel allein.
 - *Hilfe schließen* schließt das Fenster, wie ein zweiter Klick auf das Fragezeichen.
 
 Das Fenster bleibt offen, wenn die Seite neu geladen oder die Sprache gewechselt wird, und zeigt dann wieder die zuletzt
@@ -29,15 +31,16 @@ gelesene Seite. Diese Seite merkt sich jeder Tab für sich; Lage und Größe des
 ## Hilfe zu den Modulen {#module-help}
 
 Editoren, Player, Schemer und Widgets sind Verona-Module; ein Modul kann eine eigene Hilfe mitbringen. Nach der
-Anmeldung steht unter der Titelleiste des Fensters die Wahl zwischen *Studio* und *Modul*. Mit *Modul* wird die Hilfe
-eines installierten Moduls angezeigt, das im Auswahlfeld daneben gewählt wird. In einem Arbeitsbereich ist das Modul
-vorgewählt, das seine Einstellungen für den offenen Reiter vorsehen: unter *Kodierung* der Schemer, unter *Vorschau*
-der Player, sonst der Editor. Außerhalb eines Arbeitsbereichs ist das zuletzt gewählte Modul vorgewählt. Ist keines der
-installierten Module gewählt, steht dort „Es ist kein installiertes Modul gewählt.“
+Anmeldung steht unter der Titelleiste des Fensters die Wahl zwischen *Studio* und *Modul*, ebenso in der Hilfe in einem
+eigenen Tab. Mit *Modul* wird die Hilfe eines installierten Moduls angezeigt, das im Auswahlfeld daneben gewählt wird.
+In einem Arbeitsbereich ist das Modul vorgewählt, das seine Einstellungen für den offenen Reiter vorsehen: unter
+*Kodierung* der Schemer, unter *Vorschau* der Player, sonst der Editor. Außerhalb eines Arbeitsbereichs ist das zuletzt
+gewählte Modul vorgewählt, in einem eigenen Tab das Modul, dessen Hilfe dort zuletzt zu sehen war, sonst das erste der
+Auswahlliste. Ist keines der installierten Module gewählt, steht dort „Es ist kein installiertes Modul gewählt.“
 
 Die Hilfe eines Moduls ist eine Seite derer, die es entwickeln, und liegt außerhalb des Studios. Ihre Adresse wird in
 der Systemverwaltung unter *Module* eingetragen (siehe [Module, Widgets und Pakete](admin-modules.html#modules)). Fehlt
-sie, steht im Fenster ein Hinweis darauf. Was in die Hilfe eines Moduls eingegeben wird, sieht das Studio nicht; es zählt
+sie, steht dort ein Hinweis darauf. Was in die Hilfe eines Moduls eingegeben wird, sieht das Studio nicht; es zählt
 nicht als Eingabe, die die Sitzung verlängert (siehe [Anmelden, Sitzung und Konto](account.html#session)).
 
 ## Kapitel

@@ -1,3 +1,4 @@
+import { PRIMARY_OUTLET, Router } from '@angular/router';
 import { AccessLevel } from '@studio-lite/shared-code';
 import {
   HELP_PAGE_BY_ADMIN_TAB, HELP_PAGE_BY_GROUP_ADMIN_TAB, HELP_PAGE_BY_PLACE, HELP_PAGE_BY_TAB
@@ -47,4 +48,21 @@ export function helpPageFor(place: string, tab: string, asker: HelpAsker, startP
     default:
       return startPage;
   }
+}
+
+/**
+ * Whether the address, as `Location.path()` reads it from the browser, is the help in a tab of its own (#2588), in any
+ * language. The browser's address, not `Router.url`: that is `/` until the first navigation has ended, and the help's
+ * page is loaded only then.
+ */
+export function onHelpTab(address: string, router: Router): boolean {
+  return router.parseUrl(address).root.children[PRIMARY_OUTLET]?.segments[0]?.path === 'help';
+}
+
+/**
+ * Where a tab is loaded anew once its login has ended, as `LanguageService.reloadAt` takes it: the start page, `home`.
+ * The help in a tab of its own shows nothing of an account and stays where it is (#2588).
+ */
+export function addressAfterLogout(address: string, router: Router, home: string): string {
+  return onHelpTab(address, router) ? `/#${address}` : home;
 }

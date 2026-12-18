@@ -10,7 +10,7 @@ import { isNoAnswerStatus } from '../utils/no-answer.utils';
 import { httpErrorTextKey } from '../pipes/http-error-text-key.pipe';
 
 export const standardLogo: AppLogoDto = {
-  data: 'assets/studio-logo-144.png',
+  data: 'assets/studio-logo.svg',
   bodyBackground: '#7fafb1',
   boxBackground: '#eeeeee'
 };

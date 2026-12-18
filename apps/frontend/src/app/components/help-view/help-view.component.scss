@@ -1,0 +1,39 @@
+// the rest of the window or the page it stands in, the frame taking what the choice of a module leaves
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.help-view-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  border: none;
+}
+
+// what is shown: the studio's help or a module's, and which module's (#2526)
+.help-view-source {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.help-view-source-switch {
+  flex: none;
+  --mat-button-toggle-height: 36px;
+}
+
+.help-view-module {
+  flex: 1 1 auto;
+  min-width: 0;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+}
+
+.help-view-note {
+  margin: 16px;
+}

@@ -9,7 +9,8 @@ import {
 } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { of, Subject, throwError } from 'rxjs';
-import { Router } from '@angular/router';
+import { Location } from '@angular/common';
+import { DefaultUrlSerializer, Router, UrlTree } from '@angular/router';
 import { SESSION_ENDED_MESSAGE } from '@studio-lite/shared-code';
 import { AppService } from '../services/app.service';
 import { BackendService } from '../services/backend.service';
@@ -24,7 +25,8 @@ describe('AuthInterceptor', () => {
   let httpMock: HttpTestingController;
   let appServiceSpy: { addErrorMessage: jest.Mock, serverTimeOffset: number };
   let backendServiceSpy: { refresh: jest.Mock, logout: jest.Mock };
-  let routerSpy: { navigate: jest.Mock };
+  let routerSpy: { navigate: jest.Mock; parseUrl: (address: string) => UrlTree };
+  let address: string;
 
   beforeEach(() => {
     appServiceSpy = {
@@ -35,8 +37,10 @@ describe('AuthInterceptor', () => {
       refresh: jest.fn(),
       logout: jest.fn()
     };
+    address = '/a/5/12/editor';
     routerSpy = {
-      navigate: jest.fn().mockResolvedValue(true)
+      navigate: jest.fn().mockResolvedValue(true),
+      parseUrl: (url: string) => new DefaultUrlSerializer().parse(url)
     };
 
     TestBed.configureTestingModule({
@@ -58,6 +62,10 @@ describe('AuthInterceptor', () => {
         {
           provide: Router,
           useValue: routerSpy
+        },
+        {
+          provide: Location,
+          useValue: { path: () => address }
         },
         {
           provide: HTTP_INTERCEPTORS,
@@ -173,6 +181,19 @@ describe('AuthInterceptor', () => {
 
     expect(backendServiceSpy.logout).toHaveBeenCalled();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/home']);
+  });
+
+  // the help in a tab of its own shows nothing of an account, and is not to lose the page read (#2588)
+  it('should leave the help in a tab of its own where it is when the server refuses the refresh token', () => {
+    address = '/help?page=unit-lock.html';
+    localStorage.setItem('refresh_token', 'old-refresh');
+    backendServiceSpy.refresh.mockReturnValue(of(null));
+
+    httpClient.get('/data').subscribe({ error: () => {} });
+    httpMock.expectOne('/data').flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+
+    expect(backendServiceSpy.logout).toHaveBeenCalled();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 
   // Logging out without reaching the server left the session behind, resumable by a token no

@@ -53,7 +53,8 @@ One is logged out not only with *Log out*, but also
 - when the password was changed, in another browser as well;
 - when someone logged out in another tab of the same browser.
 
-Afterwards, the login is shown again. Whatever was not saved is lost.
+Afterwards, the login is shown again; only the help in a tab of its own stays at its page in these cases, unless the
+password was changed in that tab itself (see [Studio help](index.html)). Whatever was not saved is lost.
 
 ## Several tabs and browsers {#tabs}
 

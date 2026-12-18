@@ -66,7 +66,8 @@ Zeigen mit der Maus erscheint.
 - Das **Logo** führt zur Startseite.
 - Daneben stehen der Name des Studios, den die Systemverwaltung festlegt, und der Titel der Seite.
 - Das **Fragezeichen** (*Hilfe*) öffnet und schließt diese Hilfe, auch schon vor der Anmeldung. Sie öffnet bei dem
-  Kapitel, das zur gezeigten Seite passt.
+  Kapitel, das zur gezeigten Seite passt. In der Hilfe, die in einem eigenen Tab geöffnet wurde, fehlt es: Dort ist
+  die Hilfe selbst die Seite.
 - Das **i** (*Impressum/Datenschutz*) zeigt Impressum und Datenschutzerklärung. Ein zweiter Klick führt zurück zur
   Startseite.
 - Das **Werkzeug** (*Systemverwaltung*) erscheint nur für Konten mit Rechten der Systemverwaltung (siehe

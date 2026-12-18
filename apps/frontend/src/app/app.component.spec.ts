@@ -300,21 +300,25 @@ describe('AppComponent', () => {
     expect(helpWindow()).toBeNull();
   });
 
-  // A printout has no help: open in the studio, it is back once the studio is (#2525)
-  it('should keep the help window off a printout, and show it again in the studio (#2525)', async () => {
-    TestBed.inject(HelpService).show('unit-lock.html');
-    await helpLoaded();
-    const helpWindow = (): HTMLElement | null => fixture.nativeElement.querySelector('studio-lite-help-window');
+  // A printout has no help, and the help in a tab of its own is the help: open in the studio, it is back once the
+  // studio is (#2525, #2588)
+  it.each(['print', 'help'])('should keep the help and its button off the page %s, and show them again later',
+    async path => {
+      TestBed.inject(HelpService).show('unit-lock.html');
+      await helpLoaded();
+      const helpWindow = (): HTMLElement | null => fixture.nativeElement.querySelector('studio-lite-help-window');
+      const button = (): HTMLElement | null => fixture.nativeElement.querySelector('header [data-cy="app-help"]');
 
-    fixture.componentInstance.currentRoutePath = 'print';
-    fixture.detectChanges();
-    expect(helpWindow()).toBeNull();
-    expect(fixture.nativeElement.querySelector('header [data-cy="app-help"]')).toBeNull();
+      fixture.componentInstance.currentRoutePath = path;
+      fixture.detectChanges();
+      expect(helpWindow()).toBeNull();
+      expect(button()).toBeNull();
 
-    fixture.componentInstance.currentRoutePath = 'a';
-    fixture.detectChanges();
-    expect(helpWindow()).not.toBeNull();
-  });
+      fixture.componentInstance.currentRoutePath = 'a';
+      fixture.detectChanges();
+      expect(helpWindow()).not.toBeNull();
+      expect(button()).not.toBeNull();
+    });
 
   // Whoever reviews by the link of a review is not in the studio: of its help, only the chapter on reviewing (#2524)
   it('should open the chapter on reviewing alone in a review, and the whole help outside it (#2524)', async () => {

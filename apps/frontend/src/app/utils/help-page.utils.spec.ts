@@ -1,5 +1,9 @@
+import { DefaultUrlSerializer, Router } from '@angular/router';
+import { createMock } from '@golevelup/ts-jest';
 import { AccessLevel } from '@studio-lite/shared-code';
-import { HelpAsker, helpPageFor } from './help-page.utils';
+import {
+  addressAfterLogout, HelpAsker, helpPageFor, onHelpTab
+} from './help-page.utils';
 
 describe('helpPageFor', () => {
   const START = 'index.html';
@@ -57,5 +61,21 @@ describe('helpPageFor', () => {
 
   it('should open the chapter on the workspace for its address without a unit, whatever its number', () => {
     expect(helpPageFor('a', '5', inWorkspace(AccessLevel.Developer), START)).toBe('workspace.html');
+  });
+});
+
+// the help in a tab of its own shows nothing of an account and keeps the page read when the login ends (#2588)
+describe('addressAfterLogout', () => {
+  const router = createMock<Router>({ parseUrl: (url: string) => new DefaultUrlSerializer().parse(url) });
+
+  it.each([
+    ['/help?page=unit-lock.html', '/#/help?page=unit-lock.html'],
+    ['/help', '/#/help'],
+    ['/home', '/#/home'],
+    ['/a/5/12/help', '/#/home'],
+    ['/about?help', '/#/home']
+  ])('should load %s anew at %s', (url, address) => {
+    expect(onHelpTab(url, router)).toBe(address !== '/#/home');
+    expect(addressAfterLogout(url, router, '/#/home')).toBe(address);
   });
 });

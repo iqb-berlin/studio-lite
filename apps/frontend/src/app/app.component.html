@@ -60,8 +60,9 @@
       </div>
     }
     <!-- before the login as well: the help explains the studio to whoever has not logged in yet (#2525); in a review
-         it explains the review alone (#2524); a printout has none -->
-    @if (currentRoutePath !== 'print') {
+         it explains the review alone (#2524); a printout has none, and neither has the help in a tab of its own, which
+         is the help (#2588) -->
+    @if (currentRoutePath !== 'print' && currentRoutePath !== 'help') {
       <button mat-button
               [matTooltip]="'help.open' | translate"
               matTooltipPosition="above"
@@ -162,7 +163,8 @@
   }
 </header>
 <router-outlet></router-outlet>
-<!-- not on a printout, as the button that opens it; open again once the studio is back (#2525) -->
-@if (help.isOpen() && currentRoutePath !== 'print' && helpWindow(); as windowComponent) {
+<!-- not on a printout nor on the help in a tab, as the button that opens it; open again once the studio is back
+     (#2525, #2588) -->
+@if (help.isOpen() && currentRoutePath !== 'print' && currentRoutePath !== 'help' && helpWindow(); as windowComponent) {
   <ng-container [ngComponentOutlet]="windowComponent"></ng-container>
 }
