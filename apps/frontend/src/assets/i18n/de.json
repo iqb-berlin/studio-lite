@@ -1728,6 +1728,7 @@
     "coding": "Kodierung",
     "no-coding-information": "Keine Kodierinformationen verfügbar",
     "loading-coding-information": "Kodierinformationen werden geladen...",
+    "no-player": "Diese Aufgabe kann nicht angezeigt werden, weil ihr kein verfügbarer Player zugewiesen ist.",
     "unit": "Aufgabe {{index}}",
     "block": "Review \"{{name}}\" (Block)",
     "booklet": "Review \"{{name}}\" (Testheft)"

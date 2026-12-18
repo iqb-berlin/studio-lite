@@ -104,7 +104,12 @@ export class UnitPlayerComponent extends PreviewDirective {
             unitProperties.name ? ` - ${unitProperties.name}` : ''
           }`;
           this.reviewService.setHeaderText(this.unitData.name);
-          this.showVeronaModule(playerId, 'player', () => this.sendChangeData());
+          if (playerId) {
+            this.showVeronaModule(playerId, 'player', () => this.sendChangeData());
+          } else {
+            // the workspace's notice sends to "Properties", which a review does not have (#2584)
+            this.showNoModule(this.translateService.instant('review.no-player'));
+          }
         } else {
           // The route already names this unit, and a comment goes to it: the player and the header
           // must not go on showing the unit before (#2003).

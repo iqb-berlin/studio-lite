@@ -1724,6 +1724,7 @@
     "coding": "Coding",
     "no-coding-information": "No coding information available",
     "loading-coding-information": "Loading coding information...",
+    "no-player": "This unit cannot be shown because no available player is assigned to it.",
     "unit": "Unit {{index}}",
     "block": "Review \"{{name}}\" (block)",
     "booklet": "Review \"{{name}}\" (booklet)"
