@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { Location } from '@angular/common';
+import { DefaultUrlSerializer, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { AuthDataDto } from '@studio-lite-lib/api-dto';
@@ -196,6 +198,31 @@ describe('HeartbeatService', () => {
     await jest.advanceTimersByTimeAsync(PASSIVE_THRESHOLD_MS + AUTO_LOGOUT_REDIRECT_DELAY_MS * 2);
 
     expect(reloadAt).toHaveBeenCalledWith('/#/en/home');
+  });
+
+  // the help in a tab of its own shows nothing of an account, and is not to lose the page read (#2588)
+  it('should leave the help in a tab of its own where it is', async () => {
+    const reloadAt = jest.fn();
+    appServiceMock.authData = { userId: 1 } as AuthDataDto;
+    TestBed.configureTestingModule({
+      providers: [
+        HeartbeatService,
+        { provide: BackendService, useValue: backendServiceMock },
+        { provide: AppService, useValue: appServiceMock },
+        { provide: LanguageService, useValue: { homeHref: () => '/#/en/home', reloadAt } },
+        { provide: Location, useValue: { path: () => '/en/help?page=unit-lock.html' } },
+        {
+          provide: Router,
+          useValue: { parseUrl: (address: string) => new DefaultUrlSerializer().parse(address.replace(/^\/en/, '')) }
+        }
+      ]
+    });
+    service = TestBed.inject(HeartbeatService);
+    service.start();
+
+    await jest.advanceTimersByTimeAsync(PASSIVE_THRESHOLD_MS + AUTO_LOGOUT_REDIRECT_DELAY_MS * 2);
+
+    expect(reloadAt).toHaveBeenCalledWith('/#/en/help?page=unit-lock.html');
   });
 
   it('should not log out while no user is logged in', async () => {

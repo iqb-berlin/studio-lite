@@ -1,0 +1,39 @@
+// the whole page below the header, white as the help window (#2588)
+.help-page {
+  position: absolute;
+  top: var(--st-page-top);
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: white;
+}
+
+// as the title bar of the help window: the studio's dark teal on a tint of it
+.help-page-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 44px;
+  padding: 0 4px 0 12px;
+  background-color: #00606420;
+  border-bottom: 1px solid #00606430;
+  color: #006064;
+}
+
+.help-page-bar-icon {
+  flex: none;
+}
+
+.help-page-title {
+  flex: 1 1 auto;
+  margin: 0 0 0 4px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.help-page-action {
+  flex: none;
+  color: inherit;
+}

@@ -1,0 +1,20 @@
+<div class="help-page" data-cy="help-page">
+  <div class="help-page-bar">
+    <mat-icon class="help-page-bar-icon">help_outline</mat-icon>
+    <h1 class="help-page-title">{{ 'help.title' | translate }}</h1>
+    <button mat-icon-button
+            class="help-page-action"
+            [matTooltip]="'help.home' | translate"
+            [attr.aria-label]="'help.home' | translate"
+            (click)="goHome()"
+            data-cy="help-page-home">
+      <mat-icon>home</mat-icon>
+    </button>
+  </div>
+  <studio-lite-help-view [request]="request()"
+                         [moduleRequest]="moduleRequest()"
+                         (studioChosen)="showStudio()"
+                         (moduleWanted)="showModuleFor($event)"
+                         (moduleChosen)="showModule($event)"
+                         (pageLoaded)="loaded($event)"></studio-lite-help-view>
+</div>

@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@angular/core';
+import { Inject, inject, Injectable } from '@angular/core';
+import { Location } from '@angular/common';
 import {
   HttpRequest, HttpHandler, HttpEvent, HttpInterceptor, HttpResponse, HttpErrorResponse
 } from '@angular/common/http';
@@ -11,6 +12,7 @@ import { BackendService } from '../services/backend.service';
 import { AppHttpError } from '../classes/app-http-error.class';
 import { SERVER_TIME_OFFSET_DEADBAND_MS } from '../app.constants';
 import { isSessionEnded } from '../utils/session-ended.utils';
+import { onHelpTab } from '../utils/help-page.utils';
 import { ERRORS_SHOWN_BY_CALLER, IS_BACKGROUND_REQUEST, SKIP_TOKEN_REFRESH } from './request-classification';
 
 /**
@@ -31,6 +33,7 @@ export class AuthInterceptor implements HttpInterceptor {
   // The refresh this tab has under way, shared by every request waiting for it. It ends in the access
   // token to go on with, or fails, and is null again once it has ended.
   private refresh$: Observable<string> | null = null;
+  private readonly location = inject(Location);
 
   constructor(
     @Inject('APP_VERSION') readonly appVersion: string,
@@ -252,9 +255,12 @@ export class AuthInterceptor implements HttpInterceptor {
     return throwError(() => error);
   }
 
-  /** Drops the tokens of a session the server will not continue and returns to the start page. */
+  /**
+   * Drops the tokens of a session the server will not continue and returns to the start page; the help in a tab of its
+   * own stays where it is (#2588).
+   */
   private endSession(): void {
     this.backendService.logout();
-    this.router.navigate(['/home']);
+    if (!onHelpTab(this.location.path(), this.router)) this.router.navigate(['/home']);
   }
 }

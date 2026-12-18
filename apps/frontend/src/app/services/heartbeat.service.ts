@@ -8,9 +8,12 @@ import {
   switchMap, filter, distinctUntilChanged, map, catchError, shareReplay, takeUntil, observeOn,
   throttleTime
 } from 'rxjs/operators';
+import { Location } from '@angular/common';
+import { Router } from '@angular/router';
 import { AppService } from './app.service';
 import { BackendService } from './backend.service';
 import { LanguageService } from './language.service';
+import { addressAfterLogout } from '../utils/help-page.utils';
 import {
   ACTIVE_THRESHOLD_MS,
   PASSIVE_THRESHOLD_MS,
@@ -45,6 +48,8 @@ export class HeartbeatService implements OnDestroy {
   private readonly passivePhaseMs = Math.max(this.inactivityTimeoutMs - this.activityThresholdMs, 0);
   private readonly ngZone = inject(NgZone);
   private readonly languageService = inject(LanguageService);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
 
   private readonly lastActivityPulse$ = new BehaviorSubject<number>(Date.now());
   // input in this tab only: a pulse from another tab of the browser does not count here
@@ -214,11 +219,14 @@ export class HeartbeatService implements OnDestroy {
 
   /**
    * Loads the start page anew, so nothing of the ended session stays in memory; the start page in
-   * the language of the interface, which the address carries (#2175). Own method so tests can
-   * observe the redirect by stubbing it: jsdom cannot perform a navigation.
+   * the language of the interface, which the address carries (#2175). The help in a tab of its own
+   * is loaded anew where it is (#2588). Own method so tests can observe the redirect by stubbing it:
+   * jsdom cannot perform a navigation.
    */
   private redirectToHome(): void {
-    this.languageService.reloadAt(this.languageService.homeHref());
+    this.languageService.reloadAt(
+      addressAfterLogout(this.location.path(), this.router, this.languageService.homeHref())
+    );
   }
 
   ngOnDestroy(): void {

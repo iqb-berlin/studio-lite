@@ -1,0 +1,67 @@
+@if (loggedIn() && !alone()) {
+  <div class="help-view-source">
+    <mat-button-toggle-group class="help-view-source-switch"
+                             hideSingleSelectionIndicator
+                             [attr.aria-label]="'help.source' | translate"
+                             [value]="source()"
+                             (change)="chooseSource($event.value)"
+                             data-cy="help-window-source">
+      <mat-button-toggle value="studio" data-cy="help-window-source-studio">
+        {{ 'help.studio' | translate }}
+      </mat-button-toggle>
+      <mat-button-toggle value="module" data-cy="help-window-source-module">
+        {{ 'help.module' | translate }}
+      </mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (!studioShown()) {
+      <mat-form-field class="help-view-module" subscriptSizing="dynamic">
+        <mat-select panelWidth=""
+                    [value]="moduleRequest()?.key"
+                    [aria-label]="'help.module-select' | translate"
+                    (selectionChange)="chooseModule($event.value)"
+                    data-cy="help-window-module">
+          @for (group of moduleGroups(); track group.label) {
+            <mat-optgroup [label]="group.label | translate">
+              @for (module of group.modules; track module.key) {
+                <mat-option [value]="module.key">{{ module.label }}</mat-option>
+              }
+            </mat-optgroup>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+  </div>
+}
+@if (studioShown()) {
+  @for (frame of frames(); track frame.request) {
+    <!-- input in the help is input in the studio, as the mouse anywhere else in it -->
+    <iframe #helpFrame
+            studioLiteTrackIframeActivity
+            class="help-view-frame"
+            [src]="frame.src"
+            [title]="'help.title' | translate"
+            (load)="loaded(helpFrame)"
+            data-cy="help-window-frame"></iframe>
+  }
+} @else {
+  @switch (moduleState()) {
+    @case ('help') {
+      @for (frame of moduleFrames(); track frame.request) {
+        <!-- someone else's page: no access to the studio, its storage or its login, no popups, forms or navigation of
+             the studio; what is typed in it is not seen by the studio and does not count as activity in it -->
+        <iframe class="help-view-frame"
+                sandbox="allow-scripts"
+                referrerpolicy="no-referrer"
+                [src]="frame.src"
+                [title]="'help.module-title' | translate"
+                data-cy="help-window-module-frame"></iframe>
+      }
+    }
+    @case ('no-help') {
+      <p class="help-view-note" data-cy="help-window-no-module-help">{{ 'help.module-no-help' | translate }}</p>
+    }
+    @case ('missing') {
+      <p class="help-view-note" data-cy="help-window-no-module">{{ 'help.module-none' | translate }}</p>
+    }
+  }
+}

@@ -68,8 +68,6 @@ export class HelpService {
   readonly place = this.placed.asReadonly();
   /** The module whose help was asked for last, while the window shows the help of a module. */
   readonly moduleRequest = this.moduleRequested.asReadonly();
-  /** Whether the window shows the studio's help or that of a module. */
-  readonly source = computed<'studio' | 'module'>(() => (this.moduleRequested() ? 'module' : 'studio'));
   /** The key of the module whose help was chosen last in this tab, whatever the window shows now. */
   readonly lastModule = this.chosenModule.asReadonly();
   /** The chapter the window shows alone, as in a review, or `null`. */
@@ -115,7 +113,7 @@ export class HelpService {
    */
   show(page: string): void {
     const chapter = this.confined();
-    const valid = HelpService.PAGE.test(page) && (!chapter || HelpService.isIn(page, chapter)) ? page : this.home();
+    const valid = HelpService.isPage(page) && (!chapter || HelpService.isIn(page, chapter)) ? page : this.home();
     this.moduleRequested.set(null);
     sessionStorage.removeItem(HelpService.SOURCE_KEY);
     this.requested.set({ page: valid });
@@ -159,11 +157,25 @@ export class HelpService {
    */
   loaded(address: string): void {
     if (!this.isOpen()) return;
+    const page = this.pageOf(address);
+    if (page) this.remember(page);
+  }
+
+  /**
+   * The page of the help in the language of the interface that the address is, with its section, as `href` names it;
+   * `null` for an address outside that help.
+   */
+  pageOf(address: string): string | null {
     const url = new URL(address, this.document.baseURI);
     const folder = new URL(this.folder(), this.document.baseURI);
-    if (url.origin !== folder.origin || !url.pathname.startsWith(folder.pathname)) return;
+    if (url.origin !== folder.origin || !url.pathname.startsWith(folder.pathname)) return null;
     const page = `${url.pathname.slice(folder.pathname.length)}${url.hash}`;
-    if (HelpService.PAGE.test(page)) this.remember(page);
+    return HelpService.isPage(page) ? page : null;
+  }
+
+  /** Whether the text names a page of the help, with or without a section: `unit-lock.html#held`. */
+  static isPage(page: string): boolean {
+    return HelpService.PAGE.test(page);
   }
 
   placeAt(place: HelpWindowPlace): void {
@@ -187,7 +199,7 @@ export class HelpService {
 
   private static storedRequest(): HelpPageRequest | null {
     const page = sessionStorage.getItem(HelpService.PAGE_KEY);
-    return page && HelpService.PAGE.test(page) ? { page } : null;
+    return page && HelpService.isPage(page) ? { page } : null;
   }
 
   private static storedModuleRequest(): HelpModuleRequest | null {

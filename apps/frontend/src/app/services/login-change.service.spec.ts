@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { Location } from '@angular/common';
+import { DefaultUrlSerializer, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -31,6 +33,7 @@ describe('LoginChangeService', () => {
   let open: jest.Mock;
   let dismissed: Subject<void>;
   let watching: Subscription;
+  let url: string;
 
   const watch = () => {
     watching = TestBed.inject(LoginChangeService).watch().subscribe();
@@ -39,6 +42,7 @@ describe('LoginChangeService', () => {
 
   beforeEach(() => {
     authDataChanged = new Subject();
+    url = '/a/5/12/editor';
     reloadAt = jest.fn();
     dismissed = new Subject();
     open = jest.fn(() => ({ afterDismissed: () => dismissed }));
@@ -46,6 +50,8 @@ describe('LoginChangeService', () => {
       providers: [
         { provide: AppService, useValue: { authDataChanged } },
         { provide: LanguageService, useValue: { homeHref: () => '/#/home', reloadAt } },
+        { provide: Location, useValue: { path: () => url } },
+        { provide: Router, useValue: { parseUrl: (address: string) => new DefaultUrlSerializer().parse(address) } },
         { provide: MatSnackBar, useValue: { open } },
         {
           provide: TranslateService,
@@ -79,6 +85,17 @@ describe('LoginChangeService', () => {
 
     expect(reloadAt).toHaveBeenCalledWith('/#/home');
     expect(flagged()).toBe(true);
+  });
+
+  // the help in a tab of its own shows nothing of an account, and is not to lose the page read (#2588)
+  it('should reload the help in a tab of its own where it is', () => {
+    url = '/help?page=unit-lock.html&module=editor-a@1.0';
+    localStorage.setItem('id_token', token(2, 'a'));
+    watch();
+
+    otherTabStores(null);
+
+    expect(reloadAt).toHaveBeenCalledWith('/#/help?page=unit-lock.html&module=editor-a@1.0');
   });
 
   // A tab back from the browser's cache hears of both only then: its view belongs to the session that ended.

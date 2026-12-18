@@ -57,7 +57,9 @@ Abgemeldet wird nicht nur mit *Abmelden*, sondern auch,
 - wenn das Kennwort geändert wurde, auch in einem anderen Browser;
 - wenn in einem anderen Tab desselben Browsers abgemeldet wurde.
 
-Danach steht wieder die Anmeldung da. Was nicht gespeichert war, ist verloren.
+Danach steht wieder die Anmeldung da; nur die Hilfe in einem eigenen Tab bleibt in diesen Fällen an ihrer Seite, es sei
+denn, das Kennwort wurde in ihr selbst geändert (siehe [Hilfe zum Studio](index.html)). Was nicht gespeichert war, ist
+verloren.
 
 ## Mehrere Tabs und Browser {#tabs}
 

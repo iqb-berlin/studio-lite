@@ -1,4 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { Location } from '@angular/common';
+import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -10,6 +12,7 @@ import {
 import { AppService } from './app.service';
 import { LanguageService } from './language.service';
 import { loginOfToken } from '../utils/token-payload.utils';
+import { addressAfterLogout } from '../utils/help-page.utils';
 
 /** In the tab's own storage: it was reloaded because another tab logged in or out, and is to say so. */
 export const LOGIN_CHANGED_ELSEWHERE_KEY = 'st_login_changed_elsewhere';
@@ -25,6 +28,7 @@ export const LOGIN_CHANGED_ELSEWHERE_KEY = 'st_login_changed_elsewhere';
  * A logout counts even when the same account has logged in again by the time the tab hears of it,
  * as a tab back from the browser's cache does: its view belongs to the session that ended.
  * The question about unsaved changes is passed by: saving would happen in the new login's name.
+ * The help in a tab of its own shows nothing of an account and is reloaded where it is (#2588).
  * A tab that was logged in says why it was reloaded; one that showed the login form only takes up
  * the new login. A refresh in another tab gives a new token to the same login and changes nothing.
  */
@@ -34,6 +38,8 @@ export const LOGIN_CHANGED_ELSEWHERE_KEY = 'st_login_changed_elsewhere';
 export class LoginChangeService {
   private readonly appService = inject(AppService);
   private readonly languageService = inject(LanguageService);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translateService = inject(TranslateService);
   // the login the tab's view belongs to: the stored one at start, then what the tab's own login or logout stores
@@ -75,7 +81,9 @@ export class LoginChangeService {
 
   private reload(): void {
     if (this.viewLogin() || this.noticeOpen()) sessionStorage.setItem(LOGIN_CHANGED_ELSEWHERE_KEY, 'true');
-    this.languageService.reloadAt(this.languageService.homeHref());
+    this.languageService.reloadAt(
+      addressAfterLogout(this.location.path(), this.router, this.languageService.homeHref())
+    );
   }
 
   // Stays until it is closed: whoever looks at the tab later is to see it as well.

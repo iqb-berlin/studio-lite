@@ -138,10 +138,10 @@ describe('HelpService', () => {
       service().show('unit-lock.html');
       service().showModule('editor@1.0');
       service().confine('review.html');
-      expect(service().source()).toBe('studio');
+      expect(service().moduleRequest()).toBeNull();
 
       service().showModule('editor@1.0');
-      expect(service().source()).toBe('studio');
+      expect(service().moduleRequest()).toBeNull();
     });
 
     // the frame asked for the chapter alone is not sent to another address, which would add a step to the history
@@ -176,7 +176,7 @@ describe('HelpService', () => {
     it('should be open again after a reload on the help of the module it showed', () => {
       service().show('unit-lock.html');
       service().showModule('editor@1.0');
-      expect(service().source()).toBe('module');
+      expect(service().moduleRequest()).not.toBeNull();
 
       reload();
 
@@ -189,13 +189,13 @@ describe('HelpService', () => {
       service().showModule('editor@1.0');
 
       service().show('unit-lock.html#held');
-      expect(service().source()).toBe('studio');
+      expect(service().moduleRequest()).toBeNull();
 
       service().showModule('editor@1.0');
       service().close();
       service().toggle();
       reload();
-      expect(service().source()).toBe('studio');
+      expect(service().moduleRequest()).toBeNull();
       expect(service().lastModule()).toBe('editor@1.0');
     });
 

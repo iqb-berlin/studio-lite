@@ -35,6 +35,11 @@ export const APP_ROUTES: Routes = [
     canActivate: [reviewAuthGuard],
     loadChildren: () => import('./modules/review/review.routes').then(m => m.REVIEW_ROUTES)
   },
+  {
+    // the help in a tab of its own, before the login as well (#2588); before `:login`, which would take it for a name
+    path: 'help',
+    loadComponent: () => import('./components/help-page/help-page.component').then(m => m.HelpPageComponent)
+  },
   { path: '', redirectTo: 'home', pathMatch: 'full' },
   { path: ':login', redirectTo: 'home/:login', pathMatch: 'full' }
 ];
