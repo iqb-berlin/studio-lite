@@ -32,12 +32,13 @@ export function login(username: string, password = ''): void {
 export function loginWithUser(username: string, pass: string): void {
   cy.visit('/');
   logout();
-  cy.get('[data-cy="home-user-name"]').should('be.visible');
   login(username, pass);
 }
 
 /**
- * Logs out the current user
+ * Logs out the current user, and waits until that is done: the studio logs out only once the dialog has
+ * closed and the start page is open. A page loaded before that finds the user still logged in, and takes
+ * the login form away while it is filled in (#2567).
  * @example
  * logout();
  */
@@ -47,7 +48,8 @@ export function logout(): void {
   cy.translate(Cypress.expose('locale')).then(json => {
     cy.clickDialogButton(json.home.logout);
   });
-  cy.get('[data-cy="home-imprint-button"]').should('exist');
+  cy.get('[data-cy="goto-user-menu"]').should('not.exist');
+  cy.get('[data-cy="home-user-name"]').should('be.visible');
 }
 
 /**
