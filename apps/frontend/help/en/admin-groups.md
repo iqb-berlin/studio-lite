@@ -46,11 +46,13 @@ The symbol at the top downloads the Excel report on the modules, here on every w
 called "Workspace report.xlsx" with the date in front; its content is the same as in the workspace group
 administration (see [Workspaces of the group](group-workspaces.html#report)).
 
-*Modules of the units*, once expanded, shows every workspace and which versions of editor, player and schemer its units
-use; they are counted only when it is expanded. Each workspace has a row with *ID*, *Name* and *ID (workspace group)*,
-under the name of its workspace group; the name leads to the overview of the workspace. A workspace without units has a
-row without numbers. *Search workspaces* shows only the workspaces whose name contains the search text; the line above
-the table still counts every unit.
+The table below shows every workspace and which versions of editor, player and schemer its units use. Each workspace
+has a row with *ID*, *Name* and *ID (workspace group)*, under the name of its workspace group; the name leads to the
+overview of the workspace. A workspace without units has a row without numbers. *Search workspaces* shows only the
+workspaces whose name contains the search text; the line above the table still counts every unit. A click on a column
+head sorts the workspaces within their group, by a version by the number of their units; *ID (workspace group)* orders
+the groups themselves. Below the table the pages are turned, 10, 25 or 100 workspaces each; where a group runs over
+into the next page, its name stands above it there again.
 
 *Editor*, *Player* and *Coding* choose the kind of module, *Coding* only when a unit names a schemer. Each version has
 a column, from the oldest to the newest, *none* last. Below each version it says whether it is the *newest* installed,

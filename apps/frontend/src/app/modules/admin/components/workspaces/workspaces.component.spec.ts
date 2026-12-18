@@ -49,7 +49,6 @@ describe('WorkspacesComponent', () => {
 
   beforeEach(async () => {
     mockBackendService = {
-      getAllWorkspaces: jest.fn().mockReturnValue(of([{ id: 1, name: 'ws1', groupId: 1 }])),
       getWorkspaceReport: jest.fn().mockReturnValue(of([]))
     };
 
@@ -99,14 +98,6 @@ describe('WorkspacesComponent', () => {
 
     fixture = TestBed.createComponent(WorkspacesComponent);
     component = fixture.componentInstance;
-  });
-
-  it('should count the workspaces on init, for the line above the panel', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(mockBackendService.getAllWorkspaces).toHaveBeenCalled();
-    expect(component.workspaceCount()).toBe(1);
   });
 
   // The API sends the figures, and the file is built here, in the language of the interface (#2181)
@@ -163,64 +154,62 @@ describe('WorkspacesComponent', () => {
     expect(mockAppService.dataLoading).toBe(false);
   }));
 
-  // The page costs no more than the list of workspaces: the modules are counted only when asked for
-  it('should ask for the report and the installed modules only when the module panel is opened', () => {
+  /** opens the page and waits for what it asks for: its work begins after a turn of the event loop */
+  const open = async (): Promise<void> => {
     fixture.detectChanges();
+    await fixture.whenStable();
+  };
 
-    expect(mockBackendService.getWorkspaceReport).not.toHaveBeenCalled();
-    expect(mockModuleService.loadList).not.toHaveBeenCalled();
-    expect(component.modulesState()).toBe('closed');
-  });
-
-  it('should count the modules once when the panel is opened, and keep them while the page is open', fakeAsync(() => {
-    const report = [{ workspaceId: 10 }] as WorkspaceReportDto[];
+  it('should load the workspaces with the modules of their units, and the installed modules', async () => {
+    const report = [{ workspaceId: 1 }, { workspaceId: 2 }] as WorkspaceReportDto[];
     (mockBackendService.getWorkspaceReport as jest.Mock).mockReturnValue(of(report));
 
-    component.loadModules();
-    flushMicrotasks();
-    component.loadModules();
-    flushMicrotasks();
+    await open();
 
     expect(mockBackendService.getWorkspaceReport).toHaveBeenCalledTimes(1);
     expect(mockModuleService.loadList).toHaveBeenCalledTimes(1);
     expect(component.modulesState()).toBe('loaded');
     expect(component.modulesReport()).toBe(report);
-  }));
+    expect(mockAppService.dataLoading).toBe(false);
+  });
 
-  it('should not load the installed modules again when they are loaded already', fakeAsync(() => {
+  it('should not load the installed modules again when they are loaded already', async () => {
     mockModuleService.listLoaded.set(true);
 
-    component.loadModules();
-    flushMicrotasks();
+    await open();
 
     expect(mockModuleService.loadList).not.toHaveBeenCalled();
     expect(component.modulesState()).toBe('loaded');
-  }));
+  });
 
-  it('should say the modules could not be counted, and ask again when the panel is opened again', fakeAsync(() => {
-    (mockBackendService.getWorkspaceReport as jest.Mock).mockReturnValueOnce(of(null));
+  it('should say the modules could not be counted when the report could not be loaded', async () => {
+    (mockBackendService.getWorkspaceReport as jest.Mock).mockReturnValue(of(null));
 
-    component.loadModules();
-    flushMicrotasks();
+    await open();
+
     expect(component.modulesState()).toBe('failed');
-
-    component.loadModules();
-    flushMicrotasks();
-    expect(mockBackendService.getWorkspaceReport).toHaveBeenCalledTimes(2);
-    expect(component.modulesState()).toBe('loaded');
-  }));
+    expect(mockAppService.dataLoading).toBe(false);
+  });
 
   // the list of installed modules failed: without it no version could be told older or missing
-  it('should say the modules could not be counted when the installed modules could not be loaded', fakeAsync(() => {
+  it('should say the modules could not be counted when the installed modules could not be loaded', async () => {
     mockModuleService.loadList.mockReturnValue(Promise.resolve());
 
-    component.loadModules();
-    flushMicrotasks();
+    await open();
 
     expect(component.modulesState()).toBe('failed');
-  }));
+  });
 
-  it('should hand the search filter to the panel, trimmed', () => {
+  it('should take the spinner down when the page is left before the workspaces arrive', async () => {
+    (mockBackendService.getWorkspaceReport as jest.Mock).mockReturnValue(NEVER);
+
+    await open();
+    component.ngOnDestroy();
+
+    expect(mockAppService.dataLoading).toBe(false);
+  });
+
+  it('should hand the search filter to the table, trimmed', () => {
     component.setFilter('  Alpha ');
 
     expect(component.filter()).toBe('Alpha');

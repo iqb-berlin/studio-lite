@@ -37,23 +37,17 @@ describe('Admin workspaces: the modules of the units', () => {
     deleteTestBaseAPI();
   });
 
-  it('counts the modules only when asked, per workspace, and leads from a workspace to its overview', () => {
+  it('counts the modules per workspace on opening the tab, and leads from a workspace to its overview', () => {
     cy.intercept('GET', '/api/workspace-groups/report').as('report');
     cy.visit('/');
     cy.findAdminSettings().click();
     clickIndexTabAdmin('workspaces');
+    cy.wait('@report').its('response.statusCode').should('equal', 200);
     cy.translate(Cypress.expose('locale')).then(json => {
       cy.get('.info').should('contain', json.admin['issue-count-info']
         .replace('{{count}}', '2')
         .replace('{{issue}}', json.admin.workspaces));
     });
-    // the page costs no more than its list: nothing is counted while the panel is closed
-    cy.get('@report.all').should('have.length', 0);
-    cy.get('[data-cy="admin-workspaces-modules"]').should('not.exist');
-
-    cy.get('[data-cy="admin-workspaces-modules-panel"]').click();
-    cy.wait('@report').its('response.statusCode').should('equal', 200);
-    // opened, the panel keeps its height in the column of the page
     cy.get('[data-cy="admin-workspaces-modules"] table').should('be.visible');
 
     cy.translate(Cypress.expose('locale')).then(json => {

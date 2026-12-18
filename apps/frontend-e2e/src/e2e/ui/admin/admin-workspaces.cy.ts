@@ -16,35 +16,37 @@ describe('Admin Workspaces Management', () => {
     }
   ];
 
+  /** A workspace of the report, with two units on a player not installed where it has units */
+  const reported = (
+    workspace: { id: number, name: string, groupId: number, groupName: string },
+    units: number
+  ) => ({
+    groupId: workspace.groupId,
+    groupName: workspace.groupName,
+    workspaceId: workspace.id,
+    workspaceName: workspace.name,
+    lastChange: null,
+    unitCount: units,
+    editors: units ? { '': units } : {},
+    players: units ? { 'iqb-player-none@9.9': units } : {},
+    schemers: units ? { '': units } : {}
+  });
+
+  /** Opens the tab on the report given: Alpha with two units, Beta without, unless another is given */
+  const visitWorkspaces = (
+    report = mockWorkspaces.map(workspace => reported(workspace, workspace.id === 1 ? 2 : 0))
+  ): void => {
+    cy.intercept('GET', '/api/workspace-groups/report', report).as('report');
+    cy.visit('/');
+    cy.findAdminSettings().click();
+    clickIndexTabAdmin('workspaces');
+    cy.wait('@report');
+  };
+
   before(() => {
     addFirstUser();
   });
 
-  beforeEach(() => {
-    cy.intercept({ method: 'GET', pathname: '/api/workspaces' }, mockWorkspaces).as('getAllWorkspaces');
-    cy.visit('/');
-    cy.findAdminSettings().click();
-    clickIndexTabAdmin('workspaces');
-    cy.wait('@getAllWorkspaces');
-  });
-
-  /** Opens the module panel on the report of the two workspaces, Alpha with two units on a player not installed */
-  const openModules = (): void => {
-    const report = mockWorkspaces.map(workspace => ({
-      groupId: workspace.groupId,
-      groupName: workspace.groupName,
-      workspaceId: workspace.id,
-      workspaceName: workspace.name,
-      lastChange: null,
-      unitCount: workspace.id === 1 ? 2 : 0,
-      editors: workspace.id === 1 ? { '': 2 } : {},
-      players: workspace.id === 1 ? { 'iqb-player-none@9.9': 2 } : {},
-      schemers: workspace.id === 1 ? { '': 2 } : {}
-    }));
-    cy.intercept('GET', '/api/workspace-groups/report', report).as('report');
-    cy.get('[data-cy="admin-workspaces-modules-panel"]').click();
-    cy.wait('@report');
-  };
   const rows = '[data-cy="admin-workspaces-module-row"]';
   /** each row as its id, name and group id */
   const rowTexts = (found: JQuery<HTMLElement>): string[][] => Cypress._.map(found, row => [
@@ -53,9 +55,9 @@ describe('Admin Workspaces Management', () => {
     (row.querySelector('[data-cy="admin-workspaces-module-group-id"]') as HTMLElement).innerText.trim()
   ]);
 
-  // The table of the workspaces gave way to the panel of their modules: id, name and group id are in its rows
+  // The table of the workspaces gave way to the table of their modules: id, name and group id are in its rows
   it('should list each workspace with its id and its group id under its group, also without units', () => {
-    openModules();
+    visitWorkspaces();
 
     cy.get('[data-cy="admin-workspaces-module-group"]').should(groups => {
       expect(Cypress._.map(groups, group => group.innerText.trim())).to.deep.equal(['Group A', 'Group B']);
@@ -67,8 +69,8 @@ describe('Admin Workspaces Management', () => {
     cy.contains(rows, 'Workspace Beta').find('[data-cy="admin-workspaces-module-count"]').should('not.exist');
   });
 
-  it('should filter the workspaces of the panel by name', () => {
-    openModules();
+  it('should filter the workspaces by name', () => {
+    visitWorkspaces();
     cy.get('[data-cy="search-filter-input"]').type('Alpha');
 
     cy.get(rows).should(found => {
@@ -77,11 +79,50 @@ describe('Admin Workspaces Management', () => {
     cy.get('[data-cy="admin-workspaces-module-group"]').should('have.length', 1);
   });
 
+  it('should sort the workspaces within their group by the head clicked', () => {
+    const groupA = { groupId: 101, groupName: 'Group A' };
+    visitWorkspaces([
+      reported({ id: 1, name: 'Workspace Alpha', ...groupA }, 2),
+      reported({ id: 3, name: 'Workspace Gamma', ...groupA }, 0),
+      reported({
+        id: 2, name: 'Workspace Beta', groupId: 102, groupName: 'Group B'
+      }, 0)
+    ]);
+    cy.get(rows).should(found => {
+      expect(rowTexts(found).map(([id]) => id)).to.deep.equal(['1', '3', '2']);
+    });
+
+    // twice: descending
+    cy.get('[mat-sort-header="name"]').click();
+    cy.get('[mat-sort-header="name"]').click();
+
+    cy.get(rows).should(found => {
+      expect(rowTexts(found).map(([id]) => id)).to.deep.equal(['3', '1', '2']);
+    });
+  });
+
+  it('should page the workspaces, heading a group again on the page it runs over into', () => {
+    visitWorkspaces(Array.from({ length: 12 }, (_, index) => reported({
+      id: index + 1, name: `Workspace ${String(index + 1).padStart(2, '0')}`, groupId: 101, groupName: 'Group A'
+    }, 1)));
+    cy.get(rows).should('have.length', 10);
+
+    cy.get('[data-cy="admin-workspaces-paginator"] .mat-mdc-paginator-navigation-next').click();
+
+    cy.get(rows).should(found => {
+      expect(rowTexts(found).map(([id]) => id)).to.deep.equal(['11', '12']);
+    });
+    cy.get('[data-cy="admin-workspaces-module-group"]').should(group => {
+      expect(group.text().trim()).to.equal('Group A');
+    });
+  });
+
   // The browser builds the file from the figures the API sends, loading exceljs only now (#2181).
   it('should save the report as an Excel file', () => {
-    cy.intercept('GET', '/api/workspace-groups/report').as('report');
+    visitWorkspaces();
+    cy.intercept('GET', '/api/workspace-groups/report').as('download');
     cy.get('[data-cy="admin-workspaces-menu-download"]').click();
-    cy.wait('@report').its('response.statusCode').should('equal', 200);
+    cy.wait('@download').its('response.statusCode').should('equal', 200);
     cy.translate(Cypress.expose('locale')).then(json => {
       const day = new Date().toLocaleDateString('sv-SE'); // yyyy-MM-dd, the date in the file name
       const file = `${Cypress.config('downloadsFolder')}/${day} ${json['wsg-admin']['report-workspaces']}.xlsx`;
@@ -91,6 +132,7 @@ describe('Admin Workspaces Management', () => {
   });
 
   it('should show info count', () => {
+    visitWorkspaces();
     cy.translate(Cypress.expose('locale')).then(json => {
       const expectedText = json.admin['issue-count-info']
         .replace('{{count}}', '2')

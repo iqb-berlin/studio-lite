@@ -48,11 +48,14 @@ Das Symbol oben lädt den Excel-Bericht über die Module herunter, hier über al
 Datei heißt mit dem Datum davor „Bericht Arbeitsbereiche.xlsx“; ihr Inhalt ist derselbe wie in der
 Bereichsgruppenverwaltung (siehe [Arbeitsbereiche der Gruppe](group-workspaces.html#report)).
 
-*Module der Aufgaben* zeigt, aufgeklappt, alle Arbeitsbereiche und welche Versionen von Editor, Player und Schemer ihre
-Aufgaben nutzen; gezählt wird erst beim Aufklappen. Je Arbeitsbereich steht eine Zeile mit *ID*, *Name* und
-*ID (Bereichsgruppe)*, unter dem Namen seiner Bereichsgruppe; der Name führt zur Übersicht des Arbeitsbereichs. Ein
-Arbeitsbereich ohne Aufgaben hat eine Zeile ohne Zahlen. *Suche nach Arbeitsbereichen* zeigt nur die Arbeitsbereiche,
-deren Name den Suchtext enthält; die Zeile über der Tabelle zählt weiter alle Aufgaben.
+Die Tabelle darunter zeigt alle Arbeitsbereiche und welche Versionen von Editor, Player und Schemer ihre Aufgaben
+nutzen. Je Arbeitsbereich steht eine Zeile mit *ID*, *Name* und *ID (Bereichsgruppe)*, unter dem Namen seiner
+Bereichsgruppe; der Name führt zur Übersicht des Arbeitsbereichs. Ein Arbeitsbereich ohne Aufgaben hat eine Zeile ohne
+Zahlen. *Suche nach Arbeitsbereichen* zeigt nur die Arbeitsbereiche, deren Name den Suchtext enthält; die Zeile über der
+Tabelle zählt weiter alle Aufgaben. Ein Klick auf einen Spaltenkopf sortiert die Arbeitsbereiche innerhalb ihrer Gruppe,
+nach einer Version nach der Zahl ihrer Aufgaben; *ID (Bereichsgruppe)* ordnet die Gruppen selbst. Unter der Tabelle
+wird geblättert, je Seite 10, 25 oder 100 Arbeitsbereiche; reicht eine Gruppe über eine Seite hinaus, steht ihr Name
+auf der nächsten Seite wieder darüber.
 
 *Editor*, *Player* und *Kodierung* wählen die Art des Moduls, *Kodierung* nur, wenn eine Aufgabe einen Schemer nennt.
 Je Version steht eine Spalte, von der ältesten zur neuesten, *keiner* zuletzt. Unter jeder Version steht, ob sie die

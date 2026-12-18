@@ -8,10 +8,6 @@ import {
 } from 'rxjs';
 import { WorkspaceReportDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import {
-  MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle
-} from '@angular/material/expansion';
-import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { BackendService } from '../../services/backend.service';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { AppService } from '../../../../services/app.service';
@@ -21,8 +17,8 @@ import { buildWorkspaceReportFile } from '../../../../utils/workspace-report.uti
 import { ModuleService } from '../../../../services/module.service';
 import { AdminModuleVersionsComponent } from '../admin-module-versions/admin-module-versions.component';
 
-/** Where the module card of the panel stands: not asked for yet, asked for, arrived, or failed. */
-type ModulesState = 'closed' | 'loading' | 'loaded' | 'failed';
+/** Where the module table stands: asked for, arrived, or failed. */
+type ModulesState = 'loading' | 'loaded' | 'failed';
 
 @Component({
   selector: 'studio-lite-workspaces',
@@ -30,20 +26,16 @@ type ModulesState = 'closed' | 'loading' | 'loaded' | 'failed';
   styleUrls: ['./workspaces.component.scss'],
 
   imports: [
-    TranslateModule, SearchFilterComponent, WorkspacesMenuComponent, MatExpansionPanel, MatExpansionPanelHeader,
-    MatExpansionPanelTitle, MatProgressSpinner, AdminModuleVersionsComponent
+    TranslateModule, SearchFilterComponent, WorkspacesMenuComponent, AdminModuleVersionsComponent
   ]
 })
 
 export class WorkspacesComponent implements OnInit, OnDestroy {
-  /** how many workspaces the studio has, for the line above the panel */
-  private readonly workspaceCountValue = signal(0);
-  readonly workspaceCount = this.workspaceCountValue.asReadonly();
-  /** what the search filter holds: the panel shows the workspaces whose name contains it */
+  /** what the search filter holds: the table shows the workspaces whose name contains it */
   private readonly filterValue = signal('');
   readonly filter = this.filterValue.asReadonly();
 
-  private readonly modulesStateValue = signal<ModulesState>('closed');
+  private readonly modulesStateValue = signal<ModulesState>('loading');
   readonly modulesState = this.modulesStateValue.asReadonly();
   private readonly modulesReportValue = signal<WorkspaceReportDto[]>([]);
   readonly modulesReport = this.modulesReportValue.asReadonly();
@@ -60,38 +52,25 @@ export class WorkspacesComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    setTimeout(() => this.getAllWorkspaces());
-  }
-
-  private getAllWorkspaces(): void {
-    this.appService.dataLoading = true;
-    this.backendService.getAllWorkspaces()
-      .pipe(
-        takeUntil(this.ngUnsubscribe),
-        // also when the page is left before the answer: takeUntil ends without one
-        finalize(() => { this.appService.dataLoading = false; })
-      )
-      .subscribe(workspaces => {
-        if (Array.isArray(workspaces)) {
-          this.workspaceCountValue.set(workspaces.length);
-        }
-      });
+    setTimeout(() => this.loadModules());
   }
 
   /**
-   * Counts the modules of all units when the panel is first opened, with the request of the Excel report, and
-   * loads the installed modules if they are not yet. Kept while the page is open; after a failure the next
-   * opening asks again.
+   * The workspaces with the modules of their units, by the request of the Excel report, and the installed modules
+   * if they are not loaded yet. Kept while the page is open; the page opened again asks again.
    */
-  loadModules(): void {
-    if (this.modulesState() === 'loading' || this.modulesState() === 'loaded') return;
-    this.modulesStateValue.set('loading');
+  private loadModules(): void {
+    this.appService.dataLoading = true;
     forkJoin([
       this.backendService.getWorkspaceReport(),
       from(this.moduleService.listLoaded() ? Promise.resolve() : this.moduleService.loadList())
         .pipe(catchError(() => of(undefined)))
     ])
-      .pipe(takeUntil(this.ngUnsubscribe))
+      .pipe(
+        takeUntil(this.ngUnsubscribe),
+        // also when the page is left before the answer: takeUntil ends without one
+        finalize(() => { this.appService.dataLoading = false; })
+      )
       .subscribe(([report]) => {
         if (report && this.moduleService.listLoaded()) {
           this.modulesReportValue.set(report);

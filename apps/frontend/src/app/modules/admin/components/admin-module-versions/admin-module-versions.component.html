@@ -22,26 +22,37 @@
     }
     @if (usage.groups.length) {
       <div class="module-table-wrapper">
-        <table class="module-table">
+        <table class="module-table"
+               matSort
+               [matSortActive]="sort().active"
+               [matSortDirection]="sort().direction"
+               (matSortChange)="sortBy($event)">
           <thead>
             <tr>
-              <th class="module-table-id" scope="col">{{ 'id' | translate }}</th>
-              <th class="module-table-workspace" scope="col">{{ 'wsg-admin.name' | translate }}</th>
-              <th class="module-table-id" scope="col">{{ 'admin.workspace-group-id' | translate }}</th>
+              <th class="module-table-id" scope="col" mat-sort-header="id">{{ 'id' | translate }}</th>
+              <th class="module-table-workspace" scope="col" mat-sort-header="name">
+                {{ 'wsg-admin.name' | translate }}
+              </th>
+              <th class="module-table-id" scope="col" mat-sort-header="groupId">
+                {{ 'admin.workspace-group-id' | translate }}
+              </th>
               @for (column of usage.columns; track column.key) {
-                <th class="module-table-column" scope="col">
-                  <span class="module-name">{{ column.label || ('workspace-overview.no-module' | translate) }}</span>
-                  @if (column.status !== 'none') {
-                    <span class="module-status" data-cy="admin-workspaces-module-status">
-                      {{ 'workspace-overview.module-status.' + column.status | translate }}
-                    </span>
-                  }
+                <th class="module-table-column" scope="col" [mat-sort-header]="'v:' + column.key">
+                  <!-- one block beside the sort arrow, its name above its status -->
+                  <span class="module-head">
+                    <span class="module-name">{{ column.label || ('workspace-overview.no-module' | translate) }}</span>
+                    @if (column.status !== 'none') {
+                      <span class="module-status" data-cy="admin-workspaces-module-status">
+                        {{ 'workspace-overview.module-status.' + column.status | translate }}
+                      </span>
+                    }
+                  </span>
                 </th>
               }
             </tr>
           </thead>
           <tbody>
-            @for (group of shownGroups(); track group.groupId) {
+            @for (group of page().groups; track group.groupId) {
               <tr>
                 <th class="module-table-heading"
                     scope="rowgroup"
@@ -70,6 +81,14 @@
           </tbody>
         </table>
       </div>
+      <mat-paginator [length]="page().length"
+                     [pageIndex]="pageIndex()"
+                     [pageSize]="pageSize()"
+                     [pageSizeOptions]="pageSizeOptions"
+                     [attr.aria-label]="'paginator.select-page' | translate"
+                     (page)="showPage($event)"
+                     data-cy="admin-workspaces-paginator">
+      </mat-paginator>
     }
   </div>
 }

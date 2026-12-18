@@ -3,11 +3,11 @@
     (downloadWorkspacesReport)="xlsxDownloadWorkspaceReport()">
   </studio-lite-workspaces-menu>
 
-  @if (workspaceCount()) {
+  @if (modulesReport().length) {
 
     <div class="info">
       {{'admin.issue-count-info' | translate :
-          { count: workspaceCount(), issue: ('admin.workspaces' | translate)}
+          { count: modulesReport().length, issue: ('admin.workspaces' | translate)}
       }}
     </div>
 
@@ -19,23 +19,15 @@
   }
 
   <div class="admin-tab-content">
-    <!-- closed, the page asks for nothing more than the list: the modules are counted only when it is opened -->
-    <mat-expansion-panel class="module-panel" (opened)="loadModules()">
-      <mat-expansion-panel-header data-cy="admin-workspaces-modules-panel">
-        <mat-panel-title>{{ 'admin.workspace-modules' | translate }}</mat-panel-title>
-      </mat-expansion-panel-header>
-      @switch (modulesState()) {
-        @case ('loading') {
-          <mat-spinner class="module-spinner" diameter="32"></mat-spinner>
-        }
-        @case ('failed') {
-          <p data-cy="admin-workspaces-modules-failed">{{ 'admin.workspace-modules-failed' | translate }}</p>
-        }
-        @case ('loaded') {
-          <studio-lite-admin-module-versions [report]="modulesReport()" [filter]="filter()">
-          </studio-lite-admin-module-versions>
-        }
+    <!-- while it loads, the spinner of the page turns -->
+    @switch (modulesState()) {
+      @case ('failed') {
+        <p data-cy="admin-workspaces-modules-failed">{{ 'admin.workspace-modules-failed' | translate }}</p>
       }
-    </mat-expansion-panel>
+      @case ('loaded') {
+        <studio-lite-admin-module-versions [report]="modulesReport()" [filter]="filter()">
+        </studio-lite-admin-module-versions>
+      }
+    }
   </div>
 </div>

@@ -106,6 +106,59 @@ describe('AdminModuleVersionsComponent', () => {
     expect(fixture.componentInstance.usage()?.units).toBe(9);
   });
 
+  it('should sort the workspaces within their group by the head clicked', () => {
+    fixture.componentRef.setInput('report', [
+      workspace(1, 'Eins', { 'aspect@2.4': 1 }),
+      workspace(2, 'Zwei', { 'aspect@2.4': 5 }),
+      { ...workspace(3, 'Drei', { 'aspect@2.4': 3 }), groupId: 2, groupName: 'Deutsch' }
+    ]);
+    const ids = () => rows().map(([id]) => id);
+    const head = (id: string) => element().querySelector<HTMLElement>(`[mat-sort-header="${id}"]`);
+    expect(ids()).toEqual(['3', '1', '2']);
+
+    head('id')?.click();
+    head('id')?.click();
+    expect(ids()).toEqual(['3', '2', '1']);
+
+    // the version column by its numbers; the groups stay where they are
+    element().querySelectorAll<HTMLElement>('th.module-table-column')[0].click();
+    expect(ids()).toEqual(['3', '1', '2']);
+  });
+
+  it('should page the workspaces, heading their group again on the next page', () => {
+    fixture.componentRef.setInput('report', Array.from({ length: 12 }, (_, index) => workspace(
+      index + 1,
+      `WS ${String(index + 1).padStart(2, '0')}`,
+      { 'aspect@2.4': 1 }
+    )));
+    expect(rows().length).toBe(10);
+
+    element().querySelector<HTMLButtonElement>('.mat-mdc-paginator-navigation-next')?.click();
+
+    expect(rows().map(([id]) => id)).toEqual(['11', '12']);
+    expect(texts('[data-cy="admin-workspaces-module-group"]')).toEqual(['Mathe']);
+  });
+
+  // the heads were known to the sort by their place: the column of no module, kept from the kind before, had its
+  // place taken by another version, and the sort threw on two heads with one id
+  it('should switch to a kind with more versions, and sort by the column of no module there', () => {
+    fixture.componentRef.setInput('report', [
+      workspace(1, 'Eins', { 'aspect@2.4': 1, '': 1 }, { 'editor@1.0': 1, 'editor@2.0': 1, '': 2 }),
+      workspace(2, 'Zwei', { 'aspect@2.4': 1 }, { 'editor@1.0': 1 })
+    ]);
+    expect(rows().map(([id]) => id)).toEqual(['1', '2']);
+
+    element().querySelector<HTMLElement>('[data-cy="admin-workspaces-module-kind-editor"] button')?.click();
+    const heads = element().querySelectorAll<HTMLElement>('th.module-table-column');
+    expect(heads.length).toBe(3);
+
+    // by the units without an editor: Zwei has none of them, Eins two
+    heads[2].click();
+    expect(rows().map(([id]) => id)).toEqual(['2', '1']);
+    heads[2].click();
+    expect(rows().map(([id]) => id)).toEqual(['1', '2']);
+  });
+
   it('should count the versions of the kind chosen', () => {
     fixture.componentRef.setInput('report', [workspace(1, 'Eins', { 'aspect@2.4': 2 }, { 'editor@1.0': 4 })]);
     expect(texts('[data-cy="admin-workspaces-module-count"]')).toEqual(['2']);
