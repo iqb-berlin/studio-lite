@@ -47,7 +47,7 @@ called "Workspace report.xlsx" with the date in front; its content is the same a
 administration (see [Workspaces of the group](group-workspaces.html#report)).
 
 The table below shows every workspace and which versions of editor, player and schemer its units use. Each workspace
-has a row with *ID*, *Name* and *ID (workspace group)*, ordered by workspace group first, then by name; the name leads
+has a row with *ID*, *Name* and *ID (workspace group)*, ordered by workspace group first, then by name; the ID leads
 to the overview of the workspace. A workspace without units has a row without numbers. *Search workspaces* shows only
 the workspaces whose name contains the search text; the line above the table still counts every unit. A click on a
 column head sorts the workspaces, by a version by the number of their units. Where there are more versions than the

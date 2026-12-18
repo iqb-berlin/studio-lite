@@ -51,7 +51,7 @@ describe('Admin Workspaces Management', () => {
   /** each row as its id, name and group id */
   const rowTexts = (found: JQuery<HTMLElement>): string[][] => Cypress._.map(found, row => [
     (row.querySelector('[data-cy="admin-workspaces-module-id"]') as HTMLElement).innerText.trim(),
-    (row.querySelector('a') as HTMLElement).innerText.trim(),
+    (row.querySelector('[data-cy="admin-workspaces-module-name"]') as HTMLElement).innerText.trim(),
     (row.querySelector('[data-cy="admin-workspaces-module-group-id"]') as HTMLElement).innerText.trim()
   ]);
 

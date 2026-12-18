@@ -25,13 +25,15 @@
       <table mat-table class="module-table" [dataSource]="dataSource" matSort (matSortChange)="toFirstPage()">
         <ng-container matColumnDef="id">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'id' | translate }}</th>
-          <td mat-cell *matCellDef="let workspace" data-cy="admin-workspaces-module-id">{{ workspace.id }}</td>
+          <td mat-cell *matCellDef="let workspace" data-cy="admin-workspaces-module-id">
+            <a [routerLink]="`/a/${workspace.id}/overview`">{{ workspace.id }}</a>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="name">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'wsg-admin.name' | translate }}</th>
-          <td mat-cell *matCellDef="let workspace" class="module-table-name">
-            <a [routerLink]="`/a/${workspace.id}/overview`">{{ workspace.name }}</a>
+          <td mat-cell *matCellDef="let workspace" class="module-table-name" data-cy="admin-workspaces-module-name">
+            {{ workspace.name }}
           </td>
         </ng-container>
 

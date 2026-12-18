@@ -26,7 +26,7 @@ const VERSION_COLUMN = 'v:';
 /**
  * Which versions of the editor, the player or the schemer the units of each workspace use, and which of the
  * versions are older than one installed or not installed at all -- the module card of a workspace's overview, over
- * the whole studio, with the workspace's id and its group's beside its name. A workspace's name leads to its
+ * the whole studio, with the workspace's id and its group's beside its name. A workspace's id leads to its
  * overview. The schemer is offered only where a unit names one. Every head sorts, the paginator pages, and many
  * versions widen the table, which then scrolls sideways.
  */

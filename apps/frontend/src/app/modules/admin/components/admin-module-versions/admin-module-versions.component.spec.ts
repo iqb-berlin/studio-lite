@@ -39,12 +39,12 @@ describe('AdminModuleVersionsComponent', () => {
   };
   const texts = (selector: string) => Array.from<HTMLElement>(element().querySelectorAll(selector))
     .map(found => found.textContent?.trim());
-  /** each row as its id, its link and name, its group's id and its numbers */
+  /** each row as its id, the link on it, its name, its group's id and its numbers */
   const rows = () => Array.from<HTMLElement>(element().querySelectorAll('[data-cy="admin-workspaces-module-row"]'))
     .map(row => [
       row.querySelector('[data-cy="admin-workspaces-module-id"]')?.textContent?.trim(),
-      row.querySelector('a')?.getAttribute('href'),
-      row.querySelector('a')?.textContent?.trim(),
+      row.querySelector('[data-cy="admin-workspaces-module-id"] a')?.getAttribute('href'),
+      row.querySelector('[data-cy="admin-workspaces-module-name"]')?.textContent?.trim(),
       row.querySelector('[data-cy="admin-workspaces-module-group-id"]')?.textContent?.trim(),
       Array.from(row.querySelectorAll('[data-cy="admin-workspaces-module-cell"]')).map(cell => cell.textContent?.trim())
     ]);
@@ -76,7 +76,7 @@ describe('AdminModuleVersionsComponent', () => {
   const head = (column: string) => element().querySelector<HTMLElement>(`th.mat-column-${column}`);
   const ids = () => rows().map(([id]) => id);
 
-  it('should count the units of each workspace per version, by group id and name, each a link to its overview', () => {
+  it('should count the units of each workspace per version, by group id and name, the id a link to it', () => {
     fixture.componentRef.setInput('report', [
       workspace(2, 'Zwei', { 'aspect@2.4': 3 }),
       workspace(1, 'Eins', { 'aspect@2.4': 2, 'aspect@2.6': 1 }),

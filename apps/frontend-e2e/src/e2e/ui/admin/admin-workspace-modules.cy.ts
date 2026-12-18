@@ -60,7 +60,7 @@ describe('Admin workspaces: the modules of the units', () => {
     cy.get('[data-cy="admin-workspaces-module-row"]').should(rows => {
       expect(Cypress._.map(rows, row => [
         (row.querySelector('[data-cy="admin-workspaces-module-id"]') as HTMLElement).innerText.trim(),
-        (row.querySelector('a') as HTMLElement).innerText.trim(),
+        (row.querySelector('[data-cy="admin-workspaces-module-name"]') as HTMLElement).innerText.trim(),
         (row.querySelector('[data-cy="admin-workspaces-module-group-id"]') as HTMLElement).innerText.trim(),
         ...Cypress._.map(
           row.querySelectorAll('[data-cy="admin-workspaces-module-cell"]'),
@@ -71,7 +71,9 @@ describe('Admin workspaces: the modules of the units', () => {
         [base.wsId, primaryWorkspace, base.groupId, '1', '1']
       ]);
     });
-    cy.contains('[data-cy="admin-workspaces-module-row"] a', primaryWorkspace).click();
+    cy.contains('[data-cy="admin-workspaces-module-row"]', primaryWorkspace)
+      .find('[data-cy="admin-workspaces-module-id"] a')
+      .click();
     cy.then(() => {
       cy.url().should('include', `/a/${base.wsId}/overview`);
     });

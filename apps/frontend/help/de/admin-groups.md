@@ -50,7 +50,7 @@ Bereichsgruppenverwaltung (siehe [Arbeitsbereiche der Gruppe](group-workspaces.h
 
 Die Tabelle darunter zeigt alle Arbeitsbereiche und welche Versionen von Editor, Player und Schemer ihre Aufgaben
 nutzen. Je Arbeitsbereich steht eine Zeile mit *ID*, *Name* und *ID (Bereichsgruppe)*, zuerst nach
-der Bereichsgruppe, dann nach dem Namen geordnet; der Name führt zur Übersicht des Arbeitsbereichs. Ein Arbeitsbereich
+der Bereichsgruppe, dann nach dem Namen geordnet; die ID führt zur Übersicht des Arbeitsbereichs. Ein Arbeitsbereich
 ohne Aufgaben hat eine Zeile ohne Zahlen. *Suche nach Arbeitsbereichen* zeigt nur die Arbeitsbereiche, deren Name den
 Suchtext enthält; die Zeile über der Tabelle zählt weiter alle Aufgaben. Ein Klick auf einen Spaltenkopf sortiert die
 Arbeitsbereiche, nach einer Version nach der Zahl ihrer Aufgaben. Sind es mehr Versionen, als die Breite fasst, wird
