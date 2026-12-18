@@ -51,11 +51,11 @@ Bereichsgruppenverwaltung (siehe [Arbeitsbereiche der Gruppe](group-workspaces.h
 Die Tabelle darunter zeigt alle Arbeitsbereiche und welche Versionen von Editor, Player und Schemer ihre Aufgaben
 nutzen. Je Arbeitsbereich steht eine Zeile mit *ID*, *Name*, *ID (Bereichsgruppe)* und den Seiten, die seine
 Einstellungen ausblenden, zuerst nach der Bereichsgruppe, dann nach dem Namen geordnet; die ID führt zur Übersicht des
-Arbeitsbereichs. Ein Arbeitsbereich
-ohne Aufgaben hat eine Zeile ohne Zahlen. *Suche nach Arbeitsbereichen* zeigt nur die Arbeitsbereiche, deren Name den
-Suchtext enthält; die Zeile über der Tabelle zählt weiter alle Aufgaben. Ein Klick auf einen Spaltenkopf sortiert die
-Arbeitsbereiche, nach einer Version nach der Zahl ihrer Aufgaben. Sind es mehr Versionen, als die Breite fasst, wird
-die Tabelle seitlich verschoben. Unter der Tabelle wird geblättert, je Seite 10, 25 oder 100 Arbeitsbereiche.
+Arbeitsbereichs. Ein Arbeitsbereich ohne Aufgaben hat eine Zeile ohne Zahlen. *Suche nach Arbeitsbereichen* zeigt nur
+die Arbeitsbereiche, deren Name, *ID* oder *ID (Bereichsgruppe)* den Suchtext enthält; die Zeile über der Tabelle zählt
+weiter alle Aufgaben. Ein Klick auf einen Spaltenkopf sortiert die Arbeitsbereiche, nach einer Version nach der Zahl
+ihrer Aufgaben. Sind es mehr Versionen, als die Breite fasst, wird die Tabelle seitlich verschoben. Unter der Tabelle
+wird geblättert, je Seite 10, 25 oder 100 Arbeitsbereiche.
 
 *Editor*, *Player* und *Kodierung* wählen die Art des Moduls, *Kodierung* nur, wenn eine Aufgabe einen Schemer nennt.
 Je Version steht eine Spalte, von der ältesten zur neuesten, *keiner* zuletzt. Unter jeder Version steht, ob sie die

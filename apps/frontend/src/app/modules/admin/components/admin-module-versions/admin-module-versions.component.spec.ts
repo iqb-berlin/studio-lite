@@ -158,7 +158,7 @@ describe('AdminModuleVersionsComponent', () => {
     expect(snackBar.open).toHaveBeenCalledWith('admin.workspace-units-failed', 'error', { duration: 3000 });
   });
 
-  it('should show the workspaces whose name contains the filter, case ignored', () => {
+  it('should show the workspaces whose name, id or group id contains the filter, case ignored', () => {
     fixture.componentRef.setInput('report', [
       workspace(1, 'Eins', { 'aspect@2.4': 2 }),
       workspace(2, 'Zwei', { 'aspect@2.4': 3 }),
@@ -167,6 +167,11 @@ describe('AdminModuleVersionsComponent', () => {
     fixture.componentRef.setInput('filter', 'ZW');
 
     expect(rows()).toEqual([['2', '/a/2/overview', 'Zwei', '1', ['3', '']]]);
+    // as the former table: by the id of a workspace or of its group as well
+    fixture.componentRef.setInput('filter', '3');
+    expect(rows().map(([id]) => id)).toEqual(['3']);
+    fixture.componentRef.setInput('filter', '2');
+    expect(rows().map(([id]) => id)).toEqual(['2', '3']);
     // the summary still counts every unit
     expect(fixture.componentInstance.usage()?.units).toBe(9);
   });

@@ -58,7 +58,7 @@ const VERSION_COLUMN = 'v:';
 export class AdminModuleVersionsComponent implements OnDestroy {
   /** the workspace report: per workspace, its units per module */
   readonly report = input.required<WorkspaceReportDto[]>();
-  /** shows only the workspaces whose name contains it, case ignored; the summary still counts all units */
+  /** shows only the workspaces whose name, id or group id contains it, case ignored; the summary counts all units */
   readonly filter = input('');
   private readonly kindState = signal<ModuleKind>('player');
 
@@ -104,7 +104,9 @@ export class AdminModuleVersionsComponent implements OnDestroy {
     private snackBar: MatSnackBar,
     private translateService: TranslateService
   ) {
-    this.dataSource.filterPredicate = (workspace, filter) => workspace.name.toLowerCase().includes(filter);
+    // as the former table of the workspaces searched: by its name, its id or its group's id
+    this.dataSource.filterPredicate = (workspace, filter) => [workspace.name, workspace.id, workspace.groupId]
+      .some(value => String(value).toLowerCase().includes(filter));
     this.dataSource.sortingDataAccessor = (workspace, column) => {
       if (!column.startsWith(VERSION_COLUMN)) return workspace[column as 'id' | 'name' | 'groupId'];
       const key = column.slice(VERSION_COLUMN.length);

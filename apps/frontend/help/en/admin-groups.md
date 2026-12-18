@@ -49,10 +49,10 @@ administration (see [Workspaces of the group](group-workspaces.html#report)).
 The table below shows every workspace and which versions of editor, player and schemer its units use. Each workspace has
 a row with *ID*, *Name*, *ID (workspace group)* and the pages its settings hide, ordered by workspace group first, then
 by name; the ID leads to the overview of the workspace. A workspace without units has a row without numbers. *Search
-workspaces* shows only the workspaces whose name contains the search text; the line above the table still counts every
-unit. A click on a column head sorts the workspaces, by a version by the number of their units. Where there are more
-versions than the width holds, the table is scrolled sideways. Below the table the pages are turned, 10, 25 or 100
-workspaces each.
+workspaces* shows only the workspaces whose name, *ID* or *ID (workspace group)* contains the search text; the line
+above the table still counts every unit. A click on a column head sorts the workspaces, by a version by the number of
+their units. Where there are more versions than the width holds, the table is scrolled sideways. Below the table the
+pages are turned, 10, 25 or 100 workspaces each.
 
 *Editor*, *Player* and *Coding* choose the kind of module, *Coding* only when a unit names a schemer. Each version has
 a column, from the oldest to the newest, *none* last. Below each version it says whether it is the *newest* installed,
