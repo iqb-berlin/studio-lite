@@ -64,7 +64,7 @@ when the mouse points at them.
 - The **logo** leads to the home page.
 - Next to it stand the name of the studio, which the administration sets, and the title of the page.
 - The **question mark** (*Help*) opens and closes this help, before the login as well. It opens at the chapter that fits
-  the page shown.
+  the page shown. In the help opened in a tab of its own it is missing: there the help itself is the page.
 - The **i** (*Legal notice/privacy*) shows the legal notice and the privacy policy. A second click leads back to the
   home page.
 - The **tool** (*Administration*) appears only for accounts with the rights of the administration (see
