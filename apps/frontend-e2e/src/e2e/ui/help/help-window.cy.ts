@@ -6,11 +6,13 @@ import { createGroupAdminBaseAPI, GroupAdminBase } from '../../../support/helper
 // The help window (#2525): the studio's help beside the page, opened from the header and from the band below it. What
 // the help pages say is not checked here (help-files.spec.ts), only that the window shows the page asked for.
 describe('The help window', () => {
-  // the page the window shows, with its title, once the frame has loaded it
+  // the page the window shows, with its title, once the frame has loaded it: before the end of the loading, a click
+  // in its search field may leave the field without the focus, which Cypress reports as a disabled element (#2594)
   const shows = (path: string, title: string) => cy.get('[data-cy="help-window-frame"]').should(frame => {
     const page = frame[0] as HTMLIFrameElement;
     expect(`${page.contentWindow?.location.pathname}${page.contentWindow?.location.hash}`).to.equal(path);
     expect(page.contentDocument?.querySelector('h1')?.textContent).to.equal(title);
+    expect(page.contentDocument?.readyState, 'the page loaded').to.equal('complete');
   });
   // the group with its workspaces, built for the first test that needs it: the reset before the spec, not before each
   // test, empties the database, and the browser stays logged in from one test to the next
