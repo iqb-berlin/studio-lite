@@ -159,6 +159,13 @@ describe('Diagram of the metadata of a workspace', () => {
     cy.get('[data-cy="diagram-pie-value"]', { timeout: FIRST_WORKSPACE_REQUEST_TIMEOUT }).should('have.length', 3);
   });
 
+  it('opens the help on the reports, not on the metadata of a unit', () => {
+    open('show=units&x=unit.a1&y=none&type=bars');
+    cy.get('[data-cy="app-help"]').click();
+    cy.get('[data-cy="help-window-frame"]').its('0.contentDocument.location.href').should('contain', 'reports.html');
+    cy.get('[data-cy="help-window-close"]').click();
+  });
+
   // the last test, as it changes the metadata
   it('shows what others have changed meanwhile once the unit list is loaded anew', () => {
     open('show=units&x=unit.a1&y=none&type=bars');

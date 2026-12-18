@@ -29,6 +29,16 @@ export function shownTab(url: UrlTree): string {
 }
 
 /**
+ * What follows the workspace's number in an address, with or without the language's prefix before it:
+ * `reports/metadata` for `/a/5/reports/metadata`, the number of the unit first where one is open.
+ */
+export function addressInWorkspace(url: UrlTree): string {
+  const parts = url.root.children[PRIMARY_OUTLET]?.segments.map(segment => segment.path) ?? [];
+  const workspace = parts.indexOf('a');
+  return workspace < 0 ? '' : parts.slice(workspace + 2).join('/');
+}
+
+/**
  * The module whose help the help window offers first when it is switched to the help of a module (#2526).
  *
  * In a workspace, it is the module its settings name for the tab shown: the schemer on the tab Kodierung (`schemer`),

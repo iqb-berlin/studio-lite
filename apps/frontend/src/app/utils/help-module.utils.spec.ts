@@ -1,5 +1,7 @@
 import { DefaultUrlSerializer, UrlTree } from '@angular/router';
-import { helpModuleFor, InstalledModuleKeys, shownTab } from './help-module.utils';
+import {
+  addressInWorkspace, helpModuleFor, InstalledModuleKeys, shownTab
+} from './help-module.utils';
 
 describe('help module utils (#2526)', () => {
   describe('shownTab', () => {
@@ -12,6 +14,18 @@ describe('help module utils (#2526)', () => {
       ['/', '']
     ])('should read %s as %s', (url, tab) => {
       expect(shownTab(tree(url))).toBe(tab);
+    });
+  });
+
+  describe('addressInWorkspace', () => {
+    it.each([
+      ['/a/5/reports/metadata?view=diagram', 'reports/metadata'],
+      ['/en/a/5/reviews', 'reviews'],
+      ['/a/5/12/(editor//secondary:preview)', '12'],
+      ['/a/5', ''],
+      ['/admin/settings', '']
+    ])('should read %s as "%s"', (url, address) => {
+      expect(addressInWorkspace(new DefaultUrlSerializer().parse(url))).toBe(address);
     });
   });
 

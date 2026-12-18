@@ -60,6 +60,19 @@ export const HELP_PAGE_BY_TAB: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The same on a tab of the workspace itself, by its address within the workspace; its other tabs open the chapter on
+ * the workspace.
+ */
+export const HELP_PAGE_BY_WORKSPACE_TAB: ReadonlyMap<string, string> = new Map([
+  ['reports/metadata', 'reports.html'],
+  ['reports/coding', 'reports.html#coding'],
+  ['reports/codebook', 'reports.html#codebook'],
+  ['reviews', 'reviews.html'],
+  ['groups', 'unit-groups.html'],
+  ['settings', 'workspace-settings.html']
+]);
+
+/**
  * The chapter, and its section, that the help button opens on the other tabs of the workspace group administration, by
  * the tab's part of the address.
  */
@@ -91,6 +104,7 @@ export const HELP_PAGES_OPENED: readonly string[] = [
     ...Object.values(UNIT_LOCK_NOTICE_HELP),
     ...Object.values(HELP_PAGE_BY_PLACE),
     ...Array.from(HELP_PAGE_BY_TAB.values()),
+    ...Array.from(HELP_PAGE_BY_WORKSPACE_TAB.values()),
     ...Array.from(HELP_PAGE_BY_GROUP_ADMIN_TAB.values()),
     ...Array.from(HELP_PAGE_BY_ADMIN_TAB.values()),
     UNIT_CHECK_HELP

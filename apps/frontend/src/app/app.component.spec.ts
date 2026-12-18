@@ -316,6 +316,21 @@ describe('AppComponent', () => {
     expect(helpWindow()).not.toBeNull();
   });
 
+  // both addresses end in "metadata"
+  it.each([
+    ['/a/5/reports/metadata', 'reports.html'],
+    ['/a/5/12/metadata', 'metadata.html']
+  ])('should open the help from %s at %s', async (url, page) => {
+    fixture.detectChanges();
+    await router.navigateByUrl(url);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('header [data-cy="app-help"]') as HTMLElement).click();
+    await helpLoaded();
+
+    expect(TestBed.inject(HelpService).request()).toEqual({ page });
+  });
+
   // Whoever reviews by the link of a review is not in the studio: of its help, only the chapter on reviewing (#2524)
   it('should open the chapter on reviewing alone in a review, and the whole help outside it (#2524)', async () => {
     const help = TestBed.inject(HelpService);

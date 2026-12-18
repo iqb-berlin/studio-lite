@@ -55,6 +55,19 @@ describe('helpPageFor', () => {
     expect(helpPageFor('a', 'comments', inWorkspace(AccessLevel.Commenter), START)).toBe('comments.html');
   });
 
+  it.each([
+    ['reports/metadata', 'metadata', 'reports.html'],
+    ['reports/coding', 'coding', 'reports.html#coding'],
+    ['reports/codebook', 'codebook', 'reports.html#codebook'],
+    ['reviews', 'reviews', 'reviews.html'],
+    ['groups', 'groups', 'unit-groups.html'],
+    ['settings', 'settings', 'workspace-settings.html'],
+    ['overview', 'overview', 'workspace.html'],
+    ['12/metadata', 'metadata', 'metadata.html']
+  ])('should open for %s in a workspace its chapter', (address, tab, page) => {
+    expect(helpPageFor('a', tab, inWorkspace(AccessLevel.Developer), START, address)).toBe(page);
+  });
+
   it('should open the chapter on the workspace for its address without a unit, whatever its number', () => {
     expect(helpPageFor('a', '5', inWorkspace(AccessLevel.Developer), START)).toBe('workspace.html');
   });
