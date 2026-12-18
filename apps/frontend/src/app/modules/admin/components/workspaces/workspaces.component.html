@@ -3,63 +3,39 @@
     (downloadWorkspacesReport)="xlsxDownloadWorkspaceReport()">
   </studio-lite-workspaces-menu>
 
-  @if (dataSource.data.length) {
+  @if (workspaceCount()) {
 
     <div class="info">
       {{'admin.issue-count-info' | translate :
-          { count: dataSource.data.length, issue: ('admin.workspaces' | translate)}
+          { count: workspaceCount(), issue: ('admin.workspaces' | translate)}
       }}
     </div>
 
     <studio-lite-search-filter
       data-cy="admin-workspaces-search-filter"
       [title]="'search-filter.filter-workspaces' | translate"
-      (valueChange)="dataSource.filter = $event.trim().toLowerCase()">
+      (valueChange)="setFilter($event)">
     </studio-lite-search-filter>
   }
 
   <div class="admin-tab-content">
-    <table mat-table [dataSource]="dataSource" matSort data-cy="admin-workspaces-table">
-
-      <ng-container matColumnDef="id">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'id' | translate }}</th>
-        <td mat-cell *matCellDef="let workspace">
-          <a [routerLink]="`/a/${workspace.id}`">{{ workspace.id }}</a>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'wsg-admin.name' | translate }}</th>
-        <td mat-cell *matCellDef="let workspace">{{ workspace.name }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="groupId">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'admin.workspace-group-id' | translate }}</th>
-        <td mat-cell *matCellDef="let workspace">{{ workspace.groupId }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="hiddenRoutes">
-        <th mat-header-cell *matHeaderCellDef>{{ 'wsg-admin.hidden-routes' | translate }}</th>
-        <td mat-cell *matCellDef="let workspace" class="secondary-cell">
-          @for (route of workspace.settings?.hiddenRoutes | orderedHiddenRoutes; track route; let last = $last) {
-            {{ 'workspace.routes.' + route | translate }}{{ last ? '' : ', ' }}
-          } @empty {
-            –
-          }
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-    </table>
+    <!-- closed, the page asks for nothing more than the list: the modules are counted only when it is opened -->
+    <mat-expansion-panel class="module-panel" (opened)="loadModules()">
+      <mat-expansion-panel-header data-cy="admin-workspaces-modules-panel">
+        <mat-panel-title>{{ 'admin.workspace-modules' | translate }}</mat-panel-title>
+      </mat-expansion-panel-header>
+      @switch (modulesState()) {
+        @case ('loading') {
+          <mat-spinner class="module-spinner" diameter="32"></mat-spinner>
+        }
+        @case ('failed') {
+          <p data-cy="admin-workspaces-modules-failed">{{ 'admin.workspace-modules-failed' | translate }}</p>
+        }
+        @case ('loaded') {
+          <studio-lite-admin-module-versions [report]="modulesReport()" [filter]="filter()">
+          </studio-lite-admin-module-versions>
+        }
+      }
+    </mat-expansion-panel>
   </div>
-
-
-  <mat-paginator [length]="dataSource.data.length"
-                 [pageSize]="10"
-                 [pageSizeOptions]="[10, 25, 100]"
-                 [attr.aria-label]="'paginator.select-page' | translate"
-                 data-cy="admin-workspaces-paginator">
-  </mat-paginator>
-
 </div>

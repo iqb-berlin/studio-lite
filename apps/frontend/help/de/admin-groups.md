@@ -41,13 +41,25 @@ Gruppe (siehe [Arbeitsbereiche der Gruppe](group-workspaces.html#move)).
 
 ## Alle Arbeitsbereiche {#workspaces}
 
-Unter *Arbeitsbereiche* stehen alle Arbeitsbereiche des Studios mit *ID*, *Name*, *ID (Bereichsgruppe)* und
-*Ausgeblendet*. Die Nummer des Arbeitsbereichs ist ein Link, die Gruppe steht nur als Nummer da. Geändert werden
-Arbeitsbereiche in der Bereichsgruppenverwaltung ihrer Gruppe.
+Unter *Arbeitsbereiche* steht, wie viele Arbeitsbereiche das Studio hat. Geändert werden Arbeitsbereiche in der
+Bereichsgruppenverwaltung ihrer Gruppe.
 
-Das Symbol über der Tabelle lädt den Excel-Bericht über die Module herunter, hier über alle Arbeitsbereiche aller
-Gruppen. Die Datei heißt mit dem Datum davor „Bericht Arbeitsbereiche.xlsx“; ihr Inhalt ist derselbe wie in der
+Das Symbol oben lädt den Excel-Bericht über die Module herunter, hier über alle Arbeitsbereiche aller Gruppen. Die
+Datei heißt mit dem Datum davor „Bericht Arbeitsbereiche.xlsx“; ihr Inhalt ist derselbe wie in der
 Bereichsgruppenverwaltung (siehe [Arbeitsbereiche der Gruppe](group-workspaces.html#report)).
+
+*Module der Aufgaben* zeigt, aufgeklappt, alle Arbeitsbereiche und welche Versionen von Editor, Player und Schemer ihre
+Aufgaben nutzen; gezählt wird erst beim Aufklappen. Je Arbeitsbereich steht eine Zeile mit *ID*, *Name* und
+*ID (Bereichsgruppe)*, unter dem Namen seiner Bereichsgruppe; der Name führt zur Übersicht des Arbeitsbereichs. Ein
+Arbeitsbereich ohne Aufgaben hat eine Zeile ohne Zahlen. *Suche nach Arbeitsbereichen* zeigt nur die Arbeitsbereiche,
+deren Name den Suchtext enthält; die Zeile über der Tabelle zählt weiter alle Aufgaben.
+
+*Editor*, *Player* und *Kodierung* wählen die Art des Moduls, *Kodierung* nur, wenn eine Aufgabe einen Schemer nennt.
+Je Version steht eine Spalte, von der ältesten zur neuesten, *keiner* zuletzt. Unter jeder Version steht, ob sie die
+*neueste* installierte ist, *älter* oder *nicht installiert* (siehe
+[Welche Version eine Aufgabe bekommt](admin-modules.html#versions)). Die Zahlen der neuesten Version sind blaugrün
+hinterlegt. Fehlt der Player oder ist er nicht installiert, sind sie rot, bei Editor und Schemer gelb. Aufgaben ohne
+Schemer werden nicht hervorgehoben, weil viele Aufgaben keine Kodierung brauchen.
 
 ## Alle Aufgaben {#units}
 

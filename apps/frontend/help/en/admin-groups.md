@@ -39,13 +39,24 @@ group](group-workspaces.html#move)).
 
 ## All workspaces {#workspaces}
 
-*Workspaces* lists every workspace of the studio with *ID*, *Name*, *ID (workspace group)* and *Hidden*. The number of
-the workspace is a link; the group stands only as a number. Workspaces are changed in the workspace group
-administration of their group.
+*Workspaces* says how many workspaces the studio has. Workspaces are changed in the workspace group administration of
+their group.
 
-The symbol above the table downloads the Excel report on the modules, here on every workspace of every group. The file
-is called "Workspace report.xlsx" with the date in front; its content is the same as in the workspace group
+The symbol at the top downloads the Excel report on the modules, here on every workspace of every group. The file is
+called "Workspace report.xlsx" with the date in front; its content is the same as in the workspace group
 administration (see [Workspaces of the group](group-workspaces.html#report)).
+
+*Modules of the units*, once expanded, shows every workspace and which versions of editor, player and schemer its units
+use; they are counted only when it is expanded. Each workspace has a row with *ID*, *Name* and *ID (workspace group)*,
+under the name of its workspace group; the name leads to the overview of the workspace. A workspace without units has a
+row without numbers. *Search workspaces* shows only the workspaces whose name contains the search text; the line above
+the table still counts every unit.
+
+*Editor*, *Player* and *Coding* choose the kind of module, *Coding* only when a unit names a schemer. Each version has
+a column, from the oldest to the newest, *none* last. Below each version it says whether it is the *newest* installed,
+*older* or *not installed* (see [Which version a unit gets](admin-modules.html#versions)). The numbers of the newest
+version are shaded teal. Where the player is missing or not installed they are red, for the editor and the schemer
+yellow. Units without a schemer are not highlighted, as many units need no coding.
 
 ## All units {#units}
 

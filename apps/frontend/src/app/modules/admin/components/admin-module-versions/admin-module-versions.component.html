@@ -1,0 +1,75 @@
+@if (usage(); as usage) {
+  <div class="module-versions" data-cy="admin-workspaces-modules">
+    <mat-button-toggle-group class="module-kinds"
+                             hideSingleSelectionIndicator
+                             [value]="kind()"
+                             (change)="selectKind($event.value)">
+      @for (option of kinds(); track option) {
+        <mat-button-toggle [value]="option" [attr.data-cy]="'admin-workspaces-module-kind-' + option">
+          {{ 'workspace-overview.module-kind.' + option | translate }}
+        </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    <!-- without units, the workspaces are listed all the same: their ids are found nowhere else on the page -->
+    @if (usage.units) {
+      <p class="module-summary" data-cy="admin-workspaces-modules-outdated">
+        {{ summaryKey() | translate: usage }}
+      </p>
+    } @else {
+      <p class="module-summary" data-cy="admin-workspaces-modules-none">
+        {{ 'admin.workspace-modules-no-units' | translate }}
+      </p>
+    }
+    @if (usage.groups.length) {
+      <div class="module-table-wrapper">
+        <table class="module-table">
+          <thead>
+            <tr>
+              <th class="module-table-id" scope="col">{{ 'id' | translate }}</th>
+              <th class="module-table-workspace" scope="col">{{ 'wsg-admin.name' | translate }}</th>
+              <th class="module-table-id" scope="col">{{ 'admin.workspace-group-id' | translate }}</th>
+              @for (column of usage.columns; track column.key) {
+                <th class="module-table-column" scope="col">
+                  <span class="module-name">{{ column.label || ('workspace-overview.no-module' | translate) }}</span>
+                  @if (column.status !== 'none') {
+                    <span class="module-status" data-cy="admin-workspaces-module-status">
+                      {{ 'workspace-overview.module-status.' + column.status | translate }}
+                    </span>
+                  }
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (group of shownGroups(); track group.groupId) {
+              <tr>
+                <th class="module-table-heading"
+                    scope="rowgroup"
+                    data-cy="admin-workspaces-module-group"
+                    [attr.colspan]="usage.columns.length + 3">{{ group.groupName }}</th>
+              </tr>
+              @for (workspace of group.workspaces; track workspace.id) {
+                <tr data-cy="admin-workspaces-module-row">
+                  <td class="module-table-id" data-cy="admin-workspaces-module-id">{{ workspace.id }}</td>
+                  <th class="module-table-workspace" scope="row">
+                    <a [routerLink]="`/a/${workspace.id}/overview`">{{ workspace.name }}</a>
+                  </th>
+                  <td class="module-table-id" data-cy="admin-workspaces-module-group-id">{{ group.groupId }}</td>
+                  @for (count of workspace.counts; track $index) {
+                    <td class="module-table-cell" data-cy="admin-workspaces-module-cell">
+                      @if (count) {
+                        <span class="module-table-count"
+                              data-cy="admin-workspaces-module-count"
+                              [class]="'tone-' + usage.columns[$index].tone">{{ count }}</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+}

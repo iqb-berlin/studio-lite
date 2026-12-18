@@ -58,7 +58,11 @@ export const asksForModule = (unit: UnitOverviewDto, kind: ModuleKind): boolean 
  * (`getBestMatch`). Older where a later stable version of the module is installed, whatever it reads: what
  * the unit check names fits the unit as well, which needs its definition (#2199).
  */
-function columnOf(key: string, installed: Record<string, ModuleVersion>, kind: ModuleKind): ModuleVersionColumn {
+export function moduleVersionColumn(
+  key: string,
+  installed: Record<string, ModuleVersion>,
+  kind: ModuleKind
+): ModuleVersionColumn {
   const versionColumn = (columnKey: string, label: string, status: ModuleVersionStatus): ModuleVersionColumn => ({
     key: columnKey, label, status, tone: toneOf(status, kind)
   });
@@ -73,7 +77,7 @@ function columnOf(key: string, installed: Record<string, ModuleVersion>, kind: M
 }
 
 /** The versions in the order the studio lists modules in, no module last. */
-function compareColumns(a: ModuleVersionColumn, b: ModuleVersionColumn): number {
+export function compareModuleVersionColumns(a: ModuleVersionColumn, b: ModuleVersionColumn): number {
   if (!a.key || !b.key) return Number(!a.key) - Number(!b.key);
   if (isLater(a.key, b.key)) return 1;
   return isLater(b.key, a.key) ? -1 : 0;
@@ -103,12 +107,12 @@ export function moduleUsage(
   const columnOfKey = new Map<string, ModuleVersionColumn>();
   const columnOfUnit = new Map(units.map(unit => {
     const key = keyOf.get(unit.id) ?? '';
-    if (!columnOfKey.has(key)) columnOfKey.set(key, columnOf(key, installed, kind));
+    if (!columnOfKey.has(key)) columnOfKey.set(key, moduleVersionColumn(key, installed, kind));
     return [unit.id, columnOfKey.get(key) as ModuleVersionColumn];
   }));
   // two keys a unit names may open with the same installed version: one column
   const columns = [...new Map([...columnOfKey.values()].map(column => [column.key, column])).values()]
-    .sort(compareColumns);
+    .sort(compareModuleVersionColumns);
   return {
     columns,
     rows: groups.map(({ group, units: groupUnits }) => ({

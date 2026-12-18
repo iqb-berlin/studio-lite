@@ -1,33 +1,28 @@
 import {
-  AfterViewInit, Component, OnDestroy, OnInit, ViewChild
+  Component, OnDestroy, OnInit, signal
 } from '@angular/core';
-import { MatSort, MatSortHeader } from '@angular/material/sort';
 import { DatePipe } from '@angular/common';
 import { saveAs } from 'file-saver-es';
 import {
-  catchError, finalize, of, Subject, switchMap, takeUntil
+  catchError, finalize, forkJoin, from, of, Subject, switchMap, takeUntil
 } from 'rxjs';
-import { WorkspaceFullDto } from '@studio-lite-lib/api-dto';
-import {
-  MatCell,
-  MatCellDef,
-  MatColumnDef,
-  MatHeaderCell,
-  MatHeaderCellDef, MatHeaderRow, MatHeaderRowDef, MatRow, MatRowDef,
-  MatTable
-} from '@angular/material/table';
-import { FormsModule } from '@angular/forms';
+import { WorkspaceReportDto } from '@studio-lite-lib/api-dto';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { RouterLink } from '@angular/router';
-import { MatPaginator } from '@angular/material/paginator';
+import {
+  MatExpansionPanel, MatExpansionPanelHeader, MatExpansionPanelTitle
+} from '@angular/material/expansion';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { BackendService } from '../../services/backend.service';
 import { SearchFilterComponent } from '../../../../components/search-filter/search-filter.component';
 import { AppService } from '../../../../services/app.service';
 import { WorkspacesMenuComponent } from '../workspaces-menu/workspaces-menu.component';
 import { I18nService } from '../../../../services/i18n.service';
-import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
 import { buildWorkspaceReportFile } from '../../../../utils/workspace-report.utils';
-import { OrderedHiddenRoutesPipe } from '../../../../pipes/ordered-hidden-routes.pipe';
+import { ModuleService } from '../../../../services/module.service';
+import { AdminModuleVersionsComponent } from '../admin-module-versions/admin-module-versions.component';
+
+/** Where the module card of the panel stands: not asked for yet, asked for, arrived, or failed. */
+type ModulesState = 'closed' | 'loading' | 'loaded' | 'failed';
 
 @Component({
   selector: 'studio-lite-workspaces',
@@ -35,18 +30,23 @@ import { OrderedHiddenRoutesPipe } from '../../../../pipes/ordered-hidden-routes
   styleUrls: ['./workspaces.component.scss'],
 
   imports: [
-    MatTable, MatSort, MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatCellDef, MatCell, MatSortHeader,
-    MatHeaderRowDef, MatHeaderRow, MatRowDef, MatRow, FormsModule, TranslateModule, SearchFilterComponent, RouterLink,
-    MatPaginator, WorkspacesMenuComponent, OrderedHiddenRoutesPipe
+    TranslateModule, SearchFilterComponent, WorkspacesMenuComponent, MatExpansionPanel, MatExpansionPanelHeader,
+    MatExpansionPanelTitle, MatProgressSpinner, AdminModuleVersionsComponent
   ]
 })
 
-export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
-  dataSource = new TextSortTableDataSource<WorkspaceFullDto>([]);
-  displayedColumns: string[] = ['id', 'name', 'groupId', 'hiddenRoutes'];
+export class WorkspacesComponent implements OnInit, OnDestroy {
+  /** how many workspaces the studio has, for the line above the panel */
+  private readonly workspaceCountValue = signal(0);
+  readonly workspaceCount = this.workspaceCountValue.asReadonly();
+  /** what the search filter holds: the panel shows the workspaces whose name contains it */
+  private readonly filterValue = signal('');
+  readonly filter = this.filterValue.asReadonly();
 
-  @ViewChild(MatSort) sort!: MatSort;
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
+  private readonly modulesStateValue = signal<ModulesState>('closed');
+  readonly modulesState = this.modulesStateValue.asReadonly();
+  private readonly modulesReportValue = signal<WorkspaceReportDto[]>([]);
+  readonly modulesReport = this.modulesReportValue.asReadonly();
 
   private ngUnsubscribe = new Subject<void>();
 
@@ -54,7 +54,8 @@ export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
     private backendService: BackendService,
     private appService: AppService,
     private translateService: TranslateService,
-    private i18nService: I18nService
+    private i18nService: I18nService,
+    private moduleService: ModuleService
   ) {
   }
 
@@ -72,14 +73,37 @@ export class WorkspacesComponent implements OnInit, AfterViewInit, OnDestroy {
       )
       .subscribe(workspaces => {
         if (Array.isArray(workspaces)) {
-          this.dataSource.data = workspaces;
+          this.workspaceCountValue.set(workspaces.length);
         }
       });
   }
 
-  ngAfterViewInit(): void {
-    this.dataSource.sort = this.sort;
-    this.dataSource.paginator = this.paginator;
+  /**
+   * Counts the modules of all units when the panel is first opened, with the request of the Excel report, and
+   * loads the installed modules if they are not yet. Kept while the page is open; after a failure the next
+   * opening asks again.
+   */
+  loadModules(): void {
+    if (this.modulesState() === 'loading' || this.modulesState() === 'loaded') return;
+    this.modulesStateValue.set('loading');
+    forkJoin([
+      this.backendService.getWorkspaceReport(),
+      from(this.moduleService.listLoaded() ? Promise.resolve() : this.moduleService.loadList())
+        .pipe(catchError(() => of(undefined)))
+    ])
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe(([report]) => {
+        if (report && this.moduleService.listLoaded()) {
+          this.modulesReportValue.set(report);
+          this.modulesStateValue.set('loaded');
+        } else {
+          this.modulesStateValue.set('failed');
+        }
+      });
+  }
+
+  setFilter(value: string): void {
+    this.filterValue.set(value.trim());
   }
 
   ngOnDestroy(): void {

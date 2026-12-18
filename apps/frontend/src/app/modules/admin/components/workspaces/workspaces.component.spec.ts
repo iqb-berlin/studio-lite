@@ -2,15 +2,12 @@
 import {
   ComponentFixture, fakeAsync, flushMicrotasks, TestBed
 } from '@angular/core/testing';
-import { MatTableModule } from '@angular/material/table';
-import { MatSortModule } from '@angular/material/sort';
-import { MatPaginatorModule } from '@angular/material/paginator';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideHttpClient } from '@angular/common/http';
 import { NEVER, of } from 'rxjs';
 import { saveAs } from 'file-saver-es';
 import {
-  Component, Input, Output, EventEmitter
+  Component, Input, Output, EventEmitter, signal, WritableSignal
 } from '@angular/core';
 import { WorkspaceReportDto } from '@studio-lite-lib/api-dto';
 import { WorkspacesComponent } from './workspaces.component';
@@ -21,6 +18,7 @@ import { SearchFilterComponent } from '../../../../components/search-filter/sear
 import { WorkspacesMenuComponent } from '../workspaces-menu/workspaces-menu.component';
 import { I18nService } from '../../../../services/i18n.service';
 import { buildWorkspaceReportFile } from '../../../../utils/workspace-report.utils';
+import { ModuleService } from '../../../../services/module.service';
 
 jest.mock('file-saver-es', () => ({ saveAs: jest.fn() }));
 jest.mock('../../../../utils/workspace-report.utils', () => ({ buildWorkspaceReportFile: jest.fn() }));
@@ -30,6 +28,14 @@ describe('WorkspacesComponent', () => {
   let fixture: ComponentFixture<WorkspacesComponent>;
   let mockBackendService: Partial<BackendService>;
   let mockAppService: Partial<AppService>;
+  let mockModuleService: {
+    listLoaded: WritableSignal<boolean>;
+    listVersion: WritableSignal<number>;
+    loadList: jest.Mock;
+    editors: object;
+    players: object;
+    schemers: object;
+  };
 
   @Component({ selector: 'studio-lite-search-filter', template: '', standalone: true })
   class MockSearchFilterComponent {
@@ -51,11 +57,20 @@ describe('WorkspacesComponent', () => {
       dataLoading: false
     };
 
+    mockModuleService = {
+      listLoaded: signal(false),
+      listVersion: signal(0),
+      editors: {},
+      players: {},
+      schemers: {},
+      loadList: jest.fn(() => {
+        mockModuleService.listLoaded.set(true);
+        return Promise.resolve();
+      })
+    };
+
     await TestBed.configureTestingModule({
       imports: [
-        MatTableModule,
-        MatSortModule,
-        MatPaginatorModule,
         TranslateModule.forRoot(),
         WorkspacesComponent,
         MockSearchFilterComponent,
@@ -69,6 +84,7 @@ describe('WorkspacesComponent', () => {
         },
         { provide: BackendService, useValue: mockBackendService },
         { provide: AppService, useValue: mockAppService },
+        { provide: ModuleService, useValue: mockModuleService },
         {
           provide: I18nService,
           useValue: { fullLocale: 'en-US', fileDateFormat: 'yyyy-MM-dd', dateFormat: 'dd.MM.yyyy' }
@@ -85,12 +101,12 @@ describe('WorkspacesComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('should load workspaces on init', async () => {
+  it('should count the workspaces on init, for the line above the panel', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(mockBackendService.getAllWorkspaces).toHaveBeenCalled();
-    expect(component.dataSource.data.length).toBe(1);
+    expect(component.workspaceCount()).toBe(1);
   });
 
   // The API sends the figures, and the file is built here, in the language of the interface (#2181)
@@ -146,4 +162,67 @@ describe('WorkspacesComponent', () => {
     expect(saveAs).not.toHaveBeenCalled();
     expect(mockAppService.dataLoading).toBe(false);
   }));
+
+  // The page costs no more than the list of workspaces: the modules are counted only when asked for
+  it('should ask for the report and the installed modules only when the module panel is opened', () => {
+    fixture.detectChanges();
+
+    expect(mockBackendService.getWorkspaceReport).not.toHaveBeenCalled();
+    expect(mockModuleService.loadList).not.toHaveBeenCalled();
+    expect(component.modulesState()).toBe('closed');
+  });
+
+  it('should count the modules once when the panel is opened, and keep them while the page is open', fakeAsync(() => {
+    const report = [{ workspaceId: 10 }] as WorkspaceReportDto[];
+    (mockBackendService.getWorkspaceReport as jest.Mock).mockReturnValue(of(report));
+
+    component.loadModules();
+    flushMicrotasks();
+    component.loadModules();
+    flushMicrotasks();
+
+    expect(mockBackendService.getWorkspaceReport).toHaveBeenCalledTimes(1);
+    expect(mockModuleService.loadList).toHaveBeenCalledTimes(1);
+    expect(component.modulesState()).toBe('loaded');
+    expect(component.modulesReport()).toBe(report);
+  }));
+
+  it('should not load the installed modules again when they are loaded already', fakeAsync(() => {
+    mockModuleService.listLoaded.set(true);
+
+    component.loadModules();
+    flushMicrotasks();
+
+    expect(mockModuleService.loadList).not.toHaveBeenCalled();
+    expect(component.modulesState()).toBe('loaded');
+  }));
+
+  it('should say the modules could not be counted, and ask again when the panel is opened again', fakeAsync(() => {
+    (mockBackendService.getWorkspaceReport as jest.Mock).mockReturnValueOnce(of(null));
+
+    component.loadModules();
+    flushMicrotasks();
+    expect(component.modulesState()).toBe('failed');
+
+    component.loadModules();
+    flushMicrotasks();
+    expect(mockBackendService.getWorkspaceReport).toHaveBeenCalledTimes(2);
+    expect(component.modulesState()).toBe('loaded');
+  }));
+
+  // the list of installed modules failed: without it no version could be told older or missing
+  it('should say the modules could not be counted when the installed modules could not be loaded', fakeAsync(() => {
+    mockModuleService.loadList.mockReturnValue(Promise.resolve());
+
+    component.loadModules();
+    flushMicrotasks();
+
+    expect(component.modulesState()).toBe('failed');
+  }));
+
+  it('should hand the search filter to the panel, trimmed', () => {
+    component.setFilter('  Alpha ');
+
+    expect(component.filter()).toBe('Alpha');
+  });
 });

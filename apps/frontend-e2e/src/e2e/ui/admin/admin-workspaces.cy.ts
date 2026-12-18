@@ -1,27 +1,18 @@
 import { addFirstUser, clickIndexTabAdmin } from '../../../support/helpers';
 
-/** The text of a cell as it reads, without the line breaks and indentation of the template. */
-const normalized = (text: string): string => text.replace(/\s+/g, ' ').trim();
-
 describe('Admin Workspaces Management', () => {
   const mockWorkspaces = [
     {
       id: 1,
       name: 'Workspace Alpha',
       groupId: 101,
-      groupName: 'Group A',
-      settings: {
-        hiddenRoutes: ['editor', 'schemer']
-      }
+      groupName: 'Group A'
     },
     {
       id: 2,
       name: 'Workspace Beta',
       groupId: 102,
-      groupName: 'Group B',
-      settings: {
-        hiddenRoutes: []
-      }
+      groupName: 'Group B'
     }
   ];
 
@@ -37,49 +28,53 @@ describe('Admin Workspaces Management', () => {
     cy.wait('@getAllWorkspaces');
   });
 
-  it('should display the workspaces table with correct data', () => {
-    cy.get('[data-cy="admin-workspaces-table"]').should('be.visible');
-    cy.get('.mat-mdc-row').should('have.length', 2);
+  /** Opens the module panel on the report of the two workspaces, Alpha with two units on a player not installed */
+  const openModules = (): void => {
+    const report = mockWorkspaces.map(workspace => ({
+      groupId: workspace.groupId,
+      groupName: workspace.groupName,
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+      lastChange: null,
+      unitCount: workspace.id === 1 ? 2 : 0,
+      editors: workspace.id === 1 ? { '': 2 } : {},
+      players: workspace.id === 1 ? { 'iqb-player-none@9.9': 2 } : {},
+      schemers: workspace.id === 1 ? { '': 2 } : {}
+    }));
+    cy.intercept('GET', '/api/workspace-groups/report', report).as('report');
+    cy.get('[data-cy="admin-workspaces-modules-panel"]').click();
+    cy.wait('@report');
+  };
+  const rows = '[data-cy="admin-workspaces-module-row"]';
+  /** each row as its id, name and group id */
+  const rowTexts = (found: JQuery<HTMLElement>): string[][] => Cypress._.map(found, row => [
+    (row.querySelector('[data-cy="admin-workspaces-module-id"]') as HTMLElement).innerText.trim(),
+    (row.querySelector('a') as HTMLElement).innerText.trim(),
+    (row.querySelector('[data-cy="admin-workspaces-module-group-id"]') as HTMLElement).innerText.trim()
+  ]);
 
-    cy.get('.mat-mdc-row').eq(0).within(() => {
-      cy.get('.cdk-column-id').should('contain', '1');
-      cy.get('.cdk-column-name').should('contain', 'Workspace Alpha');
-      cy.get('.cdk-column-groupId').should('contain', '101');
-      // The hidden routes by name, in the order of the settings dialog (#2251)
-      cy.translate(Cypress.expose('locale')).then(json => {
-        cy.get('.cdk-column-hiddenRoutes').should($cell => expect(normalized($cell.text()))
-          .to.equal(`${json.workspace.routes.editor}, ${json.workspace.routes.schemer}`));
-      });
-    });
+  // The table of the workspaces gave way to the panel of their modules: id, name and group id are in its rows
+  it('should list each workspace with its id and its group id under its group, also without units', () => {
+    openModules();
 
-    cy.get('.mat-mdc-row').eq(1).within(() => {
-      cy.get('.cdk-column-id').should('contain', '2');
-      cy.get('.cdk-column-name').should('contain', 'Workspace Beta');
-      cy.get('.cdk-column-groupId').should('contain', '102');
-      // Nothing hidden
-      cy.get('.cdk-column-hiddenRoutes').should($cell => expect(normalized($cell.text())).to.equal('–'));
+    cy.get('[data-cy="admin-workspaces-module-group"]').should(groups => {
+      expect(Cypress._.map(groups, group => group.innerText.trim())).to.deep.equal(['Group A', 'Group B']);
     });
+    cy.get(rows).should(found => {
+      expect(rowTexts(found)).to.deep.equal([['1', 'Workspace Alpha', '101'], ['2', 'Workspace Beta', '102']]);
+    });
+    cy.contains(rows, 'Workspace Alpha').find('[data-cy="admin-workspaces-module-count"]').should('have.text', '2');
+    cy.contains(rows, 'Workspace Beta').find('[data-cy="admin-workspaces-module-count"]').should('not.exist');
   });
 
-  it('should filter workspaces by name', () => {
-    cy.get('[data-cy="admin-workspaces-search-filter"]').should('exist');
+  it('should filter the workspaces of the panel by name', () => {
+    openModules();
     cy.get('[data-cy="search-filter-input"]').type('Alpha');
 
-    cy.get('.mat-mdc-row').should('have.length', 1);
-    cy.get('.mat-mdc-row').should('contain', 'Workspace Alpha');
-    cy.get('.mat-mdc-row').should('not.contain', 'Workspace Beta');
-  });
-
-  it('should sort workspaces by name', () => {
-    // Default order is as mocked
-    cy.get('.mat-mdc-row').eq(0).should('contain', 'Workspace Alpha');
-
-    // Sort ascending (Alpha then Beta) - already in this order likely
-    cy.get('.cdk-column-name').contains('Name').click();
-
-    // Sort descending
-    cy.get('.cdk-column-name').contains('Name').click();
-    cy.get('.mat-mdc-row').eq(0).should('contain', 'Workspace Beta');
+    cy.get(rows).should(found => {
+      expect(rowTexts(found)).to.deep.equal([['1', 'Workspace Alpha', '101']]);
+    });
+    cy.get('[data-cy="admin-workspaces-module-group"]').should('have.length', 1);
   });
 
   // The browser builds the file from the figures the API sends, loading exceljs only now (#2181).
