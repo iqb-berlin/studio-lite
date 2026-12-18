@@ -1,6 +1,16 @@
-import { WorkspaceGroupDto, WorkspaceReportDto } from '@studio-lite-lib/api-dto';
+import {
+  UsersWorkspaceInListDto, WorkspaceDto, WorkspaceGroupDto, WorkspaceReportDto
+} from '@studio-lite-lib/api-dto';
 import { WorkspaceService } from '../services/workspace.service';
 import { UnitService, WorkspaceUnitSummary } from '../services/unit.service';
+
+/**
+ * Whether a workspace of `findAllGroupwise` comes with its settings. It is typed `WorkspaceDto`, but filled from the
+ * list of workspaces, which holds them.
+ */
+const withSettings = (
+  workspace: WorkspaceDto
+): workspace is WorkspaceDto & Pick<UsersWorkspaceInListDto, 'settings'> => 'settings' in workspace;
 
 /**
  * The report over the workspaces of a group, or of all groups: per workspace its units, their newest
@@ -28,7 +38,7 @@ export class WorkspaceReportClass {
   /** A workspace without units has no summary: no count, no change, no module. */
   private static row(
     group: WorkspaceGroupDto,
-    workspace: { id: number; name: string },
+    workspace: WorkspaceDto,
     summary: WorkspaceUnitSummary | undefined
   ): WorkspaceReportDto {
     return {
@@ -38,6 +48,7 @@ export class WorkspaceReportClass {
       workspaceName: workspace.name,
       lastChange: summary?.lastChange ? new Date(summary.lastChange).toISOString() : null,
       unitCount: summary?.unitCount ?? 0,
+      hiddenRoutes: (withSettings(workspace) && workspace.settings?.hiddenRoutes) || [],
       editors: summary?.editors ?? {},
       players: summary?.players ?? {},
       schemers: summary?.schemers ?? {}

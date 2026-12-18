@@ -49,8 +49,9 @@ Datei heißt mit dem Datum davor „Bericht Arbeitsbereiche.xlsx“; ihr Inhalt 
 Bereichsgruppenverwaltung (siehe [Arbeitsbereiche der Gruppe](group-workspaces.html#report)).
 
 Die Tabelle darunter zeigt alle Arbeitsbereiche und welche Versionen von Editor, Player und Schemer ihre Aufgaben
-nutzen. Je Arbeitsbereich steht eine Zeile mit *ID*, *Name* und *ID (Bereichsgruppe)*, zuerst nach
-der Bereichsgruppe, dann nach dem Namen geordnet; die ID führt zur Übersicht des Arbeitsbereichs. Ein Arbeitsbereich
+nutzen. Je Arbeitsbereich steht eine Zeile mit *ID*, *Name*, *ID (Bereichsgruppe)* und den Seiten, die seine
+Einstellungen ausblenden, zuerst nach der Bereichsgruppe, dann nach dem Namen geordnet; die ID führt zur Übersicht des
+Arbeitsbereichs. Ein Arbeitsbereich
 ohne Aufgaben hat eine Zeile ohne Zahlen. *Suche nach Arbeitsbereichen* zeigt nur die Arbeitsbereiche, deren Name den
 Suchtext enthält; die Zeile über der Tabelle zählt weiter alle Aufgaben. Ein Klick auf einen Spaltenkopf sortiert die
 Arbeitsbereiche, nach einer Version nach der Zahl ihrer Aufgaben. Sind es mehr Versionen, als die Breite fasst, wird
@@ -61,7 +62,8 @@ Je Version steht eine Spalte, von der ältesten zur neuesten, *keiner* zuletzt. 
 *neueste* installierte ist, *älter* oder *nicht installiert* (siehe
 [Welche Version eine Aufgabe bekommt](admin-modules.html#versions)). Die Zahlen der neuesten Version sind blaugrün
 hinterlegt. Fehlt der Player oder ist er nicht installiert, sind sie rot, bei Editor und Schemer gelb. Aufgaben ohne
-Schemer werden nicht hervorgehoben, weil viele Aufgaben keine Kodierung brauchen.
+Schemer werden nicht hervorgehoben, weil viele Aufgaben keine Kodierung brauchen. Ein Klick auf eine Zahl listet ihre
+Aufgaben auf, wie auf der Übersicht eines Arbeitsbereichs, jede als Link zu ihren Eigenschaften.
 
 ## Alle Aufgaben {#units}
 

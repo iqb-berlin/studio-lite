@@ -10,6 +10,8 @@ export interface WorkspaceModuleCounts {
   id: number;
   name: string;
   groupId: number;
+  /** the routes its settings hide */
+  hiddenRoutes: string[];
   /** its units in each column, all 0 for a workspace without units */
   counts: number[];
 }
@@ -66,7 +68,11 @@ export function workspaceModuleUsage(
       if (count > 0) counts[placeOfKey(key)] += count;
     });
     return {
-      id: workspace.workspaceId, name: workspace.workspaceName, groupId: workspace.groupId, counts
+      id: workspace.workspaceId,
+      name: workspace.workspaceName,
+      groupId: workspace.groupId,
+      hiddenRoutes: workspace.hiddenRoutes,
+      counts
     };
   }).sort((a, b) => a.groupId - b.groupId || compareText(a.name, b.name));
 

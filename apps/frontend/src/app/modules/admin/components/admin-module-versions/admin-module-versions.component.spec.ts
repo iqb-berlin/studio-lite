@@ -1,12 +1,22 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { of } from 'rxjs';
 import { createMock } from '@golevelup/ts-jest';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { WorkspaceReportDto } from '@studio-lite-lib/api-dto';
+import { UnitOverviewDto, WorkspaceReportDto } from '@studio-lite-lib/api-dto';
 import { AdminModuleVersionsComponent } from './admin-module-versions.component';
 import { ModuleService } from '../../../../services/module.service';
 import { VeronaModuleClass } from '../../../../models/verona-module.class';
+import { AppService } from '../../../../services/app.service';
+import {
+  FAILED_UNIT_LIST, WorkspaceBackendService
+} from '../../../workspace/services/workspace-backend.service';
+import {
+  WorkspaceUnitListComponent
+} from '../../../workspace/components/workspace-unit-list/workspace-unit-list.component';
 
 const installedModule = (name: string, version: string) => createMock<VeronaModuleClass>({
   nameAndVersion: `${name} ${version}`, metadata: { isStable: true, version }
@@ -25,6 +35,7 @@ const workspace = (
   workspaceName,
   lastChange: null,
   unitCount: Object.values(players).reduce((sum, count) => sum + count, 0),
+  hiddenRoutes: [],
   editors,
   players,
   schemers
@@ -32,6 +43,9 @@ const workspace = (
 
 describe('AdminModuleVersionsComponent', () => {
   let fixture: ComponentFixture<AdminModuleVersionsComponent>;
+  const backend = createMock<WorkspaceBackendService>();
+  const dialog = createMock<MatDialog>();
+  const snackBar = createMock<MatSnackBar>();
 
   const element = (): HTMLElement => {
     fixture.detectChanges();
@@ -66,7 +80,11 @@ describe('AdminModuleVersionsComponent', () => {
             listLoaded: signal(true),
             listVersion: signal(0)
           }
-        }
+        },
+        { provide: WorkspaceBackendService, useValue: backend },
+        { provide: MatDialog, useValue: dialog },
+        { provide: MatSnackBar, useValue: snackBar },
+        { provide: AppService, useValue: { dataLoading: false } }
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(AdminModuleVersionsComponent);
@@ -93,6 +111,51 @@ describe('AdminModuleVersionsComponent', () => {
     // the newest version in teal, an older one plain
     expect(Array.from<HTMLElement>(element().querySelectorAll('[data-cy="admin-workspaces-module-count"]'))
       .map(count => count.classList.contains('tone-good'))).toEqual([false, true, false, true]);
+  });
+
+  // the column of the former table of the workspaces (#2251)
+  it('should name the routes each workspace hides, in the order of the settings', () => {
+    fixture.componentRef.setInput('report', [
+      { ...workspace(1, 'Eins', {}), hiddenRoutes: ['schemer', 'editor'] },
+      workspace(2, 'Zwei', {})
+    ]);
+
+    expect(texts('[data-cy="admin-workspaces-module-hidden-routes"]').map(text => text?.replace(/\s+/g, ' ')))
+      .toEqual(['workspace.routes.editor, workspace.routes.schemer', '–']);
+  });
+
+  it('should list the units behind a number, of its workspace and its column, in the dialog of the overview', () => {
+    jest.clearAllMocks();
+    backend.getUnitList.mockReturnValue(of([{ id: 7, key: 'U7', name: 'Sieben' }, { id: 8, key: 'U8' }]));
+    backend.getUnitOverview.mockReturnValue(of([
+      createMock<UnitOverviewDto>({ id: 7, player: 'aspect@2.4' }),
+      createMock<UnitOverviewDto>({ id: 8, player: 'aspect@2.6' })
+    ]));
+    fixture.componentRef.setInput('report', [workspace(3, 'Drei', { 'aspect@2.4': 1, 'aspect@2.6': 1 })]);
+
+    element().querySelector<HTMLButtonElement>('[data-cy="admin-workspaces-module-count"]')?.click();
+
+    expect(backend.getUnitList).toHaveBeenCalledWith(3);
+    expect(backend.getUnitOverview).toHaveBeenCalledWith(3);
+    expect(dialog.open).toHaveBeenCalledWith(WorkspaceUnitListComponent, {
+      data: {
+        title: 'workspace-overview.module-units',
+        units: [{ id: 7, key: 'U7', name: 'Sieben' }],
+        workspaceId: 3
+      }
+    });
+  });
+
+  it('should open no dialog but say so where the units could not be loaded', () => {
+    jest.clearAllMocks();
+    backend.getUnitList.mockReturnValue(of(FAILED_UNIT_LIST));
+    backend.getUnitOverview.mockReturnValue(of([]));
+    fixture.componentRef.setInput('report', [workspace(3, 'Drei', { 'aspect@2.4': 1 })]);
+
+    element().querySelector<HTMLButtonElement>('[data-cy="admin-workspaces-module-count"]')?.click();
+
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(snackBar.open).toHaveBeenCalledWith('admin.workspace-units-failed', 'error', { duration: 3000 });
   });
 
   it('should show the workspaces whose name contains the filter, case ignored', () => {

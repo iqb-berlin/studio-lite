@@ -4,7 +4,7 @@ import {
 import { clickIndexTabAdmin } from '../../../support/helpers';
 import { createTestBaseAPI, deleteTestBaseAPI, TestBase } from '../../../support/helpers/test-base';
 
-// The module card of a workspace's overview, over all workspaces: a row per workspace, under its workspace group
+// The module card of a workspace's overview, over all workspaces: a row per workspace
 describe('Admin workspaces: the modules of the units', () => {
   const older: UnitData = {
     shortname: 'ADMOD1', name: 'Ältere', group: '', player: 'verona-test-player@2.0'
@@ -77,5 +77,27 @@ describe('Admin workspaces: the modules of the units', () => {
     cy.then(() => {
       cy.url().should('include', `/a/${base.wsId}/overview`);
     });
+  });
+
+  // the report counts modules, not units: they are asked for when a number is clicked
+  it('lists the units behind a number, each a link to it in its workspace', () => {
+    cy.intercept('GET', `/api/workspaces/${base.wsId}/units/overview`).as('overview');
+    cy.visit('/');
+    cy.findAdminSettings().click();
+    clickIndexTabAdmin('workspaces');
+
+    // the column of the older version, in the row of the primary workspace
+    cy.contains('[data-cy="admin-workspaces-module-row"]', primaryWorkspace)
+      .find('[data-cy="admin-workspaces-module-cell"]')
+      .eq(1)
+      .find('[data-cy="admin-workspaces-module-count"]')
+      .click();
+    cy.wait('@overview').its('response.statusCode').should('equal', 200);
+
+    cy.get('[data-cy="workspace-overview-unit-list"] tbody a').should(links => {
+      expect(Cypress._.map(links, link => link.innerText.trim())).to.deep.equal([older.shortname]);
+    });
+    cy.get('[data-cy="workspace-overview-unit-list"] tbody a').click();
+    cy.url().should('match', new RegExp(`/a/${base.wsId}/\\d+`));
   });
 });

@@ -359,6 +359,7 @@
     "workspace-group-id": "ID (workspace group)",
     "workspace-modules-failed": "The modules of the units could not be counted.",
     "workspace-modules-no-units": "There are no units yet.",
+    "workspace-units-failed": "The units could not be loaded.",
     "invalid-group-name": "At least three characters",
     "select-group": "Access rights: select a group",
     "selected-group": "Access rights for \"{{group}}\"",

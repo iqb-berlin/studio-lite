@@ -17,7 +17,14 @@ describe('WorkspaceReportClass', () => {
 
   beforeEach(() => {
     workspaceService.findAllGroupwise.mockResolvedValue([
-      { id: 1, name: 'G1', workspaces: [{ id: 10, name: 'WS10' }, { id: 11, name: 'WS11' }] },
+      {
+        id: 1,
+        name: 'G1',
+        workspaces: [
+          { id: 10, name: 'WS10', settings: { hiddenRoutes: ['schemer', 'editor'] } },
+          { id: 11, name: 'WS11', settings: {} }
+        ]
+      },
       { id: 2, name: 'G2', workspaces: [{ id: 20, name: 'WS20' }] }
     ] as unknown as WorkspaceGroupDto[]);
     unitService.summarizeByWorkspace.mockResolvedValue(new Map([[10, summary]]));
@@ -33,6 +40,7 @@ describe('WorkspaceReportClass', () => {
         workspaceName: 'WS10',
         lastChange: '2026-10-30T12:00:00.000Z',
         unitCount: 4,
+        hiddenRoutes: ['schemer', 'editor'],
         editors: { E: 2, '': 2 },
         players: { P: 4 },
         schemers: { S: 4 }
@@ -44,6 +52,7 @@ describe('WorkspaceReportClass', () => {
         workspaceName: 'WS11',
         lastChange: null,
         unitCount: 0,
+        hiddenRoutes: [],
         editors: {},
         players: {},
         schemers: {}

@@ -44,6 +44,18 @@
           </td>
         </ng-container>
 
+        <ng-container matColumnDef="hiddenRoutes">
+          <th mat-header-cell *matHeaderCellDef>{{ 'wsg-admin.hidden-routes' | translate }}</th>
+          <td mat-cell *matCellDef="let workspace" class="module-table-secondary"
+              data-cy="admin-workspaces-module-hidden-routes">
+            @for (route of workspace.hiddenRoutes | orderedHiddenRoutes; track route; let last = $last) {
+              {{ 'workspace.routes.' + route | translate }}{{ last ? '' : ', ' }}
+            } @empty {
+              –
+            }
+          </td>
+        </ng-container>
+
         @for (column of usage.columns; track column.key; let place = $index) {
           <ng-container [matColumnDef]="versionColumn + column.key">
             <th mat-header-cell *matHeaderCellDef mat-sort-header class="module-table-column">
@@ -59,9 +71,12 @@
             </th>
             <td mat-cell *matCellDef="let workspace" class="module-table-cell" data-cy="admin-workspaces-module-cell">
               @if (workspace.counts[place]) {
-                <span class="module-table-count"
-                      data-cy="admin-workspaces-module-count"
-                      [class]="'tone-' + column.tone">{{ workspace.counts[place] }}</span>
+                <button type="button"
+                        class="module-table-count"
+                        data-cy="admin-workspaces-module-count"
+                        aria-haspopup="dialog"
+                        [class]="'tone-' + column.tone"
+                        (click)="showUnits(workspace, place)">{{ workspace.counts[place] }}</button>
               }
             </td>
           </ng-container>

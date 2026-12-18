@@ -28,6 +28,12 @@ export class WorkspaceReportDto {
   unitCount!: number;
 
   @ApiProperty({
+    type: [String],
+    description: 'The routes the settings of the workspace hide; empty where they hide none.'
+  })
+  hiddenRoutes!: string[];
+
+  @ApiProperty({
     type: 'object',
     additionalProperties: { type: 'number' },
     description: 'Units per editor; the key \'\' counts the units without one.'

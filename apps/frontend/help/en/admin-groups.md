@@ -46,18 +46,20 @@ The symbol at the top downloads the Excel report on the modules, here on every w
 called "Workspace report.xlsx" with the date in front; its content is the same as in the workspace group
 administration (see [Workspaces of the group](group-workspaces.html#report)).
 
-The table below shows every workspace and which versions of editor, player and schemer its units use. Each workspace
-has a row with *ID*, *Name* and *ID (workspace group)*, ordered by workspace group first, then by name; the ID leads
-to the overview of the workspace. A workspace without units has a row without numbers. *Search workspaces* shows only
-the workspaces whose name contains the search text; the line above the table still counts every unit. A click on a
-column head sorts the workspaces, by a version by the number of their units. Where there are more versions than the
-width holds, the table is scrolled sideways. Below the table the pages are turned, 10, 25 or 100 workspaces each.
+The table below shows every workspace and which versions of editor, player and schemer its units use. Each workspace has
+a row with *ID*, *Name*, *ID (workspace group)* and the pages its settings hide, ordered by workspace group first, then
+by name; the ID leads to the overview of the workspace. A workspace without units has a row without numbers. *Search
+workspaces* shows only the workspaces whose name contains the search text; the line above the table still counts every
+unit. A click on a column head sorts the workspaces, by a version by the number of their units. Where there are more
+versions than the width holds, the table is scrolled sideways. Below the table the pages are turned, 10, 25 or 100
+workspaces each.
 
 *Editor*, *Player* and *Coding* choose the kind of module, *Coding* only when a unit names a schemer. Each version has
 a column, from the oldest to the newest, *none* last. Below each version it says whether it is the *newest* installed,
 *older* or *not installed* (see [Which version a unit gets](admin-modules.html#versions)). The numbers of the newest
 version are shaded teal. Where the player is missing or not installed they are red, for the editor and the schemer
-yellow. Units without a schemer are not highlighted, as many units need no coding.
+yellow. Units without a schemer are not highlighted, as many units need no coding. A click on a number lists its
+units, as on the overview of a workspace, each a link to its properties.
 
 ## All units {#units}
 

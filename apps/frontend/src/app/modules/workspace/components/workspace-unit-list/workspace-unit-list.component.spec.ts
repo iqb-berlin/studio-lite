@@ -8,14 +8,14 @@ import { WorkspaceService } from '../../services/workspace.service';
 describe('WorkspaceUnitListComponent', () => {
   let fixture: ComponentFixture<WorkspaceUnitListComponent>;
 
-  const create = async (data: WorkspaceUnitListData): Promise<HTMLElement> => {
+  const create = async (data: WorkspaceUnitListData, pinnedTab: string | null = null): Promise<HTMLElement> => {
     await TestBed.configureTestingModule({
       imports: [WorkspaceUnitListComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close: jest.fn() } },
-        { provide: WorkspaceService, useValue: { selectedWorkspaceId: 5, pinnedTab: () => null } }
+        { provide: WorkspaceService, useValue: { selectedWorkspaceId: 5, pinnedTab: () => pinnedTab } }
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(WorkspaceUnitListComponent);
@@ -36,6 +36,21 @@ describe('WorkspaceUnitListComponent', () => {
     expect(texts(element, 'tbody .unit-list-cell')).toEqual(['U2', 'Zwei', '12.0 MB', 'U1', '', '6.0 MB']);
     expect(Array.from(element.querySelectorAll('tbody a')).map(link => link.getAttribute('href')))
       .toEqual(['/a/5/2/properties', '/a/5/1/properties']);
+  });
+
+  it('should open a unit with the tab pinned beside the one before', async () => {
+    const element = await create({ title: 'Player', units: [{ id: 1, key: 'U1', name: 'Eins' }] }, 'preview');
+
+    expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/a/5/1/(properties//secondary:preview)');
+  });
+
+  // the admin page lists the units of a workspace that is not open; a tab pinned in another workspace stays there
+  it('should link into the workspace given rather than the one open, without its pinned tab', async () => {
+    const element = await create({
+      title: 'Player', units: [{ id: 1, key: 'U1', name: 'Eins' }], workspaceId: 9
+    }, 'preview');
+
+    expect(element.querySelector('tbody a')?.getAttribute('href')).toBe('/a/9/1/properties');
   });
 
   it('should leave out the column of sizes for units that come without', async () => {

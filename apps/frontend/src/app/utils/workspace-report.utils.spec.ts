@@ -10,6 +10,7 @@ describe('workspaceReportSheet', () => {
     workspaceName: `WS${id}`,
     lastChange: null,
     unitCount: 0,
+    hiddenRoutes: [],
     editors: {},
     players: {},
     schemers: {},

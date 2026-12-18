@@ -6,19 +6,22 @@ describe('Admin Workspaces Management', () => {
       id: 1,
       name: 'Workspace Alpha',
       groupId: 101,
-      groupName: 'Group A'
+      groupName: 'Group A',
+      // as the settings dialog saved them: not in the order of the dialog
+      hiddenRoutes: ['schemer', 'editor']
     },
     {
       id: 2,
       name: 'Workspace Beta',
       groupId: 102,
-      groupName: 'Group B'
+      groupName: 'Group B',
+      hiddenRoutes: []
     }
   ];
 
   /** A workspace of the report, with two units on a player not installed where it has units */
   const reported = (
-    workspace: { id: number, name: string, groupId: number, groupName: string },
+    workspace: { id: number, name: string, groupId: number, groupName: string, hiddenRoutes?: string[] },
     units: number
   ) => ({
     groupId: workspace.groupId,
@@ -27,6 +30,7 @@ describe('Admin Workspaces Management', () => {
     workspaceName: workspace.name,
     lastChange: null,
     unitCount: units,
+    hiddenRoutes: workspace.hiddenRoutes ?? [],
     editors: units ? { '': units } : {},
     players: units ? { 'iqb-player-none@9.9': units } : {},
     schemers: units ? { '': units } : {}
@@ -64,6 +68,21 @@ describe('Admin Workspaces Management', () => {
     });
     cy.contains(rows, 'Workspace Alpha').find('[data-cy="admin-workspaces-module-count"]').should('have.text', '2');
     cy.contains(rows, 'Workspace Beta').find('[data-cy="admin-workspaces-module-count"]').should('not.exist');
+  });
+
+  // The hidden routes by name, in the order of the settings dialog (#2251)
+  it('should name the routes each workspace hides', () => {
+    visitWorkspaces();
+    const normalized = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+    cy.translate(Cypress.expose('locale')).then(json => {
+      cy.get('[data-cy="admin-workspaces-module-hidden-routes"]').should(cells => {
+        expect(Cypress._.map(cells, cell => normalized(cell.innerText))).to.deep.equal([
+          `${json.workspace.routes.editor}, ${json.workspace.routes.schemer}`,
+          '–'
+        ]);
+      });
+    });
   });
 
   it('should filter the workspaces by name', () => {

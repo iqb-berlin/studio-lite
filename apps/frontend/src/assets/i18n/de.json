@@ -359,6 +359,7 @@
     "workspace-group-id": "ID (Bereichsgruppe)",
     "workspace-modules-failed": "Die Module der Aufgaben konnten nicht gezählt werden.",
     "workspace-modules-no-units": "Es gibt noch keine Aufgaben.",
+    "workspace-units-failed": "Die Aufgaben konnten nicht geladen werden.",
     "invalid-group-name": "Mindestens drei Zeichen",
     "select-group": "Zugriffsrechte: Gruppe auswählen",
     "selected-group": "Zugriffsrechte für \"{{group}}\"",

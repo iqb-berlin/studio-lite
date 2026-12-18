@@ -24,6 +24,7 @@ const workspace = (
   workspaceName,
   lastChange: null,
   unitCount: Object.values(players).reduce((sum, count) => sum + count, 0),
+  hiddenRoutes: [],
   editors: {},
   players,
   schemers
@@ -79,7 +80,7 @@ describe('workspaceModuleUsage', () => {
     ], 'player', { 'iqb-player-aspect@2.4': version('Aspect 2.4.0') });
     expect(merged.columns.map(({ key }) => key)).toEqual(['iqb-player-aspect@2.4']);
     expect(merged.workspaces).toEqual([{
-      id: 1, name: 'Eins', groupId: 10, counts: [3]
+      id: 1, name: 'Eins', groupId: 10, hiddenRoutes: [], counts: [3]
     }]);
   });
 
