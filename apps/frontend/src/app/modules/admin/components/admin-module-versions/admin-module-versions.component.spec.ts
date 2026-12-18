@@ -46,6 +46,7 @@ describe('AdminModuleVersionsComponent', () => {
   const backend = createMock<WorkspaceBackendService>();
   const dialog = createMock<MatDialog>();
   const snackBar = createMock<MatSnackBar>();
+  const listLoaded = signal(true);
 
   const element = (): HTMLElement => {
     fixture.detectChanges();
@@ -64,6 +65,7 @@ describe('AdminModuleVersionsComponent', () => {
     ]);
 
   beforeEach(async () => {
+    listLoaded.set(true);
     await TestBed.configureTestingModule({
       imports: [AdminModuleVersionsComponent, TranslateModule.forRoot()],
       providers: [
@@ -77,7 +79,7 @@ describe('AdminModuleVersionsComponent', () => {
               'aspect@2.6': installedModule('Aspect', '2.6.0')
             },
             schemers: {},
-            listLoaded: signal(true),
+            listLoaded,
             listVersion: signal(0)
           }
         },
@@ -272,6 +274,16 @@ describe('AdminModuleVersionsComponent', () => {
 
     fixture.componentRef.setInput('report', [workspace(1, 'Eins', { 'aspect@2.4': 2 }, {}, { 'schemer@2.0': 2 })]);
     expect(element().querySelector('[data-cy="admin-workspaces-module-kind-schemer"]')).not.toBeNull();
+  });
+
+  // the installed modules failed to load: the workspaces are listed all the same, their ids found nowhere else
+  it('should list each workspace without its versions where the installed modules are not known', () => {
+    listLoaded.set(false);
+    fixture.componentRef.setInput('report', [workspace(1, 'Eins', { 'aspect@2.4': 2 })]);
+
+    expect(element().querySelector('[data-cy="admin-workspaces-modules-unknown"]')).not.toBeNull();
+    expect(element().querySelector('[data-cy="admin-workspaces-module-kind-player"]')).toBeNull();
+    expect(rows()).toEqual([['1', '/a/1/overview', 'Eins', '1', []]]);
   });
 
   // the table stands in for the table of the workspaces: without units, their ids are found nowhere else

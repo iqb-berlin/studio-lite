@@ -93,6 +93,13 @@ describe('workspaceModuleUsage', () => {
     }]);
     expect(schemers.outdated).toBe(0);
   });
+
+  it('should list every workspace without columns where the installed modules are not known', () => {
+    const unknown = workspaceModuleUsage(report, 'player', null);
+    expect(unknown.columns).toEqual([]);
+    expect(unknown.workspaces.map(({ id, counts }) => [id, counts])).toEqual([[2, []], [1, []], [3, []], [4, []]]);
+    expect(unknown.units).toBe(0);
+  });
 });
 
 describe('namesModule', () => {

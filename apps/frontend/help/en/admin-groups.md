@@ -54,12 +54,14 @@ above the table still counts every unit. A click on a column head sorts the work
 their units. Where there are more versions than the width holds, the table is scrolled sideways. Below the table the
 pages are turned, 10, 25 or 100 workspaces each.
 
-*Editor*, *Player* and *Coding* choose the kind of module, *Coding* only when a unit names a schemer. Each version has
-a column, from the oldest to the newest, *none* last. Below each version it says whether it is the *newest* installed,
+*Editor*, *Player* and *Coding* choose the kind of module, *Coding* only when a unit names a schemer. Each version has a
+column, from the oldest to the newest, *none* last. Below each version it says whether it is the *newest* installed,
 *older* or *not installed* (see [Which version a unit gets](admin-modules.html#versions)). The numbers of the newest
 version are shaded teal. Where the player is missing or not installed they are red, for the editor and the schemer
-yellow. Units without a schemer are not highlighted, as many units need no coding. A click on a number lists its
-units, as on the overview of a workspace, each a link to its properties.
+yellow. Units without a schemer are not highlighted, as many units need no coding. A click on a number lists its units,
+as on the overview of a workspace, each a link to its properties. Where the installed modules cannot be loaded, the
+table lists the workspaces without the columns of the versions; where the workspaces themselves cannot be loaded, only a
+message stands there.
 
 ## All units {#units}
 

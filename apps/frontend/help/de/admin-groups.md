@@ -57,13 +57,15 @@ weiter alle Aufgaben. Ein Klick auf einen Spaltenkopf sortiert die Arbeitsbereic
 ihrer Aufgaben. Sind es mehr Versionen, als die Breite fasst, wird die Tabelle seitlich verschoben. Unter der Tabelle
 wird geblättert, je Seite 10, 25 oder 100 Arbeitsbereiche.
 
-*Editor*, *Player* und *Kodierung* wählen die Art des Moduls, *Kodierung* nur, wenn eine Aufgabe einen Schemer nennt.
-Je Version steht eine Spalte, von der ältesten zur neuesten, *keiner* zuletzt. Unter jeder Version steht, ob sie die
-*neueste* installierte ist, *älter* oder *nicht installiert* (siehe
-[Welche Version eine Aufgabe bekommt](admin-modules.html#versions)). Die Zahlen der neuesten Version sind blaugrün
-hinterlegt. Fehlt der Player oder ist er nicht installiert, sind sie rot, bei Editor und Schemer gelb. Aufgaben ohne
-Schemer werden nicht hervorgehoben, weil viele Aufgaben keine Kodierung brauchen. Ein Klick auf eine Zahl listet ihre
-Aufgaben auf, wie auf der Übersicht eines Arbeitsbereichs, jede als Link zu ihren Eigenschaften.
+*Editor*, *Player* und *Kodierung* wählen die Art des Moduls, *Kodierung* nur, wenn eine Aufgabe einen Schemer nennt. Je
+Version steht eine Spalte, von der ältesten zur neuesten, *keiner* zuletzt. Unter jeder Version steht, ob sie die
+*neueste* installierte ist, *älter* oder *nicht installiert* (siehe [Welche Version eine Aufgabe
+bekommt](admin-modules.html#versions)). Die Zahlen der neuesten Version sind blaugrün hinterlegt. Fehlt der Player oder
+ist er nicht installiert, sind sie rot, bei Editor und Schemer gelb. Aufgaben ohne Schemer werden nicht hervorgehoben,
+weil viele Aufgaben keine Kodierung brauchen. Ein Klick auf eine Zahl listet ihre Aufgaben auf, wie auf der Übersicht
+eines Arbeitsbereichs, jede als Link zu ihren Eigenschaften. Können die installierten Module nicht geladen werden,
+stehen die Arbeitsbereiche ohne die Spalten der Versionen in der Tabelle; können die Arbeitsbereiche selbst nicht
+geladen werden, steht dort nur eine Meldung.
 
 ## Alle Aufgaben {#units}
 

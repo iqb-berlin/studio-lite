@@ -1,23 +1,30 @@
 @if (usage(); as usage) {
   <div class="module-versions" data-cy="admin-workspaces-modules">
-    <mat-button-toggle-group class="module-kinds"
-                             hideSingleSelectionIndicator
-                             [value]="kind()"
-                             (change)="selectKind($event.value)">
-      @for (option of kinds(); track option) {
-        <mat-button-toggle [value]="option" [attr.data-cy]="'admin-workspaces-module-kind-' + option">
-          {{ 'workspace-overview.module-kind.' + option | translate }}
-        </mat-button-toggle>
+    @if (modulesKnown()) {
+      <mat-button-toggle-group class="module-kinds"
+                               hideSingleSelectionIndicator
+                               [value]="kind()"
+                               (change)="selectKind($event.value)">
+        @for (option of kinds(); track option) {
+          <mat-button-toggle [value]="option" [attr.data-cy]="'admin-workspaces-module-kind-' + option">
+            {{ 'workspace-overview.module-kind.' + option | translate }}
+          </mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+      <!-- without units, the workspaces are listed all the same: their ids are found nowhere else on the page -->
+      @if (usage.units) {
+        <p class="module-summary" data-cy="admin-workspaces-modules-outdated">
+          {{ summaryKey() | translate: usage }}
+        </p>
+      } @else {
+        <p class="module-summary" data-cy="admin-workspaces-modules-none">
+          {{ 'admin.workspace-modules-no-units' | translate }}
+        </p>
       }
-    </mat-button-toggle-group>
-    <!-- without units, the workspaces are listed all the same: their ids are found nowhere else on the page -->
-    @if (usage.units) {
-      <p class="module-summary" data-cy="admin-workspaces-modules-outdated">
-        {{ summaryKey() | translate: usage }}
-      </p>
     } @else {
-      <p class="module-summary" data-cy="admin-workspaces-modules-none">
-        {{ 'admin.workspace-modules-no-units' | translate }}
+      <!-- without the installed modules, no version can be told older or missing: the workspaces stay listed -->
+      <p class="module-summary" data-cy="admin-workspaces-modules-unknown">
+        {{ 'admin.workspace-modules-failed' | translate }}
       </p>
     }
     <!-- many versions widen the table: it scrolls sideways, the paginator below it stays -->

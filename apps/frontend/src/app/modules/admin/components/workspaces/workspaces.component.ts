@@ -57,7 +57,8 @@ export class WorkspacesComponent implements OnInit, OnDestroy {
 
   /**
    * The workspaces with the modules of their units, by the request of the Excel report, and the installed modules
-   * if they are not loaded yet. Kept while the page is open; the page opened again asks again.
+   * if they are not loaded yet. The report alone decides: without the installed modules the workspaces are listed
+   * without their versions. Kept while the page is open; the page opened again asks again.
    */
   private loadModules(): void {
     this.appService.dataLoading = true;
@@ -72,7 +73,7 @@ export class WorkspacesComponent implements OnInit, OnDestroy {
         finalize(() => { this.appService.dataLoading = false; })
       )
       .subscribe(([report]) => {
-        if (report && this.moduleService.listLoaded()) {
+        if (report) {
           this.modulesReportValue.set(report);
           this.modulesStateValue.set('loaded');
         } else {

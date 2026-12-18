@@ -40,20 +40,23 @@ export function namesModule(report: WorkspaceReportDto[], kind: ModuleKind): boo
  * workspace report: a column per version in use, ordered as on the overview of a workspace, a row per workspace,
  * by the id of its group, then by name; a workspace without units has a row without numbers. Keys that open with the
  * same installed version are one column. The report counts a unit without a schemer whether it needs one or not, so
- * no schemer is plain here, not a warning as on the overview, which can tell.
+ * no schemer is plain here, not a warning as on the overview, which can tell. Without the installed modules, no
+ * version can be told older or missing: the workspaces are listed without columns.
  */
 export function workspaceModuleUsage(
   report: WorkspaceReportDto[],
   kind: ModuleKind,
-  installed: Record<string, ModuleVersion>
+  installed: Record<string, ModuleVersion> | null
 ): WorkspaceModuleUsage {
   const field = REPORT_FIELD[kind];
-  const counted = report.filter(workspace => Object.values(workspace[field]).some(count => count > 0));
+  const counted = installed ?
+    report.filter(workspace => Object.values(workspace[field]).some(count => count > 0)) :
+    [];
   // a workspace names few versions, and the workspaces share most of them: each key is looked up once
   const columnOfKey = new Map<string, ModuleVersionColumn>();
   counted.forEach(workspace => Object.keys(workspace[field]).forEach(key => {
     if (columnOfKey.has(key)) return;
-    const column = moduleVersionColumn(key, installed, kind);
+    const column = moduleVersionColumn(key, installed ?? {}, kind);
     columnOfKey.set(key, kind === 'schemer' && column.status === 'none' ? { ...column, tone: 'plain' } : column);
   }));
   const columns = [...new Map([...columnOfKey.values()].map(column => [column.key, column])).values()]
@@ -65,7 +68,7 @@ export function workspaceModuleUsage(
     // two keys of one workspace may fall into one column: its units there are added up
     const counts = columns.map(() => 0);
     Object.entries(workspace[field]).forEach(([key, count]) => {
-      if (count > 0) counts[placeOfKey(key)] += count;
+      if (count > 0 && columns.length) counts[placeOfKey(key)] += count;
     });
     return {
       id: workspace.workspaceId,

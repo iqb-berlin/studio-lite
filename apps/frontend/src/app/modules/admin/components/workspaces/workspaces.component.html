@@ -22,7 +22,7 @@
     <!-- while it loads, the spinner of the page turns -->
     @switch (modulesState()) {
       @case ('failed') {
-        <p data-cy="admin-workspaces-modules-failed">{{ 'admin.workspace-modules-failed' | translate }}</p>
+        <p data-cy="admin-workspaces-failed">{{ 'admin.workspaces-failed' | translate }}</p>
       }
       @case ('loaded') {
         <studio-lite-admin-module-versions [report]="modulesReport()" [filter]="filter()">

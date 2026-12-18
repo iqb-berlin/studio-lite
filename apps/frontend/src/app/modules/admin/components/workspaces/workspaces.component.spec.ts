@@ -182,22 +182,30 @@ describe('WorkspacesComponent', () => {
     expect(component.modulesState()).toBe('loaded');
   });
 
-  it('should say the modules could not be counted when the report could not be loaded', async () => {
+  // without the report there are no workspaces to list: the message says so, not that only the counts are missing
+  it('should say the workspaces could not be loaded when the report could not be loaded', async () => {
     (mockBackendService.getWorkspaceReport as jest.Mock).mockReturnValue(of(null));
 
     await open();
+    fixture.detectChanges();
 
     expect(component.modulesState()).toBe('failed');
+    expect(fixture.nativeElement.querySelector('[data-cy="admin-workspaces-failed"]')?.textContent?.trim())
+      .toBe('admin.workspaces-failed');
     expect(mockAppService.dataLoading).toBe(false);
   });
 
   // the list of installed modules failed: without it no version could be told older or missing
-  it('should say the modules could not be counted when the installed modules could not be loaded', async () => {
+  // the table lists the workspaces without their versions then: their ids and links are found nowhere else
+  it('should list the workspaces of the report when the installed modules could not be loaded', async () => {
+    const report = [{ workspaceId: 1 }] as WorkspaceReportDto[];
+    (mockBackendService.getWorkspaceReport as jest.Mock).mockReturnValue(of(report));
     mockModuleService.loadList.mockReturnValue(Promise.resolve());
 
     await open();
 
-    expect(component.modulesState()).toBe('failed');
+    expect(component.modulesState()).toBe('loaded');
+    expect(component.modulesReport()).toBe(report);
   });
 
   it('should take the spinner down when the page is left before the workspaces arrive', async () => {

@@ -66,13 +66,15 @@ export class AdminModuleVersionsComponent implements OnDestroy {
 
   readonly kind = computed(() => (this.kinds().includes(this.kindState()) ? this.kindState() : 'player'));
 
+  /** whether the installed modules are known: without them the workspaces are listed without the versions */
+  readonly modulesKnown = computed(() => this.moduleService.listLoaded());
+
   readonly usage = computed(() => {
     // the lists of installed modules are plain fields; this tells when a load has replaced them
     this.moduleService.listVersion();
-    if (!this.moduleService.listLoaded()) return null;
-    const installed = {
+    const installed = this.modulesKnown() ? {
       editor: this.moduleService.editors, player: this.moduleService.players, schemer: this.moduleService.schemers
-    }[this.kind()];
+    }[this.kind()] : null;
     return workspaceModuleUsage(this.report(), this.kind(), installed);
   });
 
@@ -80,12 +82,12 @@ export class AdminModuleVersionsComponent implements OnDestroy {
 
   readonly displayedColumns = computed(() => [
     ...FIXED_COLUMNS,
-    ...(this.usage()?.columns ?? []).map(column => VERSION_COLUMN + column.key)
+    ...this.usage().columns.map(column => VERSION_COLUMN + column.key)
   ]);
 
   // workspace-overview.modules-outdated, workspace-overview.modules-outdated-one
   readonly summaryKey = computed(() => (
-    `workspace-overview.modules-outdated${this.usage()?.outdated === 1 ? '-one' : ''}`
+    `workspace-overview.modules-outdated${this.usage().outdated === 1 ? '-one' : ''}`
   ));
 
   readonly pageSizeOptions = [10, 25, 100];
@@ -110,7 +112,7 @@ export class AdminModuleVersionsComponent implements OnDestroy {
     this.dataSource.sortingDataAccessor = (workspace, column) => {
       if (!column.startsWith(VERSION_COLUMN)) return workspace[column as 'id' | 'name' | 'groupId'];
       const key = column.slice(VERSION_COLUMN.length);
-      const place = this.usage()?.columns.findIndex(version => version.key === key) ?? -1;
+      const place = this.usage().columns.findIndex(version => version.key === key);
       return place < 0 ? 0 : workspace.counts[place];
     };
     // the table stands inside @if: its sort and paginator come with it
@@ -121,7 +123,7 @@ export class AdminModuleVersionsComponent implements OnDestroy {
     // other rows -- another kind of module, another filter -- start on the first page; the data source alone only
     // moves back to the last page left
     effect(() => {
-      this.dataSource.data = this.usage()?.workspaces ?? [];
+      this.dataSource.data = this.usage().workspaces;
       untracked(() => this.toFirstPage());
     });
     effect(() => {
@@ -144,8 +146,7 @@ export class AdminModuleVersionsComponent implements OnDestroy {
    * of the workspace and their modules are asked for now, as its overview asks for them.
    */
   showUnits(workspace: WorkspaceModuleCounts, place: number): void {
-    const usage = this.usage();
-    const column = usage?.columns[place];
+    const column = this.usage().columns[place];
     if (!column) return;
     const kind = this.kind();
     const installed = {
