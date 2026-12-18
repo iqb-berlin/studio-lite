@@ -31,25 +31,25 @@ selected* downloads all rows of the tab, the other button only the filtered ones
 results". The file follows the sorting of the table and is called something like "2026-12-16 unit metadata
 report.xlsx".
 
-## Metadata as a diagram {#diagram}
+## Distribution of the metadata {#diagram}
 
-A diagram shows how the units or items of the workspace are spread over the values of their metadata, such as how many
+The distribution counts how many units or items of the workspace have which values of their metadata, such as how many
 items there are for each content area and level of demand. It is not in the menu *More functions* but in the tabs of the
-workspace: *Overview* above the list of units opens them, and under *Reports* → *Metadata*, *Diagram* changes from the
-table to the diagram.
+workspace: *Overview* above the list of units opens them, and under *Reports* → *Metadata*, *Distribution* changes
+from the table to the distribution.
 
-![Metadata as a diagram](report-diagram.png "Items by level of demand and educational standard, as bubbles.")
+![Distribution of the metadata](report-diagram.png "Items by level of demand and educational standard, as bubbles.")
 
-At first, all units are selected; *Choose units* narrows them down. What the diagram shows is set above it:
+At first, all units are selected; *Choose units* narrows them down. What the distribution shows is set above it:
 
 - **Units** or **Items:** what is counted.
 - **X axis** and **Y axis:** one field of the metadata profile each, for items also the fields of their unit. *No
   field* on the Y axis shows one field alone. *Swap axes* exchanges the two.
 - **Single terms:** A vocabulary with several levels first appears by its areas, such as the content areas; with the
   tick, the terms below them stand one by one.
-- **The type of diagram**, as icons:
+- **The chart type**, as icons:
 
-| Type | What it shows |
+| Chart type | What it shows |
 |---|---|
 | *Bubbles* | how many units or items have the same two values; the more there are, the larger the bubble |
 | *Points* | each unit or item as a point of its own, for numbers and durations exactly in its place |
@@ -60,12 +60,12 @@ A click on a bubble, a bar or a part of the pie lists the units behind it, each 
 unit.
 
 - "no value" stands for units or items where the field is empty. Among the points they are missing where the field is a
-  number or a duration; above the diagram stands how many there are.
-- Where a field has several values, the unit or item counts for each of them. This, too, stands above the diagram.
+  number or a duration; above the distribution stands how many there are.
+- Where a field has several values, the unit or item counts for each of them. This, too, stands above the distribution.
 - Bars and pie put rare values together under "Others" where there are too few colours for all.
 
-The settings stand in the address: passed on as a link, it shows the same diagram. They are also kept on the way to a
-unit and back. The choice of units is not one of them: it starts with all units each time.
+The settings stand in the address: passed on as a link, it shows the same distribution. They are also kept on the way
+to a unit and back. The choice of units is not one of them: it starts with all units each time.
 
 Where "The metadata could not be loaded." stands, *Refresh unit list* beside *Overview* loads them again.
 

@@ -68,7 +68,7 @@ nicht als Eingabe, die die Sitzung verlängert (siehe [Anmelden, Sitzung und Kon
 - [Aufgabengruppen](unit-groups.html): Gruppen anlegen, umbenennen, löschen und Aufgaben zuordnen.
 - [Export für das Testcenter](export.html): Format, zusätzliche Dateien, Logins, Testheft.
 - [Drucken](print.html): Druckoptionen und Druckseite.
-- [Berichte](reports.html): Metadaten als Tabelle und Diagramm, Kodierbericht, Codebook.
+- [Berichte](reports.html): Metadaten als Tabelle und Verteilung, Kodierbericht, Codebook.
 
 ### Aufgabenfolgen {#reviews}
 

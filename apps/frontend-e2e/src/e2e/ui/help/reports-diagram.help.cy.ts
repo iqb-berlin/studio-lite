@@ -4,11 +4,11 @@ import { FIRST_WORKSPACE_REQUEST_TIMEOUT } from '../../../support/helpers';
 import { createGroupAdminBaseAPI } from '../../../support/helpers/test-base';
 import { openIn, shoot } from '../../../support/helpers/help-scenes';
 
-// The scene of the section "Metadaten als Diagramm" in the help chapter "Berichte" (#2530), in every language of the
+// The scene of the section "Verteilung der Metadaten" in the help chapter "Berichte" (#2530), in every language of the
 // help (see support/helpers/help-scenes.ts): the items of six units as bubbles, by two fields of the item profile.
 // The browser is logged in as the first user, an admin of the group with the Admin role. Workspaces, units and items
 // are invented; the profile and its vocabularies are the test profiles the database reset stores.
-describe('The help section on the diagram of the metadata', () => {
+describe('The help section on the distribution of the metadata', () => {
   interface Scene {
     language: string;
     prefix: string;

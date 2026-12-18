@@ -121,6 +121,7 @@ and map to one English term.
 | Metadatenprofil | metadata profile | `metadata-profile` | |
 | Profilregistrierung | profile registry | `metadata-profile-registry` | |
 | Vokabular | vocabulary | `metadata-vocabulary` | |
+| Verteilung (der Metadaten) | distribution (of the metadata) | `metadata-diagram` | Not "Diagramm": the chart type (Blasen, Punkte, Balken, Kreis) is chosen inside it. |
 
 ### Users and access
 

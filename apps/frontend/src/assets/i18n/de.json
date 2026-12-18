@@ -944,9 +944,9 @@
     "notes-absent": "Kein Begleitmaterial"
   },
   "metadata-diagram": {
-    "view": "Darstellung",
+    "view": "Ansicht",
     "view-table": "Tabelle",
-    "view-diagram": "Diagramm",
+    "view-diagram": "Verteilung",
     "level": "Dargestellt werden",
     "units": "Aufgaben",
     "items": "Items",
@@ -970,7 +970,7 @@
     "no-items": "Es gibt keine Items.",
     "no-chosen-units": "Es sind keine Aufgaben ausgewählt.",
     "no-chosen-items": "Die ausgewählten Aufgaben haben keine Items.",
-    "type": "Art des Diagramms",
+    "type": "Darstellung",
     "type-bubbles": "Blasen",
     "type-points": "Punkte",
     "type-bars": "Balken",
