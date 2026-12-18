@@ -21,7 +21,8 @@ The columns are *Name*, *ID*, *Model*, *Version*, *API version* (the version of 
 - **Deleting:** the ticks in front of the rows select modules; *Delete selected* deletes them after a question.
 - **Help:** once all files are processed, *Address of the help* asks for the address of the help of every module
   uploaded, with a field for each. The field holds the address the module already has or takes over from the highest
-  installed version of the same module, else one the studio knows (so far that of the aspect editor), else nothing.
+  installed version of the same module, else one the studio knows (so far those of the aspect editor and player
+  and of the IQB Schemer), else nothing.
   *Check* opens the address for the version of the module and the language of the interface in a new tab. *Save* keeps
   the addresses, *Cancel* leaves everything as it is. Later, the pencil in the column *Help* changes the address. It
   appears in the help window under *Module* (see [Studio help](index.html#module-help)). In the address, `{version}` is

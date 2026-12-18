@@ -22,8 +22,9 @@ Die Spalten sind *Name*, *ID*, *Model*, *Version*, *API-Version* (die Version de
 - **Löschen:** Die Häkchen vor den Zeilen markieren Module; *Markierte löschen* löscht sie nach einer Frage.
 - **Hilfe:** Sind alle Dateien verarbeitet, fragt *Adresse der Hilfe* nach der Adresse der Hilfe jedes hochgeladenen
   Moduls, mit einem Feld je Modul. Im Feld steht die Adresse, die das Modul schon hat oder von der höchsten
-  installierten Version desselben Moduls übernimmt, sonst eine, die das Studio kennt (bisher die des aspect-Editors),
-  sonst nichts. *Prüfen* öffnet die Adresse für die Version des Moduls und die Sprache der Oberfläche in einem neuen
+  installierten Version desselben Moduls übernimmt, sonst eine, die das Studio kennt (bisher die von aspect-Editor,
+  aspect-Player und IQB-Schemer), sonst nichts.
+  *Prüfen* öffnet die Adresse für die Version des Moduls und die Sprache der Oberfläche in einem neuen
   Tab. *Speichern* übernimmt die Adressen, *Abbrechen* lässt alles, wie es ist. Danach ändert der Stift in der Spalte
   *Hilfe* die Adresse. Sie erscheint im Hilfefenster unter *Modul* (siehe [Hilfe zum Studio](index.html#module-help)).
   In der Adresse wird `{version}` durch die Version des Moduls ersetzt und `{lang}` durch die Sprache der Oberfläche.
