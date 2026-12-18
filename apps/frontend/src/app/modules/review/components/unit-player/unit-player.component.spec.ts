@@ -571,6 +571,20 @@ describe('UnitPlayerComponent', () => {
       expect(component.iFrameElement!.srcdoc).toBe('');
       expect(mockReviewService.setHeaderText).toHaveBeenCalledWith('Aufgabe 2');
     });
+
+    // The notice of the workspace sends to "Properties", which a review does not have (#2584).
+    it.each([
+      ['names no player', undefined],
+      ['names a player that is not installed', 'player-2']
+    ])('should say without pointing to the properties that a unit that %s cannot be shown', (_, player) => {
+      component.iFrameElement!.srcdoc = 'the player with the unit before';
+      mockReviewBackendService.getUnitProperties.mockReturnValue(of({ id: 1, key: 'unit-1', player }));
+
+      component.onLoadUnitProperties();
+
+      expect(component.message).toBe('review.no-player');
+      expect(component.iFrameElement!.srcdoc).toBe('');
+    });
   });
 
   describe('following the route', () => {

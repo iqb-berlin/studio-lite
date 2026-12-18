@@ -427,6 +427,17 @@ describe('EditUnitButtonComponent', () => {
       expect(mockRouter.navigate).not.toHaveBeenCalled();
       expect(mockWorkspaceBackendService.moveUnits).not.toHaveBeenCalled();
     });
+
+    it('should move nothing when the open unit cannot be left (#2583)', async () => {
+      mockRouter.navigate.mockResolvedValue(false);
+      closeMoveDialogWith(true, 2);
+
+      component.moveOrCopyUnit(true);
+      await settle();
+
+      expect(mockRouter.navigate).toHaveBeenCalled();
+      expect(mockWorkspaceBackendService.moveUnits).not.toHaveBeenCalled();
+    });
   });
 
   describe('moveOrCopyUnitSubscription', () => {
@@ -525,6 +536,33 @@ describe('EditUnitButtonComponent', () => {
 
       expect(mockRouter.navigate).not.toHaveBeenCalled();
       expect(mockWorkspaceBackendService.submitUnits).not.toHaveBeenCalled();
+    });
+
+    describe('when the open unit cannot be left (#2583)', () => {
+      beforeEach(() => {
+        mockRouter.navigate.mockResolvedValue(false);
+        closeSelectDialogWith(true, [3, 4]);
+      });
+
+      it('should submit nothing', async () => {
+        mockWorkspaceService.dropBox.mockReturnValue({ id: 7, name: 'Abgabe' });
+
+        component.submitUnits();
+        await settle();
+
+        expect(mockRouter.navigate).toHaveBeenCalled();
+        expect(mockWorkspaceBackendService.submitUnits).not.toHaveBeenCalled();
+      });
+
+      it('should return nothing', async () => {
+        mockWorkspaceService.hasDroppedUnits = true;
+
+        component.returnSubmittedUnits();
+        await settle();
+
+        expect(mockRouter.navigate).toHaveBeenCalled();
+        expect(mockWorkspaceBackendService.returnSubmittedUnits).not.toHaveBeenCalled();
+      });
     });
   });
 

@@ -150,7 +150,8 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
           const dialogComponent = dialogRef.componentInstance;
           if (dialogComponent.targetWorkspace > 0) {
             if (moveOnly) {
-              await this.selectUnit(0);
+              // "Cancel" in the question about the open unit's changes cancels the move as a whole (#2583)
+              if (!await this.selectUnit(0)) return;
               this.backendService.moveUnits(
                 this.workspaceService.selectedWorkspaceId,
                 dialogComponent.selectedUnits,
@@ -276,7 +277,8 @@ export class EditUnitButtonComponent extends RequestMessageDirective implements 
           if (typeof dialogResult !== 'undefined') {
             const dialogComponent = dialogRef.componentInstance;
             if (dialogResult !== false && dialogComponent.selectedUnitIds.length > 0) {
-              await this.selectUnit(0);
+              // "Cancel" in the question about the open unit's changes cancels it as a whole (#2583)
+              if (!await this.selectUnit(0)) return false;
               return dialogComponent.selectedUnitIds;
             }
           }
