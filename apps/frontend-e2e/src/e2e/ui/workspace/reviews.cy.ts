@@ -930,4 +930,56 @@ describe('Unit Reviews', () => {
       cy.get('studio-lite-reviews').should('not.exist');
     });
   });
+
+  // The database returns the settings with `reviewConfig` first, the list ticks the units in its own order: compared
+  // in their order, a unit ticked and unticked again left Save enabled (#2600)
+  describe('#2600 a unit ticked and unticked again', () => {
+    const untouchedReview = 'UntouchedReview';
+    const unit = 'M6_AK0013';
+    const saveButton = (): Cypress.Chainable<JQuery<HTMLElement>> => cy
+      .translate(Cypress.expose('locale'))
+      .then(json => cy.get('studio-lite-save-changes').contains('button', json.workspace.save));
+
+    before(() => {
+      cy.visitWs(primaryWorkspace);
+      workspaceOfPage().then(({ wsId, token }) => {
+        cy.getUnitsByWsAPI(wsId, token).then(units => {
+          expect(units.status, 'units').to.equal(200);
+          const idOf = (key: string): number => (units.body as { id: number; key: string }[])
+            .find(listed => listed.key === key)?.id as number;
+          cy.addReviewAPI(wsId, untouchedReview, token).then(created => {
+            expect(created.status, untouchedReview).to.equal(201);
+            // saved in the order the list does not tick them in, with both configs as the dialog saves them
+            cy.requestWorkspaceAPI('PATCH', `${wsId}/reviews/${created.body}`, token, {
+              id: Number(created.body),
+              name: untouchedReview,
+              settings: {
+                bookletConfig: { unitTitle: 'OFF' },
+                reviewConfig: {
+                  canComment: true, showCoding: false, showMetadata: true, showOthersComments: false
+                }
+              },
+              units: [idOf('M6_AK0012'), idOf('M6_AK0011')]
+            }).its('status').should('equal', 200);
+          });
+        });
+      });
+    });
+
+    it('leaves Save disabled', () => {
+      cy.visitWs(primaryWorkspace);
+      goToReviewAdmin();
+      selectReviewInAdmin(untouchedReview);
+      saveButton().should('be.disabled');
+      const checkbox = `[data-cy="workspace-select-unit-list-checkbox-${unit}"] input`;
+
+      cy.get(checkbox).check();
+      saveButton().should('be.enabled');
+      cy.get(checkbox).uncheck();
+
+      saveButton().should('be.disabled');
+      cy.get('[data-cy="workspace-review-close"]').click();
+      cy.get('studio-lite-reviews').should('not.exist');
+    });
+  });
 });
