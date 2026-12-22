@@ -628,6 +628,42 @@ describe('ReviewsComponent', () => {
     expect(component.detectChanges()).toBe(true);
   });
 
+  // The database returns the settings with `reviewConfig` first, the copy being edited has `bookletConfig` first: a
+  // unit ticked and unticked again left Save enabled (#2600)
+  describe('with a review loaded as the database returns it (#2600)', () => {
+    beforeEach(fakeAsync(() => {
+      backendServiceMock.getReview.mockReturnValue(of(createReviewFull({
+        settings: { reviewConfig: { canComment: true, showCoding: true }, bookletConfig: {} },
+        units: [12, 11]
+      })));
+      jest.spyOn(component, 'checkForChangesAndContinue').mockResolvedValue(true);
+      component.selectReview(1);
+      flushMicrotasks();
+    }));
+
+    it('should take a unit ticked and unticked again as no change', () => {
+      component.unitSelectionChanged([12, 11, 13]);
+      expect(component.changed).toBe(true);
+
+      component.unitSelectionChanged([12, 11]);
+      expect(component.changed).toBe(false);
+    });
+
+    // the list ticks the units in its own order, not in the one the review was saved in
+    it('should take the units ticked in the order of the list as no change', () => {
+      component.unitSelectionChanged([11, 12]);
+
+      expect(component.changed).toBe(false);
+    });
+
+    it('should still take a setting switched as a change', () => {
+      component.reviewConfigSettingsChange({ canComment: true, showCoding: false });
+      component.unitSelectionChanged([12, 11]);
+
+      expect(component.changed).toBe(true);
+    });
+  });
+
   it('should take another unit selection as a change and the original one as none', () => {
     component.reviewDataOriginal = createReviewFull();
     component.reviewDataToChange = createReviewFull();

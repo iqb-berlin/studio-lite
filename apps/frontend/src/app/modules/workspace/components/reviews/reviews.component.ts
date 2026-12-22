@@ -31,6 +31,7 @@ import { SearchFilterComponent } from '../../../../components/search-filter/sear
 import { I18nService } from '../../../../services/i18n.service';
 import { SaveLock } from '../../../../classes/save-lock.class';
 import { TextSortTableDataSource } from '../../../../models/text-sort-table-data-source.class';
+import { sameReviewSettings, sameUnitIds } from '../../utils/review-changes.utils';
 
 /**
  * The reviews of a workspace: which units each contains, what a reviewer may do in it, and the
@@ -251,20 +252,16 @@ export class ReviewsComponent extends CheckForChangesDirective implements OnInit
     }
   }
 
+  // Units and settings are compared regardless of order: a unit ticked and unticked again, or settings returned by
+  // the database in an order of its own, are no change (#2600).
   detectChanges(): boolean {
-    if (this.reviewDataToChange && this.reviewDataOriginal) {
-      if (this.reviewDataOriginal.name !== this.reviewDataToChange.name) return true;
-      if (this.reviewDataOriginal.password !== this.reviewDataToChange.password) return true;
-      if (this.reviewDataOriginal.units && this.reviewDataToChange.units) {
-        if (this.reviewDataOriginal.units.join() !== this.reviewDataToChange.units.join()) return true;
-      }
-      if (
-        JSON.stringify(this.reviewDataOriginal.settings) === JSON.stringify(this.reviewDataToChange.settings)
-      ) {
-        return false;
-      }
-    }
-    return true;
+    const original = this.reviewDataOriginal;
+    const toChange = this.reviewDataToChange;
+    if (!original || !toChange) return true;
+    return original.name !== toChange.name ||
+      original.password !== toChange.password ||
+      !sameUnitIds(original.units ?? [], toChange.units ?? []) ||
+      !sameReviewSettings(original.settings, toChange.settings);
   }
 
   private static copyFrom(originalData: ReviewFullDto): ReviewFullDto {
